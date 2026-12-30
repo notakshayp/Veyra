@@ -30,6 +30,8 @@ Open an issue first and say what you would like to do. It saves you work if some
    build/shot-rakt build/look --selftest --size 960x540
    ARMS=1 build/shot-rakt build/look --selftest --size 960x540   # weapons
    MAN=1 build/shot-rakt build/look --selftest --size 480x300    # the soldier
+   FALLS=1 build/shot-rakt build/look --selftest --size 480x300  # the horde
+   WAVES=1 build/shot-rakt build/look --selftest --size 480x300  # whole fights, played by a script
    sh validate.sh                                                # everything else, a few minutes
    ```
 

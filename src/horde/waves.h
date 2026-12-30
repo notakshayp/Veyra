@@ -21,7 +21,7 @@ static void bitten(float much,V3 from){
 static void hooks(){speak=voice;bite=bitten;bleed=blood;armed::strike_=swat;armed::struck=shot;}
 static void newWave(){wave++;phase=Wave_;sent=0;left_=int(mn(420,8+11.f*wave+.7f*wave*wave));clock_=0;char a[48];sprintf(a,"Wave %d",wave);announce(a);ttl=2.6f;}
 static void begin(){
- if(!ready||on||photo||islandAsked)return;before=player;savedWalk=&before;clear();on=true;phase=Coming;wave=0;killed=heads=0;health=100;hurt=sting=0;sinceHurt=9;fade=0;clock_=0;hooks();armed::man::placed=false;if(!armed::on)armed::bring(true);armed::rounds[0]=armed::guns[0].mag;armed::rounds[1]=armed::guns[1].mag;humpX=1e9f;chartAge=9;todo_=0;dice.v=hash1(U(elapsed*1000)+77u);announce("They have heard you");ttl=3.2f;}
+ if(!ready||on||photo||islandAsked)return;before=player;savedWalk=&before;clear();on=true;phase=Coming;wave=0;killed=heads=shotsAt=sent=left_=0;drip=0;health=100;hurt=sting=0;sinceHurt=9;fade=0;clock_=0;hooks();armed::man::placed=false;if(!armed::on)armed::bring(true);armed::rounds[0]=armed::guns[0].mag;armed::rounds[1]=armed::guns[1].mag;humpX=1e9f;chartAge=9;todo_=0;dice.v=hash1(U(elapsed*1000)+77u);announce("They have heard you");ttl=3.2f;}
 static void leave(){ // back to the walk, exactly where it was left
  if(!on)return;clear();on=false;phase=Off;hurtNow[0]=hurtNow[1]=hurtNow[2]=0;armed::struck=nullptr;armed::strike_=nullptr;hurt=sting=fade=0;armed::bits.clear();armed::marks.clear();if(armed::on)armed::bring(false);before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void tick(float dt){

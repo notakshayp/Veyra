@@ -1,0 +1,24 @@
+The horde
+
+"Zombie (Male 1)" (https://sketchfab.com/3d-models/zombie-male-1-f40dda49b8b94f2faedf58679f676763),
+"Zombie (Female 1)" (https://sketchfab.com/3d-models/zombie-female-1-ce037bf3c08e40eea92df46e4ec32b16) and
+"Zombie (Type Female 2)" (https://sketchfab.com/3d-models/zombie-type-female-2-d0f13665d110448495e90421a55492ca)
+by LokitoBlu (https://sketchfab.com/martinezequielgorno), licensed under
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+"Animated Zombie Characters Walking Dead Loop"
+(https://sketchfab.com/3d-models/animated-zombie-characters-walking-dead-loop-8088449c35634de18cbf531c58544f26)
+by LasquetiSpice (https://sketchfab.com/LasquetiSpice), licensed under
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Used: its four people.
+
+Their movement comes from "The 100STYLE Dataset - Ian Mason"
+(https://zenodo.org/records/8127870), CC-BY-4.0, and from the CMU Graphics Lab
+Motion Capture Database (http://mocap.cs.cmu.edu), created with funding from
+NSF EIA-0196217, in the BVH form made by Bruce Hahne.
+
+Voices: "Zombies Sound Pack" by artisticdude
+(https://opengameart.org/content/zombies-sound-pack), CC0.
+
+Changed for Veyra: all seven were given one skeleton and lighter versions for the
+distance, their pictures were packed, their clothes are dyed anew as they appear,
+and the voices were trimmed and evened out.

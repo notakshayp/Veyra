@@ -145,6 +145,6 @@ void main(){
   c=mix(gray,c,.92);
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
- if(hurt.x+hurt.y+hurt.z>.001){float e=length(ray*vec2(1.25,1.05)),edge=smoothstep(.34,.86,e+.22*hurt.x+.10*hurt.y);float g_=luminance(c);c=mix(c,vec3(g_),.55*hurt.x);c=mix(c,c*vec3(.62,.10,.08)+vec3(.05,0.,0.)*edge,edge*sat(.85*hurt.x+.5*hurt.y));c*=1.-.93*hurt.z*hurt.z;}
+ if(hurt.x+hurt.y+hurt.z>.001){float e=length(ray*vec2(1.25,1.05)),edge=smoothstep(.46,1.02,e+.16*hurt.x+.10*hurt.y);float g_=luminance(c);c=mix(c,vec3(g_),.50*hurt.x);c=mix(c,c*vec3(.42,.05,.04)+vec3(.03,0.,0.),edge*sat(.85*hurt.x+.5*hurt.y));c*=1.-.93*hurt.z*hurt.z;}
  color=vec4(clamp(c,0.,1.),1.);
 }

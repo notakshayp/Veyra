@@ -31,6 +31,12 @@ Weapons (only if you want them)
   Ammunition never runs out. Look down to see yourself, or press O (photo
   mode) to float round the soldier.
 
+The horde (only if you want it)
+  Esc, then Face the horde. Waves of the dead find you, each larger than the
+  last. Keep moving, aim for the head, and strike with E when they are close.
+  You heal when nothing has touched you for a few seconds. Leaving puts you
+  back where your walk was.
+
 If it feels slow
   Close other busy apps, or choose Settings, then Detail, then Light.
   Press H to see what the Mac is doing.
