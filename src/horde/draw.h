@@ -3,7 +3,7 @@
 // the graphics chip in one small picture, a row each.
 #include "fall.h"
 namespace horde{
-constexpr int wideT=72,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+constexpr int wideT=48,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
 struct Batch{int first,n;};static Batch batch[4][peopleN][4];static std::vector<float> order;static int trianglesDrawn=0; // four lists: the view, the mirror, the near shadow and the far one
 static void load(const std::string&dir){
  if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<peopleN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
@@ -11,14 +11,15 @@ static void load(const std::string&dir){
  glGenBuffers(1,&rowV);glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,4,nullptr,GL_STREAM_DRAW);glEnableVertexAttribArray(6);glVertexAttribPointer(6,1,GL_FLOAT,0,4,(void*)0);glVertexAttribDivisor(6,1);
  glGenTextures(2,herdT);for(int i=0;i<2;i++){glActiveTexture(GL_TEXTURE0+unitHerd+i);glBindTexture(GL_TEXTURE_2D,herdT[i]);for(int v:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER})glTexParameteri(GL_TEXTURE_2D,v,GL_NEAREST);for(int v:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T})glTexParameteri(GL_TEXTURE_2D,v,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,wideT,most,0,GL_RGBA,GL_FLOAT,rowsNow);}
  glActiveTexture(GL_TEXTURE0);std::vector<Vert>().swap(vtx);std::vector<unsigned>().swap(idx);ready=true;}
+static void pair_(float*o,Q q,V3 t){o[0]=.5f*(t.x*q.w+t.y*q.z-t.z*q.y);o[1]=.5f*(t.y*q.w+t.z*q.x-t.x*q.z);o[2]=.5f*(t.z*q.w+t.x*q.y-t.y*q.x);o[3]=-.5f*(t.x*q.x+t.y*q.y+t.z*q.z);} // half the shift times the turn
 // Once a frame, before anything is drawn.
 static void prepare(){
  shown_=false;if(!ready||!on)return;int n=0;for(auto&z:zed)n+=z.s!=Gone;if(!n)return;shown_=true;anchorWas=anchor;static bool first=true;auto&p=player;anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};if(first)anchorWas=anchor,first=false;V3 shift=anchorWas-anchor;memcpy(rowsWas,rowsNow,sizeof rowsNow);
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
  for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone)continue;V3 c=(z.b[Hips].p+z.b[Head].p)*.5f-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m++]={d,i,seen};
-  float*o=rowsNow+size_t(i)*wideT*4;auto&P=people[z.who];for(int k=0;k<bonesN;k++){Pose&g=z.b[k];float s=z.tall;armed::man::put(o+k*12,g.q,g.p-anchor,P.J[k],s);}
-  float*x=o+bonesN*12;unsigned t=z.tint;x[0]=(t&255)/255.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=k<z.wounds?z.w[k].at.x:0;x[5+k*4]=k<z.wounds?z.w[k].at.y:0;x[6+k*4]=k<z.wounds?z.w[k].at.z:0;x[7+k*4]=k<z.wounds?z.w[k].r:0;}
-  if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);for(int k=0;k<bonesN;k++)for(int r=0;r<3;r++)w[k*12+r*4+3]-=r==0?shift.x:r==1?shift.y:shift.z;z.fresh=false;}}
+  float*o=rowsNow+size_t(i)*wideT*4;auto&P=people[z.who];for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
+  float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(t&255)/255.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=k<z.wounds?z.w[k].at.x:0;x[5+k*4]=k<z.wounds?z.w[k].at.y:0;x[6+k*4]=k<z.wounds?z.w[k].at.z:0;x[7+k*4]=k<z.wounds?z.w[k].r:0;}
+  if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);for(int k=0;k<bonesN;k++){Q g=z.b[k].q;pair_(w+k*8+4,g,z.b[k].p-anchor-g.turn(P.J[k]*z.tall)-shift);}z.fresh=false;}}
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
  glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsNow);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsWas);glActiveTexture(GL_TEXTURE0);
  static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();trianglesDrawn=0;

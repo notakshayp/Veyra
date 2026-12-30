@@ -48,12 +48,16 @@ static void bodies(float dt){
   if((F.calm>.45f&&F.t>1.f)||F.t>5.5f){z.s=Lying;z.fall=-1;F.on=false;}}
  for(auto&z:zed)if(z.s==Lying){z.rest+=dt;z.away=len(z.p.x-player.x,z.p.z-player.z);if(z.rest>75||(z.away>95&&z.rest>6))z.s=Gone;}
 }
+// Near a target the view turns a little slower, so a small hand movement is enough.
+static float clinging=1;static float cling(){return on?clinging:1;}
+static void feel(float dt){float a=cos(player.yaw),b=sin(player.yaw),e=cos(player.pitch),f=sin(player.pitch),best=9;V3 d{b*e,f,-a*e},o{player.x,eyeHeight,player.z};for(auto&z:zed){if(z.s<Chase||z.s>Swipe||z.away>45)continue;for(int k:{(int)Head,(int)Chest}){V3 t=z.b[k].p+V3{0,k==Head?.07f:.12f,0}-o;float l=mx(.5f,size(t)),c=clamp(dot(t,d)/l,-1,1);best=mn(best,__builtin_sqrtf(mx(0,1-c*c))*l*(c>0?1:9));}}
+ float want=best<.55f?mix(.55f,1.f,sm(.12f,.55f,best)):1;clinging+=(want-clinging)*(1-exp(-dt*18));}
 // ---- Rounds through bodies ------------------------------------------------------------
 struct Hit{int who,bone;float far;V3 at,n;float worth;bool head;};
 static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a rounded rod
  V3 u=b-a,w=o-a;float uu=dot(u,u),du=dot(d,u),dw=dot(d,w),uw=dot(u,w),D=mx(1e-6f,uu-du*du),s=clamp((uw-du*dw)/D,0,1),t=mx(0,dot(a+u*s-o,d));V3 c=o+d*t-(a+u*s);float q=dot(c,c);if(q>r*r)return false;far=mx(0,t-__builtin_sqrtf(r*r-q));return true;}
 static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
- V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(ball(o,d,a,b,r*s,f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
+ V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(ball(o,d,a,b,r*s+mn(.045f,.0018f*t),f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
  rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f,1,false);rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f,.9f,false);
  for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
  if(got){h.at=o+d*h.far;h.n=d*-1;}return got;}
@@ -66,9 +70,9 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
  std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=rifle?3:1;
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*.030f);}F.calm=0;}continue;}
-  z.hp-=left*q.worth*(rifle?42:38);lastHit=0;lastKill=false;V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?9:6.5f)));z.v=z.v*(q.bone>=LThigh?.45f:.80f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
+  z.hp-=left*q.worth*(rifle?54:52);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);lastKill=false;V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?11:9.f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
   if(z.hp<=0){if(q.head)heads++;lastKill=true;drop(h[i].who,q.at,d,left*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=.62f;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back
- if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<3;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>1.9f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=45;V3 at_=z.b[Chest].p;z.v=z.v+f*4.5f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
+ if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=60;V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
 }

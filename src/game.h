@@ -323,7 +323,7 @@ void keyEvent(int k,bool down){
 }
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
- float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim);
+ float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
  player.yaw+=dx*player.sensitivity*slow;
  player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
 }
@@ -358,7 +358,7 @@ void tick(float dt){
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
-  marching=armed::on;updateWalk(horde::phase==horde::Fallen?dt*.05f:dt,armed::on?mix(1.32f,.80f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);horde::tick(dt);
+  marching=armed::on;updateWalk(horde::phase==horde::Fallen?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);horde::tick(dt);
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
  syncSound(dt,menu||showMap);

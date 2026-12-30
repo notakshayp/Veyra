@@ -43,7 +43,7 @@ static void shoot(){
  // The shove: straight back into the shoulder, muzzle up, a random twist.
  float steady=mix(1.f,.58f,aim),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(now?1.6f:1),g.push*1.35f}*steady);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(now?1.4f:1),any(-1,1)*.95f*steady});
  heat=mn(1,heat+(now?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
- sound(now?1:0,now?.86f:.95f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
+ punch=1;sound(now?1:0,now?.86f:.95f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
 }
 static void butt(){if(strike_)strike_();}
 static void fly(float dt){

@@ -10,7 +10,8 @@ HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE);from glt
 SRC=os.environ['SRC']+'/z/';OUT=os.path.join(HERE,'../../assets/horde');os.makedirs(OUT,exist_ok=True);np.set_printoptions(suppress=True,precision=3)
 BONES=['hips','spine','chest','neck','head','Lclav','Lup','Lfore','Lhand','Rclav','Rup','Rfore','Rhand','Lthigh','Lcalf','Lfoot','Ltoe','Rthigh','Rcalf','Rfoot','Rtoe'];B={k:i for i,k in enumerate(BONES)}
 PAR=[-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,15,0,17,18,19]
-LODS=(1.,.30,.085,.022)
+LODS=(1.,.45,.15,.045)
+HOOK=np.array([.42,.72,.46]) # knuckle, middle, end: how far each joint of a hooked finger is bent
 def meshes(d): # every drawn piece: positions, uv, triangles, material, joints and weights where there are any
     g=G.__new__(G);import json;g.g=json.load(open(d+'/scene.gltf'));g.b=open(d+'/'+g.g['buffers'][0]['uri'],'rb').read();g.n=g.g['nodes'];g.par=[-1]*len(g.n)
     for i,n in enumerate(g.n):
@@ -27,14 +28,40 @@ def meshes(d): # every drawn piece: positions, uv, triangles, material, joints a
     return g,out
 def full(w,j,m): # few weights a point to one column a bone
     W=np.zeros((len(w),21));[np.add.at(W,(np.arange(len(w)),m[j[:,k]]),w[:,k]) for k in range(4)];return W
-def claw(p,J,W): # the fingers hook, each a little differently, thumb less
-    for s,q in(('L',1.),('R',-1.)):
-        w=W[:,B[s+'hand']];h=J[B[s+'hand']];on=w>.35
-        if not on.any():continue
-        x=(p[:,0]-h[0])*q;tip=np.percentile(x[on],99.5);k0=tip*.50;z=p[:,2]-h[2];y=p[:,1].copy();thumb=np.clip((z-.035)/.03,0,1)*np.clip((tip*.80-x)/.04,0,1);seg=np.clip((x-k0)/(tip-k0),0,1.1);a=(1.15+.22*np.sin(z*95+(0 if q>0 else 2)))*seg*(1-.75*thumb)
-        L=(tip-k0);R=L/np.maximum(a/np.maximum(seg,1e-3),1e-3) # bend along an arc of the same length
-        on=on&(x>k0)&(a>1e-3);yc=np.median(y[on]);r=R[on]-(yc-y[on])*-1.;nx=k0+r*np.sin(a[on]);ny=yc+(y[on]-yc)*0-(R[on]-r*np.cos(a[on]));p[on,0]=h[0]+q*nx;p[on,1]=ny
-    return p
+def turnz(p,c,a): # about a line running front to back through c
+    x,y=p[:,0]-c[0],p[:,1]-c[1];co,si=np.cos(a),np.sin(a);p[:,0]=c[0]+co*x-si*y;p[:,1]=c[1]+si*x+co*y
+def claw(q): # fingers one by one, joint by joint, as fingers bend
+    P=np.concatenate([m['p'] for m in q['parts']]);T=[];o=0
+    for m in q['parts']:T.append(m['t']+o);o+=len(m['p'])
+    T=np.concatenate(T);W=np.concatenate([m['W'] for m in q['parts']]);_,wi=np.unique(np.round(P,5),axis=0,return_inverse=True);wi=wi.ravel();told=[]
+    for s,g in(('L',1.),('R',-1.)):
+        hand=W[:,B[s+'hand']]>.5
+        if hand.sum()<60:continue
+        x=P[:,0]*g;wrist=q['J'][B[s+'hand']][0]*g;tip=x[hand].max();best=None
+        if tip-wrist<.10:continue
+        for k in np.linspace(tip-.045,tip-.115,29): # slide a cut towards the wrist while it still meets four separate fingers
+            v=hand&(x>k);tt=wi[T[v[T].all(1)]]
+            if len(tt)<20:continue
+            up=np.arange(wi.max()+1)
+            def f(a):
+                while up[a]!=a:up[a]=up[up[a]];a=up[a]
+                return a
+            for a,b,c in tt:
+                a=f(a);b=f(b);c=f(c);up[b]=a;up[c]=a
+            r=np.array([f(a) for a in wi[v]]);ids,n=np.unique(r,return_counts=True);big=ids[n>14]
+            if len(big)==4:best=(k,np.where(v)[0],r,big)
+            elif best is not None:break
+        if best is None:told.append(s+': fingers not found');continue
+        k,vi,r,big=best;big=sorted(big,key=lambda b:-P[vi[r==b]][:,2].mean())
+        for n,b in enumerate(big):
+            v=vi[r==b];p=P[v];L=(p[:,0]*g).max()-k;y=np.median(p[p[:,0]*g<k+.012][:,1]);y2=np.median(p[p[:,0]*g>k+L*.7][:,1]);a=HOOK*(1+.22*np.sin(n*2.3+(0 if g>0 else 1.7)))*(1,1,1)
+            for at_,ang in((.66,a[2]),(.36,a[1]),(.02,a[0])): # the end first, so that each joint carries what lies beyond it
+                c=(g*(k+L*at_),y+(y2-y)*at_);w=np.clip((q['rest'][v][:,0]*g-(k+L*at_)+.005)/.010,0,1);w=w*w*(3-2*w);turnz(p,c,-g*ang*w)
+            P[v]=p
+        told.append('%s: four fingers of %.0f mm from %.3f'%(s,L*1000,k))
+    o=0
+    for m in q['parts']:m['p']=P[o:o+len(m['p'])];o+=len(m['p'])
+    print(q['name'],told)
 people=[]
 # ---- The four that come with skeletons ------------------------------------------
 g,M=meshes(SRC+'animated_zombie_characters_walking_dead_loop');nm=[n.get('name','') for n in g.n]
@@ -56,6 +83,20 @@ for si,name in((0,None),(1,None),(2,None),(3,None)):
         J[b]=bind[k];got.add(b)
     top=max(m['p'].max(0).max() for m in P);lo=np.min([m['p'].min(0) for m in P],0);hi=np.max([m['p'].max(0) for m in P],0)
     print('SKIN',si,[m['mat'] for m in P],'box',lo,hi,'joints',len(got),'\n',np.c_[np.arange(21),J][[0,2,4,6,7,8,13,14,15,16]])
+    # these have bones in their fingers: hook them, then let the hand carry the fingers as they are
+    raws=[nm[j].rsplit('_',1)[0] for j in J_];M4=[np.eye(4) for _ in J_]
+    def about(c,a):
+        R=np.eye(4);co,si=np.cos(a),np.sin(a);R[:2,:2]=[[co,-si],[si,co]];T0=np.eye(4);T0[:3,3]=-c;T1=np.eye(4);T1[:3,3]=c;return T1@R@T0
+    for side,sg in(('Left',1.),('Right',-1.)):
+        for fi,fn in enumerate(('Thumb','Index','Middle','Ring','Pinky')):
+            M_=np.eye(4)
+            for jn in(1,2,3,4):
+                nme='%sHand%s%d'%(side,fn,jn)
+                if nme not in raws:break
+                k=raws.index(nme);a=0 if jn==4 else (HOOK[jn-1]*(1+.22*np.sin(fi*2.3+(0 if sg>0 else 1.7)))*(.30 if fn=='Thumb' else 1));M_=M_@about(bind[k],-sg*a);M4[k]=M_
+    M4=np.array(M4)
+    for m in P:
+        h=np.c_[m['p'],np.ones(len(m['p']))];m['p']=np.einsum('vj,vjab,vb->va',m['w'],M4[m['j']],h)[:,:3]
     people.append(dict(name=P[0]['mat'],parts=[dict(p=m['p'],uv=m['uv'],t=m['t'],mat=m['mat'],W=full(m['w'],m['j'],mp),hair='hair' in m['mat']) for m in P],J=J,box=(lo,hi)))
 
 TALL={'WhiteClown_material':1.80,'Prisoner_material':1.71,'body_M':1.80,'yaku_zombie_material':1.84}
@@ -89,8 +130,8 @@ def rigged(name):
         core=(1-arm-clav)*(1-leg);h=[J[k][1] for k in range(5)];up=[ss(h[1]-.05,h[1]+.05,y),ss(h[2]-.06,h[2]+.06,y),ss(h[3]-.02,h[3]+.035,y),ss(h[4]-.022,h[4]+.028,y)]
         W[:,0]=core*(1-up[0]);W[:,1]=core*(up[0]-up[1]*up[0]);W[:,2]=core*(up[1]*(1-up[2]));W[:,3]=core*(up[2]*(1-up[3]));W[:,4]=core*up[3]
         for s_,q in(('L',1),('R',-1)):
-            o=(x*q>0).astype(float);e1=ss(el-.045,el+.045,ax);e2=ss(wr-.030,wr+.022,ax);W[:,B[s_+'clav']]+=o*clav;W[:,B[s_+'up']]+=o*arm*(1-e1);W[:,B[s_+'fore']]+=o*arm*(e1-e2*e1);W[:,B[s_+'hand']]+=o*arm*e2
-            kn=J[B[s_+'calf']][1];an=J[B[s_+'foot']];k1=1-ss(kn-.055,kn+.055,y);k2=1-ss(an[1]-.030,an[1]+.040,y);k2=np.maximum(k2,ss(an[2]+.045,an[2]+.085,z)*(y<an[1]+.05));k3=ss(J[B[s_+'toe']][2]-.03,J[B[s_+'toe']][2]+.02,z)*k2;l=o*leg*(1-arm-clav);W[:,B[s_+'thigh']]+=l*(1-k1);W[:,B[s_+'calf']]+=l*(k1-k1*k2);W[:,B[s_+'foot']]+=l*(k1*k2-k3*k1);W[:,B[s_+'toe']]+=l*k3*k1
+            o=(x*q>0).astype(float);e1=ss(el-.026,el+.026,ax);e2=ss(wr-.020,wr+.018,ax);W[:,B[s_+'clav']]+=o*clav;W[:,B[s_+'up']]+=o*arm*(1-e1);W[:,B[s_+'fore']]+=o*arm*(e1-e2*e1);W[:,B[s_+'hand']]+=o*arm*e2
+            kn=J[B[s_+'calf']][1];an=J[B[s_+'foot']];k1=1-ss(kn-.038,kn+.038,y);k2=1-ss(an[1]-.030,an[1]+.040,y);k2=np.maximum(k2,ss(an[2]+.045,an[2]+.085,z)*(y<an[1]+.05));k3=ss(J[B[s_+'toe']][2]-.03,J[B[s_+'toe']][2]+.02,z)*k2;l=o*leg*(1-arm-clav);W[:,B[s_+'thigh']]+=l*(1-k1);W[:,B[s_+'calf']]+=l*(k1-k1*k2);W[:,B[s_+'foot']]+=l*(k1*k2-k3*k1);W[:,B[s_+'toe']]+=l*k3*k1
         W=np.maximum(W,0);return W/np.maximum(W.sum(1),1e-9)[:,None]
     for m in parts:
         if m['hair']:m['W']=np.zeros((len(m['p']),21));m['W'][:,B['head']]=1
@@ -99,7 +140,8 @@ def rigged(name):
     return dict(name=name,parts=parts,J=J)
 people=[rigged(k) for k in('zombie_male_1','zombie_female_1','zombie_type_female_2')]+people
 for q in people:
-    for m in q['parts']:m['p']=claw(m['p'].copy(),q['J'],m['W'])
+    q['rest']=np.concatenate([m['p'] for m in q['parts']]).copy()
+    if q['name'].startswith('zombie'):claw(q)
 # ---- One picture for each person ---------------------------------------------------
 A={'Body':(0,0,.5,1),'material':(.5,0,.25,.5),'Bottom':(.75,0,.25,.5),'Hair':(.5,.5,.25,.5),'Shoes':(.75,.5,.125,.25)};C={'body_M':(0,0,.5,1),'glass_hair_M':(.5,0,.25,.5),'glass_hair_M.001':(.75,0,.25,.5)}
 def place(q,m):return A.get(m['mat']) if q['name'].startswith('zombie') else C.get(m['mat'],(0,0,1,1))
@@ -109,29 +151,32 @@ def tangents(pos,nor,uv,t):
     for k in range(3):np.add.at(st,t[:,k],T);np.add.at(sb,t[:,k],Bt)
     st-=nor*(st*nor).sum(1)[:,None];st/=np.maximum(np.linalg.norm(st,axis=1),1e-9)[:,None];return np.c_[st,np.where((np.cross(nor,st)*sb).sum(1)<0,-1.,1.)]
 def lighter(q,share): # all of him as one mesh, thinned, seams kept closed
-    bpy.ops.wm.read_factory_settings(use_empty=True);P=[];T=[];U=[];W=[];Hh=[];o=0
+    bpy.ops.wm.read_factory_settings(use_empty=True);P=[];T=[];U=[];W=[];Hh=[];Dk=[];o=0
     for m in q['parts']:
-        x,y,w,h=place(q,m);u=m['uv'].copy();u=np.where((u<0)|(u>1),u-np.floor(u),u);P.append(m['p']);T.append(m['t']+o);U.append(u*[w,h]+[x,y]);W.append(m['W']);Hh.append(np.full(len(m['t']),m['hair']));o+=len(m['p'])
-    P=np.concatenate(P);T=np.concatenate(T);U=np.concatenate(U);W=np.concatenate(W);Hh=np.concatenate(Hh)
-    used,inv=np.unique(T,return_inverse=True);T=inv.reshape(-1,3);P,U,W=P[used],U[used],W[used];nw,first,wi=np.unique(np.round(P,5),axis=0,return_index=True,return_inverse=True);wi=wi.ravel();F=wi[T];ok=(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2]);F=F[ok];lu=U[T[ok]].reshape(-1,2);Hh=Hh[ok];W=W[first]
+        Dk.append(m['dark']);x,y,w,h=place(q,m);u=m['uv'].copy();u=np.where((u<0)|(u>1),u-np.floor(u),u);P.append(m['p']);T.append(m['t']+o);U.append(u*[w,h]+[x,y]);W.append(m['W']);Hh.append(np.full(len(m['t']),m['hair']));o+=len(m['p'])
+    P=np.concatenate(P);T=np.concatenate(T);U=np.concatenate(U);W=np.concatenate(W);Hh=np.concatenate(Hh);Dk=np.concatenate(Dk)
+    used,inv=np.unique(T,return_inverse=True);T=inv.reshape(-1,3);P,U,W,Dk=P[used],U[used],W[used],Dk[used];nw,first,wi=np.unique(np.round(P,5),axis=0,return_index=True,return_inverse=True);wi=wi.ravel();F=wi[T];ok=(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2]);F=F[ok];lu=U[T[ok]].reshape(-1,2);Hh=Hh[ok];W=W[first];Dk=Dk[first]
     me=bpy.data.meshes.new('m');me.from_pydata([tuple(v) for v in nw],[],[tuple(map(int,f)) for f in F])
     if len(me.polygons)!=len(F):raise SystemExit('faces lost')
     uvl=me.uv_layers.new();uvl.data.foreach_set('uv',lu.ravel());me.polygons.foreach_set('material_index',Hh.astype(np.int32));me.materials.append(bpy.data.materials.new('s'));me.materials.append(bpy.data.materials.new('h'));ob=bpy.data.objects.new('m',me);bpy.context.collection.objects.link(ob)
     gs=[ob.vertex_groups.new(name=k) for k in BONES]
     for b in range(21):
         for i in np.where(W[:,b]>.003)[0]:gs[b].add([int(i)],float(W[i,b]),'REPLACE')
+    shade=ob.vertex_groups.new(name='shade')
+    for i in np.where(Dk>.04)[0]:shade.add([int(i)],float(Dk[i]),'REPLACE')
     keepface=ob.vertex_groups.new(name='face');hy=q['J'][B['head']][1] # faces and hands are looked at most
     if share<1:
         hairy=np.zeros(len(nw),bool);hairy[F[Hh].ravel()]=True
         for i in np.where((nw[:,1]>hy-.02)&~hairy)[0]:keepface.add([int(i)],.35 if share>.05 else .1,'REPLACE')
         d=ob.modifiers.new('d','DECIMATE');d.ratio=share;d.vertex_group='face';d.invert_vertex_group=True;d.vertex_group_factor=.8;d.use_collapse_triangulate=True
-    ev=ob.evaluated_get(bpy.context.evaluated_depsgraph_get());m=ev.to_mesh();m.calc_loop_triangles();n=len(m.vertices);co=np.empty(n*3);m.vertices.foreach_get('co',co);co=co.reshape(-1,3);lt=np.empty(len(m.loop_triangles)*3,int);m.loop_triangles.foreach_get('loops',lt);lv=np.empty(len(m.loops),int);m.loops.foreach_get('vertex_index',lv);mi=np.empty(len(m.loop_triangles),int);m.loop_triangles.foreach_get('material_index',mi);uv=np.empty(len(m.loops)*2);m.uv_layers.active.data.foreach_get('uv',uv);uv=uv.reshape(-1,2);WW=np.zeros((n,21))
+    ev=ob.evaluated_get(bpy.context.evaluated_depsgraph_get());m=ev.to_mesh();m.calc_loop_triangles();n=len(m.vertices);co=np.empty(n*3);m.vertices.foreach_get('co',co);co=co.reshape(-1,3);lt=np.empty(len(m.loop_triangles)*3,int);m.loop_triangles.foreach_get('loops',lt);lv=np.empty(len(m.loops),int);m.loops.foreach_get('vertex_index',lv);mi=np.empty(len(m.loop_triangles),int);m.loop_triangles.foreach_get('material_index',mi);uv=np.empty(len(m.loops)*2);m.uv_layers.active.data.foreach_get('uv',uv);uv=uv.reshape(-1,2);WW=np.zeros((n,21));DD=np.zeros(n)
     for v in m.vertices:
         for e in v.groups:
             if e.group<21:WW[v.index,e.group]=e.weight
+            elif e.group==21:DD[v.index]=e.weight
     F=lv[lt].reshape(-1,3);fn=np.cross(co[F[:,1]]-co[F[:,0]],co[F[:,2]]-co[F[:,0]]);nor=np.zeros((n,3));[np.add.at(nor,F[:,k],fn) for k in range(3)];nor/=np.maximum(np.linalg.norm(nor,axis=1),1e-12)[:,None]
     key=np.c_[lv[lt],np.round(uv[lt]*8192).astype(int)];_,fi,iv=np.unique(key,axis=0,return_index=True,return_inverse=True);iv=iv.ravel();vi=lv[lt][fi];p,no,u,w=co[vi],nor[vi],uv[lt][fi],WW[vi];t=iv.reshape(-1,3);tan=tangents(p,no,u,t);t=np.concatenate([t[mi==0],t[mi==1]]);nh=(mi==1).sum()
-    o4=np.argsort(-w,1)[:,:4];w4=np.take_along_axis(w,o4,1);w4/=np.maximum(w4.sum(1),1e-9)[:,None];v=np.zeros(len(p),VT);qn=lambda a:np.clip(np.round(a*127),-127,127).astype(np.int8);v['p']=p;v['n'][:,:3]=qn(no);v['n'][:,3]=127;v['t']=qn(tan);v['uv']=u;v['b']=o4;z=np.round(w4*255);z[:,0]+=255-z.sum(1);v['w']=z;return v,t.astype('<u4'),nh
+    o4=np.argsort(-w,1)[:,:4];w4=np.take_along_axis(w,o4,1);w4/=np.maximum(w4.sum(1),1e-9)[:,None];v=np.zeros(len(p),VT);qn=lambda a:np.clip(np.round(a*127),-127,127).astype(np.int8);v['p']=p;v['n'][:,:3]=qn(no);v['n'][:,3]=np.round(127*(1-.86*np.clip(DD[vi],0,1)));v['t']=qn(tan);v['uv']=u;v['b']=o4;z=np.round(w4*255);z[:,0]+=255-z.sum(1);v['w']=z;return v,t.astype('<u4'),nh
 if 'pictures' in sys.argv:
     from pics import pack,lin,slope
     D={'zombie_male_1':'zombie_male_1','zombie_female_1':'zombie_female_1','zombie_type_female_2':'zombie_type_female_2'}
@@ -157,6 +202,27 @@ if 'pictures' in sys.argv:
             n[y0:y0+h0,x0:x0+w0,2]=(fit(r,w0,h0)[...,1] if r is not None else .74)*(1-.5*wetb)
         print(q['name'],Wd,Hd,'rough %.2f'%n[...,2].mean(),flush=True);pack(c,OUT+'/z%d_a.pic'%k,Wd,lin);pack(slope(n),OUT+'/z%d_n.pic'%k,Wd//2,slope)
     sys.exit()
+for q in people: # skin under hair lies in its shade, so a gap in a fringe shows no bald patch
+    H_=[m for m in q['parts'] if m['hair']]
+    for m in q['parts']:m['dark']=np.zeros(len(m['p']))
+    if not H_:continue
+    vs=[];ts=[]
+    for m in H_:ts+=[tuple(int(x)+len(vs) for x in f_) for f_ in m['t']];vs+=[Vector(v) for v in m['p']]
+    tr=BVHTree.FromPolygons(vs,ts);c=Vector(q['J'][B['head']]+[0,.085,.02])
+    for m in q['parts']:
+        if m['hair']:continue
+        tuck={}
+        for i in np.where(m['p'][:,1]>q['J'][B['head']][1]-.02)[0]:
+            v=Vector(m['p'][i]);d=(v-c).normalized();a=d.orthogonal().normalized();b_=d.cross(a);hit=0
+            for r_ in range(16):t=r_*2.39996;q_=.75*((r_+.5)/16)**.5;hit+=tr.ray_cast(v+d*.0005,(d+a*(q_*np.cos(t))+b_*(q_*np.sin(t))).normalized(),.085)[0] is not None
+            m['dark'][i]=min(1,1.7*hit/16)
+            if v.y>q['J'][B['head']][1]+.055: # a brow that comes out through the fringe is tucked back behind it
+                near=[h_ for h_ in(tr.ray_cast(v+e*.0002,e,.022) for e in(-d,(-d+a*.35).normalized(),(-d-a*.35).normalized(),(-d+b_*.35).normalized(),(-d-b_*.35).normalized())) if h_[0] is not None]
+                if near:tuck[i]=max(h_[3] for h_ in near)+.005;m['dark'][i]=1
+        up_=np.where(m['p'][:,1]>q['J'][B['head']][1]+.098)[0];d0=m['dark'].copy() # one lit point between dark ones makes a spot
+        for i in up_:n_=up_[np.linalg.norm(m['p'][up_]-m['p'][i],axis=1)<.020];m['dark'][i]=max(m['dark'][i],np.percentile(d0[n_],70))
+        for i,t in tuck.items():v=Vector(m['p'][i]);m['p'][i]=v-(v-c).normalized()*t
+        if tuck:print(q['name'],m['mat'],'tucked',len(tuck))
 f=open(OUT+'/horde.bin','wb');f.write(struct.pack('<4sIII',b'HRD1',len(people),len(LODS),21));body=[]
 for q in people:
     f.write(struct.pack('<16s',q['name'].replace('zombie_','')[:15].encode())+q['J'].astype('<f4').tobytes());line=[]
