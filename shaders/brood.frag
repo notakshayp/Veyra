@@ -16,7 +16,7 @@ void main(){
  bool skin=stuff<.5;calm=six.w;
  if(skin){
   if(near_){float e=.0011,h=hide(q);vec3 dn=vec3(hide(q+vec3(e,0.,0.)),hide(q+vec3(0.,e,0.)),hide(q+vec3(0.,0.,e)))-h;vec3 az=cross(ax,ay);N=normalize(N-(ax*dn.x+ay*dn.y+az*dn.z)/e*(texelFetch(rows,ivec2(130,y),0).w>.5?.42:.80)*(1.-smoothstep(5.,16.,dist)));}
-  bool made=six.w>.5;float mott=lump(q*9.),mot2=lump(q*27.+7.),big=lump(q*3.3+19.);base=one.rgb*(made?.96:.80)*mix(made?.86:.72,1.10,mott);base=mix(base,vec3(.40,.43,.47)*one.g*1.9,.34*smoothstep(.45,.85,big));base=mix(base,vec3(.50,.40,.36),.26*smoothstep(.55,.9,mot2)*mott);
+  bool made=six.w>.5;float mott=lump(q*9.),mot2=lump(q*27.+7.),big=lump(q*3.3+19.);base=one.rgb*(made?.84:.80)*mix(made?.86:.72,1.10,mott);base=mix(base,vec3(.40,.43,.47)*one.g*1.9,.34*smoothstep(.45,.85,big));base=mix(base,vec3(.50,.40,.36),.26*smoothstep(.55,.9,mot2)*mott);
   base=mix(base,vec3(.47,.27,.24),sat(thin*1.15-.30)*.42); // fingers, lips and ears let blood through
   float vein=pow(ridge(q*vec3(15.,9.,15.)+2.2*lump(q*6.)),9.)+.6*pow(ridge(q*vec3(31.,17.,31.)+3.*lump(q*11.)),11.);base=mix(base,vec3(.17,.12,.20),sat(vein*2.2*two.x)*(made?.34*smoothstep(.40,.72,lump(q*3.1+77.)):.70)*(1.-gore));
   if(!made)base*=mix(1.,.62,pow(ridge(q*vec3(26.,70.,26.)+2.6*lump(q*17.)),3.));float grime=smoothstep(.40,.74,lump(q*7.3+61.)+.22*mot2-.10*q.y);base=mix(base,vec3(.135,.110,.078),grime*(made?.30:.62));if(made)base=mix(base,vec3(.31,.27,.265),.42*(1.-smoothstep(.20,.80,shade_)));float bruise=smoothstep(.62,.88,lump(q*5.1+41.));base=mix(base,vec3(.20,.13,.17),bruise*(made?.16:.42));
@@ -47,7 +47,7 @@ void main(){
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(v,N);float fr=stuff>4.5?.022:min(.42,.04+.96*pow(1.-nv,5.));vec3 above=mix(horizon(R),ambient()*1.25,smoothstep(0.,.6,R.y)),mirror=mix(amb*.55,above,smoothstep(-.18,.16,R.y));
  vec3 soft=(base*amb*(1.+.35*thin)+mirror*fr*(coat*.95+.25*(1.-rough)))*shade_*inside;
- if(torchAt.w>.003){vec3 l,e=torchOn(world,l)*.62;float n2=dot(N,l),h2=sat(dot(N,normalize(l+V)));soft+=e*(base*sat(n2)+base*vec3(1.2,.35,.2)*sat(.35-abs(n2)) *.6+(pow(h2,40.)*.10+pow(h2,420.)*1.1*coat)*step(0.,n2));if(stuff>1.5&&stuff<2.5&&along_<.5)soft+=e*vec3(.80,1.,.72)*5.*pow(sat(dot(N,V)),6.);} // eyes give a lamp back
+ if(torchAt.w>.003){vec3 l,e=torchOn(world,l)*.36;float n2=dot(N,l),h2=sat(dot(N,normalize(l+V)));soft+=e*(base*sat(n2)+base*vec3(1.2,.35,.2)*sat(.35-abs(n2)) *.6+(pow(h2,40.)*.10+pow(h2,420.)*1.1*coat)*step(0.,n2));if(stuff>1.5&&stuff<2.5&&along_<.5)soft+=e*vec3(.80,1.,.72)*5.*pow(sat(dot(N,V)),6.);} // eyes give a lamp back
  if(flashAt.w>.001){vec3 l,e=flashOn(world,l);soft+=e*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),90.)*.5*coat);}
  soft+=lit*(.55+2.4*(1.-daylight()));if(skin&&two.z>.01){float under_=pow(ridge(q*vec3(15.,9.,15.)+2.2*lump(q*6.)),9.);soft+=vec3(.55,.008,.022)*two.z*under_*.09*smoothstep(1.25,1.7,sewn.y);}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);color=vec4(air(min(soft+direct,vec3(40.)),v,dist,world.y),sunShare);

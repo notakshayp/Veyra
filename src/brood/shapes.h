@@ -94,9 +94,9 @@ static void shape(Body&B,Kind kind,unsigned number,int which){
 #include "blank.h"
 namespace brood{
 static void grow(unsigned number){ // all of them at once, a few to each processor
- vtx.clear();idx.clear();auto work=[&](int from,int step){for(int i=from;i<bodiesN;i+=step){Body&B=bodies[i];if(i==Walker*variants)blank(B,number*31u+i);else shape(B,Kind(i/variants),number*31u+i*7u+1,i%variants);static thread_local unsigned char far_[boneMax][boneMax];memset(far_,9,sizeof far_);
+ vtx.clear();idx.clear();auto work=[&](int from,int step){for(int i=from;i<bodiesN;i+=step){Body&B=bodies[i];if(i/variants==Walker)blank(B,number*31u+i,i%variants);else shape(B,Kind(i/variants),number*31u+i*7u+1,i%variants);static thread_local unsigned char far_[boneMax][boneMax];memset(far_,9,sizeof far_);
    for(int a=0;a<B.nb;a++){far_[a][a]=0;}for(int s=0;s<3;s++)for(int a=0;a<B.nb;a++)for(int b=1;b<B.nb;b++){int p=B.parent[b];far_[a][b]=(unsigned char)mn(far_[a][b],far_[a][p]+1);far_[a][p]=(unsigned char)mn(far_[a][p],far_[a][b]+1);}
-   float fine=B.kind==Skitter?.0046f:B.kind==Springer?.0062f:.0068f;if(B.crafted){float cut_=B.J[B.neck[0]].y+.02f;nets(B,0,.0050f,far_,-9,cut_);nets(B,0,.0026f,far_,cut_-.004f);nets(B,1,.0100f,far_,-9,cut_);nets(B,1,.0055f,far_,cut_-.006f);for(int l=2;l<lods;l++)nets(B,l,fine*(l==2?3.6f:9.f),far_);}else for(int l=0;l<lods;l++)nets(B,l,fine*(l==0?1:l==1?2.2f:l==2?4.8f:9.f),far_);}};
+   float fine=B.kind==Skitter?.0046f:B.kind==Springer?.0062f:.0068f;if(B.crafted){float cut_=B.J[B.neck[0]].y+.02f;nets(B,0,.0060f,far_,-9,cut_);nets(B,0,.0031f,far_,cut_-.004f);nets(B,1,.0100f,far_,-9,cut_);nets(B,1,.0055f,far_,cut_-.006f);for(int l=2;l<lods;l++)nets(B,l,fine*(l==2?3.6f:9.f),far_);}else for(int l=0;l<lods;l++)nets(B,l,fine*(l==0?1:l==1?2.2f:l==2?4.8f:9.f),far_);}};
  std::vector<std::thread> crew;for(int k=0;k<8;k++)crew.emplace_back(work,k,8);for(auto&c:crew)c.join();
  for(auto&B:bodies)for(int l=0;l<lods;l++){B.lod[l]={(int)idx.size(),(int)B.t[l].size()};B.tris[l]=(int)B.t[l].size()/3;unsigned base=(unsigned)vtx.size();vtx.insert(vtx.end(),B.v[l].begin(),B.v[l].end());for(unsigned k:B.t[l])idx.push_back(base+k);std::vector<Vert>().swap(B.v[l]);std::vector<unsigned>().swap(B.t[l]);}
  grown=true;}

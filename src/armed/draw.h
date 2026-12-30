@@ -101,7 +101,7 @@ static void draw(){ // after the world is resolved, before it is developed
  glBindFramebuffer(GL_FRAMEBUFFER,layerF);glViewport(0,0,layerW,layerH);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  // What the shots left in the world.
  static std::vector<float> fx;fx.clear();auto put=[&](const Bit&q){float life=q.age/mx(.001f,q.life),fadeA=q.kind==0?mn(1,q.age*18)*(1-life)*(1-life*.3f):q.kind==3?1:q.kind==4?1:mn(1,(1-life)*3);V3 w=q.kind==3?q.n:q.v;for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.kind,q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,0.f,q.glow})fx.push_back(v);};
- for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);for(int pass=0;pass<2;pass++)for(auto&q:bits)if((q.glow>.5f)==(pass==1))put(q);
+ if(stains)stains(fx);for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);for(int pass=0;pass<2;pass++)for(auto&q:bits)if((q.glow>.5f)==(pass==1))put(q);
  glActiveTexture(GL_TEXTURE0+16);glBindTexture(GL_TEXTURE_2D,light::depthT);glActiveTexture(GL_TEXTURE0);
  if(!fx.empty()){glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(sparkP);glUniform2f(glGetUniformLocation(sparkP,"sparkSize"),layerW,layerH);glBindVertexArray(fxVA);glBindBuffer(GL_ARRAY_BUFFER,fxVB);glBufferData(GL_ARRAY_BUFFER,fx.size()*4,fx.data(),GL_STREAM_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,6,(int)fx.size()/16);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);}
  // Spent cases still in the air near the hands, then arms and weapon.

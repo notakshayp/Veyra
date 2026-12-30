@@ -5,7 +5,7 @@
 namespace brood{
 struct Step{V3 now,from,to,fold;float late=0;bool up=false,swings=false;};
 struct Beast{bool here=false;int body=0;float tall=1;V3 p,v;float yaw=0,phase=0,pace=0,age=0,away=99,hop=0,lean=0,roll=0,gape=0,gapeTo=0,crouch=0,reach=0;Step feet[10];bool set=false,fresh=true;unsigned luck=1;float jerkIn=1,jerkFor=0;V3 jerk,jerked,look;float eyeYaw=0,eyePitch=0;Pose b[boneMax];float glow=0,crook=0;
- struct Hole{V3 at;float r;};struct Cut_{int from,to;};Hole hole[4],stain[6];Cut_ cut[5];int holes=0,stains=0,cuts=0,keepA=0,keepB=0,pumpAt=0,fall=-1;bool piece=false,dead=false,rests=false;float hp=100,pump=0,stun=0,worn[boneMax]={};V3 turning,root;
+ struct Hole{V3 at;float r;};struct Cut_{int from,to;};Hole hole[4],stain[6];Cut_ cut[5];int holes=0,stains=0,cuts=0,keepA=0,keepB=0,pumpAt=0,fall=-1;bool piece=false,dead=false,rests=false;float hp=100,crawl=0,crawlFor=0;V3 trail;float pump=0,stun=0,worn[boneMax]={};V3 turning,root;
  float dice(){luck=luck*1664525u+1013904223u;return (luck>>8)*(1.f/16777216.f);}float in(float a,float c){return a+(c-a)*dice();}};
 constexpr int most=160;static Beast beast[most];static int alive=0;
 static float (*floorAt)(float,float,float)=nullptr;
@@ -16,7 +16,9 @@ static Beat beat(const Body&B,float s){ // s: 0 at a walk, 1 flat out
  switch(B.kind){case Skitter:return{mix(.62f,.50f,s),mix(.55f,.95f,s),0,.02f,.02f,9};case Springer:return{mix(.46f,.30f,s),mix(1.3f,2.6f,s),mix(.10f,.34f,s),.16f,.22f,3.2f};
   case Hound:return{mix(.66f,.34f,s),mix(.85f,2.6f,s),.12f*s,mix(.03f,.24f,s),mix(.02f,.16f,s),3.6f};case Walker:return{mix(.66f,.44f,s),mix(.82f,1.45f,s),.05f*s,.03f,.03f,2.6f};default:return{.70f,.55f,0,.03f,.03f,1.4f};}}
 static float topSpeed(Kind k){static const float v[]={3.6f,6.4f,8.6f,4.2f,1.1f};return v[k];}
+static void creep(Beast&,float);
 static void pose(Beast&z,float dt){
+ if(z.crawl>0){creep(z,dt);return;}
  const Body&B=bodies[z.body];const float S=z.tall,L=B.leg*S;z.age+=dt;float v=len(z.v.x,z.v.z),fast=clamp((v-.25f*topSpeed(B.kind))/(.75f*topSpeed(B.kind)));Beat g=beat(B,fast);Q Y=yawQ(z.yaw);V3 ahead=Y.turn({0,0,1});
  // ---- When does each foot go ----
  float f=v>.06f?mn(g.quick,v/(g.stride*L)):0,worst=0;const int n=(int)B.limbs.size();auto home=[&](int i){V3 t=Y.turn(B.limbs[i].tip*S);return V3{z.p.x+t.x,0,z.p.z+t.z};};
@@ -62,10 +64,28 @@ static void pose(Beast&z,float dt){
   z.b[i]={here,P.q*A};}
  z.glow=B.ember*(.55f+.45f*(float)sin(z.age*2.1f)*(float)sin(z.age*.7f+1));
 }
+// Without legs it does not stop. It lies down, reaches, and pulls itself along.
+static void creep(Beast&z,float dt){
+ const Body&B=bodies[z.body];const float S=z.tall;z.age+=dt;z.crawlFor+=dt;float in=mn(1,z.crawlFor/.75f);in=in*in*(3-2*in);float v=len(z.v.x,z.v.z);Q Y=yawQ(z.yaw);V3 ahead=Y.turn({0,0,1});static Q old_[boneMax];for(int i=0;i<B.nb;i++)old_[i]=z.b[i].q;V3 oldAt=z.b[0].p;
+ float f=v>.04f?clamp(v/(.62f*S),.5f,2.2f):0;z.phase+=f*dt;z.phase-=fl(z.phase);float pull=(float)sin(TAU*z.phase);
+ float lay=.115f*S;V3 hip=z.p-ahead*(.50f*S);hip.y=standOn(hip.x,hip.z,z.p.y)+lay;V3 sh=z.p+ahead*(.12f*S);sh.y=standOn(sh.x,sh.z,z.p.y)+(.235f+.030f*absf(pull))*S;V3 along=unit(sh-hip);float lift=asin(clamp(along.y,-.9f,.9f));
+ Q pel=Y*spin({0,1,0},.16f*pull)*spin({1,0,0},PI*.5f-lift-.06f);for(int i=0;i<boneMax;i++){if(i>=B.nb)break;}
+ z.b[0]={hip,pel};bool done[boneMax]={};done[0]=true;float k_=1-exp(-dt*9);
+ z.jerkIn-=dt;if(z.jerkIn<0){z.jerk={z.in(-.2f,.2f),z.in(-.4f,.4f),z.in(-.5f,.5f)};z.jerkIn=z.in(.15f,1.6f);}z.jerked=lerp(z.jerked,z.jerk,1-exp(-dt*26));
+ for(int i=1;i<B.nb;i++){if(done[i])continue;int p=B.parent[i];Pose P=z.b[p];V3 here=P.at((B.J[i]-B.J[p])*S);Q A;
+  for(int k=0;k<B.spineN;k++)if(i==B.spine[k])A=spin({1,0,0},-.10f)*spin({0,1,0},-.10f*pull);for(int k=0;k<B.neckN;k++)if(i==B.neck[k])A=spin({1,0,0},-.42f);if(i==B.head)A=spin({1,0,0},-.30f+z.jerked.x)*spin({0,1,0},z.jerked.y)*spin({0,0,1},z.crook+z.jerked.z);
+  bool legs=false;for(auto&l:B.limbs)if(i==l.b[0]){float side=l.tip.x>0?1:-1;z.b[i]={here,P.q*spin({1,0,0},.10f)*spin({0,0,1},side*(.10f+.05f*pull))};int a=i;for(int n=1;n<3;n++){int c=l.b[n];z.b[c]={z.b[a].at((B.J[c]-B.J[a])*S),z.b[a].q*spin({1,0,0},n==1?.16f+.10f*side*pull:.75f)};done[c]=true;a=c;}done[i]=true;legs=true;}
+  if(legs)continue;
+  for(int k=0;k<2;k++)if(i==B.arm[k]){float side=k?-1.f:1.f,ph=z.phase+(k?.5f:0);ph-=fl(ph);float reach_=ph<.62f?1-ph/.62f:sm(0,1,(ph-.62f)/.38f),up=ph<.62f?0:(float)sin(PI*(ph-.62f)/.38f);int fa=i+1,ha=i+2;bool hand=ha<B.nb&&B.parent[ha]==fa&&!B.finger[ha];
+    V3 to=z.p+ahead*((.10f+.66f*reach_)*S)+Y.turn({side*(.24f+.05f*up)*S,0,0});to.y=standOn(to.x,to.z,z.p.y)+(.035f+.16f*up)*S;V3 end=hand?B.J[ha]:B.J[fa]+unit(B.J[fa]-B.J[i])*.30f,mid=lerp(B.J[i],end,.5f);V3 bp=B.J[fa]-mid;if(size(bp)<.004f)bp={0,0,-.02f};
+    auto R=armed::man::reach(here,to,Y.turn({side*.8f,.75f,-.15f}),B.J[i]*S,B.J[fa]*S,end*S,bp);z.b[i]={here,R.upper};z.b[fa]={R.mid,R.lower};done[i]=done[fa]=true;if(hand){z.b[ha]={R.end,Y*spin({1,0,0},-PI*.5f+.25f+.5f*up)};done[ha]=true;}}
+  if(done[i])continue;if(B.finger[i])A=spin({1,0,0},B.finger[i]==1?.12f:.35f);z.b[i]={here,P.q*A};}
+ if(in<1){V3 at=lerp(oldAt,z.b[0].p,mn(1,k_+in*.35f));Pose to[boneMax];memcpy(to,z.b,sizeof(Pose)*B.nb);for(int i=0;i<B.nb;i++){z.b[i].q=slerp(old_[i],to[i].q,mn(1,k_+in*.30f));int p=B.parent[i];z.b[i].p=i?z.b[p].at((B.J[i]-B.J[p])*S):at;}}
+}
 static int add(int body,float x,float z,float yaw){for(int i=0;i<most;i++)if(!beast[i].here){Beast&q=beast[i];q=Beast();q.here=true;q.body=body;q.luck=hash1(i*77u+body*13u+unsigned(x*31)+7);q.tall=q.in(.92f,1.08f);q.p={x,standOn(x,z,1e6f),z};q.yaw=yaw;q.phase=q.dice();q.jerkIn=q.in(0,2);{static const float hp_[]={34,95,150,280,460};q.hp=hp_[bodies[body].kind];}q.crook=(q.dice()<.5f?-1:1)*q.in(.15f,.75f);alive++;return i;}return -1;}
 static void still_();static void clear(){for(auto&b:beast)b.here=false;alive=0;still_();}
 // Straight on at a steady speed, turning no faster than such a body can.
-static void go(Beast&z,float speed,float yaw,float dt){float d=yaw-z.yaw;d-=TAU*fl(d/TAU+.5f);z.yaw+=clamp(d,-3.2f*dt,3.2f*dt);z.pace+=(speed-z.pace)*(1-exp(-dt*3));V3 to{(float)sin(z.yaw)*z.pace,0,-(float)cos(z.yaw)*z.pace};z.v=lerp(z.v,to,1-exp(-dt*8));z.p.x+=z.v.x*dt;z.p.z+=z.v.z*dt;float g=standOn(z.p.x,z.p.z,z.p.y+.6f);z.p.y+=(g-z.p.y)*(1-exp(-dt*14));}
+static void go(Beast&z,float speed,float yaw,float dt){if(z.crawl>0)speed=mn(speed,.95f)*(.55f+.45f*absf((float)sin(TAU*z.phase)));float d=yaw-z.yaw;d-=TAU*fl(d/TAU+.5f);z.yaw+=clamp(d,-3.2f*dt,3.2f*dt);z.pace+=(speed-z.pace)*(1-exp(-dt*3));V3 to{(float)sin(z.yaw)*z.pace,0,-(float)cos(z.yaw)*z.pace};z.v=lerp(z.v,to,1-exp(-dt*8));z.p.x+=z.v.x*dt;z.p.z+=z.v.z*dt;float g=standOn(z.p.x,z.p.z,z.p.y+.6f);z.p.y+=(g-z.p.y)*(1-exp(-dt*14));}
 }
 #include "gore.h"
 #include "draw.h"
