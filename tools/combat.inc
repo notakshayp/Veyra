@@ -12,6 +12,7 @@ std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
 for(int f=0;f<1320;f++)@autoreleasepool{
+ if(f==2)raid::react(0,1);
  if(f==34&&!raid::use())fail("weapon out of reach");
  if(f==126){raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;dd.start(raid::Build,3);dd.big=true;lampOn=true;}
  if(f>295)steady(f,6.8f,true);

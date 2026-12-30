@@ -5,7 +5,7 @@ enum Beat { Calm, Build, Surge, Relief };
 struct Director {
  Beat beat=Calm;
  float age=0, left=42, span=42, quiet=0, time=0, budget=1, frame=16, adapt=0, fear=0;
- float lamp=0,groan=0,storm=0,wall=0,pack=0, answer=0, side=0, alert=0, grab=0, immunity=0, stand=0;
+ int lastGun=-1,heardCalls=0,good=0;unsigned visited=0;float chatter=12,lamp=0,groan=0,storm=0,wall=0,pack=0, answer=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
  bool hall=false, big=false, mouth=false, stress=false, armed=false;
  RNG random{177};

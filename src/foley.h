@@ -127,7 +127,9 @@ static std::atomic<float> volume[4]={{1},{1},{1},{1}};
 static std::atomic<bool> mission{false};
 static std::atomic<float> duck{1};
 enum Room{Shore,Woodland,Valley,Hollow};
-struct Event{int kind;float gain,rate,side,front,far;int bus,priority,delay;float filter;};
+static std::atomic<unsigned> radioEpoch{0};
+static std::atomic<float> radioLoss{0};
+struct Event{unsigned epoch;int kind;float gain,rate,side,front,far;int bus,priority,delay;float filter;};
 constexpr unsigned Q=256;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
 static unsigned gunDrops=0;
 // Single producer. The last sixteen slots are reserved for foreground cues.
@@ -138,7 +140,7 @@ static void send(int kind,float gain,float rate=1,float side=0,float front=0,int
  if(priority<0)priority=gun?5:channel==Speech?3:channel==Guns?2:channel==Dead?1:0;
  unsigned h=head.load(std::memory_order_relaxed);
  if(h-tail.load(std::memory_order_acquire)>=(priority>=5?Q:priority>=3?Q-8:Q-16)){if(gun&&priority==5)++gunDrops;return;}
- line[h%Q]={kind,gain,rate,side,front,len(side,front),channel,priority,int(delay*sr),filter};head.store(h+1,std::memory_order_release);}
+ line[h%Q]={radioEpoch.load(),kind,gain,rate,side,front,len(side,front),channel,priority,int(delay*sr),filter};head.store(h+1,std::memory_order_release);}
 static void report(int kind,float gain,float rate,Room room){
  send(kind,gain,rate,.12f,.4f);
  if(!mission.load())return;
@@ -157,7 +159,7 @@ static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the gro
 struct Bag{unsigned char left[takes];int n,last;
  int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
 static Bag bags[Kinds];
-struct Voice{int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
+struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
 struct Player{
  Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0;unsigned shots=0;
  Voice* slot(const Event&e){
@@ -179,7 +181,7 @@ struct Player{
   while(t!=h){
    Event e=line[t++%Q];Voice*b=slot(e);if(!b)continue;
    bool gun=realOf(e.kind)>=0;
-   *b=Voice();b->shot=gun&&e.priority==5;b->bus=e.bus;b->kind=e.kind;b->priority=e.priority;b->delay=e.delay;
+   *b=Voice();b->shot=gun&&e.priority==5;b->epoch=e.epoch;b->bus=e.bus;b->kind=e.kind;b->priority=e.priority;b->delay=e.delay;
    if(b->shot){
     shots++;if(active)pressure=1;
     for(auto&q:v)if(q.t&&q.shot)q.duckTo=.22f;
@@ -204,7 +206,13 @@ struct Player{
   }
   pressure=active?mx(0,pressure-n/(sr*.40f)):0;duck.store(1-.53f*pressure);
   tail.store(t,std::memory_order_release);
-  for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
+  for(auto&q:v)if(q.t){
+   if(q.bus==Speech){
+    if(q.epoch!=radioEpoch.load()){q.t=nullptr;continue;}
+    q.duckTo=r.next()<radioLoss.load()*.21f?.035f:1;
+   }
+   q.ear.aim(q.side,q.front,1,n);
+  }
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
   for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
    for(auto&q:v){if(!q.t)continue;if(q.delay>0){--q.delay;continue;}size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck*levels[q.bus]/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}

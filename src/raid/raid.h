@@ -118,11 +118,12 @@ static bool use(){
  armed::rigs[w].sample(cut.a,armed::pose);armed::play({cut},armed::Drawing,.02f);
  armed::man::placed=false;armed::inspect=first;armed::pickup=seconds;return true;}
 static void tick(float dt){
- if(!on)return;dt=mn(dt,.05f);clock_+=cine?0:dt;radio(dt);horde::fade=black;
+ if(!on)return;dt=mn(dt,.05f);clock_+=cine?0:dt;horde::fade=black;
  flicker=.65f+.13f*sinf(elapsed*1.8f);
  float under_=len(player.x-above.x,player.z-above.z);
  armed::sparks=sparks;{float e=size(V3{player.x,eyeHeight,player.z}-ruby),c=len(player.x-camp.x,player.z-camp.z);if(e<60&&rubyLeft>0){armed::glowPlace=ruby+V3{0,rubyTall*.55f,0};armed::glowW=(4.2f+2.6f*flicker)*rubyLeft;thing[RubyT].glow=(.10f+.30f*flicker)*rubyLeft;}else armed::glowW=0;(void)c;}
  if(!cine&&phase!=Boat)player.hour=mn(19.2f,player.hour+dt*.0017f);if(phase==Quiet_)player.hour=6.4f+clock_*.004f;
+ if(phase==Boat||phase==Quiet_||phase==Dead){foley::radioLoss=0;radio(dt);}
  if(cine)film(dt);sweep(dt);if(cine){for(auto&z:zed)z.mind.wake=0;return;}
  easeTop=player.quality==2?.88f:.95f;
  if(phase==Camp||phase==Crossing||phase==Heart){
@@ -136,6 +137,30 @@ static void tick(float dt){
    armed::exertion=mix(armed::exertion,mx(sm(60,10,horde::health),sm(3,7,len(vx,vz))),mn(1,dt*1.45f));
    ambience(dt,under_);if(D.stand>0)D.stand-=dt;
   }
+  bool loud=D.beat==Surge||D.stand>0;
+  foley::radioLoss=1-sm(40,410,under_);
+  radio(dt,loud);
+  D.chatter-=dt;
+  if(!loud&&D.armed&&!talking()&&gap<=0){
+   int group=-1;
+   auto firstVisit=[&](int bit,bool yes){if(!yes||(D.visited&(1u<<bit)))return false;D.visited|=1u<<bit;return true;};
+   if(D.lastGun!=armed::now&&armed::now>=0&&armed::now<5){D.lastGun=armed::now;group=D.lastGun+((D.visited&(1u<<(10+D.lastGun)))?5:0);D.visited|=1u<<(10+D.lastGun);}
+   else if(D.chatter<=0){
+    if(phase==Heart)group=seamsLeft==1?55:52;
+    else if(horde::health<38)group=31;
+    else if(called>D.heardCalls){group=34;D.heardCalls=called;}
+    else if(D.beat==Build&&D.left>5)group=19;
+    else if(D.beat==Relief&&D.age<8)group=22;
+    else if(horde::heads>D.good+2){group=25;D.good=horde::heads;}
+    else if(firstVisit(1,player.rain>.4f))group=37;
+    else if(firstVisit(2,player.hour>18.5f))group=49;
+    else if(firstVisit(3,forest(player.x,player.z)>.52f))group=10;
+    else if(firstVisit(4,feet>230))group=13;
+    else if(firstVisit(5,feet<2.7f))group=16;
+    else if(D.quiet>24)group=28;
+   }
+   if(group>=0){react(group,group<10?1:3);D.chatter=22+float((D.arrivals*7)%15);}
+  }
   people_(dt);
  }
  // What he gives away by moving.
@@ -146,7 +171,7 @@ static void tick(float dt){
  case Crossing:case Heart:{float c=cos(player.yaw),s=sin(player.yaw);for(auto&z:zed)if(lives(z)&&z.away<42){V3 d=z.p-me();float f=(s*d.x-c*d.z)/mx(.1f,len(d.x,d.z));if(f>.90f&&z.mind.mood==horde::Rest&&!said[Seen]){say(Seen);say(Blind);}if(z.mind.mood==horde::Call&&z.away<38)say(Caller1);if(f>.9f&&said[Blind]&&!talking())say(Tall);if(z.crawl>0)say(Crawl1);}
    if(horde::killed-killedAt>24&&!talking())say(Blood1);if(under_<420)say(Near1);bool below=inRock(player.x,player.z)&&hollows::stand(player.x,player.z,feet).under;auto&d=hollows::site[1];if(len(player.x-d.x,player.z-d.z)<45){say(Mouth1);say(Mouth2);}float e=size(me()-ruby);if(phase==Crossing&&below&&e<34){phase=Heart;clock_=0;say(Heart1);}if(phase==Heart&&seamsLeft<3&&!lured){lured=true;say(Lure1);}if(phase==Heart&&seamsLeft==1)say(Lure2);break;}
  case Breaking:break;
- case Quiet_:black=mx(0,black-dt*.4f);if(clock_>75&&!talking()&&!menu){menu=1;showMap=0;turnTo(PageFallen);clock_=-1e6f;}break;
+ case Quiet_:black=mx(0,black-dt*.4f);if(clock_>26&&clock_<32&&!talking())say(Reactions+58+int(director.landed*2>=director.fired));if(clock_>75&&!talking()&&!menu){menu=1;showMap=0;turnTo(PageFallen);clock_=-1e6f;}break;
  case Dead:black=mn(1,black+dt*.45f);if(clock_>2.2f)say(Dead1);if(clock_>6.5f&&!menu){menu=1;showMap=0;turnTo(PageFallen);}break;
  default:break;}}
 }
