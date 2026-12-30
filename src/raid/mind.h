@@ -122,7 +122,17 @@ static void think(Zed&z,float dt){
  case horde::Call:
   hunting++;m.sees=false;m.want=0;m.goal=z.p;m.face=atan2(to.x,-to.z);m.look=z.p+V3{0,9,0}+ahead*.3f;
   if(m.t<0){
-   m.mood=horde::Hunt;m.caller=false;called++;noise(z.p,185,2.35f);
+   m.mood=horde::Hunt;m.caller=false;called++;
+   // Pass on the last heard position. The scream itself is not a new target
+   // for a hunter already on a trail.
+   for(auto&o:zed)if(lives(o)&&o.mind.mood<=horde::Listen){
+    float reach=size(o.p-z.p);
+    if(reach<185)rouse(o,m.heard,2.35f*(1-reach/185));
+   }
+   for(auto&den:dens)if(!den.out){
+    float reach=len(den.x-z.p.x,den.z-z.p.z);
+    if(reach<185)den.wake=mn(2,den.wake+2.35f*(1-reach/185));
+   }
    if(director.beat!=Relief)pack(int(mn(5,mx(0,director.cap-horde::alive))),true);
   }break;
  }}

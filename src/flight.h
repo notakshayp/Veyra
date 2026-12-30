@@ -20,7 +20,7 @@ static void survey(){
  }
 }
 static void draw(){
- if(player.rain>.85f||player.hour<5.5f||player.hour>18.5f)return;
+ if(unease::danger>.6f||player.rain>.85f||player.hour<5.5f||player.hour>18.5f)return;
  bool first=true;
  for(auto &a:paths){
   if(len(player.x-a.x,player.z-a.z)>600)continue;

@@ -362,7 +362,7 @@ void tick(float dt){
  seconds+=dt;++n;if(seconds>.6f){frameRate=n/seconds;n=0;seconds=0;}
  dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
  opticalDT=dt;elapsed+=dt;ttl-=dt;
- climate(dt);
+ if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
  // The lamp is strapped to the head: it trails a quick look by a moment and
  // nods with each step. Its light swells over a tenth of a second.
  {float k=1-exp(-dt*13);float turn=player.yaw-lampYaw;turn-=TAU*fl(turn/TAU+.5f);

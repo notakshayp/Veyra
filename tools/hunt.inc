@@ -46,7 +46,9 @@ for(int f=0;f<600;f++){
  }
  fast=mx(fast,run);
 }
-for(int i=0;i<total;i++)stuck+=size(origin[i]-zed[i].p)<2;
+for(int i=0;i<total;i++)if(size(origin[i]-zed[i].p)<2){
+ auto&z=zed[i];++stuck;printf("STALLED %d at %.1f %.1f %.1f mood %d pace %.1f goal %.1f %.1f\n",i,z.p.x,z.p.y,z.p.z,int(z.mind.mood),z.pace,z.mind.goal.x,z.mind.goal.z);
+}
 std::sort(costs.begin(),costs.end());
 printf("10s sprint: CPU median %.3f p95 %.3f ms, %.0f running, %d stuck, closest pair %.3f m, player %.3f m\n",costs[300],costs[570],fast,stuck,nearPair,nearMe);
 expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");

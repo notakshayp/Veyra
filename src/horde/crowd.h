@@ -10,7 +10,7 @@ enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.
 enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
  bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
- float knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
+ V3 checkpoint,divert;float checkIn=.91f,avoid=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
 struct Zed{Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
@@ -101,6 +101,29 @@ static void crowd(float dt){
  for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
  for(int a=0;a<n;a++){Zed&z=zed[list[a]];z.age+=dt;z.t+=dt;V3 to{player.x-z.p.x,0,player.z-z.p.z};float d=size(to),rise=mx(feet,eyeHeight-1.72f)-z.p.y;z.away=d;
   const bool free_=z.mind.on&&!z.mind.sees;V3 want=free_?unit(V3{z.mind.goal.x-z.p.x,0,z.mind.goal.z-z.p.z}):heading(z);z.stun=mx(0,z.stun-dt);float pace=(z.mind.on?z.mind.want:z.pace)*(z.crawl>0?0:1)*(z.stun>0?.22f:1)*(1-.45f*z.limp)*(z.age<1.2f?.4f+.5f*z.age:1);
+  // Blind pursuit can run directly into the uphill side of a rock.
+  // Sample both shoulders, then stick with the better route for a few strides.
+  auto&m=z.mind;
+  if(m.on&&m.mood==Hunt&&d>4&&pace>.8f&&z.stun<=0){
+   m.avoid-=dt;m.checkIn-=dt;
+   if(m.checkIn<=0){
+    if(z.age>1.5f&&len(z.p.x-m.checkpoint.x,z.p.z-m.checkpoint.z)<.45f){
+     float best=-1e6f;
+     for(float angle:{1.f,-1.f,1.64f,-1.64f,2.36f,-2.36f}){
+      V3 dir=spin({0,1,0},angle).turn(want);
+      float score=dot(want,dir)+.12f*angle*m.flank;
+      for(float f:{.55f,1.2f,2.f}){
+       V3 p=z.p+dir*f;float rise=tread(p.x,p.z,z.p.y)-z.p.y;
+       score-=absf(rise)*.54f+(nearTrunk(p.x,p.z,.18f)?8:0)+(rise>1.9f?12:0);
+      }
+      if(score>best){best=score;m.divert=dir;}
+     }
+     m.avoid=1.35f;
+    }
+    m.checkIn=.92f;m.checkpoint=z.p;
+   }
+   if(m.avoid>0)want=m.divert;
+  }
   // Room for the others: harder in front, softer behind, so a crowd flows and packs without a pile of one place.
   V3 push{0,0,0};int ahead=0;for(int b=0;b<n;b++){if(a==b)continue;Zed&o=zed[list[b]];float x=z.p.x-o.p.x,y=z.p.z-o.p.z,q=x*x+y*y;if(q>1.10f||absf(o.p.y-z.p.y)>1.2f)continue;float l=__builtin_sqrtf(mx(q,1e-4f)),need=.66f*(z.tall+o.tall)*.5f;if(l<need){float k=(need-l)*.5f;z.p.x+=x/l*k*mn(1,dt*14);z.p.z+=y/l*k*mn(1,dt*14);}float s=(1.05f-l)*2.1f;push=push+V3{x/l,0,y/l}*s;if(-(x*want.x+y*want.z)>l*.55f)ahead++;}
   if(z.crawl>0)pace=mn(z.mind.on?z.mind.want:z.pace,.95f)*(z.stun>0?.3f:1)*(.55f+.45f*absf((float)sin(TAU*z.phase)));

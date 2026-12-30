@@ -3,7 +3,7 @@
 // nothing that proves anything. All of it hangs from one switch, and none of
 // the rest of the game depends on any of it.
 namespace unease {
-static bool on=true;
+static bool on=true;static float danger=0;
 struct Spot{float x,z;bool ok;};static Spot hush{0,0,false};
 static float trail[24][2];static int marks;
 // A stand of trees off the way to Juniper Wood where nothing sings, and a path
@@ -24,5 +24,5 @@ inline float faded(float x,float z){
 }
 // 1 everywhere, sinking toward 0 among those trees. Birds, leaves, midges and
 // the wind in the boughs all go by it.
-inline float ease(float x,float z){return hush.ok?mix(.06f,1.f,sm(24,72,len(x-hush.x,z-hush.z))):1;}
+inline float ease(float x,float z){return (1-danger)*(hush.ok?mix(.06f,1.f,sm(24,72,len(x-hush.x,z-hush.z))):1);}
 }

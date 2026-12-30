@@ -430,7 +430,7 @@ void syncSound(float dt,bool paused){
  publish(Gain,clamp(player.volume)*(paused?.19f:1.f));
  publish(Air,openAir*clamp(.95f*sm(7,34,airborne?-lift_:0.f)+(.16f+.81f*player.wind+.39f*sm(78,800,y))*(1-.39f*tree),.1f,1.3f));
  publish(Trees,tree*openAir);publish(Grass,grass*openAir);
- publish(WindPan,.91f*cos(player.yaw)+.4f*sin(player.yaw));
+ publish(WindPan,.91f*cos(player.yaw+unease::danger*1.8f)+.4f*sin(player.yaw+unease::danger*1.8f));
  publish(Surf,coast.sea);publish(Shore,coast.nearby*surfPulse);publish(Tarn,coast.lake);
  publish(Bearing,coast.dirX*cos(player.yaw)+coast.dirZ*sin(player.yaw));
  publish(Front,coast.dirX*sin(player.yaw)-coast.dirZ*cos(player.yaw));publish(Width,coast.width);
