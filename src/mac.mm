@@ -96,6 +96,10 @@ static NSString* glassReport(double from){std::lock_guard<std::mutex> hold(glass
  std::sort(began.begin(),began.end());std::sort(ended.begin(),ended.end());size_t c=began.size();
  return [NSString stringWithFormat:@"  glass: gpu began %.1f/%.1f ended %.1f/%.1f after input, %zu shown, input to glass median %.1f p95 %.1f ms, gaps median %.1f p99 %.1f, %d held a refresh too long, clock %.0f MHz busy %.2f, %.1f Mcycles, ease %.2f",c?began[c/2]:0,c?began[c*95/100]:0,c?ended[c/2]:0,c?ended[c*95/100]:0,l.size(),l[l.size()/2],l[l.size()*95/100],g[g.size()/2],g[g.size()*99/100],twice,health::now().gpuMHz,health::now().gpuBusy,frameWork,ease];}
 #endif
+#if defined(FIELD_TEST) && defined(VEYRA_RAKT) && defined(FIGHT_TEST)
+#include "../tools/steady.h"
+#include "../tools/fight.h"
+#endif
 #ifdef VEYRA_RAKT
 static CAMetalDisplayLink* glassLink;
 // RAKT puts its own surface inside this view. Input stays here.
@@ -191,6 +195,10 @@ static CAMetalDisplayLink* glassLink;
 #ifdef FIELD_TEST
 #ifdef FIELD_REEL
  reelStep();SHOW;return;
+#endif
+#if defined(FIGHT_TEST) && defined(VEYRA_RAKT)
+ if(fightFrame(now,dt)){ready=false;[NSApp terminate:nil];return;}
+ SHOW;return;
 #endif
  static int frameNo=0;static double start=0;static float worst=0;
  frameNo++;
@@ -314,6 +322,9 @@ static CAMetalDisplayLink* glassLink;
  mainWin.title=@"Veyra";
 #ifdef VEYRA_RAKT
  mainWin.title=@"Veyra on RAKT";
+#ifdef FIGHT_TEST
+ mainWin.title=@"Veyra | The Pale Shore performance test";
+#endif
 #endif
  mainWin.releasedWhenClosed=NO;mainWin.minSize=NSMakeSize(880,575);
 #ifdef VEYRA_RAKT
@@ -348,7 +359,10 @@ static CAMetalDisplayLink* glassLink;
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
  armed::load([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed"]fileSystemRepresentation]);
  foley::gunfire([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed/shots.bin"]fileSystemRepresentation]);
- {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}raid::prepareSpeech(dataFolder);
+ {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}
+#ifndef FIGHT_TEST
+ raid::prepareSpeech(dataFolder);
+#endif
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  record([NSString stringWithFormat:@"Recordings active %u / 15",soundscape::fieldMask]);
