@@ -23,7 +23,7 @@ enum Kind{ // ground under a boot
  // the pale ones, the stone and the sky over it: stand-ins until recordings take their place
  PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,Kinds,Spoken=Kinds};
 static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom"}; // the names their recordings go by
-typedef std::vector<short> Take;static Take spoken[64];static std::atomic<bool> spokenReady[64];
+typedef std::vector<short> Take;static Take spoken[64];static std::atomic<bool> spokenReady[64];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
 struct Maker{
@@ -137,7 +137,7 @@ struct Player{
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
+   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;

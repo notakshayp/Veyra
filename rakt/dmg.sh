@@ -12,7 +12,7 @@ stage=$(mktemp -d "$PWD/build/dmg.XXXXXX"); trap 'rm -rf "$stage"' EXIT
 ditto --norsrc --noextattr "$app" "$stage/Veyra RAKT.app"
 ln -s /Applications "$stage/Applications"
 cp rakt/friends.txt "$stage/Read me first.txt"
-{ cat assets/Surfaces.txt; printf '\n\n'; cat assets/field/credits.txt; printf '\n\n'; cat assets/field/boots-credits.txt; printf '\n\n'; cat assets/armed/credits.txt; printf '\n\n'; cat assets/horde/credits.txt; printf '\n\nRAKT engine\n\n'; cat rakt/kit/LICENSE; } > "$stage/Credits.txt"
+{ cat assets/Surfaces.txt; printf '\n\n'; cat assets/field/credits.txt; printf '\n\n'; cat assets/field/boots-credits.txt; printf '\n\n'; cat assets/armed/credits.txt; printf '\n\nRAKT engine\n\n'; cat rakt/kit/LICENSE; } > "$stage/Credits.txt"
 out="build/Veyra-$v.dmg"; rm -f "$out"
 hdiutil create -quiet -volname "Veyra $v" -srcfolder "$stage" -fs HFS+ -format ULFO "$out"
 hdiutil verify -quiet "$out"

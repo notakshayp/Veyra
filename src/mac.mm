@@ -10,6 +10,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <ImageIO/ImageIO.h>
 #include "game.h"
+#include "raid/speech.h"
 #include <sstream>
 #include "fieldaudio.h"
 #include "boots.h"
@@ -346,7 +347,8 @@ static CAMetalDisplayLink* glassLink;
 #endif
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
  armed::load([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed"]fileSystemRepresentation]);
- {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");foley::gunfire(h+"/../armed/shots.bin");}
+ foley::gunfire([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed/shots.bin"]fileSystemRepresentation]);
+ std::thread([]{pthread_setname_np("brood");std::random_device d;brood::grow(d());}).detach();raid::prepareSpeech(dataFolder);
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  record([NSString stringWithFormat:@"Recordings active %u / 15",soundscape::fieldMask]);

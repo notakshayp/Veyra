@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <functional>
 #include <mutex>
+#include <atomic>
 #include <algorithm>
 namespace brood{
 using armed::V3;using armed::Q;using armed::Pose;using armed::Vert;using armed::unit;using armed::cross;using armed::dot;using armed::lerp;using armed::slerp;using armed::spin;using armed::size;
@@ -21,7 +22,7 @@ struct Body{Kind kind=Skitter;int nb=0,parent[boneMax]={};V3 J[boneMax];float so
  V3 ribA,ribB,ribDown;float ink[boneMax]={};bool over=false,crafted=false;float ribs=0,ribAmp=0,ribR=.16f,knob=0,knobGap=.05f;std::vector<V3> back;
  V3 skin{.5f,.46f,.42f};float vein=.5f,blood=.4f,ember=0,grain=0;float leg=1,high=1,wide=.5f;Lod lod[lods];int tris[lods]={};
  std::vector<Vert> v[lods];std::vector<unsigned> t[lods];};
-static Body bodies[bodiesN];static std::vector<Vert> vtx;static std::vector<unsigned> idx;static bool ready=false,grown=false;static float growMs=0;
+static Body bodies[bodiesN];static std::vector<Vert> vtx;static std::vector<unsigned> idx;static bool ready=false;static std::atomic<bool> grown{false};static float growMs=0;
 // ---- Mathematics -------------------------------------------------------------------
 static float grit(int x,int y,int z){U h=U(x)*73856093u^U(y)*19349663u^U(z)*83492791u;h^=h>>13;h*=0x5bd1e995u;h^=h>>15;return (h&0xffffff)*(1.f/16777215.f);}
 static float cloud(V3 p){int x=fl(p.x),y=fl(p.y),z=fl(p.z);float u=p.x-x,v=p.y-y,w=p.z-z;u=u*u*(3-2*u);v=v*v*(3-2*v);w=w*w*(3-2*w);auto l=[&](int j,int k){return mix(grit(x,y+j,z+k),grit(x+1,y+j,z+k),u);};return mix(mix(l(0,0),l(1,0),v),mix(l(0,1),l(1,1),v),w)*2-1;}
