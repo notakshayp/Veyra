@@ -328,7 +328,7 @@ static void drawRaid(){
  veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":"";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),21,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),21,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-26*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),21,c,t);y+=26;}}
  if(raid::phase==raid::Boat){Type k=sans(.5f);type(cx,34,"Space to land",12.5f,fade(soft,.7f),k);return;}
- int w=raid::prompt();if(w>=0){char a[48];sprintf(a,"E   take the %s",w?"pistol":"M4");Type t=serif(0,.5f);t.halo=7;t.around={0,0,0,.55f};type(cx,uy*.5f+66,a,20,cream,t);}
+ int w=raid::prompt();if(w>=0){char a[48];sprintf(a,"E   take the %s",armed::guns[w].called);Type t=serif(0,.5f);t.halo=7;t.around={0,0,0,.55f};type(cx,uy*.5f+66,a,20,cream,t);}
  if(brood::lastHit<.16f){float cy=uy*.5f,f=1-brood::lastHit/.16f;Color c=brood::lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
 }
 static void drawHorde(){ // how it stands, in few words

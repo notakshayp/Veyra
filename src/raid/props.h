@@ -11,12 +11,11 @@ static void block(V3 c,V3 h,Q q,int stuff,float u0=0){V3 x=q.turn({1,0,0}),y=q.t
  flat_(P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1),z,stuff,u0);flat_(P(1,-1,-1),P(-1,-1,-1),P(-1,1,-1),P(1,1,-1),z*-1,stuff,u0);flat_(P(1,-1,1),P(1,-1,-1),P(1,1,-1),P(1,1,1),x,stuff,u0);flat_(P(-1,-1,-1),P(-1,-1,1),P(-1,1,1),P(-1,1,-1),x*-1,stuff,u0);flat_(P(-1,1,1),P(1,1,1),P(1,1,-1),P(-1,1,-1),y,stuff,u0);flat_(P(-1,-1,-1),P(1,-1,-1),P(1,-1,1),P(-1,-1,1),y*-1,stuff,u0);}
 static void rod(V3 a,V3 b,float r,int stuff,int n=8){V3 d=unit(b-a),x=unit(armed::cross(absf(d.y)<.9f?V3{0,1,0}:V3{1,0,0},d)),y=armed::cross(d,x);unsigned k=(unsigned)tv.size();for(int j=0;j<2;j++)for(int i=0;i<=n;i++){float t=TAU*i/n;V3 q=x*(float)cos(t)+y*(float)sin(t),p=(j?b:a)+q*r;Vert o{};o.x=p.x;o.y=p.y;o.z=p.z;o.n[0]=(signed char)(127*q.x);o.n[1]=(signed char)(127*q.y);o.n[2]=(signed char)(127*q.z);o.n[3]=120;o.t[1]=127;o.share[0]=255;o.u=stuff;tv.push_back(o);}for(int i=0;i<n;i++){unsigned p=k+i,q=k+n+1+i;for(unsigned j:{p,p+1,q,p+1,q+1,q})ti.push_back(j);}}
 // The shelter's own space: x to the right of one who walks in, y up, -z towards the wall at its back.
-constexpr float wallZ=-1.12f;static const V3 pegs[2]={{-.42f,1.50f,wallZ+.085f},{.62f,1.18f,wallZ+.070f}};
+constexpr float wallZ=-1.12f;static const V3 pegs[armed::gunsN]={{-.62f,1.58f,wallZ+.085f},{.74f,.99f,wallZ+.070f},{.60f,1.58f,wallZ+.085f},{-.62f,1.25f,wallZ+.085f},{.56f,1.27f,wallZ+.080f}};static const float apart[armed::gunsN]={.20f,.055f,.20f,.22f,.13f};
 static void campShape(){auto r=[&](float a,float b){return any(a,b);};Q I;
  for(int i=0;i<7;i++)block({0,.72f+.165f*i,wallZ},{1.32f,.078f,.018f},armed::spin({0,0,1},r(-.004f,.004f)),Wood,r(0,40)); // planks
  for(int s:{-1,1}){block({s*1.18f,1.0f,wallZ-.05f},{.045f,1.05f,.035f},I,Wood,r(0,40));block({s*.40f,1.2f,wallZ-.035f},{.035f,.62f,.018f},I,Wood,r(0,40));}
- for(auto&p:pegs){bool long_=&p==pegs;for(int s:{-1,1})rod({p.x+s*(long_?.20f:.055f),p.y+(long_?.0f:.0f),wallZ+.015f},{p.x+s*(long_?.20f:.055f),p.y+.012f,wallZ+.135f},.0085f,Steel);}
- for(int i=0;i<3;i++){V3 c[3]={{-.62f,1.06f,wallZ+.02f},{.45f,1.62f,wallZ+.02f},{-.55f,1.80f,wallZ+.02f}};for(int s:{-1,1})rod({c[i].x+s*.17f,c[i].y,wallZ+.015f},{c[i].x+s*.17f,c[i].y+.012f,wallZ+.12f},.0080f,Steel);} // empty pegs: others were here
+ for(int w=0;w<armed::gunsN;w++)for(int s:{-1,1}){V3 p=pegs[w];rod({p.x+s*apart[w],p.y,wallZ+.015f},{p.x+s*apart[w],p.y+.012f,wallZ+.135f},.0085f,Steel);}
  // Marks burnt into the wood round each weapon.
  for(int k=0;k<9;k++){float x=-1.08f+.27f*k,y=.80f;for(int s=0;s<4;s++){float a=r(-1,1),b=r(-1,1);block({x+.030f*a,y+.045f*b,wallZ+.0195f},{.0042f,r(.016f,.038f),.0015f},armed::spin({0,0,1},(int(r(0,3.99f)))*.7854f),Rune);}}
  // Poles, ridge and cloth.

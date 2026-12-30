@@ -7,7 +7,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE);from glt
 SRC=os.environ['SRC'];OUT=os.path.join(HERE,'../../assets/armed');U=.0081;np.set_printoptions(suppress=True,precision=3)
 FLIP=np.diag([-1.,1.,-1.,1.])
 M4_AT=np.array([0,.034,.140])   # where the M4 sits on the carbine's hands, in the gun's frame before the flip
-parts=[];rigs=[]
+parts=[];rigs=[];ROOTS={};MORE={} # what the later guns call their pieces
 def weld(pos,nor,tan,uv,bone,wei):
     key=np.c_[np.round(pos,6),np.round(nor,3),np.round(tan,3),np.round(uv,5),bone,np.round(wei,3)];_,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True);return [a[first] for a in (pos,nor,tan,uv,bone,wei)]+[inv.ravel()]
 def add(name,mat,pos,nor,tan,uv,bone,wei,ix):
@@ -98,12 +98,15 @@ for k,name in enumerate(mn):
     if not len(L):continue
     p=co[lv[L]]+M4_AT;n=cn[L];uv=np.c_[uvl[L][:,0],1-uvl[L][:,1]];b=np.c_[bone[lv[L]],np.zeros((len(L),3),int)];w=np.tile([1.,0,0,0],(len(L),1));p,n,_,uv,b,w,ix=weld(p,n,np.zeros((len(L),4)),uv,b,w);add('m4.'+name[:7],order[name],p,n,tangents(p,n,uv,ix),uv,b,w,ix)
 rig('pistol','pistol','BPpistol',U,{'Gun':'BPpistol','Mag':'clip','Slide':'slide','Trigger':'trigger','Catch':'slidecatch','Barrel':'lid','Round':'bullet','RoundB':'bullet_1'},180,{'arms':6,'gun':5},False)
-a=[p for p in parts if p[0].endswith('.arms')];assert np.allclose(a[0][2],a[1][2]) and (a[0][6]-6==a[1][6]-8).all();parts=[p for p in parts if p[0]!='pistol.arms'] # one pair of arms, bones counted from the first joint
+for who,root,mat,extra in (('ak','ak',8,{}),('shotgun','shotgun',9,{}),('smg','smg45',10,{'Mag':'clip','Bolt':'bolt','Carrier':'carrier','Trigger':'trigger','Round':'bullet'})):
+    if not os.path.exists(os.path.join(SRC,who,'scene.gltf')):print('NOT THERE',who);continue
+    extra=MORE.get(who,extra);rig(who,who,ROOTS.get(who,root),U,{'Gun':ROOTS.get(who,root),**extra},180,{'arms':6,'gun':mat},False)
+a=[p for p in parts if p[0].endswith('.arms')];assert np.allclose(a[0][2],a[1][2]) and (a[0][6]-6==a[1][6]-8).all();parts=[p for p in parts if not p[0].endswith('.arms') or p[0]=='rifle.arms'] # one pair of arms, bones counted from the first joint
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 sky={}
-for who in ('m4','pistol'):
-    own=[q for q in parts if q[0].startswith(who)];vs=[];ts=[];o=0
+for who in ('m4','pistol','ak','shotgun','smg'):
+    own=[q for q in parts if q[0].startswith(who+'.')];vs=[];ts=[];o=0
     for q in own:vs+=[tuple(v) for v in q[2]];ts+=[tuple(int(x)+o for x in t) for t in q[8].reshape(-1,3)];o+=len(q[2])
     tree=BVHTree.FromPolygons(vs,ts);K=20;gold=np.pi*(3-5**.5)
     for q in own:

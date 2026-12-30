@@ -26,13 +26,13 @@ struct Rig{std::vector<std::string> bone;int nb=0,nf=0;std::vector<float> inv,fr
  // neighbours, never reaching outside the stretch lo..hi being played.
  void sample(float f,Pose*out,float lo=0,float hi=1e9f)const{int a=mx(0,int(lo)),z=int(mn(nf-1,hi+.001f));f=clamp(f,a,mx(a,z-.001f));int i=int(f);f-=i;int j0=i>a?i-1:i,j2=i<z?i+1:i,j3=i+2<=z?i+2:j2;float g=f*f,h=g*f,w0=-.5f*h+g-.5f*f,w1=1.5f*h-2.5f*g+1,w2=-1.5f*h+2*g+.5f*f,w3=.5f*h-.5f*g;
   for(int b=0;b<nb;b++){const float*p[4]={&frames[size_t(j0)*nb*7+b*7],&frames[size_t(i)*nb*7+b*7],&frames[size_t(j2)*nb*7+b*7],&frames[size_t(j3)*nb*7+b*7]};float o[7];for(int k=0;k<7;k++)o[k]=w0*p[0][k]+w1*p[1][k]+w2*p[2][k]+w3*p[3][k];float l=1/__builtin_sqrtf(o[3]*o[3]+o[4]*o[4]+o[5]*o[5]+o[6]*o[6]);out[b]={{o[0],o[1],o[2]},{o[3]*l,o[4]*l,o[5]*l,o[6]*l}};}}};
-static std::vector<Part> parts;static std::vector<Vert> verts;static std::vector<unsigned> index_;static Rig rigs[2];static bool loaded=false;
+static std::vector<Part> parts;static std::vector<Vert> verts;static std::vector<unsigned> index_;constexpr int gunsN=5;static const char*const rigNames[gunsN]={"rifle","pistol","ak","shotgun","smg"};static Rig rigs[gunsN];static bool loaded=false;
 static bool loadKit(const std::string&dir){
- FILE*f=fopen((dir+"/kit.bin").c_str(),"rb");if(!f)return false;char m[4];unsigned n[2];bool ok=fread(m,4,1,f)==1&&!memcmp(m,"KIT2",4)&&fread(n,8,1,f)==1&&n[0]<64&&n[1]==2;
+ FILE*f=fopen((dir+"/kit.bin").c_str(),"rb");if(!f)return false;char m[4];unsigned n[2];bool ok=fread(m,4,1,f)==1&&!memcmp(m,"KIT2",4)&&fread(n,8,1,f)==1&&n[0]<64&&n[1]>=2&&n[1]<=gunsN;
  parts.assign(ok?n[0]:0,Part());for(auto&p:parts){unsigned c[3];char s[16];ok=ok&&fread(s,16,1,f)==1&&fread(c,12,1,f)==1;memcpy(p.name,s,16);p.name[16]=0;p.mat=c[0];p.nv=c[1];p.ni=c[2];}
- unsigned r[2][2]={};for(int k=0;k<2&&ok;k++){char s[16];ok=fread(s,16,1,f)==1&&fread(r[k],8,1,f)==1;}
+ unsigned r[gunsN][2]={};int slot[gunsN]={};const int many=ok?int(n[1]):0;for(int k=0;k<many&&ok;k++){char s[17]={};ok=fread(s,16,1,f)==1&&fread(r[k],8,1,f)==1;slot[k]=-1;for(int i=0;i<gunsN;i++)if(!strcmp(s,rigNames[i]))slot[k]=i;ok=ok&&slot[k]>=0;}
  for(auto&p:parts){if(!ok)break;p.base=(int)verts.size();p.first=(int)index_.size();verts.resize(verts.size()+p.nv);index_.resize(index_.size()+p.ni);ok=fread(&verts[p.base],36,p.nv,f)==(size_t)p.nv&&fread(&index_[p.first],4,p.ni,f)==(size_t)p.ni;for(int i=0;i<p.ni;i++)index_[p.first+i]+=p.base;}
- for(int k=0;k<2&&ok;k++){auto&g=rigs[k];g.nb=r[k][0];g.nf=r[k][1];ok=g.nb<=52;for(int b=0;b<g.nb&&ok;b++){char s[17]={};ok=fread(s,16,1,f)==1;g.bone.push_back(s);}
+ for(int k=0;k<many&&ok;k++){auto&g=rigs[slot[k]];g.nb=r[k][0];g.nf=r[k][1];ok=g.nb<=52;for(int b=0;b<g.nb&&ok;b++){char s[17]={};ok=fread(s,16,1,f)==1;g.bone.push_back(s);}
   g.inv.resize(g.nb*12);g.frames.resize(size_t(g.nb)*g.nf*7);ok=ok&&fread(g.inv.data(),4,g.inv.size(),f)==g.inv.size()&&fread(g.frames.data(),4,g.frames.size(),f)==g.frames.size();}
  fclose(f);return ok;}
 // A weight on a spring. How fast it swings and how soon it settles are given

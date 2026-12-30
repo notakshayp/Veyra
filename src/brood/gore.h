@@ -82,7 +82,7 @@ static float toughness(Kind k){static const float hp[]={34,95,150,280,460};retur
 static int killed=0;static float lastHit=9;static bool lastKill=false;static void (*noticed)(V3,float)=nullptr;
 static float shot(V3 o,V3 d,float reach_,bool rifle){
  static Meet h[10];int n=0;for(int i=0;i<most&&n<10;i++){Beast&z=beast[i];if(!z.here||z.piece)continue;Meet q;q.far=reach_;if(meets(z,o,d,reach_,0,q)){q.who=i;h[n++]=q;}}if(!n)return reach_;std::sort(h,h+n,[](const Meet&a,const Meet&b){return a.far<b.far;});float left=rifle?1:.8f;int pass=mn(n,rifle?3:1);
- for(int i=0;i<pass;i++){Beast&z=beast[h[i].who];auto&B=bodies[z.body];int b=h[i].bone;V3 at=h[i].at;float base=54*left;bool head=b==B.head||b==B.jaw,limb=false;int c=b;
+ for(int i=0;i<pass;i++){Beast&z=beast[h[i].who];auto&B=bodies[z.body];int b=h[i].bone;V3 at=h[i].at;float base=armed::harmNow*left;bool head=b==B.head||b==B.jaw,limb=false;int c=b;
   if(z.holes<4||true){int k=z.holes<4?z.holes++:int(z.dice()*3.99f);z.hole[k]={inside_(z,b,at),(B.kind==Skitter?.018f:.034f)*any(.8f,1.35f)};}stain(z,b,at,any(.09f,.16f)*(B.kind==Skitter?.5f:1));
   spray(at,d,(head?1.5f:1.f)*(.75f+.25f*left),h[i].who);cry_(foley::Flesh,at,.48f,1);if(!z.dead&&any(0,1)<.5f)cry_(foley::PaleHurt,at,.55f,voiceOf(z));lastHit=0;lastKill=false;
   while(c>0&&B.finger[c])c=B.parent[c];if(c==B.arm[0]-1||c==B.arm[1]-1)c++;bool spine_=c==0||c==B.head||c==B.jaw;for(int k=0;k<B.spineN;k++)spine_|=c==B.spine[k];for(int k=0;k<B.neckN;k++)spine_|=c==B.neck[k];limb=!spine_;

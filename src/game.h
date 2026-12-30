@@ -318,8 +318,8 @@ void keyEvent(int k,bool down){
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
   if(k=='R'){armed::reload();return;}
-  if(k=='1'||k=='2'){armed::swap(k-'1');return;}
-  if(k=='Q'){armed::swap(1-armed::next_);return;}
+  if(k>='1'&&k<='5'){int w=armed::nth(k-'1');if(w>=0)armed::swap(w);return;}
+  if(k=='Q'){armed::swap(armed::armed_have(armed::lastHeld)&&armed::lastHeld!=armed::now?armed::lastHeld:armed::along_(1));return;}
   if(k=='E'){armed::strike();return;}
  }
  if(k=='V'){walkMode=!walkMode;announce(walkMode?"Walking on. S to stop":"Manual walking");}

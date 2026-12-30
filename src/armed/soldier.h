@@ -104,8 +104,8 @@ static void step(float dt){
  // ---- Trunk, first as if he stood at the anchor -----------------------------------
  Q aimQ=yawQ(p.yaw),hipQ=yawQ(hipYaw);float footH=bind[LegL+Foot_].y,a=aim*aim*(3-2*aim),r=run*run*(3-2*run);
  float rush=sm(3.4f,7.4f,v)*(1-back_)*(1-airborne_); // a sprint leans into itself
- bone[Hip].q=aimQ*nod(-.13f*rush*(1-own))*aimQ.back()*hipQ*F.q[0];float held=now?.10f:mix(.42f,.20f,r); // the off shoulder leads
- Q chest=aimQ*nod(p.pitch*(p.pitch<0?mix(.30f,.03f,own):.55f)+.02f*r-.27f*rush*(1-own))*spin({0,1,0},-held)*slerp(mean[2],F.q[2],mix(.55f,.18f,a));Q head=aimQ*nod(p.pitch*.90f)*slerp(Q(),F.q[3]*mean[3].back(),.35f)*spin({0,0,1},now?0:.16f*a);
+ bone[Hip].q=aimQ*nod(-.13f*rush*(1-own))*aimQ.back()*hipQ*F.q[0];float held=side()?.10f:mix(.42f,.20f,r); // the off shoulder leads
+ Q chest=aimQ*nod(p.pitch*(p.pitch<0?mix(.30f,.03f,own):.55f)+.02f*r-.27f*rush*(1-own))*spin({0,1,0},-held)*slerp(mean[2],F.q[2],mix(.55f,.18f,a));Q head=aimQ*nod(p.pitch*.90f)*slerp(Q(),F.q[3]*mean[3].back(),.35f)*spin({0,0,1},side()?0:.16f*a);
  bone[Waist].q=slerp(bone[Hip].q,chest,.28f);bone[Spine1].q=slerp(bone[Hip].q,chest,.62f);bone[Spine2].q=chest;bone[Neck1].q=slerp(chest,head,.40f);bone[Neck2].q=slerp(chest,head,.75f);bone[Head].q=head;
  // Follow the ground under the boots, and let a landing press him down.
  ground_=airborne?feet:ground_+(feet-ground_)*(1-exp(-dt*15));V3 sway=hipQ.turn({F.v[0].x,0,F.v[0].z})*legLong;float tall=F.v[0].y*legLong+footH+bind[Hip].y-bind[LegL+Thigh1].y+.035f*(1-moving)+mn(0,dip.x)*.8f;
@@ -139,8 +139,8 @@ static void step(float dt){
   V3 t=bone[b+Foot_].at(bind[b+Toe_]-bind[b+Foot_]);float down=mx(0,-(slant(footQ[s]))),near_=clamp(1-(t.y-bind[b+Toe_].y-floorAt(t.x+anchor.x,t.z+anchor.z,ground_))/.06f)*(1-airborne_);bone[b+Toe_]={t,footQ[s]*spin({1,0,0},-mn(.75f,down)*near_)};}
  // ---- Arms, reaching for the weapon -------------------------------------------------
  e=bone[Head].at(eyeBind-bind[Head]);eyeLow=e.y;
- {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(now?V3{0,-.03f,-.02f}:V3{.01f,-.085f,.105f},now?V3{0,0,.02f}:V3{0,-.022f,-.075f},a),Q()}; // seen from outside, the stock belongs in the shoulder
-  Pose W=eye*hold*root;int first=now?8:6;farHand=0;
+ {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(side()?V3{0,-.03f,-.02f}:V3{.01f,-.085f,.105f},side()?V3{0,0,.02f}:V3{0,-.022f,-.075f},a),Q()}; // seen from outside, the stock belongs in the shoulder
+  Pose W=eye*hold*root;int first=rigs[now].find("L_arm");farHand=0;
   for(int g=0;g<8;g++){Pose q=W*pose[g];put(gunMats+g*12,q.q,q.p,{0,0,0});}
   arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,0,.05f});near__[Spine2].p=near__[Spine2].p+back_way;arms(view*root,first,near__);
   Pose in=view.back();for(int b=0;b<Bones;b++){Pose q=in*near__[b];put(viewMats+b*12,q.q,q.p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);}}

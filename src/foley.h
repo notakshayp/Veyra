@@ -21,8 +21,8 @@ enum Kind{ // ground under a boot
  // the horde: three sets of recorded voices, then what is struck here
  Groan,Snarl,Cry,Flesh,Tumble,
  // the pale ones, the stone and the sky over it: stand-ins until recordings take their place
- PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,Kinds,Spoken=Kinds};
-static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom"}; // the names their recordings go by
+ PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,ShotAk,ShotPump,ShotSmg,Kinds,Spoken=Kinds};
+static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom","shot-ak","shot-shotgun","shot-smg"}; // the names their recordings go by
 typedef std::vector<short> Take;static Take spoken[64];static std::atomic<bool> spokenReady[64];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
@@ -96,6 +96,9 @@ static void make(){
   case Swing:{float len=.30f;m.open(len+.05f);float lp=0,bp=0;for(int i=0;i<(int)m.o.size();i++){float q=i/(len*sr),e=q<1?sinf(PI*q):0;float f=2*sinf(PI*(260+900*e)/sr);lp+=f*bp;bp+=f*(m.w()-lp-.7f*bp);m.o[i]+=e*e*bp;}m.done(t,.40f);break;}
   case Thud:m.open(.30f);m.ring(.002f,m.in(130,210),.020f,1.f,-50);m.hiss(.001f,.06f,1.6f,300,m.in(2600,4200),.0006f,.010f);m.grains(.01f,.22f,int(m.in(16,40)),1200,5200,.0012f,.4f,1.6f);m.done(t,.60f);break;
   case Rack:m.open(.46f);m.hiss(.002f,.09f,.8f,700,m.in(3600,4800),.012f,.022f);m.ring(.075f,m.in(980,1250),.009f,.7f);m.hiss(.075f,.02f,.9f,900,8000,.0003f,.0026f);m.hiss(.19f,.05f,.6f,800,4600,.008f,.012f);m.ring(.235f,m.in(300,380),.020f,.8f);m.ring(.236f,m.in(1500,1900),.007f,.9f);m.hiss(.235f,.03f,1.4f,700,9000,.0002f,.0030f);m.done(t,.72f);break;
+  case ShotAk:m.shot(m.in(.86f,.96f),m.in(.9f,1.1f),m.in(1.f,1.2f));m.done(t,.95f);break;
+  case ShotPump:m.shot(m.in(.62f,.72f),m.in(.7f,.9f),m.in(1.2f,1.5f));m.done(t,.96f);break;
+  case ShotSmg:m.shot(m.in(1.15f,1.3f),m.in(.8f,1.f),m.in(.7f,.9f));m.done(t,.88f);break;
   case PaleBreath:{m.open(1.5f);const float a[]={480,1050,2300},b[]={330,820,2100};m.throat(.02f,m.in(.9f,1.4f),m.in(46,62),m.in(34,48),1.4f,.86f,1,a,b,.35f,.5f);m.clicks(m.in(.1f,.5f),m.in(.3f,.7f),int(m.in(4,12)),500,1700,.10f);m.done(t,m.in(.30f,.42f));break;}
   case PaleHear:{m.open(.75f);const float a[]={700,1500,2900},b[]={1050,2200,3400};m.throat(.01f,m.in(.22f,.36f),m.in(120,170),m.in(210,300),.8f,.93f,1,a,b,.75f,.10f);m.clicks(m.in(.28f,.36f),m.in(.18f,.30f),int(m.in(5,11)),900,2600,.42f);m.done(t,m.in(.42f,.55f));break;}
   case PaleHunt:{m.open(1.45f);const float a[]={620,1350,2700},b[]={980,1900,3300};float h=m.in(210,330);m.throat(0,m.in(.75f,1.2f),h,h*m.in(1.5f,2.3f),1.7f,.34f,1,a,b,.10f,.35f);m.throat(.01f,m.in(.7f,1.1f),h*.507f,h*.9f,2.4f,.30f,.8f,b,a,.12f,.30f);m.throat(.03f,.9f,h*1.49f,h*2.6f,1.2f,.5f,.35f,b,b,.2f,.5f);m.crush(1.8f);m.done(t,m.in(.70f,.85f));break;}
@@ -116,8 +119,8 @@ static void load(){if(ready.load())return;static std::atomic<bool> once{false};i
 // Recorded takes for the kinds that are not struck here. Called once, before any is asked for.
 static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"VOX1",4)&&fread(&n,4,1,f)==1&&n==3;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)bank[Groan+s][i]=a[i%c];}fclose(f);return ok;}
 // Real gunfire, when the game has it, in place of the shots made above.
-static Take real[2][takes];static std::atomic<bool> armedReal{false};
-static bool gunfire(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==2;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];}fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;}
+static Take real[5][takes];static int realOf(int kind){return kind==ShotRifle?0:kind==ShotPistol?1:kind>=ShotAk&&kind<=ShotSmg?kind-ShotAk+2:-1;}static std::atomic<bool> armedReal{false};
+static bool gunfire(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==5;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];}fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;}
 // ---- From the game thread to the audio thread ----------------------------------
 struct Event{int kind;float gain,rate,side,front,far;};
 constexpr unsigned Q=64;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
@@ -137,7 +140,7 @@ struct Player{
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
+   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=realOf(e.kind)>=0;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&e.kind<Kinds&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[realOf(e.kind)][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath&&e.kind<ShotAk){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
