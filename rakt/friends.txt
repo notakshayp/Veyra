@@ -38,7 +38,10 @@ The Pale Shore (the story, only if you want it)
   They were people once, and they are all over the island. They cannot see:
   walk softly, and shoot only when you mean it. Some scream when they
   hear you, and others come.
-  It is bloody. Esc, then Leave the island, gives you your walk back.
+  E breaks a grab. Defend a landmark to choose a rune with 1 or 2.
+  After you break the second seam, stay in the hall for a minute.
+  Under Esc, Mission settings has volume, subtitle size and gore controls.
+  Esc, then Leave the island, gives you your walk back.
   Your own voices and noises: see Library/Application Support/Veyra RAKT/
   Sounds/READ ME.txt
 

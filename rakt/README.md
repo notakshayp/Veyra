@@ -25,3 +25,23 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 - Repeating textures take whole turns off their coordinates in the shader. Far from the island's centre the sampler otherwise loses the bits it blends with, and gravel turns blocky.
 - Picture textures turn off Metal's lossless compression. It made reads of fine noise slow: 15.0 against 11.5 ms a frame on the headland.
+
+## Your own voices
+
+At startup the game writes a cue list to `Sounds/READ ME.txt` in its application data folder. Supply a dry take such as `Sounds/voices/boat1.wav` or `Sounds/creatures/hunt-1.wav` and restart. The menu and voices work offline. Avoid baking radio noise into replacements. The receiver adds it during loading. Each take is limited to 40 seconds.
+
+## Checking The Pale Shore
+
+After building the cameras, run these commands from the source root. Simulation checks exercise mission logic without opening a renderer or reading a player's saves. Use the Metal camera on a GPU-enabled desktop for timings.
+
+```sh
+RADIO=1 build/shot-rakt build/look --selftest
+for t in HUNT RAID MANY FALLS MAN ARMS; do
+  env SIMULATE=1 "$t"=1 build/shot-rakt build/look --selftest --size 480x300 || exit 1
+done
+CROWD=1 build/shot-rakt build/look --selftest --size 1240x744
+COMBAT_REEL=1 build/shot-rakt build/look --size 960x540
+sh rakt/app.sh build/Fight.app -DFIELD_TEST -DFIGHT_TEST -DFIELD_EASE
+```
+
+The fight test plays a continuous scripted surge in a real window. It resets health and suppresses sound after mixing. Start the test bundle from Finder and allow 30 seconds of warmup plus ten one-minute samples. Its log lives alongside the test app. Do not distribute the test bundle. The film camera writes bottom-up RGBA at 30 fps and interleaved signed 16-bit stereo at 48 kHz under `build/look`. The radio check writes mono at 48 kHz. Neither timing in the film nor the number of projected attackers proves sustained display throughput.

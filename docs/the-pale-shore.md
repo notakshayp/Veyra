@@ -1,6 +1,24 @@
 # The Pale Shore
 
-*Working title. Single player first; written so two to four people can play it later.*
+## Playing 0.32.0
+
+Start a walk and select **The Pale Shore** from the pause menu. Listen in the dark or press Space to land. Aim at a weapon on the sand and press E. You can move through the draw. E also strikes or breaks a grab. Q returns to the previous weapon. Switch on the lamp with L. The dead can hear you running, firing and using the lamp.
+
+The pistol wakes a group within 23 m. The M4 reaches 72 m, and can turn heads as far as 160 m away. A caller can bring in the next group. Listen behind you and keep space to turn. Standing your ground and landing headshots restore belief. Hits drain it and weaken your shots.
+
+| Optional stop | 1 | 2 |
+| --- | --- | --- |
+| Signal camp | Pierce | Quiet |
+| The Petrel | Shove | Quick reload |
+| Stone circle | Incendiary | Vitality |
+
+Stay within 28 m during the attack. Hold for 18 seconds with six kills or survive 32 seconds. Get within 16 m to choose. An earned choice waits for your return. Each successful stand also restores up to 35 health.
+
+Follow the still red beam to the cave. Break two seams, then stay within 36 m of the ruby underground for one minute. Leaving pauses the clock. The final seam opens when the minute ends.
+
+**Esc → Mission settings** adjusts gunfire, creatures, speech, ambience, music, gore and subtitles during this session. The radio loses signal near the cave. The Stone speaks through that silence. Of 90 cues, 59 have generated performances. Missing takes still show the speaker and words. Personal recordings take precedence from the next launch.
+
+**Scope of the design notes below** — These are the original story and design intentions. The current build is single player. Some narrative and art ideas below remain proposals.
 
 ## The pitch
 
