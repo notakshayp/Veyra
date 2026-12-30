@@ -1,0 +1,9 @@
+namespace veyra
+
+// Preserve cancellation and backwards disengagement of auto-walk.
+@export("veyra_axes")
+pub fn axes(mut result: Motion, w: bool, a: bool, s: bool, d: bool, auto_walk: bool) {
+    let keys = rakt.core.Input { right: d, left: a, up: w || (auto_walk && !s), down: s }
+    result.x = rakt.core.axis(keys.right, keys.left).to_f32()
+    result.z = rakt.core.axis(keys.up, keys.down).to_f32()
+}

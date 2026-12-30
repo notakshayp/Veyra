@@ -1,0 +1,502 @@
+#pragma once
+// The interface. Included by game.h, after the state it shows. Everything is
+// drawn as instanced shapes in one call, over glass that blurs the finished
+// picture. When nothing is on screen the whole module returns at once.
+struct Color{float r,g,b,a;};
+static Color fade(Color c,float a){c.a*=a;return c;}
+static Color blend(Color a,Color b,float t){return {mix(a.r,b.r,t),mix(a.g,b.g,t),mix(a.b,b.b,t),mix(a.a,b.a,t)};}
+const Color cream{.976f,.969f,.929f,1},soft{.842f,.853f,.794f,1},ink{.070f,.106f,.094f,1},accent{.862f,.914f,.690f,1},
+ smoke{.066f,.080f,.072f,1},paperC{.965f,.948f,.892f,1},sepiaC{.215f,.165f,.125f,1},rust{.690f,.220f,.115f,1},ember{.945f,.390f,.120f,1};
+struct Mark{float x,y,w,h,a,b,c,d;Color fill,edge;float kind,p,q,r;};
+static Mark marks[7000];static int countM;static U uiVA,uiVB,glassP,glassT[2],glassF[2],chartT,chartF;static float chartKey[6];
+static float ux=1280,uy=768,unitPx=2;
+// Backing pixels per point and the system's reduce motion switch, both set
+// by the platform. Tests skip animation so that captures never catch a fade.
+#ifdef _WIN32
+static float uiDensity=1;
+#else
+static float uiDensity=2;
+#endif
+static bool uiCalm;
+#ifdef FIELD_TEST
+static bool uiInstant=true;
+#else
+static bool uiInstant=false;
+#endif
+struct Ease{
+ float v;
+ void run(bool on,float dt){float s=uiInstant?1:dt/(uiCalm?.10f:.18f);v=clamp(v+(on?s:-s));}
+ float at()const{float k=1-v;return 1-k*k*k;}
+ float slide(float far)const{return uiCalm?0:far*(1-at());}
+ bool busy()const{return v>0&&v<1;}
+};
+static Ease menuE,mapE,toastE,hintE,barE,statE;
+static float veilA=1,shiftX,shiftY;
+static bool uiBare; // tests can hide everything but the glass to measure it
+static Mark& put(float kind,float x,float y,float w,float h,Color c){
+ static Mark spare;Mark&m=countM<7000?marks[countM++]:spare;if(uiBare&&kind!=2&&kind!=3&&kind!=9)c.a=0;
+ m={x+shiftX,y+shiftY,w,h,0,0,1,1,fade(c,veilA),{0,0,0,0},kind,0,0,0};return m;
+}
+static void box(float x,float y,float w,float h,float radius,Color c,Color edge={0,0,0,0},float line=0){auto&m=put(1,x,y,w,h,c);m.p=radius;m.q=line;m.edge=fade(edge,veilA);}
+static void rule(float x0,float y0,float x1,float y1,float half,Color c,int clip=0){
+ auto&m=put(4+clip,mn(x0,x1),mn(y0,y1),absf(x1-x0),absf(y1-y0),c);m.a=x0+shiftX;m.b=y0+shiftY;m.c=x1+shiftX;m.d=y1+shiftY;m.p=half;}
+static void disc(float x,float y,float r,Color c,Color ring={0,0,0,0},float line=0,int clip=0){auto&m=put(5+clip,x-r,y-r,2*r,2*r,c);m.p=r;m.q=line;m.edge=ring;}
+static Mark& glass(float x,float y,float w,float h,float r){
+ auto&s=put(2,x,y,w,h,{.01f,.018f,.016f,.46f});s.p=r;s.q=17;s.r=9;
+ auto&m=put(3,x,y,w,h,smoke);m.p=r;return m;
+}
+// Type. Lengths are in ems of the drawn size, with kerning for ASCII pairs.
+static int nextGlyph(const char*&s){
+ unsigned c=(unsigned char)*s++;
+ if(c<128)return c<32||c>126?'?'-32:c-32;
+ int more=c>=0xe0?2:1;c&=more==2?15:31;while(more--&&*s)c=c<<6|((unsigned char)*s++&63);
+ const unsigned extra[]={0xB7,0xB0,0x2013,0x2019,0x2190,0x2191,0x2192,0x2193,0xD7,0x2039,0x203A,0x2032};
+ for(int i=0;i<12;i++)if(extra[i]==c)return 95+i;
+ return '?'-32;
+}
+static float measure(const char*s,float size,int face=0,float track=0){
+ float w=0;int last=-1;
+ while(*s){int g=nextGlyph(s);if(last>0&&g>0&&last<95&&g<95)w+=kerning[face][last*95+g]*.001f*size;w+=glyphs[face*glyphSet+g].adv*size+track;last=g;}
+ return w-track;
+}
+struct Type{int face=0;float track=0,align=0,slope=0,halo=0;Color around{0,0,0,0};int clip=0;};
+static float type(float x,float y,const char*s,float size,Color c,Type t={}){
+ float w=measure(s,size,t.face,t.track),k=size/glyphEm;x-=w*t.align;int last=-1;
+ while(*s){
+  int i=nextGlyph(s);if(last>0&&i>0&&last<95&&i<95)x+=kerning[t.face][last*95+i]*.001f*size;last=i;
+  auto&g=glyphs[t.face*glyphSet+i];
+  if(g.w){
+   auto&m=put(t.clip,x+g.ox*k,y-g.oy*k,g.w*k,g.h*k,c);
+   m.a=g.u/float(glyphW);m.b=g.v/float(glyphH);m.c=(g.u+g.w)/float(glyphW);m.d=(g.v+g.h)/float(glyphH);
+   m.p=t.slope;m.q=t.halo;m.r=y+shiftY;m.edge=t.around;
+  }
+  x+=g.adv*size+t.track;
+ }
+ return w;
+}
+static Type serif(float track=0,float align=0){Type t;t.face=1;t.track=track;t.align=align;return t;}
+static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track;return t;}
+
+// ---- Menu -------------------------------------------------------------
+// One panel for every page. On the start screen it is a band of glass down the
+// left side; over a paused walk it is a card just tall enough for its rows.
+struct Plate{float x,y,w,h;};
+static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
+static bool slider(int i){return i==RowHour||i==RowSound||i==RowMusic||i==RowLook;}
+static bool stepper(int i){return i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
+static const char* sectionOf(int i){return i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
+constexpr float slideX=104,slideW=112;
+static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1  2","E","Cmd F","Esc"},
+ *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Rifle or pistol","Strike","Full screen","Menu"};
+constexpr int keyLines=18;static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
+static float slideAt(int i){auto&p=player;return i==RowHour?p.hour/24:i==RowSound?p.volume:i==RowMusic?music::level.load():(p.sensitivity-.00055f)/(.006f-.00055f);}
+static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else if(i==RowMusic)music::level.store(t);else p.sensitivity=mix(.00055f,.006f,t);}
+static double caretClock(){static double t=0;t+=opticalDT;return t;}
+static float headOf(){return page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
+static void layoutMenu(){
+ bool band=rootPage==PageStart;menuX=band?0:34;menuW=band?404:326;menuPad=band?54:27;
+ for(auto&r:rowAt_)r={0,0,0,0};
+ bool small=page==PageSettings;float y=headOf();
+ if(page==PageControls)y+=keyLines*keyStep()+12;
+ for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?31:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
+ menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
+ for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
+}
+static const char* valueOf(int i,char*a){
+ auto&p=player;int t=(int)(p.hour*60);
+ switch(i){
+ case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
+ case RowDay:return p.fixed?"Held":"Moving";
+ case RowWeather:return climates[p.preset];
+ case RowLamp:return lampOn?"On":"Off";
+ case RowScreen:return fullScreen?"On":"Off";
+ case RowColour:return grades[p.grade];
+ case RowDetail:return budgets[p.quality];
+ case RowStats:return meters[stats];
+ case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
+ case RowMusic:{int q=int(music::level.load()*100+.5f);if(!q)return "Off";sprintf(a,"%d%%",q);return a;}
+ case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
+ case RowWalk:return worlds.empty()?"":worlds[0].name;
+ }
+ if(i>=RowWorld&&i<RowRename&&i-RowWorld+worldTop==0)return "Here";
+ return "";
+}
+static const char* labelOf(int i,bool band){
+ static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Music","Look speed"};
+ if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
+ if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
+ return i==RowRename?"Rename this world":i==RowCreate?(renaming?"Keep this name":"Create world"):i==RowShuffle?"Suggest another name":"Back";
+}
+static float markY,markH=41,fromY,fromH=41,markT=1,goalY=-1;static int markPage=-1;
+static void drawMenu(float dt){
+ layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
+ veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
+ if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
+ if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,"From the sea to the summit",15.5f,soft,serif());}
+ else type(L-1,Y+53,page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":renaming?"Rename":"New world",32,cream,serif(-.2f));
+ if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
+ if(page==PageName){ // one line to write on
+  float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);
+  box(x,y,w,44,9,{.02f,.03f,.028f,.42f},fade(cream,.35f),1);const char*t=typed[0]?typed:offered;float size=mn(20.f,20*(w-34)/mx(1,measure(t,20,1)));type(L,y+29,t,size,typed[0]?cream:fade(soft,.62f),serif());
+  float at=L+(typed[0]?measure(typed,size,1)+(typed[strlen(typed)-1]==' '?0:0):0)+2;if(uiInstant||fract(float(caretClock()))<.55f)rule(at,y+12,at,y+32,.7f,accent);
+ }
+ if(page==PageWorlds&&(int)worlds.size()>worldsShown){char m[40];snprintf(m,sizeof m,"%d to %d of %d",worldTop+1,int(mn(worldTop+worldsShown,(int)worlds.size())),(int)worlds.size());type(X+menuW-menuPad,Y+53,m,13,soft,sans(1));}
+ // The highlight glides to the chosen row, but never from one page to another.
+ Plate to=rowAt_[sel];if(to.w<=0){sel=rowsOf(page)[0];to=rowAt_[sel];}
+ if(markPage!=page+8*rootPage){markPage=page+8*rootPage;markY=fromY=goalY=to.y;markH=fromH=to.h;markT=1;}
+ if(to.y!=goalY){fromY=markY;fromH=markH;goalY=to.y;markT=0;}
+ markT=uiInstant||uiCalm?1:mn(1,markT+dt/.18f);{float k=1-markT;k=1-k*k*k;markY=mix(fromY,to.y,k);markH=mix(fromH,to.h,k);}
+ box(to.x,markY,to.w,markH,9,accent);
+ for(int i:rowsOf(page)){
+  Plate q=rowAt_[i];float on=clamp(1-absf(markY+markH*.5f-q.y-q.h*.5f)/q.h),R=q.x+q.w-14,mid=q.y+q.h*.5f;bool big=q.h>35;
+  Color main=blend(cream,ink,on),side_=blend(soft,ink,on);
+  if(page==PageSettings&&sectionOf(i))type(L,q.y-8,sectionOf(i),10,soft,sans(0,1.7f));
+  const char*name=labelOf(i,band);float size=big?18.5f:15.5f;
+  if(i>=RowWorld&&i<RowRename)size=mn(size,size*(q.w-28-(i-RowWorld+worldTop?0:50))/mx(1,measure(name,size,1)));
+  type(L,mid+(big?6.2f:5.2f),name,size,main,big?serif():sans());
+  const char*v=valueOf(i,a);bool steps=stepper(i);float shove=steps?10*on:0,w=measure(v,14);
+  type(R-shove,mid+5.2f,v,14,side_,sans(1));
+  if(steps&&on>.05f){type(R-shove-w-7,mid+4.7f,"\xE2\x80\xB9",16,fade(ink,on),sans(1));type(R+3,mid+4.7f,"\xE2\x80\xBA",16,fade(ink,on),sans(1));}
+  if(slider(i)){
+   float x=L+slideX,k=slideAt(i);rule(x,mid,x+slideW,mid,1.1f,fade(main,.30f));
+   if(i!=RowHour)rule(x,mid,x+slideW*k,mid,1.1f,main);
+   disc(x+slideW*k,mid,4.6f+1.2f*on,main);
+  }
+ }
+}
+
+// ---- Map --------------------------------------------------------------
+static float chartE=8196,chartX,chartZ,wantE=8196,wantX,wantZ; // width in metres, centre
+static bool wasZoom,wasMap;
+static float sheetX,sheetY,sheetS;
+static void holdChart(float&e,float&x,float&z){e=clamp(e,420,8196);float m=(8196-e)*.5f;x=clamp(x,-m,m);z=clamp(z,-m,m);}
+static void layoutMap(){sheetS=mn(uy-56,820);sheetX=(ux-sheetS)*.5f;sheetY=(uy-sheetS)*.5f;}
+void zoomChart(float k,float fx,float fy){
+ float mxp=.5f,myp=.5f;if(fx>=0){mxp=clamp((fx*ux-sheetX)/sheetS);myp=clamp((fy*uy-sheetY)/sheetS);}
+ float e=clamp(wantE/k,420,8196),x=wantX+(mxp-.5f)*(wantE-e),z=wantZ+(myp-.5f)*(wantE-e);
+ holdChart(e,x,z);wantE=e;wantX=x;wantZ=z;wasZoom=zoomMap=e<4000;
+}
+static void panChart(float dx,float dz){wantX+=dx;wantZ+=dz;holdChart(wantE,wantX,wantZ);}
+static float wantStep(){return wantE*.12f;}
+static float chartU(float x){return sheetX+((x-chartX)/chartE+.5f)*sheetS;}
+static float chartV(float z){return sheetY+((z-chartZ)/chartE+.5f)*sheetS;}
+static float chartX_(float x){return chartX+((x-sheetX)/sheetS-.5f)*chartE;}
+static float chartZ_(float y){return chartZ+((y-sheetY)/sheetS-.5f)*chartE;}
+static Plate goPlate; // the Teleport button, for the pointer
+struct Spot{float x,z,w,h;};static Spot taken[96];static int takenN;
+static float clash(Spot a){float s=0;for(int i=0;i<takenN;i++){auto&b=taken[i];float w=mn(a.x+a.w,b.x+b.w)-mx(a.x,b.x),h=mn(a.z+a.h,b.z+b.h)-mx(a.z,b.z);if(w>0&&h>0)s+=w*h;}return s;}
+// The survey steps from cell to cell. Smooth those steps into the line a
+// walker would take, then space the points evenly.
+struct Way{float x,z;};
+static Way way[2200];static int wayN;static float summitX,summitZ,summitY;
+static void tracePath(){
+ static U rev=~0u,isle;static int cells=-1;
+ ascent::surveyRidge();
+ if(rev==ascent::revision&&isle==ascent::island&&cells==ascent::count)return;
+ rev=ascent::revision;isle=ascent::island;cells=ascent::count;wayN=0;
+ int n=ascent::count;if(n<2)return;
+ static Way raw[4096],soft_[4096];
+ for(int i=0;i<n;i++)raw[i]={ascent::x(ascent::trail[i]),ascent::z(ascent::trail[i])};
+ summitX=raw[0].x;summitZ=raw[0].z;summitY=H[ascent::trail[0]];
+ for(int pass=0;pass<3;pass++){
+  for(int i=0;i<n;i++){
+   int r=(int)mn(9,mn(i,n-1-i));float x=0,z=0,w=0;
+   for(int j=-r;j<=r;j++){float k=r+1-absf(j);x+=raw[i+j].x*k;z+=raw[i+j].z*k;w+=k;}
+   soft_[i]={x/w,z/w};
+  }
+  memcpy(raw,soft_,sizeof(Way)*n);
+ }
+ float carry=0;way[wayN++]=raw[0];
+ for(int i=1;i<n&&wayN<2199;i++){
+  float dx=raw[i].x-raw[i-1].x,dz=raw[i].z-raw[i-1].z,l=len(dx,dz);if(l<1e-4f)continue;
+  for(float s=6-carry;s<=l&&wayN<2199;s+=6)way[wayN++]={raw[i-1].x+dx*s/l,raw[i-1].z+dz*s/l};
+  carry=carry+l;carry-=6*fl(carry/6);
+ }
+ way[wayN++]=raw[n-1];
+}
+static void mapLabel(float x,float y,float gap,const char*s,float size,Color c){
+ float w=measure(s,size,1),h=size*.95f,best=1e9f;Spot at{};
+ const float dx[]={gap,-gap-w,-w*.5f,-w*.5f,gap*.8f,gap*.8f},dy[]={h*.36f,h*.36f,gap+h*.72f,-gap+h*.02f,-gap*.75f,gap+h*.4f};
+ for(int i=0;i<6;i++){
+  Spot q{x+dx[i]-2,y+dy[i]-h*.82f,w+4,h};
+  float cost=clash(q)*4+i;
+  if(q.x<sheetX+15||q.x+q.w>sheetX+sheetS-15||q.z<sheetY+15||q.z+q.h>sheetY+sheetS-15)cost+=4000;
+  if(cost<best){best=cost;at=q;}
+ }
+ if(best>3000)return;
+ taken[takenN++]=at;
+ Type t;t.face=1;t.slope=.19f;t.halo=6.5f;t.around=fade(paperC,.86f);t.clip=16;
+ type(at.x+2,at.z+h*.82f,s,size,c,t);
+}
+static void moveChart(float dt){
+ auto&p=player;layoutMap();
+ if(!wasMap){wasZoom=zoomMap;wantE=zoomMap?840:8196;wantX=zoomMap?p.x:0;wantZ=zoomMap?p.z:0;holdChart(wantE,wantX,wantZ);chartE=wantE;chartX=wantX;chartZ=wantZ;}
+ if(zoomMap!=wasZoom){wasZoom=zoomMap;wantE=zoomMap?840:8196;wantX=p.x;wantZ=p.z;holdChart(wantE,wantX,wantZ);}
+ float k=uiInstant||uiCalm?1:1-exp(-dt*17);
+ chartE=mix(chartE,wantE,k);chartX=mix(chartX,wantX,k);chartZ=mix(chartZ,wantZ,k);
+ if(absf(chartE-wantE)<.5f){chartE=wantE;if(len(chartX-wantX,chartZ-wantZ)<.2f){chartX=wantX;chartZ=wantZ;}}
+}
+// Everything with a name, found by pointing at it. The map itself stays bare.
+struct Known{float x,z;const char*name;int kind;}; // 0 a place, 1 and 2 the caves, 3 the overlook, 4 the summit
+static int known(Known*k){
+ int n=0;tracePath();
+ for(int j=0;j<2;j++)k[n++]={hollows::site[j].x,hollows::site[j].z,hollows::site[j].name,1+j};
+ if(outlook::count>1)k[n++]={outlook::spot.x,outlook::spot.z,outlook::spot.name,3};
+ if(wayN>1)k[n++]={summitX,summitZ,"The summit",4};
+ for(int i=0;i<6;i++){auto s=landingSpot(i);k[n++]={s.x,s.z,places[i].name,0};}
+ return n;
+}
+static bool nearest(float x,float y,Known&out){
+ Known k[12];int n=known(k);float best=15;bool hit=false;
+ for(int i=0;i<n;i++){float d=len(chartU(k[i].x)-x,chartV(k[i].z)-y);if(d<best){best=d;out=k[i];hit=true;}}return hit;
+}
+static float pointX=-1,pointY=-1;static bool panning;
+static void drawMap(){
+ auto&p=player;
+ veilA=mapE.at();shiftX=0;shiftY=0;bool still=mapE.v>=1;
+ {auto&m=put(9,0,0,ux,uy,{.72f,.74f,.73f,.86f});if(still){m.a=sheetX+10;m.b=sheetY+10;m.c=sheetX+sheetS-10;m.d=sheetY+sheetS-10;}}
+ shiftY=mapE.slide(12);
+ {auto&m=put(2,sheetX,sheetY+3,sheetS,sheetS,{0,0,0,.42f});m.p=16;m.q=16;m.r=2;}
+ {auto&m=put(10,sheetX,sheetY,sheetS,sheetS,{1,1,1,1});m.p=16;}
+ auto inside=[&](float x,float y){return x>sheetX+4&&x<sheetX+sheetS-4&&y>sheetY+4&&y<sheetY+sheetS-4;};
+ float px=chartU(p.x),py=chartV(p.z);takenN=0;taken[takenN++]={px-9,py-9,18,18};
+ Known k;if(!panning&&inside(pointX,pointY)&&nearest(pointX,pointY,k)){float x=chartU(k.x),y=chartV(k.z);if(inside(x,y)){disc(x,y,3.4f,sepiaC,paperC,1.4f,16);taken[takenN++]={x-4,y-4,8,8};mapLabel(x,y,9,k.name,15.5f,{.16f,.115f,.08f,1});}}
+ {auto&c=put(6+16,px-46,py-46,92,92,fade(ember,.80f));c.p=46;c.q=p.yaw;}
+ {auto&m=put(2+16,px-6,py-6,12,12,{.1f,.05f,.02f,.5f});m.p=6;m.q=3;m.r=1.2f;}
+ disc(px,py,6.4f,ember,{1,.985f,.95f,1},2.1f,16);
+ // The chosen spot, with its button beside it.
+ goPlate={0,0,0,0};
+ if(pin.on){float x=chartU(pin.x),y=chartV(pin.z);
+  if(inside(x,y)){
+   {auto&m=put(2+16,x-8,y-8,16,16,{.1f,.05f,.02f,.5f});m.p=8;m.q=4;m.r=1.6f;}
+   disc(x,y,7.2f,accent,ink,1.8f,16);disc(x,y,2.3f,ink,ink,.1f,16);
+   const char*s="Go here";float w=measure(s,15)+30,hh=34,bx=clamp(x-w*.5f,sheetX+10,sheetX+sheetS-w-10),by=y-hh-15<sheetY+10?y+15:y-hh-15;
+   {auto&m=put(2,bx,by+2,w,hh,{0,0,0,.40f});m.p=11;m.q=7;m.r=2;}
+   box(bx,by,w,hh,11,accent);type(bx+w*.5f,by+22.4f,s,15,ink,sans(.5f));goPlate={bx,by,w,hh};}}
+}
+
+// ---- Small things -----------------------------------------------------
+static float hintLife;static int hintFoot;static char toastText[140];
+void beginHint(){hintLife=26;hintFoot=foot;}
+static void drawToast(){
+ veilA=toastE.at();shiftX=0;shiftY=toastE.slide(6);
+ float w=measure(toastText,15)+34;glass(28,uy-68,w,38,12);type(45,uy-44,toastText,15,cream);
+}
+static void drawHint(){
+ veilA=hintE.at();shiftX=0;shiftY=hintE.slide(6);
+ const char*k[]={"W A S D","Shift","Mouse","Esc"},*v[]={"walk","run","look","menu"};
+ float w=0;for(int i=0;i<4;i++)w+=measure(k[i],13.5f)+7+measure(v[i],13.5f)+(i<3?26:0);
+ float x=(ux-w)*.5f;glass(x-22,uy-74,w+44,40,20);
+ for(int i=0;i<4;i++){x+=type(x,uy-49.3f,k[i],13.5f,cream)+7;x+=type(x,uy-49.3f,v[i],13.5f,soft)+26;}
+}
+static void drawPlace(float y){
+ char m[180];auto&p=player;int t=(int)(p.hour*60);
+ if(stats==1)sprintf(m,"%d fps  \xC2\xB7  %d late  \xC2\xB7  %02d:%02d  \xC2\xB7  %d m",int(frameRate+.5f),pace_::late,t/60,t%60,int(mx(underfoot(p.x,p.z),waterAt(p.x,p.z))+.5f));
+ else sprintf(m,"%02d:%02d  \xC2\xB7  %d m up  \xC2\xB7  %.0f, %.0f",t/60,t%60,int(mx(underfoot(p.x,p.z),waterAt(p.x,p.z))+.5f),p.x,p.z);
+ float w=measure(m,13.5f)+32;if(stats==1)glass(ux-w-24,y,w,34,11);type(stats==1?ux-w-8:ux-310,y+21.7f,m,13.5f,stats==1?cream:soft);
+}
+// How the walk is running, for anyone who wants to know. Everything comes from
+// this Mac's own counters; a line whose counter is missing is left out.
+static void drawStats(){
+ veilA=statE.at();shiftX=shiftY=0;if(stats<2){drawPlace(22);return;}
+ const Color good=accent,bad={.96f,.55f,.36f,1};char a[10][48];const char*n[10];bool hot[10]={};int k=0;
+ auto line=[&](const char*name,bool alarm,const char*f,auto... v){n[k]=name;hot[k]=alarm;snprintf(a[k++],48,f,v...);};
+ line("Late frames, last 10 s",pace_::late>12,"%d of %d",pace_::late,pace_::seen);line("Slowest frame",pace_::worst>34,"%.0f ms",pace_::worst);
+#ifdef __APPLE__
+#ifdef VEYRA_RAKT
+ if(gpu::glassMs>0)line("From input to screen",gpu::glassMs>60,"%.0f ms",gpu::glassMs.load());
+#endif
+ auto h=health::now();static const char*warmth[]={"Cool","Warm","Hot","Too hot"};
+ if(h.clock)line("Graphics chip",h.gpuBusy>.97f,"%.0f%% busy at %.0f MHz",h.gpuBusy*100,h.gpuMHz);if(h.power)line("Graphics power",false,"%.1f W",h.gpuW);
+ // Busy, but not with this walk: another program is taking the chip's time and heat.
+ if(h.clock&&ownShare>0){float rest=mx(0,h.gpuBusy-ownShare);line("Used by other apps",rest>.25f,"%.0f%%",rest*100);}
+ if(h.heat)line("Chip temperature",h.cpuC>90,"%.0f \xC2\xB0""C",h.cpuC);line("Heat, says macOS",h.state>1,"%s",warmth[int(clamp(h.state,0,3))]);
+#endif
+ line("Picture drawn at",false,"%d \xC3\x97 %d",rw,rh);line("Size held back for heat",ease<.80f,ease>.995f?"No":"%.0f%%",(1-ease)*100);
+ const float W=306,H=150+k*22,X=ux-W-24,Y=22;glass(X,Y,W,H,16);char m[24];sprintf(m,"%d",int(frameRate+.5f));
+ float w=type(X+20,Y+45,m,35,frameRate<54?bad:cream,serif());type(X+28+w,Y+44,"frames a second",13.5f,soft);
+ // One stroke for each of the last frames; the line marks a frame on time.
+ const int bars=133;float base=Y+103,x=X+20;rule(x,base-16.7f*.95f,X+W-20,base-16.7f*.95f,.4f,fade(cream,.30f));
+ for(int i=0;i<bars;i++){float ms=pace_::back(bars-1-i);if(ms<=0)continue;float t=mn(48,ms)*.95f;box(x+i*2,base-t,1.4f,t,0,ms>20.5f?bad:fade(good,.75f));}
+ for(int i=0;i<k;i++){float y=Y+128+i*22;type(X+20,y,n[i],13.5f,soft);type(X+W-20,y,a[i],13.5f,hot[i]?bad:cream,sans(1));}
+ drawPlace(Y+H-32);
+}
+// Aiming marks that open with every shot, and what is left in the magazine.
+static void drawArms(){
+ using namespace armed;veilA=1;shiftX=shiftY=0;float cx=ux*.5f,cy=uy*.5f,gone=mx(aim*1.6f,mx(run*1.3f,act==Reloading||act==Hiding||act==Striking?.75f:0));
+ if(gone<1){veilA=1-gone;float px=uy*.5f/lensNow(),g_=4+cross_*px*.9f,l=8.5f;const Color dark{0,0,0,.42f},pale{.97f,.97f,.93f,.92f};for(int s=0;s<2;s++){float w=s?.85f:1.9f;Color c=s?pale:dark;float e=s?0:.9f;rule(cx-g_-l-e,cy,cx-g_+e,cy,w,c);rule(cx+g_-e,cy,cx+g_+l+e,cy,w,c);rule(cx,cy+g_-e,cx,cy+g_+l+e,w,c);if(s||true)rule(cx,cy-g_-l-e,cx,cy-g_+e,w,c);}disc(cx,cy,1.7f,dark);disc(cx,cy,1.0f,pale);}
+ veilA=1;char m[24];sprintf(m,"%d",rounds[now]);bool low=!endless&&rounds[now]<=guns[now].mag/4;Color c=low?Color{.98f,.55f,.40f,1}:cream;Type t=serif(0,1);t.halo=7;t.around={0,0,0,.45f};float x=ux-34,y=uy-34;
+ if(endless){rule(x-26,y-9,x,y-9,1.2f,cream);}else type(x,y,m,38,c,t);Type k=sans(1);k.halo=6;k.around={0,0,0,.45f};type(x-(endless?36:measure(m,38,1)+12),y-1,guns[now].name,13.5f,soft,k);
+}
+static void drawPhotoBar(){
+ veilA=barE.at();shiftX=0;shiftY=barE.slide(10);char a[6][40];auto&p=player;
+ for(int i=1;i<3;i++){
+  shiftY=0;rule(ux*i/3,0,ux*i/3,uy,.35f,fade(cream,.30f));rule(0,uy*i/3,ux,uy*i/3,.35f,fade(cream,.30f));
+ }
+ if(photoDial==1){disc(ux*.5f,uy*.5f,11,{0,0,0,0},{0,0,0,0});for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(ux*.5f+s*13,uy*.5f+q*13,ux*.5f+s*7,uy*.5f+q*13,.7f,cream);rule(ux*.5f+s*13,uy*.5f+q*13,ux*.5f+s*13,uy*.5f+q*7,.7f,cream);}}
+ shiftY=barE.slide(10);
+ int t=(int)(p.hour*60+.5f)%1440;const char*names[]={"LENS","FOCUS","APERTURE","EXPOSURE","TIME","LOOK"};
+ sprintf(a[0],"%.0f mm",focals[focalAt]);
+ if(photoFocus>999)sprintf(a[1],"%sInfinity",photoAuto?"Auto  ":"");else sprintf(a[1],photoFocus<10?"%s%.1f m":"%s%.0f m",photoAuto?"Auto  ":"",photoFocus);
+ sprintf(a[2],stopsF[stopAt]==(int)stopsF[stopAt]?"f/%.0f":"f/%.1f",stopsF[stopAt]);
+ {int w=evAt<0?-evAt:evAt;if(!evAt)sprintf(a[3],"0 EV");else sprintf(a[3],"%s%.1f EV",evAt<0?"\xE2\x80\x93":"+",w/3.f);}
+ sprintf(a[4],"%02d:%02d",t/60,t%60);sprintf(a[5],"%s",grades[p.grade]);
+ float cell=118,w=6*cell+20,x=(ux-w)*.5f,y=uy-116;
+ glass(x,y,w,92,16);
+ static float slot=0,from=0,run=1;static int goal=0;
+ if(goal!=photoDial){from=slot;goal=photoDial;run=0;}run=uiInstant||uiCalm?1:mn(1,run+opticalDT/.18f);{float k=1-run;slot=mix(from,goal,1-k*k*k);}
+ box(x+10+slot*cell+2,y+9,cell-4,46,9,accent);
+ for(int i=0;i<6;i++){
+  float on=clamp(1-absf(slot-i)),m=x+10+(i+.5f)*cell;
+  type(m,y+26,names[i],9.5f,blend(soft,ink,on),sans(.5f,1.2f));type(m,y+45.5f,a[i],15,blend(cream,ink,on),sans(.5f));
+ }
+ type(ux*.5f,y+77.5f,"\xE2\x86\x90 \xE2\x86\x92 choose     \xE2\x86\x91 \xE2\x86\x93 change     WASD, Q E move     Space hold focus     Return save     O leave",12,soft,sans(.5f));
+}
+static bool uiMoving(){return menuE.busy()||mapE.busy()||markT<1||(showMap&&(chartE!=wantE||chartX!=wantX||chartZ!=wantZ));}
+
+// ---- Pointer. Positions are fractions of the window from the top left.
+static float downX,downY,downCX,downCZ;static int dragRow=-1;static bool moved;
+static int rowAt(float x,float y){for(int i:rowsOf(page)){auto&r=rowAt_[i];if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<r.y+r.h)return i;}return -1;}
+enum{PointMove,PointDown,PointDrag,PointUp};
+static void uiPointer(float fx,float fy,int phase){
+ float x=pointX=fx*ux,y=pointY=fy*uy;
+ if(photo||islandAsked)return;
+ if(menu){
+  layoutMenu();int r=rowAt(x,y);
+  if(phase==PointMove){if(r>=0)sel=r;return;}
+  if(phase==PointUp){dragRow=-1;return;}
+  float s=(x-menuX-menuPad-slideX)/slideW;
+  if(phase==PointDrag){if(dragRow>=0)slideTo(dragRow,s);return;}
+  if(rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
+  if(r<0)return;
+  sel=r;char a[48];
+  if(slider(r)){if(s>-.08f&&s<1.08f){dragRow=r;slideTo(r,s);}}
+  else{float left=rowAt_[r].x+rowAt_[r].w-24-measure(valueOf(r,a),14);cycle(r,stepper(r)&&x<left&&x>left-30?-1:1);} // the arrow before the value
+  return;
+ }
+ if(!showMap)return;
+ auto within=[&](Plate q){return q.w>0&&x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h;};static float lastClick=-9,lastX,lastY;
+ bool on=x>=sheetX&&x<=sheetX+sheetS&&y>=sheetY&&y<=sheetY+sheetS;
+ if(phase==PointMove)return;
+ if(phase==PointDown){
+  if(within(goPlate)){panning=false;teleport();return;}
+  panning=on;moved=false;downX=x;downY=y;downCX=wantX;downCZ=wantZ;
+  if(!on)showMap=0;
+  return;
+ }
+ if(phase==PointDrag&&panning){
+  if(len(x-downX,y-downY)>4)moved=true;
+  if(moved){float m=chartE/sheetS,e=wantE;wantX=downCX-(x-downX)*m;wantZ=downCZ-(y-downY)*m;holdChart(e,wantX,wantZ);chartX=wantX;chartZ=wantZ;}
+ }
+ if(phase==PointUp&&panning){
+  panning=false;if(moved)return;
+  bool twice=elapsed-lastClick<.45f&&len(x-lastX,y-lastY)<7&&pin.on;lastClick=elapsed;lastX=x;lastY=y;if(twice){lastClick=-9;teleport();return;}
+  // A named place is found by its name; the caves and the overlook by their door.
+  Known k;if(nearest(x,y,k)){
+   if(k.kind==1||k.kind==2){State keep=player;toDoor(k.kind-1);Pin q{true,false,player.x,player.z,underfoot(player.x,player.z),k.name,player.yaw,player.pitch};player=keep;resetMotion();pin=q;return;}
+   if(k.kind==3){auto&o=outlook::spot;pin={true,false,o.x,o.z,ground(o.x,o.z),o.name,o.yaw,o.pitch};return;}
+   if(dropPin(k.x,k.z)){pin.name=k.name;return;}
+  }
+  if(!dropPin(chartX_(x),chartZ_(y)))announce("Nowhere to stand there");
+ }
+}
+static void uiWheel(float notches){
+ if(showMap)zoomChart(pow(1.18f,notches),pointX/ux,pointY/uy);
+ else if(menu&&page==PageWorlds){static float spare;spare+=notches;if(absf(spare)>=1){worldTop=int(clamp(float(worldTop-(spare>0?1:-1)),0,mx(0,int(worlds.size())-worldsShown)));spare=0;}}
+ else if(photo&&!photoHold){static float spare;spare+=notches;if(absf(spare)>=1){int keep=photoDial;photoDial=0;turnDial(spare>0?1:-1);photoDial=keep?keep:0;spare=0;}}
+}
+
+// ---- Drawing ----------------------------------------------------------
+void initUI(){
+ glGenVertexArrays(1,&uiVA);glBindVertexArray(uiVA);glGenBuffers(1,&uiVB);glBindBuffer(GL_ARRAY_BUFFER,uiVB);
+ for(int i=0;i<5;i++){glEnableVertexAttribArray(i);glVertexAttribPointer(i,4,GL_FLOAT,0,sizeof(Mark),(void*)(long long)(16*i));glVertexAttribDivisor(i,1);}
+ glassP=program(quad_vert,glass_frag);glGenTextures(2,glassT);glGenFramebuffers(2,glassF);
+ glUseProgram(ui);glUniform1i(glGetUniformLocation(ui,"veilTex"),43);glUniform1i(glGetUniformLocation(ui,"chartTex"),42);
+}
+static void softenScene(){
+ static int w,h;int W=mx(16,width/8),H_=mx(16,height/8);
+ auto bind=[&](int unit,U t){glActiveTexture(GL_TEXTURE0+unit);glBindTexture(GL_TEXTURE_2D,t);};
+ if(w!=W||h!=H_){
+  w=W;h=H_;
+  for(int i=0;i<2;i++){
+   bind(42+i,glassT[i]);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
+   glBindFramebuffer(GL_FRAMEBUFFER,glassF[i]);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,glassT[i],0);
+   if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the interface glass.");
+  }
+ }
+ bind(42,glassT[0]);bind(43,glassT[1]);bind(15,ldrTex);
+ glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glViewport(0,0,w,h);glUseProgram(glassP);
+ int veil=glGetUniformLocation(glassP,"veil"),src=glGetUniformLocation(glassP,"veilTex");
+ // Average down, then two rounds of blur for a wide, creamy softness.
+ glUniform1i(src,15);glUniform4f(veil,0,0,w,h);glBindFramebuffer(GL_FRAMEBUFFER,glassF[1]);quad(glassP);
+ for(int i=0;i<2;i++){
+  float s=i?1.9f:1;
+  glUniform1i(src,43);glUniform4f(veil,s/w,0,0,0);glBindFramebuffer(GL_FRAMEBUFFER,glassF[0]);quad(glassP);
+  glUniform1i(src,42);glUniform4f(veil,0,s/h,0,0);glBindFramebuffer(GL_FRAMEBUFFER,glassF[1]);quad(glassP);
+ }
+ glActiveTexture(GL_TEXTURE0);glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
+}
+// The drawn sheet costs a few dozen fetches per pixel, so it is engraved
+// once into a texture and redrawn only when the view of the island moves.
+static void flush(){
+ glBindVertexArray(uiVA);glBindBuffer(GL_ARRAY_BUFFER,uiVB);
+ glBufferData(GL_ARRAY_BUFFER,countM*sizeof(Mark),marks,GL_STREAM_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,6,countM);
+}
+static void engraveChart(){
+ int side=(int)(sheetS*unitPx+.5f);float key[6]={chartE,chartX,chartZ,(float)side,(float)seed,(float)landingRevision};
+ if(!memcmp(key,chartKey,sizeof key))return;
+ if(!chartT){glGenTextures(1,&chartT);glGenFramebuffers(1,&chartF);}
+ if(key[3]!=chartKey[3]){
+  glActiveTexture(GL_TEXTURE0+42);glBindTexture(GL_TEXTURE_2D,chartT);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,side,side,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
+  glBindFramebuffer(GL_FRAMEBUFFER,chartF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,chartT,0);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the map sheet.");
+ }
+ memcpy(chartKey,key,sizeof key);
+ glBindFramebuffer(GL_FRAMEBUFFER,chartF);glViewport(0,0,side,side);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
+ countM=0;veilA=1;shiftX=shiftY=0;auto&m=put(7,0,0,sheetS,sheetS,{1,1,1,1});
+ float e=chartE/8196;m.a=chartX/8196+.5f-e*.5f;m.b=chartZ/8196+.5f-e*.5f;m.c=m.a+e;m.d=m.b+e;
+ use(ui);glUniform4f(glGetUniformLocation(ui,"panel"),sheetS,sheetS,unitPx,chartE/sheetS);
+ glUniform4f(glGetUniformLocation(ui,"sheet"),0,0,sheetS,sheetS);flush();
+ glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
+}
+void drawUI(){
+ if(photoHold){if(--photoHold==0)developStill();return;}
+ float dt=opticalDT;
+ // One unit is one point, shrinking only when a small window needs it.
+ uy=clamp(height/uiDensity,706,1000);uy=mx(uy,1000.f*height/width);ux=uy*width/height;unitPx=height/uy;
+ if(hintLife>0&&!menu&&!showMap&&!photo){hintLife-=dt;if(foot-hintFoot>7)hintLife=mn(hintLife,1);}
+ bool bar=photo&&photoIdle<4&&ttl<=0;
+ if(ttl>0)memcpy(toastText,notification,sizeof toastText);
+ menuE.run(menu,dt);mapE.run(showMap,dt);toastE.run(ttl>0&&!menu&&!showMap,dt);hintE.run(hintLife>.5f&&!menu&&!showMap&&!photo,dt);barE.run(bar,dt);statE.run(stats&&!photo,dt);
+ if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(armed::on&&!photo)){wasMap=false;return;}
+ if(mapE.v>0){moveChart(dt);engraveChart();}
+ countM=0;
+ if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
+ if(armed::on&&!photo&&!menu&&!showMap&&!islandAsked)drawArms();
+ if(statE.v>0)drawStats();
+ if(barE.v>0)drawPhotoBar();
+ if(hintE.v>0)drawHint();
+ if(toastE.v>0)drawToast();
+ if(menuE.v>0)drawMenu(dt);
+ if(mapE.v>0){drawMap();wasMap=true;}else wasMap=false;
+ if(islandAsked){
+  veilA=1;shiftX=shiftY=0;put(9,0,0,ux,uy,{.50f,.52f,.51f,.90f});float x=ux*.5f,y=uy*.5f;
+  {char m[60];snprintf(m,sizeof m,freshWorld?"Making %s":"Sailing to %s",comingName);float size=mn(36.f,36*(ux-120)/measure(m,36,1));type(x,y-6,m,size,cream,serif(-.3f,.5f));}
+  type(x,y+24,freshWorld?"Raising mountains, cutting rivers, planting woods":"Back in a moment",14.5f,soft,sans(.5f));
+  // A light going to and fro says it is alive. How long is left cannot be known.
+  const float half=92;rule(x-half,y+54,x+half,y+54,.9f,fade(cream,.22f));float at=uiCalm?0:-(float)cos(worldSince*1.7f)*(half-20);rule(x+at-20,y+54,x+at+20,y+54,1.2f,accent);
+ }
+ if(arriving>0){veilA=1;shiftX=shiftY=0;float d=mn(1.f,arriving*1.35f);box(0,0,ux,uy,0,{.012f,.014f,.013f,d*d*(3-2*d)});}
+ if(photoBlink>0){veilA=1;shiftX=shiftY=0;box(0,0,ux,uy,0,{0,0,0,.8f*photoBlink});}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_DEPTH_TEST);
+ use(ui);glUniform4f(glGetUniformLocation(ui,"panel"),ux,uy,unitPx,chartE/mx(1,sheetS));
+ glUniform4f(glGetUniformLocation(ui,"sheet"),sheetX,sheetY+(mapE.v>0?mapE.slide(12):0),sheetS,sheetS);
+ if(mapE.v>0){glActiveTexture(GL_TEXTURE0+42);glBindTexture(GL_TEXTURE_2D,chartT);glActiveTexture(GL_TEXTURE0);}
+ flush();glDisable(GL_BLEND);
+}

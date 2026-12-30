@@ -1,0 +1,492 @@
+namespace rakt.physics
+
+@derive(Copy,std.Json)
+pub struct Joint { pub a:u64, pub b:u64, pub length:f64 }
+
+@derive(Copy,std.Json)
+pub struct Contact {
+    pub tick:u64
+    pub body:u64
+    pub other:u64
+    pub point:V
+    pub normal:V
+    pub impulse:f64
+    pub penetration:f64
+    pub material:u64 = 0
+    pub part:u64 = 0
+    pub trigger:bool = false
+}
+
+@derive(Copy,std.Json)
+pub struct Costs {
+    pub iterations:u64 = 0
+    pub candidates:u64 = 0
+    pub peak_penetration:f64 = 0.0
+    pub joint_error:f64 = 0.0
+}
+
+pub struct World {
+    tick:u64 = 0
+    bodies:Vec<Body> = []
+    sorted:Vec<Bounds> = []
+    joints:Vec<Joint> = []
+    events:Vec<Contact> = []
+    grips:Vec<Grip> = []
+    solids:Vec<Solid> = []
+    links:Vec<Held> = []
+    snaps:Vec<Snap> = []
+    scratch:Scratch = .{}
+    cost:Costs = .{}
+}
+
+pub fn tick(w:World) -> u64 { w.tick }
+pub fn debug_shapes(w:World) -> Vec<Body> { w.bodies.clone() }
+pub fn debug_joints(w:World) -> Vec<Joint> { w.joints.clone() }
+pub fn contacts(w:World) -> Vec<Contact> { w.events.clone() }
+pub fn costs(w:World) -> Costs { w.cost }
+pub fn seconds() -> f64 { 1.0/120.0 }
+
+/// Integer accumulator. Keep every remainder across render boundaries.
+pub struct Clock { credit:u64 = 0 }
+
+pub fn due(mut clock:Clock,elapsed_ns:u64) -> Option<u64> {
+    if elapsed_ns > 1000000000 { return .None }
+    clock.credit += elapsed_ns*120
+    let ticks = clock.credit/1000000000
+    clock.credit = clock.credit%1000000000
+    .Some(ticks)
+}
+
+priv fn find(w:World,id:u64) -> Option<u64> {
+    let lo = 0u64
+    let hi = w.bodies.len()
+    while lo < hi {
+        let m = (lo+hi)/2
+        if w.bodies[m].id < id { lo = m+1 } else { hi = m }
+    }
+    if lo < w.bodies.len() && w.bodies[lo].id == id { .Some(lo) } else { .None }
+}
+
+pub fn body(w:World,id:u64) -> Option<Body> {
+    let i = find(w,id) ?? return .None
+    .Some(w.bodies[i])
+}
+
+priv fn valid(b:Body) -> bool {
+    let q = b.rotation
+    let norm = q.scalar*q.scalar+dot(q.axis,q.axis)
+    if b.id == 0 || !finite(b.center) || !finite(b.velocity) || !finite(b.half) ||
+       !finite(b.spin) || !std.f64.is_finite(norm) || std.f64.abs(norm-1.0) > 0.000001 ||
+       !std.f64.is_finite(b.tilt) || !std.f64.is_finite(b.radius) || !std.f64.is_finite(b.inverse_mass) ||
+       !std.f64.is_finite(b.restitution) || !std.f64.is_finite(b.friction) ||
+       b.radius < 0.0 || b.inverse_mass < 0.0 || b.restitution < 0.0 || b.restitution > 1.0 ||
+       b.friction < 0.0 || b.friction > 1.0 || b.filter.layer == 0 { return false }
+    if b.shape != 0 { return b.radius == 0.0 && b.tilt == 0.0 && dot(b.half,b.half) == 0.0 }
+    if b.radius > 0.0 { return b.tilt == 0.0 && dot(b.half,b.half) == 0.0 }
+    b.inverse_mass == 0.0 && b.half.x > 0.0 && b.half.y > 0.0 && b.half.z > 0.0 && length(b.spin) == 0.0
+}
+
+/// Registration is atomic and sorted by stable ID. Insert batches before
+/// ticking so all casts see the same spatial index.
+pub fn insert(mut w:World,bodies:[Body]) -> bool {
+    let items = w.bodies.clone()
+    for b in bodies {
+        if !valid(b) || b.asleep || b.quiet != 0 || b.shape > w.solids.len() ||
+           (is_mesh(w,b) && b.inverse_mass != 0.0) || (b.shape != 0 && b.inverse_mass == 0.0 && length(b.spin) > 0.0) { return false }
+        let i = items.len()
+        items.push(b)
+        while i > 0 && items[i-1].id > b.id {
+            let old = items[i-1]
+            items[i] = old
+            i -= 1
+        }
+        if i > 0 && items[i-1].id == b.id { return false }
+        items[i] = b
+    }
+    w.bodies = move items
+    // Contact keys and the sorted order refer to positions in this list.
+    w.grips = []
+    w.sorted = []
+    reindex(mut w,0.0)
+    true
+}
+
+/// Replace one body, keeping its ID and the solver's memory of its contacts.
+/// A fixed piece can start to move this way without disturbing its pile.
+pub fn change(mut w:World,b:Body) -> bool {
+    let i = find(w,b.id) ?? return false
+    if !valid(b) || b.asleep || b.quiet != 0 || b.shape > w.solids.len() || (is_mesh(w,b) && b.inverse_mass != 0.0) ||
+       (b.shape != 0 && b.inverse_mass == 0.0 && length(b.spin) > 0.0) { return false }
+    w.bodies[i] = b
+    stir(mut w,i)
+    reindex(mut w,0.0)
+    true
+}
+
+/// Take one body out. Disconnect its joints and links first.
+pub fn remove(mut w:World,id:u64) -> bool {
+    let i = find(w,id) ?? return false
+    for j in w.joints { if j.a == id || j.b == id { return false } }
+    for h in w.links { if h.link.a == id || h.link.b == id { return false } }
+    stir(mut w,i)
+    let left:Vec<Body> = Vec.with_capacity(w.bodies.len())
+    for k in 0..w.bodies.len() { if k != i { left.push(w.bodies[k]) } }
+    w.bodies = move left
+    // Contact keys hold positions in the list, so close the gap in them too.
+    let kept:Vec<Grip> = Vec.with_capacity(w.grips.len())
+    for g in w.grips {
+        let a = g.key/4294967296
+        let b = g.key%4294967296
+        if a == i || b == i { continue }
+        let q = g
+        q.key = (if a > i { a-1 } else { a })*4294967296+(if b > i { b-1 } else { b })
+        kept.push(q)
+    }
+    w.grips = move kept
+    w.sorted = []
+    reindex(mut w,0.0)
+    true
+}
+
+/// Wake whatever rests on or beside a body.
+priv fn stir(mut w:World,i:u64) {
+    for g in 0..w.grips.len() {
+        let a = w.grips[g].key/4294967296
+        let b = w.grips[g].key%4294967296
+        if a != i && b != i { continue }
+        let k = if a == i { b } else { a }
+        w.bodies[k].asleep = false
+        w.bodies[k].quiet = 0
+    }
+    // Sleeping neighbours keep no contacts, so find them by their bounds.
+    let q = w.bodies[i]
+    let size = extents(w,q)
+    for k in 0..w.bodies.len() {
+        let b = w.bodies[k]
+        if k == i || !b.asleep { continue }
+        let d = sub(b.center,q.center)
+        let e = extents(w,b)
+        if std.f64.abs(d.x) > size.x+e.x+0.02 || std.f64.abs(d.y) > size.y+e.y+0.02 || std.f64.abs(d.z) > size.z+e.z+0.02 { continue }
+        w.bodies[k].asleep = false
+        w.bodies[k].quiet = 0
+    }
+}
+
+pub fn attach(mut w:World,j:Joint) -> bool {
+    let a = body(w,j.a) ?? return false
+    let b = body(w,j.b) ?? return false
+    if j.a == j.b || !std.f64.is_finite(j.length) || j.length <= 0.0 ||
+       a.inverse_mass+b.inverse_mass == 0.0 { return false }
+    w.joints.push(j)
+    true
+}
+
+priv fn inverse_inertia(b:Body) -> f64 {
+    if b.inverse_mass == 0.0 { return 0.0 }
+    2.5*b.inverse_mass/(b.radius*b.radius)
+}
+
+priv fn apply(mut b:Body,j:V,r:V) {
+    if b.inverse_mass == 0.0 { return }
+    if b.asleep && dot(j,j) > 0.000000000001 { b.asleep = false; b.quiet = 0 }
+    b.velocity = add(b.velocity,mul(j,b.inverse_mass))
+    b.spin = add(b.spin,mul(cross(r,j),inverse_inertia(b)))
+}
+
+/// Apply a world-space impulse at an offset from the mass centre.
+pub fn impulse(mut w:World,id:u64,j:V,offset_from_center:V) -> bool {
+    let i = find(w,id) ?? return false
+    if w.bodies[i].inverse_mass == 0.0 || !finite(j) || !finite(offset_from_center) { return false }
+    if w.bodies[i].shape == 0 { apply(mut w.bodies[i],j,offset_from_center); return true }
+    let b = w.bodies[i]
+    if dot(j,j) > 0.000000000001 { b.asleep = false; b.quiet = 0 }
+    b.velocity = add(b.velocity,mul(j,b.inverse_mass))
+    b.spin = add(b.spin,apply_sym(world_inertia(w,b),cross(offset_from_center,j)))
+    w.bodies[i] = b
+    true
+}
+
+/// How easily a body gives way at a point, in 1/kg along a unit direction.
+/// Zero for fixed bodies. Attachments use it to share a pull fairly.
+pub fn yielding(w:World,id:u64,along:V,offset_from_center:V) -> f64 {
+    let b = body(w,id) ?? return 0.0
+    if b.inverse_mass == 0.0 || !finite(along) || !finite(offset_from_center) { return 0.0 }
+    let t = cross(offset_from_center,along)
+    if b.shape == 0 { return b.inverse_mass+dot(t,t)*inverse_inertia(b) }
+    b.inverse_mass+dot(t,apply_sym(world_inertia(w,b),t))
+}
+
+pub fn energy(w:World,gravity:V) -> f64 {
+    let sum = 0.0
+    for b in w.bodies {
+        if b.inverse_mass == 0.0 { continue }
+        sum += (0.5*dot(b.velocity,b.velocity)-dot(gravity,b.center))/b.inverse_mass
+        if b.shape == 0 { sum += 0.5*dot(b.spin,b.spin)/inverse_inertia(b) }
+        else if invert(world_inertia(w,b)) is .Some(m) { sum += 0.5*dot(b.spin,apply_sym(m,b.spin)) }
+    }
+    sum
+}
+
+priv fn integrate(mut w:World,dt:f64) {
+    for i in 0..w.bodies.len() {
+        let b = w.bodies[i]
+        if b.asleep { continue }
+        b.center = add(b.center,mul(b.velocity,dt))
+        if dot(b.spin,b.spin) > 0.0 {
+            let q = b.rotation
+            let v = mul(b.spin,0.5*dt)
+            let scalar = q.scalar-dot(v,q.axis)
+            let axis = add(q.axis,add(mul(v,q.scalar),cross(v,q.axis)))
+            let k = 1.0/std.f64.sqrt(scalar*scalar+dot(axis,axis))
+            b.rotation = .{scalar:scalar*k,axis:mul(axis,k)}
+        }
+        w.bodies[i] = b
+    }
+}
+
+priv fn resolve(mut w:World,i:u64,k:u64,h:Hit) {
+    let a = w.bodies[i]
+    let b = w.bodies[k]
+    let n = h.normal
+    let mass = a.inverse_mass+b.inverse_mass
+    let push = mul(n,h.penetration/mass)
+    a.center = add(a.center,mul(push,a.inverse_mass))
+    b.center = sub(b.center,mul(push,b.inverse_mass))
+    let ra = mul(n,-a.radius)
+    let rb = mul(n,b.radius)
+    let rel = sub(add(a.velocity,cross(a.spin,ra)),add(b.velocity,cross(b.spin,rb)))
+    let vn = dot(rel,n)
+    let bounce = if vn < -0.2 { std.num.min(a.restitution,b.restitution) } else { 0.0 }
+    let amount = std.num.max(0.0,-(1.0+bounce)*vn/mass)
+    let j = mul(n,amount)
+    let tangent = sub(rel,mul(n,vn))
+    let speed = length(tangent)
+    if speed > 0.000000001 {
+        let effective = mass+inverse_inertia(a)*a.radius*a.radius+inverse_inertia(b)*b.radius*b.radius
+        let limit = std.f64.sqrt(a.friction*b.friction)*amount
+        j = sub(j,mul(tangent,std.num.min(limit,speed/effective)/speed))
+    }
+    apply(mut a,j,ra)
+    apply(mut b,mul(j,-1.0),rb)
+    w.bodies[i] = a
+    w.bodies[k] = b
+    w.cost.peak_penetration = std.num.max(w.cost.peak_penetration,h.penetration)
+    w.events.push(.{tick:w.tick,body:a.id,other:b.id,point:h.point,normal:n,impulse:amount,penetration:h.penetration})
+}
+
+/// Recompute relative motion after each impact. Do not integrate the
+/// outstanding time if the event budget is exhausted.
+priv fn fly(mut w:World,duration:f64) -> bool {
+    let remaining = duration
+    while remaining > 0.000000000001 {
+        if w.cost.iterations == 64 { return false }
+        w.cost.iterations += 1
+        reindex(mut w,remaining)
+        let selected:Option<Hit> = .None
+        let first = 0u64
+        for i in 0..w.bodies.len() {
+            let b = w.bodies[i]
+            if b.inverse_mass == 0.0 { continue }
+            let q = cast(w,.{center:b.center,radius:b.radius},mul(b.velocity,remaining),b.filter,b.id,remaining,false)
+            w.cost.candidates += q.candidates
+            let .Some(h) = q.hit else { continue }
+            if selected is .Some(old) && old.fraction <= h.fraction { continue }
+            first = i
+            selected = .Some(h)
+        }
+        let .Some(h) = selected else { integrate(mut w,remaining); return true }
+        let other = find(w,h.id) ?? return false
+        let dt = remaining*h.fraction
+        integrate(mut w,dt)
+        remaining -= dt
+        resolve(mut w,first,other,h)
+    }
+    true
+}
+
+/// A constraint correction must not move a centre through another solid.
+/// Probe very short corrections directly against the current solver state.
+priv fn corrected(w:World,b:Body,move_by:V) -> V {
+    if dot(move_by,move_by) < 0.000000000000000001 { return b.center }
+    let allowed = 1.0
+    for other in w.bodies {
+        if b.id == other.id || (b.filter.layer & other.filter.mask) == 0 ||
+           (other.filter.layer & b.filter.mask) == 0 { continue }
+        if other.trigger { continue }
+        let hit = if b.shape == 0 && other.shape == 0 { sweep_pair(.{center:b.center,radius:b.radius},move_by,other,.{},false) }
+            else { sweep_solid(w,form(w,b),move_by,other,.{},false) }
+        if hit is .Some(h) { allowed = std.num.min(allowed,h.fraction) }
+    }
+    add(b.center,mul(move_by,allowed))
+}
+
+/// Mass-weighted distance projection, then remove radial relative speed.
+priv fn project(mut w:World) -> bool {
+    if w.joints.is_empty() { return true }
+    for _ in 0u64..16 {
+        for j in w.joints {
+            let i = find(w,j.a) ?? return false
+            let k = find(w,j.b) ?? return false
+            let a = w.bodies[i]
+            let b = w.bodies[k]
+            let d = sub(b.center,a.center)
+            let n = unit(d)
+            let mass = a.inverse_mass+b.inverse_mass
+            let correction = mul(n,(length(d)-j.length)/mass)
+            a.center = corrected(w,a,mul(correction,a.inverse_mass))
+            w.bodies[i] = a
+            b.center = corrected(w,b,mul(correction,-b.inverse_mass))
+            let impulse = mul(n,dot(sub(b.velocity,a.velocity),n)/mass)
+            apply(mut a,impulse,.{})
+            apply(mut b,mul(impulse,-1.0),.{})
+            w.bodies[i] = a
+            w.bodies[k] = b
+        }
+    }
+    for j in w.joints {
+        let a = body(w,j.a) ?? return false
+        let b = body(w,j.b) ?? return false
+        let error = std.f64.abs(length(sub(b.center,a.center))-j.length)
+        w.cost.joint_error = std.num.max(error,w.cost.joint_error)
+    }
+    true
+}
+
+priv fn settle(mut w:World) -> bool {
+    for i in 0..w.bodies.len() {
+        let b = w.bodies[i]
+        if !valid(b) { return false }
+        if b.inverse_mass == 0.0 || b.asleep { continue }
+        let support = false
+        for e in w.events {
+            if e.body == b.id || e.other == b.id { support = true; break }
+        }
+        if support && length(b.velocity) < 0.001 && length(b.spin) < 0.001 {
+            b.quiet += 1
+            if b.quiet >= 30 { b.asleep = true; b.velocity = .{}; b.spin = .{} }
+        } else { b.quiet = 0 }
+        w.bodies[i] = b
+    }
+    true
+}
+
+/// Fixed 120 Hz. Rejection preserves the previous complete state.
+pub fn step(mut w:World,gravity:V) -> str {
+    if !finite(gravity) || w.tick == std.u64.MAX { return "invalid_step" }
+    // Keep the previous state in reused buffers. Nothing here allocates once
+    // the world has reached its working size.
+    let old = std.mem.take(mut w.scratch.saved)
+    copy_list(w.bodies,mut old.bodies)
+    copy_list(w.grips,mut old.grips)
+    copy_list(w.links,mut old.links)
+    std.mem.swap(mut w.events,mut old.events)
+    std.mem.swap(mut w.snaps,mut old.snaps)
+    old.cost = w.cost
+    let error = tick_once(mut w,gravity)
+    if !error.is_empty() {
+        w.tick -= 1
+        std.mem.swap(mut w.bodies,mut old.bodies)
+        std.mem.swap(mut w.grips,mut old.grips)
+        std.mem.swap(mut w.links,mut old.links)
+        std.mem.swap(mut w.events,mut old.events)
+        std.mem.swap(mut w.snaps,mut old.snaps)
+        w.cost = old.cost
+        reindex(mut w,0.0)
+    }
+    w.scratch.saved = move old
+    error
+}
+
+@derive(std.Default)
+priv struct Previous {
+    bodies:Vec<Body> = []
+    grips:Vec<Grip> = []
+    links:Vec<Held> = []
+    events:Vec<Contact> = []
+    snaps:Vec<Snap> = []
+    cost:Costs = .{}
+}
+
+/// Storage that a world reuses between steps. It never affects a result.
+priv struct Scratch {
+    saved:Previous = .{}
+    start:Vec<Body> = []
+    marks:Vec<u64> = []
+    forms:Vec<Form> = []
+    tools:Tools = .{}
+    near:Vec<Bounds> = []
+    wide:Vec<Bounds> = []
+    found:Vec<Touch> = []
+    live:Vec<Touch> = []
+    inertia:Vec<Sym> = []
+    pace:Vec<Pace> = []
+    loads:Vec<Load> = []
+    links:Vec<u64> = []
+    held:Vec<bool> = []
+    wake:Vec<bool> = []
+    calm:Vec<u64> = []
+    /// Index of each body's newest grip run, then of the run before it.
+    heads:Vec<u64> = []
+    older:Vec<u64> = []
+}
+
+priv fn copy_list<T: Copy>(from:Vec<T>,mut to:Vec<T>) {
+    to.truncate(0)
+    to.append_copy(from)
+}
+
+priv fn refill<T: Copy>(mut list:Vec<T>,n:u64,value:T) {
+    list.truncate(0)
+    for _ in 0..n { list.push(value.clone()) }
+}
+
+priv fn tick_once(mut next:World,gravity:V) -> str {
+    next.tick += 1
+    next.events.truncate(0)
+    next.snaps.truncate(0)
+    next.cost = .{}
+    let substeps:u64 = if next.joints.is_empty() && next.links.is_empty() { 1 } else { 4 }
+    let dt = seconds()/substeps.to_f64()
+    let busy = crowded(next)
+    let marks = std.mem.take(mut next.scratch.marks)
+    marks.truncate(0)
+    for _ in 0..substeps {
+        if busy {
+            marks.push(next.events.len())
+            crowd(mut next,dt,gravity)
+            if !project(mut next) { return "invalid_constraint" }
+            continue
+        }
+        for i in 0..next.bodies.len() {
+            let b = next.bodies[i]
+            if b.inverse_mass == 0.0 { continue }
+            if b.asleep {
+                let probe = sweep(next,.{center:b.center,radius:b.radius},mul(gravity,0.00001),b.filter,b.id)
+                if probe.hit is .Some(_) { continue }
+                next.bodies[i].asleep = false
+                next.bodies[i].quiet = 0
+            }
+            next.bodies[i].velocity = add(b.velocity,mul(gravity,dt))
+        }
+        // Discard a partial flight and solve its contacts together instead.
+        let start = std.mem.take(mut next.scratch.start)
+        copy_list(next.bodies,mut start)
+        let logged = next.events.len()
+        let flew = fly(mut next,dt)
+        if !flew { std.mem.swap(mut next.bodies,mut start) }
+        next.scratch.start = move start
+        if !flew {
+            next.events.truncate(logged)
+            crowd(mut next,dt,.{})
+        }
+        if !project(mut next) { return "invalid_constraint" }
+        reindex(mut next,0.0)
+    }
+    if busy {
+        if substeps > 1 { next.events = merge_events(next.events.view_of(),marks.view_of()) }
+        next.scratch.marks = move marks
+        for b in next.bodies { if !valid(b) { return "invalid_state" } }
+        reindex(mut next,0.0)
+    } else if !settle(mut next) { return "invalid_state" }
+    ""
+}

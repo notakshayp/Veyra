@@ -1,0 +1,7 @@
+The following CC0 materials come from Poly Haven.
+https://polyhaven.com/license
+Mossy Rock             https://polyhaven.com/a/mossy_rock
+Aerial Grass Rock      https://polyhaven.com/a/aerial_grass_rock
+Rock Ground 02         https://polyhaven.com/a/rock_ground_02
+The renderer blends colour and OpenGL normal maps at runtime.
+The glyph atlas was rasterised from Liberation Sans and Noto Serif.

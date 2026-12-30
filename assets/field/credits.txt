@@ -1,0 +1,32 @@
+VEYRA  /  FIELD RECORDINGS
+
+Oceanwavescrushing.ogg — Luftrum, 16 February 2008
+Kalundborg Fjord, Røsnæs, Denmark
+https://freesound.org/people/Luftrum/sounds/48412/
+https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg
+Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+The game uses 72 seconds starting at 4.20 s. Adaptations include high-pass
+filtering, stereo rebalancing, light compression, sample-rate conversion,
+crossfading, spatial mixing and slowed, filtered playback for distant waves.
+
+Waves.ogg — Dsw4, autumn 2008
+Lake Ontario at Webster, New York
+https://commons.wikimedia.org/wiki/File:Waves.ogg
+Released into the public domain by the contributor. The 43-second excerpt
+starts at 24.62 s, with rumble reduction, level adjustment and resampling.
+
+Rain.ogg — ジダネ, 4 April 2007
+https://commons.wikimedia.org/wiki/File:Rain.ogg
+Released into the public domain by the contributor. The 8.05-second excerpt
+starts at 2.03 s. The rain was filtered, equalized, adjusted in level and
+resampled. Two offset mono playheads create a diffuse stereo image.
+
+All three sources were retrieved via Wikimedia Commons. Keep these recording
+credits and the CC BY license link with any redistributed copy.
+
+Wind in Tall Grass · Joseph Sardin, BigSoundBank, 0908
+https://bigsoundbank.com/wind-in-tall-grass-s0908.html
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+Stereo field recording. Trimmed to 74 s from 5.3 s, rumble reduced, levelled
+and resampled to 32 kHz. In-game gain, pan and filtering change with terrain.

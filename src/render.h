@@ -1,0 +1,467 @@
+#pragma once
+#ifdef __APPLE__
+#include "health.h"
+#endif
+#include <vector>
+#include <atomic>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#endif
+#include "cover.h"
+#include "../build/packed.h"
+#include "../assets/widths.h"
+static int width=1260,height=760,rw,rh,sw,mw,mh,oldQ=-1;
+static float mirrorHeight,frameRate;
+static U birdProgram,vaultProgram,fallProgram,spray,precipitation,land,landSolid,sky,sea,post,present,ui,under,quadVA,landVA,landV,landI,nInd;
+static U ldrTex,ldrF;
+// Zero is the window. The offline shot tool renders into its own target.
+static U screenF;
+static float ownShare=0; // how much of the time the graphics chip works on this game
+static float frameWork=0;static int thermal=0; // million GPU cycles a frame, and how hot macOS says it is, 0 to 3
+static float ease=1,patience=14; // share of the full picture size drawn now
+static float prevCam[9],shutterOpen;
+static U tex[14],worldF,reflectF,shadowF,depth1,depth2;
+void fail(const char*);
+U shader(U type,const char *src){
+ U id=glCreateShader(type);const char *lines[]={"#version 410 core\n",type==GL_FRAGMENT_SHADER?"#define PIXELS\n":"",common_glsl,src};
+ glShaderSource(id,4,lines,0);glCompileShader(id);int good;glGetShaderiv(id,GL_COMPILE_STATUS,&good);
+ if(!good){static char log[6000];glGetShaderInfoLog(id,sizeof log,0,log);fail(log);}
+ return id;
+}
+// Asking the driver for a uniform by name hundreds of times a frame is slow.
+// Names are literals and programs live as long as the game, so remember.
+static GLint knownUniform(U p,const char* name){
+ struct Known{U p;const char* name;GLint at;};static Known known[4096];
+ U h=(p*2654435761u^U(size_t(name)>>2)*40503u)>>7&4095;
+ for(int k=0;k<4096;k++,h=(h+1)&4095){Known&e=known[h];if(e.p==p&&e.name==name)return e.at;if(!e.name){e={p,name,glGetUniformLocation(p,name)};return e.at;}}
+ return glGetUniformLocation(p,name);
+}
+#define glGetUniformLocation knownUniform
+U program(const char *v,const char *f){
+ U p=glCreateProgram(),a=shader(GL_VERTEX_SHADER,v),b=shader(GL_FRAGMENT_SHADER,f);
+ glAttachShader(p,a);glAttachShader(p,b);glBindFragDataLocation(p,0,"color");glBindFragDataLocation(p,0,"reading");glLinkProgram(p);int good;glGetProgramiv(p,GL_LINK_STATUS,&good);
+ if(!good){static char log[6000];int at=sprintf(log,"%.70s\n",f);glGetProgramInfoLog(p,sizeof log-at,0,log+at);fail(log);}
+ glDeleteShader(a);glDeleteShader(b);glUseProgram(p);
+ const char* names[]={"elev","biomes","grain","mirrorTex","sceneTex","leaves","shadows","glyph","soils"};
+ for(int i=0;i<9;i++)glUniform1i(glGetUniformLocation(p,names[i]),i);
+ glUniform1i(glGetUniformLocation(p,"detailMap"),15);glUniform1i(glGetUniformLocation(p,"geoMap"),38);glUniform1i(glGetUniformLocation(p,"sunMap"),39);
+ const char* wet[]={"shoreMap","rockMap","foamMap","waves"};
+ for(int i=0;i<4;i++)glUniform1i(glGetUniformLocation(p,wet[i]),34+i);
+ glUniform1i(glGetUniformLocation(p,"rockLight"),49);glUniform1i(glGetUniformLocation(p,"noteTex"),53);glUniform1i(glGetUniformLocation(p,"floraMap"),54);glUniform1i(glGetUniformLocation(p,"moorMap"),56);glUniform1i(glGetUniformLocation(p,"crownMap"),57);
+ return p;
+}
+void texture(int slot,int w,int h,int internal,int fmt,int type,void* data,bool mip=false){
+ glActiveTexture(GL_TEXTURE0+slot);glBindTexture(GL_TEXTURE_2D,tex[slot]);
+ int wrap=(slot==2||slot>=8)?GL_REPEAT:GL_CLAMP_TO_EDGE;
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,wrap);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrap);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,mip?GL_LINEAR_MIPMAP_LINEAR:GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexImage2D(GL_TEXTURE_2D,0,internal,w,h,0,fmt,type,data);
+ if(mip)glGenerateMipmap(GL_TEXTURE_2D);
+ // Ground is mostly seen at a glancing angle. 0x84FE is maximum anisotropy.
+ if(mip&&(slot==2||slot>=8))glTexParameterf(GL_TEXTURE_2D,0x84FE,8.f);
+}
+void frame(U F,int slot,int w,int h,U depth){
+ glBindFramebuffer(GL_FRAMEBUFFER,F);
+ if(slot==6){
+  texture(slot,w,h,GL_DEPTH_COMPONENT24,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,0);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,tex[slot],0);
+  glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
+ }else{
+  texture(slot,w,h,GL_RGBA16F,GL_RGBA,GL_FLOAT,0);
+  // Mip chains feed lens glare and blurred reflections.
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glGenerateMipmap(GL_TEXTURE_2D);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex[slot],0);
+  glBindRenderbuffer(GL_RENDERBUFFER,depth);glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT24,w,h);
+  glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,depth);
+ }
+ if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the render targets.");
+}
+static int shadowIndices;
+// Rings of square cells round the walker, each twice as coarse as the last.
+// The far rings are wide, so ridges two kilometres off are still drawn every
+// 8 m. The index buffer is cut into blocks and only those in view are drawn.
+static float lensNow();namespace surf{extern float view[4];}
+struct Block_{float x0,z0,x1,z1;int first,count,level;}; // in cells
+constexpr int rings=8,ringWide[rings]={96,96,96,96,128,192,192,192};
+static std::vector<Block_> blocks_;static std::vector<GLsizei> drawN;static std::vector<const void*> drawAt;
+void mesh(){
+ std::vector<float> v;std::vector<U> ix;nInd=0;
+ for(int l=0;l<rings;l++){
+  if(l==3)shadowIndices=(int)ix.size();
+  int M=ringWide[l],hole=l?ringWide[l-1]/2:0,base=(int)v.size()/4,W=2*M+1;
+  for(int j=-M;j<=M;j++)for(int i=-M;i<=M;i++){v.push_back(i);v.push_back(j);v.push_back(.25f*(1<<l));v.push_back(M);}
+  for(int b=-M;b<M;b+=32)for(int a=-M;a<M;a+=32){
+   Block_ q{(float)a,(float)b,(float)(a+32),(float)(b+32),(int)ix.size(),0,l};
+   // Columns of eight, so the GPU can reuse the row it has just shaded.
+   for(int c=a;c<a+32&&c<M;c+=8)for(int j=b;j<b+32&&j<M;j++)for(int i=c;i<c+8&&i<M;i++){
+    if(l&&i>=-hole&&i<hole&&j>=-hole&&j<hole)continue;
+    U k=base+(j+M)*W+i+M;U t[]={k,k+W,k+1,k+1,k+W,k+W+1};ix.insert(ix.end(),t,t+6);}
+   q.count=(int)ix.size()-q.first;if(q.count)blocks_.push_back(q);
+  }
+ }
+ nInd=(int)ix.size();
+ glGenVertexArrays(1,&landVA);glBindVertexArray(landVA);glGenBuffers(1,&landV);glGenBuffers(1,&landI);
+ glBindBuffer(GL_ARRAY_BUFFER,landV);glBufferData(GL_ARRAY_BUFFER,v.size()*4,v.data(),GL_STATIC_DRAW);
+ glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,0,16,0);
+ glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,landI);glBufferData(GL_ELEMENT_ARRAY_BUFFER,ix.size()*4,ix.data(),GL_STATIC_DRAW);
+}
+// Highest ground in every 64 m square, to skip blocks that lie deep under
+// the sea and, in the mirror, everything below the waterline.
+static float summit_[128*128];static U summitOf=~0u;
+static float highest(float x0,float z0,float x1,float z1){
+ if(summitOf!=landingRevision){summitOf=landingRevision;for(int j=0;j<128;j++)for(int i=0;i<128;i++){float h=-1e9f;for(int b=0;b<=16;b++)for(int a=0;a<=16;a++)h=mx(h,H[i*16+a+(j*16+b)*N]);summit_[i+j*128]=h;}}
+ auto cell=[](float v){int i=fl((v+L)/64);return i<0?0:i>127?127:i;};
+ float h=-1e9f;for(int j=cell(z0);j<=cell(z1);j++)for(int i=cell(x0);i<=cell(x1);i++)h=mx(h,summit_[i+j*128]);return h;
+}
+void use(U);
+// Does this square of ground lie over a cave?
+static bool overCave(float x0,float z0,float x1,float z1){
+ for(int i=0;i<2;i++){auto s=hollows::site[i];auto&e=hollows::extent[i];if(x1>s.x+e.u0-3&&x0<s.x+e.u1+3&&z1>s.z-e.t1-3&&z0<s.z-e.t0+3)return true;}return false;
+}
+static void shadowLand(float r){glBindVertexArray(landVA);use(overCave(player.x-r,player.z-r,player.x+r,player.z+r)?land:landSolid);glDrawElements(GL_TRIANGLES,shadowIndices,GL_UNSIGNED_INT,0);}
+// The part of the land a camera at the walker can see, near blocks first.
+static void drawLand(int pass){
+ glBindVertexArray(landVA);
+ static std::vector<GLsizei> holedN;static std::vector<const void*> holedAt;holedN.clear();holedAt.clear();
+ auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=absf(sin(p.pitch)),vf=lensNow()*(pass==1?1.14f:1.f)*1.04f,hf=vf*width/height;
+ drawN.clear();drawAt.clear();
+ for(auto&q:blocks_){
+  float s=.25f*(1<<q.level),ax=fl(p.x/s)*s-p.x,az=fl(p.z/s)*s-p.z,cx=ax+.5f*(q.x0+q.x1)*s,cz=az+.5f*(q.z0+q.z1)*s,r=23.f*s+2;
+  // Steep looks see the ground all round, so widen the wedge with pitch.
+  float F=b*cx-a*cz,S=absf(a*cx+b*cz),up=1300.f*f/mx(.2f,e);
+  if(len(cx,cz)>r+60&&(F<-r-(f>.5f?up:0)||S>mx(0,F)*hf/mx(.35f,e-f*vf)+r*(1+hf)))continue;
+  if(surf::view[3]<.5f&&highest(p.x+ax+q.x0*s-s,p.z+az+q.z0*s-s,p.x+ax+q.x1*s+s,p.z+az+q.z1*s+s)<(pass==1?mirrorHeight-1.5f:-14.f))continue;
+  bool holed=overCave(p.x+ax+(q.x0-2)*s,p.z+az+(q.z0-2)*s,p.x+ax+(q.x1+2)*s,p.z+az+(q.z1+2)*s);
+  (holed?holedN:drawN).push_back(q.count);(holed?holedAt:drawAt).push_back((const void*)(size_t(q.first)*4));
+ }
+ if(drawN.size()){use(landSolid);glMultiDrawElements(GL_TRIANGLES,drawN.data(),GL_UNSIGNED_INT,drawAt.data(),(GLsizei)drawN.size());}
+ if(holedN.size()){use(land);glMultiDrawElements(GL_TRIANGLES,holedN.data(),GL_UNSIGNED_INT,holedAt.data(),(GLsizei)holedN.size());}
+}
+namespace timber{void prepare(U);}namespace falls{void start();}
+#ifdef __APPLE__
+#endif
+
+void initUI();void initCover();void initOptics();void initSea();void meterScene(float);static float opticalDT=.016f;
+void initRenderer(){
+ glGenTextures(14,tex);glGenVertexArrays(1,&quadVA);
+ glGenFramebuffers(1,&worldF);glGenFramebuffers(1,&reflectF);glGenFramebuffers(1,&shadowF);
+ glGenRenderbuffers(1,&depth1);glGenRenderbuffers(1,&depth2);
+ birdProgram=program(bird_vert,bird_frag);
+ vaultProgram=program(vault_vert,vault_frag);fallProgram=program(fall_vert,fall_frag);
+ precipitation=program(rain_vert,rain_frag);land=program(land_vert,land_frag);landSolid=program(land_vert,(std::string("#define SOLID\n")+land_frag).c_str());sky=program(quad_vert,sky_frag);sea=program(quad_vert,water_frag);
+ post=program(quad_vert,finish_frag);ui=program(ui_vert,ui_frag);
+ present=program(quad_vert,present_frag);glUniform1i(glGetUniformLocation(present,"ldrTex"),15);
+ glGenTextures(1,&ldrTex);glGenFramebuffers(1,&ldrF);
+ mesh();initUI();initOptics();initCover();initSea();falls::start();
+ timber::prepare(tex[5]);
+#ifdef __APPLE__
+ malloc_zone_pressure_relief(nullptr,0); // and what the allocator kept for itself
+#endif
+ texture(7,glyphW,glyphH,GL_R8,GL_RED,GL_UNSIGNED_BYTE,glyphData,true);
+}
+static float lastX=1e5,lastZ=1e5;
+void surfaceMaps(const char*dir){
+ static unsigned char pixels[1024*1024*3];
+ const char*names[]={"mossy_rock","aerial_grass_rock","rock_ground_02"};
+ for(int i=0;i<6;i++){
+  char file[2048];sprintf(file,"%s/%s_%s.rgb",dir,names[i/2],i%2?"nor_gl":"diff");
+  auto f=fopen(file,"rb");if(!f||fread(pixels,1,sizeof pixels,f)!=sizeof pixels)fail("Surface map missing. Please keep Veyra.app intact.");
+  fclose(f);glActiveTexture(GL_TEXTURE0+8);glBindTexture(GL_TEXTURE_2D_ARRAY,tex[8]);
+  if(!i)glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGB8,1024,1024,6,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,1024,1024,1,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+ }
+ glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ glTexParameterf(GL_TEXTURE_2D_ARRAY,0x84FE,8.f);glGenerateMipmap(GL_TEXTURE_2D_ARRAY);glActiveTexture(GL_TEXTURE0);
+}
+#include "detail.h"
+void quad(U id);static float passId,waterY;
+#include "photo.h"
+#include "light.h"
+void use(U id);
+#include "sea.h"
+#include "vault.h"
+#include "falls.h"
+#include "life.h"
+#include "flora.h"
+#include "uplands.h"
+#include "flight.h"
+static int cascadeId;
+namespace timber{static void plant();}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+void replantCover();
+void uploadWorld(){
+ hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
+ glActiveTexture(GL_TEXTURE0+37);glBindTexture(GL_TEXTURE_2D,waveTex);glActiveTexture(GL_TEXTURE0);
+ grow();timber::plant();lastX=1e5;clearTrunks();
+ for(int i=0;i<woods;i++){auto &a=grove[i];if(blocks(a))registerTrunk(a.x,a.z,trunkRadius(a));}
+ trunkBlocked=hitsTrunk;replantCover();flora::paint();uplands::upload();
+#ifdef __APPLE__
+ malloc_zone_pressure_relief(nullptr,0);
+#endif
+ texture(0,N,N,GL_R32F,GL_RED,GL_FLOAT,H);
+ texture(1,N,N,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,atlas,true);
+ texture(2,512,512,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,tile,true);
+}
+
+// The reflection is drawn on every second frame. Ripples hide the lag, and the
+// water looks it up through the camera that drew it.
+static float seen_[10];static bool mirrorDrawn;
+static void rememberMirror(){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);const float v[10]={b*e,f,-a*e,a,0,b,-b*f,e,a*f,lensNow()};memcpy(seen_,v,sizeof v);}
+static bool mirrorDue(){
+ static U cameTo=~0u;static float level_=-9;static int wide=0;static bool last=false;auto&p=player;
+ float dot_=seen_[0]*sin(p.yaw)*cos(p.pitch)+seen_[1]*sin(p.pitch)-seen_[2]*cos(p.yaw)*cos(p.pitch);
+ bool must=!last||cameTo!=cameraArrival||level_!=mirrorHeight||wide!=mw||surf::view[3]>.5f||surf::mirrorFresh<.99f||seen_[9]!=lensNow()||dot_<.9985f||photoHold;
+ cameTo=cameraArrival;level_=mirrorHeight;wide=mw;last=must;return must;
+}
+static void armedUniforms(U);
+void use(U id){
+ auto &p=player;glUseProgram(id);
+ float h=(p.hour-6)*PI/12,c=cos(h),s=sin(h);
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);
+ // A diver has no use for a mirror. That pass then looks up from the
+ // surface through a wide lens, and the water bends its picture.
+ bool dive=surf::view[3]>.5f;
+ float g=passId==1&&!dive?-1:1;
+ glUniform3f(glGetUniformLocation(id,"eye"),p.x,g<0?2*mirrorHeight-eyeHeight:passId==1?mirrorHeight+.06f:eyeHeight,p.z);
+ glUniform4fv(glGetUniformLocation(id,"dive"),1,surf::view);
+ glUniform3f(glGetUniformLocation(id,"front"),b*e,f*g,-a*e);
+ glUniform3f(glGetUniformLocation(id,"side"),a,0,b);
+ glUniform3f(glGetUniformLocation(id,"up"),-b*f,e*g,a*f);
+ glUniform3fv(glGetUniformLocation(id,"seenFront"),1,seen_);glUniform3fv(glGetUniformLocation(id,"seenSide"),1,seen_+3);glUniform3fv(glGetUniformLocation(id,"seenUp"),1,seen_+6);glUniform1f(glGetUniformLocation(id,"seenLens"),seen_[9]);
+ glUniform3f(glGetUniformLocation(id,"sun"),c,.7846f*s,.62f*s);
+ glUniform4f(glGetUniformLocation(id,"viewp"),(float)width/height,passId==1&&dive?1.25f:lensNow()*(passId==1?1.14f:1.f),elapsed,passId);
+ vault::uniforms(id);falls::uniforms(id);glUniform4f(glGetUniformLocation(id,"tarnAt"),LX,LZ,LRX,LRZ);armedUniforms(id);
+ glUniform4f(glGetUniformLocation(id,"weather"),p.cloud,p.rain,p.wet,p.mist);
+ glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,p.grade);
+ glUniform4f(glGetUniformLocation(id,"other"),p.hour,1.f/rw,1.f/rh,id==sea?mirrorHeight:eyeHeight);
+ light::uniforms(id,(int)passId,cascadeId);
+#ifdef __APPLE__
+#endif
+}
+void quad(U id){use(id);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);}
+static float lastYaw=10000,lastPitch=10000;
+#include "sunlight.h"
+#include "timber.h"
+// Sort the trees again when the view has moved. Shadow casters behind the
+// camera stay, and the reflected view counts as visible.
+void cullPlants(bool refresh){
+ auto &p=player;timber::sunrise();
+ if(refresh)timber::gatherCasters();
+ if(!refresh&&absf(p.yaw-lastYaw)<.11f&&absf(p.pitch-lastPitch)<.11f)return;
+ lastYaw=p.yaw;lastPitch=p.pitch;timber::gather();
+}
+#ifdef FIELD_TEST
+// Non-blocking GPU stage timers. Results arrive a few frames late.
+// 0 shadow, 1 reflection, 2 land, 3 plants, 4 sky, 5 water and rain, 6 post.
+constexpr int stages=7;
+static U gpuQuery[4][stages];static int gpuSlot,gpuStage=-1;static float gpuMs,stageMs[stages];
+static void stage(int k){
+ if(!gpuQuery[0][0])glGenQueries(4*stages,gpuQuery[0]);
+ if(gpuStage>=0)glEndQuery(GL_TIME_ELAPSED);
+ gpuStage=k;if(k>=0)glBeginQuery(GL_TIME_ELAPSED,gpuQuery[gpuSlot][k]);
+}
+static void gpuEnd(){
+#ifdef VEYRA_RAKT
+ gpuMs=gpu::gpuMs;return; // RAKT reports the whole frame
+#endif
+ stage(-1);gpuSlot=(gpuSlot+1)&3;
+ // Generated names become live queries only after the slot has been used.
+ static int issued=0;if(++issued<4)return;
+ int ready=0;glGetQueryObjectiv(gpuQuery[gpuSlot][stages-1],GL_QUERY_RESULT_AVAILABLE,&ready);
+ if(ready){
+  gpuMs=0;
+  for(int k=0;k<stages;k++){GLuint64 ns=0;glGetQueryObjectui64v(gpuQuery[gpuSlot][k],GL_QUERY_RESULT,&ns);stageMs[k]=ns*1e-6f;gpuMs+=stageMs[k];}
+ }
+}
+#define STAGE(k) stage(k)
+#else
+#define STAGE(k)
+#endif
+#include "coverdraw.h"
+#include "solid.h"
+#ifdef __APPLE__
+#endif
+void initCover(){cover::init();}
+void replantCover(){cover::replant();solidTop=solid::topAt;}
+void objects(int pass){
+ passId=pass;
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDisable(GL_BLEND);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ 
+ // Plants first, nearest and largest occluders leading. Their depth lets
+ // the costly ground shader skip pixels hidden behind trunks and grass.
+ if(!pass)STAGE(3);
+ flight::draw();
+#ifdef __APPLE__
+#endif
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);timber::draw(pass);
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);cover::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
+ if(!pass)STAGE(2);
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);drawLand(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
+ if(!pass)STAGE(4);
+ if(pass!=2){glDepthFunc(GL_LEQUAL);quad(sky);glDepthFunc(GL_LESS);}
+}
+// One cascade a frame: the close one every second frame, the others every
+// fourth. Each keeps the box it was drawn with, so walking never shifts it.
+void sunShadows(){
+ passId=2;glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDisable(GL_BLEND);glEnable(GL_SCISSOR_TEST);
+ for(int c=0;c<light::cascades;c++){
+  static const int turn[]={0,1,0,2};
+  if(!light::fresh&&!light::remap&&turn[light::frame&3]!=c&&!(c==0&&armed::man::casts()))continue; // a man in motion needs his shadow with him
+  light::fit(c);cascadeId=c;
+  glViewport(c*light::sm,0,light::sm,light::sm);glScissor(c*light::sm,0,light::sm,light::sm);glClear(GL_DEPTH_BUFFER_BIT);
+  vault::draw(2,light::radius[c]);timber::casters(c);cover::cast(c);
+#ifdef __APPLE__
+#endif
+  if(c==0){armed::man::draw(2);shadowLand(100);}
+ }
+ if(lampGlow>.003f&&surf::view[3]<.5f){
+  // The lamp moves with the head, so its square is drawn anew every frame.
+  cascadeId=3;glViewport(3*light::sm,0,light::sm,light::sm);glScissor(3*light::sm,0,light::sm,light::sm);glClear(GL_DEPTH_BUFFER_BIT);
+  vault::draw(2,22);timber::lampCasters();cover::cast(0);
+#ifdef __APPLE__
+#endif
+  shadowLand(100);
+ }
+ glDisable(GL_SCISSOR_TEST);cascadeId=0;light::remap=false;
+}
+void drawUI();
+static std::atomic<int> worldBusy{0}; // 1 while a new world is being drawn on its own thread, 2 when it is ready
+static float worldSince=0;
+#include "armed/armed.h"
+void drawUI();
+void display(){
+auto&p=player;
+ struct Outside{State p;float eye;bool on;~Outside(){if(on){player.x=p.x;player.z=p.z;player.yaw=p.yaw;player.pitch=p.pitch;eyeHeight=eye;}}}outside{p,eyeHeight,armed::man::whole&&!photo&&!menu&&!showMap&&!worldBusy};
+ if(outside.on){auto&w=armed::man::watch;float y=p.yaw+w[0],g=feet;p.x+=w[1]*sin(y);p.z-=w[1]*cos(y);eyeHeight=mx(g+w[2],mx(ground(p.x,p.z),waterAt(p.x,p.z))+.3f);p.yaw=y+PI;p.pitch=atan2(g+1.05f-eyeHeight,w[1]);}
+ // Between two worlds the last picture of the old one stays, dimmed and soft.
+ if(worldBusy){
+  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
+  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);quad(present);drawUI();return;}
+#ifdef __APPLE__
+#endif
+ // A fanless Mac can only shed about four watts. Ask for more and macOS keeps
+ // lowering the clock of the graphics chip until the walk drags, so the picture
+ // gives way first, by a few percent, and grows back once there is room. The
+ // temporal resolve fills in what is left out. Milliseconds are a poor guide:
+ // a chip with time to spare slows itself down and takes just as long. The
+ // cycles a frame needs do not change with heat, so those are what is counted.
+#if defined(FIELD_TEST)&&!defined(FIELD_EASE)
+ static bool eases=getenv("EASE");
+#else
+ constexpr bool eases=true;
+#endif
+ static float calm=0,span=0,late=0,ownMs=0;static int shown=0;
+ if(eases&&!menu&&!showMap&&!photo&&opticalDT<.1f){
+  calm+=opticalDT;span+=opticalDT;shown++;late+=opticalDT>.0190f;
+#ifdef VEYRA_RAKT
+  ownMs+=gpu::gpuMs;
+#endif
+ 
+  if(span>2){
+#ifdef __APPLE__
+   auto h=health::now();thermal=h.state;if(h.clock){frameWork=h.gpuBusy*h.gpuMHz*span/shown;
+    // That is everything on the chip. Other programs are not the game's to pay for.
+    ownShare=ownMs/(span*1000);
+    if(ownMs>0)frameWork=mn(frameWork,ownMs/shown*h.gpuMHz*.001f);}
+#endif
+   float most=thermal>=2?12.5f:14.6f; // million cycles: 60 frames a second at the clock a warm chip can hold
+   float share=late/shown;bool heavy=frameWork>most*1.03f,behind=share>.12f;
+   if((heavy||(behind&&(frameWork<=0||frameWork>most*.8f)))&&ease>(behind?.70f:.80f)+.001f){ease=mx(behind?.70f:.80f,ease-(frameWork>most*1.15f||share>.4f?.07f:.035f));if(calm<20)patience=mn(60,patience*1.5f);calm=0;}
+   else if(calm>patience&&ease<.999f&&!behind&&frameWork<most*.92f){ease=mn(1.f,ease+.035f);calm=0;}
+   span=late=ownMs=0;shown=0;}
+ }else span=late=ownMs=0,shown=0;
+ // Tape resolves about 760 points across. Drawing much more under it is
+ // wasted, so the camcorder look pays for itself.
+ static bool taped;bool retune=taped!=(p.grade==7);taped=p.grade==7;
+ float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)/width);
+ if(photoHold)scale=1; // a still is drawn at the window's own resolution
+ int w=mx(4,width*scale),h=mx(4,height*scale);
+ if(rw!=w||rh!=h||oldQ!=p.quality||retune){
+  oldQ=p.quality;rw=w;rh=h;sw=oldQ==2?2048:oldQ==1?1536:1024;light::sm=sw;
+  float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?1840.f:2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
+  mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
+  frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
+  light::resize(tex[4],worldF);
+  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,ow,oh,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
+  glBindFramebuffer(GL_FRAMEBUFFER,ldrF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,ldrTex,0);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the display target.");
+  glActiveTexture(GL_TEXTURE0);
+  lastX=1e5;
+ }
+ mirrorHeight=waterY=basin(p.x,p.z)<2.96f?LH:0;
+ bool moved=len(p.x-lastX,p.z-lastZ)>timber::resortDistance;
+ float rest=eyeHeight;eyeHeight+=surf::ride(opticalDT);
+#ifdef __APPLE__
+#endif
+ if(moved){
+  lastX=p.x;lastZ=p.z;
+ }
+ static U lastArrival;
+ if(lastArrival!=cameraArrival){light::fresh=true;lastArrival=cameraArrival;}
+ cullPlants(moved);cover::update();light::nextFrame();vault::underRock=1-sm(.01f,.45f,hollows::daylight(p.x,eyeHeight,p.z));vault::findSun(moved);
+ glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ridgeTex);
+ STAGE(0);
+ {
+  glBindFramebuffer(GL_FRAMEBUFFER,shadowF);
+  glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,0);sunShadows();
+  glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,tex[6]);
+ }
+ STAGE(1);
+ // No water in sight, no reflection to draw. It returns with the first
+ // visible drop and fades in over a few frames.
+ bool mirror=surf::wantMirror()&&mirrorDue();if(mirror)rememberMirror();
+ if(mirror){glBindFramebuffer(GL_FRAMEBUFFER,reflectF);glViewport(0,0,mw,mh);objects(1);}
+ glBindFramebuffer(GL_FRAMEBUFFER,light::rawF);glViewport(0,0,rw,rh);{const GLuint none[4]={0,0,0,0};glClearBufferuiv(GL_COLOR,1,none);}
+ glActiveTexture(GL_TEXTURE0+3);glBindTexture(GL_TEXTURE_2D,tex[3]);if(mirror)glGenerateMipmap(GL_TEXTURE_2D);
+ objects(0);
+ STAGE(5);
+ light::shadeContacts();falls::begin();
+ glBindFramebuffer(GL_FRAMEBUFFER,worldF);glViewport(0,0,rw,rh);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);passId=0;
+ falls::water();
+ surf::draw(opticalDT);
+ falls::spray();life::draw();falls::haze();
+ if(p.rain>.013f&&surf::view[3]<.5f){
+  glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
+  glDepthMask(GL_FALSE);use(precipitation);glBindVertexArray(quadVA);
+  glDrawArraysInstanced(GL_TRIANGLES,0,6,p.quality==0?4900:p.quality==1?9500:13900);
+  glDepthMask(GL_TRUE);glDisable(GL_BLEND);
+ }
+ STAGE(6);
+ glDisable(GL_DEPTH_TEST);
+ glActiveTexture(GL_TEXTURE0+4);glBindTexture(GL_TEXTURE_2D,tex[4]);glGenerateMipmap(GL_TEXTURE_2D);
+ meterScene(opticalDT);
+ light::temporal();
+ int developed=optic::blur(ow,oh,light::jx,light::jy);armed::draw();
+ // Develop at render resolution, then upscale to the window.
+ {
+  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);
+  float now[9]={b*e,f,-a*e,a,0,b,-b*f,e,a*f};
+  // A cut, a teleport or a menu leaves no trail.
+  bool cut=prevCam[0]*now[0]+prevCam[1]*now[1]+prevCam[2]*now[2]<.9f||menu||showMap;
+  const float* was=cut?now:prevCam;
+  glBindFramebuffer(GL_FRAMEBUFFER,ldrF);glViewport(0,0,ow,oh);
+  glUseProgram(post);glUniform1i(glGetUniformLocation(post,"resolvedTex"),developed);glUniform1f(glGetUniformLocation(post,"compensation"),photoEV);glUniform1i(glGetUniformLocation(post,"armTex"),armed::unitLayer);glUniform1f(glGetUniformLocation(post,"armOn"),armed::shown());
+  glUniform3f(glGetUniformLocation(post,"prevFront"),was[0],was[1],was[2]);
+  glUniform3f(glGetUniformLocation(post,"prevSide"),was[3],was[4],was[5]);
+  glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);
+  glUniform1f(glGetUniformLocation(post,"shutter"),p.grade==8?.30f:p.grade>=5?.5f:0.f); // only the camera looks blur a turn of the head
+  quad(post);
+  memcpy(prevCam,now,sizeof now);
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
+ glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
+ quad(present);
+#ifdef __APPLE__
+#endif
+ eyeHeight=rest;armed::man::after();
+#ifdef __APPLE__
+#endif
+ drawUI();
+#ifdef FIELD_TEST
+ gpuEnd();
+#endif
+}
+#include "optics.h"

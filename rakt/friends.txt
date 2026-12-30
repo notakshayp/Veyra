@@ -1,0 +1,36 @@
+VEYRA
+A quiet island to walk.
+
+You need
+  A Mac with Apple silicon (M1 or newer) and macOS 15 or newer.
+
+Install
+  1. Drag "Veyra RAKT" onto the Applications folder.
+  2. Open it. The first time, macOS says it cannot check the app, because it
+     was made at home and not sent to Apple. Press Done.
+  3. Open System Settings, then Privacy & Security. Scroll down to the line
+     about Veyra RAKT and press Open Anyway. You only do this once.
+
+Play
+  New game asks for a name and makes a world nobody has seen before. It takes
+  ten to twenty seconds. Worlds lists the ones you have made.
+  Continue takes you back to where you stopped.
+
+Walk
+  W A S D      walk              Mouse        look around
+  Shift        run               Space        jump
+  M            map: click anywhere to go there
+  L            headlight         H            frame rate and heat
+  Esc          menu              Cmd + F      full screen
+
+Weapons (only if you want them)
+  G            take them out, or put them away
+  Click        fire              Right click  aim
+  R            reload            E            strike
+  1 and 2      rifle, pistol     Scroll       switch
+  Ammunition never runs out. Look down to see yourself, or press O (photo
+  mode) to float round the soldier.
+
+If it feels slow
+  Close other busy apps, or choose Settings, then Detail, then Light.
+  Press H to see what the Mac is doing.

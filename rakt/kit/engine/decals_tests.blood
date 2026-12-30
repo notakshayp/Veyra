@@ -1,0 +1,188 @@
+namespace rakt.decals
+
+priv fn plain(r:f64) -> Vec<Art> { let d = Vec.filled<Dot>(64,.{r:r,g:0.5,b:0.0,cover:1.0,x:0.5,y:0.0,rough:0.2}); let out:Vec<Art> = []; if art(8,8,d.view_of()) is .Some(a) { out.push(move a) }; if art(8,8,Vec.filled<Dot>(64,.{r:0.0,g:0.0,b:1.0,cover:1.0,rough:0.9}).view_of()) is .Some(a) { out.push(move a) }; out }
+priv fn mark(x:f64,z:f64) -> Decal { .{art:0,place:rakt.spatial.v(x,0.0,z),out:rakt.spatial.v(0.0,1.0,0.0),right:rakt.spatial.v(1.0,0.0,0.0),half:rakt.spatial.v(0.5,0.5,0.1)} }
+priv fn bare() -> Skin { .{ink:rakt.spatial.v(0.2,0.2,0.2),out:rakt.spatial.v(0.0,1.0,0.0),rough:0.8} }
+priv const UP:rakt.spatial.Point = .{x:0.0,y:1.0,z:0.0}
+
+test "a decal changes color, bump and roughness where it lies" {
+    let p = pool(8,1.0,plain(1.0)) ?? { assert false; return }
+    assert place(mut p,mark(0.0,0.0)) is .Some(_)
+    let a = lay(p,0,rakt.spatial.v(0.1,0.0,0.1),UP,1,bare(),0.0,0.0)
+    assert a.laid == 1 && std.f64.abs(a.skin.ink.x-1.0) < 0.000001 && std.f64.abs(a.skin.rough-0.2) < 0.000001 && a.skin.out.x > 0.4 && std.f64.abs(rakt.spatial.dot(a.skin.out,a.skin.out)-1.0) < 0.000001
+    // Beside, below, on another owner, on another kind and on a wall: nothing.
+    for q in [(0u64,rakt.spatial.v(0.6,0.0,0.0),UP,1u64),(0,rakt.spatial.v(0.0,-0.11,0.0),UP,1),(2,rakt.spatial.v(0.0,0.0,0.0),UP,1),(0,rakt.spatial.v(0.0,0.0,0.0),UP,2),(0,rakt.spatial.v(0.0,0.0,0.0),rakt.spatial.v(1.0,0.0,0.0),1),(0,rakt.spatial.v(0.0,0.0,0.0),rakt.spatial.v(0.0,-1.0,0.0),1)] { let b = lay(p,q.0,q.1,q.2,q.3,bare(),0.0,0.0); assert b.laid == 0 && b.skin.ink.x == 0.2 && b.skin.rough == 0.8 }
+}
+
+test "higher layers lie on top, then newer ones" {
+    let p = pool(8,1.0,plain(1.0)) ?? { assert false; return }
+    let blue = mark(0.0,0.0)
+    blue.art = 1
+    blue.layer = 2
+    let _ = place(mut p,blue)
+    let _ = place(mut p,mark(0.0,0.0))
+    let at0 = rakt.spatial.v(0.0,0.0,0.0)
+    assert lay(p,0,at0,UP,1,bare(),0.0,0.0).skin.ink.z > 0.99
+    let red = mark(0.0,0.0)
+    red.layer = 2
+    let _ = place(mut p,red)
+    assert lay(p,0,at0,UP,1,bare(),0.0,0.0).skin.ink.x > 0.99
+}
+
+test "a full pool drops the oldest of the lowest layer" {
+    let p = pool(4,1.0,plain(1.0)) ?? { assert false; return }
+    let sign = mark(9.0,0.0)
+    sign.layer = 1
+    let _ = place(mut p,sign)
+    for i in 0u64..10 { assert place(mut p,mark(i.to_f64()*2.0+20.0,0.0)) is .Some(_) }
+    assert p.count == 4 && p.dropped == 7
+    assert lay(p,0,rakt.spatial.v(9.0,0.0,0.0),UP,1,bare(),0.0,0.0).laid == 1 && lay(p,0,rakt.spatial.v(20.0,0.0,0.0),UP,1,bare(),0.0,0.0).laid == 0 && lay(p,0,rakt.spatial.v(38.0,0.0,0.0),UP,1,bare(),0.0,0.0).laid == 1
+    // Only signs left: a mark cannot push one out.
+    let q = pool(1,1.0,plain(1.0)) ?? { assert false; return }
+    let _ = place(mut q,sign)
+    assert place(mut q,mark(0.0,0.0)) is .None && q.refused == 1 && q.count == 1
+    let bad = mark(0.0,0.0)
+    bad.right = UP
+    assert place(mut q,bad) is .None
+}
+
+test "decals fade, end and come back from storage" {
+    let p = pool(100,0.7,plain(1.0)) ?? { assert false; return }
+    let d = mark(0.0,0.0)
+    d.life = 10.0
+    d.fade = 2.0
+    let _ = place(mut p,d)
+    let at0 = rakt.spatial.v(0.0,0.0,0.0)
+    assert lay(p,0,at0,UP,1,bare(),0.0,5.0).skin.ink.x > 0.99 && std.f64.abs(lay(p,0,at0,UP,1,bare(),0.0,9.0).skin.ink.x-0.6) < 0.000001 && lay(p,0,at0,UP,1,bare(),0.0,10.0).laid == 0
+    assert sweep(mut p,9.9) == 0 && sweep(mut p,10.0) == 1 && p.count == 0
+    for i in 0u64..40 { let e = mark((i%8).to_f64()*0.4,(i/8).to_f64()*0.3); e.art = i%2; let _ = place(mut p,e) }
+    let spots:Vec<f64> = []
+    for i in 0u64..60 { spots.push(lay(p,0,rakt.spatial.v((i%10).to_f64()*0.3,0.0,(i/10).to_f64()*0.25),UP,1,bare(),0.0,0.0).skin.ink.x) }
+    let kept = take(mut p,0,rakt.spatial.v(-9.0,-9.0,-9.0),rakt.spatial.v(9.0,9.0,9.0))
+    assert kept.len() == 40 && p.count == 0 && lay(p,0,at0,UP,1,bare(),0.0,0.0).looked == 0
+    // Paint over one of them while the rest is away.
+    let _ = place(mut p,mark(50.0,0.0))
+    for e in kept { assert back(mut p,e) is .Some(_) }
+    let _ = take(mut p,0,rakt.spatial.v(49.0,-1.0,-1.0),rakt.spatial.v(51.0,1.0,1.0))
+    for i in 0u64..60 { assert lay(p,0,rakt.spatial.v((i%10).to_f64()*0.3,0.0,(i/10).to_f64()*0.25),UP,1,bare(),0.0,0.0).skin.ink.x == spots[i] }
+    assert forget(mut p,0) == 40
+}
+
+test "a mark stays on its own thing however large the numbers of things are" {
+    let dots = Vec.filled<Dot>(16,.{r:1.0,cover:1.0,rough:0.5})
+    let p = pool(8,0.5,[art(4,4,dots.view_of()) ?? { assert false; return }]) ?? { assert false; return }
+    let up = rakt.spatial.v(0.0,1.0,0.0)
+    let d = Decal {owner:7,art:0,place:rakt.spatial.v(0.0,0.0,0.0),out:up,right:rakt.spatial.v(1.0,0.0,0.0),half:rakt.spatial.v(0.4,0.4,0.2)}
+    assert place(mut p,d) is .Some(_)
+    let bare = Skin {ink:rakt.spatial.v(0.0,0.0,0.0),out:up,rough:1.0}
+    let at_rest = rakt.spatial.v(0.05,0.0,0.05)
+    assert lay(p,7,at_rest,up,1,bare,0.0,0.0).laid == 1
+    for owner in [0u64,6,8,65536+7,131072+7,(1<<48)+7] { assert lay(p,owner,at_rest,up,1,bare,0.0,0.0).laid == 0 }
+}
+test "a place that is no number holds no marks" {
+    let dots = Vec.filled<Dot>(16,.{r:1.0,cover:1.0,rough:0.5})
+    let p = pool(8,0.5,[art(4,4,dots.view_of()) ?? { assert false; return }]) ?? { assert false; return }
+    let up = rakt.spatial.v(0.0,1.0,0.0)
+    let bare = Skin {ink:rakt.spatial.v(0.0,0.0,0.0),out:up,rough:1.0}
+    for x in [f64.NAN,f64.INFINITY,-f64.INFINITY,1.0e300,-1.0e25] { assert lay(p,0,rakt.spatial.v(x,0.0,0.0),up,1,bare,0.0,0.0).laid == 0 }
+}
+test "a pool for a device holds the same marks" {
+    let dots = Vec.filled<Dot>(8,.{r:0.5,cover:1.0,rough:0.25})
+    let p = pool(4,0.5,[art(4,2,dots.view_of()) ?? { assert false; return }]) ?? { assert false; return }
+    let d = Decal {owner:9,art:0,place:rakt.spatial.v(1.0,2.0,3.0),out:rakt.spatial.v(0.0,1.0,0.0),right:rakt.spatial.v(1.0,0.0,0.0),half:rakt.spatial.v(0.1,0.2,0.3),layer:2,strength:0.5,life:4.0,fade:2.0,kinds:(1<<40)+3}
+    let one = place(mut p,d) ?? { assert false; return }
+    d.half.y = 0.0000000001
+    d.life = 0.0
+    assert place(mut p,d) is .Some(_)
+    let r = rows(p,3.0,true) ?? { assert false; return }
+    // One second of four is left, so it is half gone.
+    assert r.marks.len() == 72 && r.bits.len() == 20 && r.heads.len() == 65536 && r.left_out == 1
+    let at = if r.marks[15] > 0.0 { 0u64 } else { 1 }
+    assert r.marks[at*18] == 1.0 && r.marks[at*18+4] == 0.2 && r.marks[at*18+15] == 0.25 && r.marks[(1-at)*18+15] == 0.0 && r.marks[51] == 0.0
+    assert r.bits[at*5].to_u64()*4294967296+r.bits[at*5+1].to_u64() == one && r.bits[at*5+2] == 256 && r.bits[at*5+3] == 3
+    // Three copies of the picture: 4 by 2, 2 by 1 and one dot.
+    assert r.arts.len() == 16 && r.arts[0] == 4 && r.arts[1] == 2 && r.arts[2] == 3 && r.arts[4] == 8 && r.arts[5] == 10 && r.dots.len() == 77
+    // Every link leads to a place and a next link that exist.
+    for i in 0..r.links.len()/4 { assert r.links[i*4+2] < 4 && (r.links[i*4+3] == NONE || r.links[i*4+3].to_u64() < r.links.len()/4) && r.links[i*4]>>16 == 9 }
+    assert rows(p,f64.NAN,true) is .None && (rows(p,0.0,false) ?? { assert false; return }).dots.is_empty()
+}
+test "an owner without decals is never packed as another one" {
+    assert receiver(65535,(5<<32)+6)[0] == 65535 && receiver(65535,(5<<32)+6)[1] == 5 && receiver(65535,(5<<32)+6)[2] == 6 && receiver(0,1)[0] == 0
+    for owner in [65536u64,65537,1<<32,(1<<32)+7,(1<<48)+7,u64.MAX] { assert receiver(owner,1)[0] == 4294967295 }
+}
+
+test "decal upload refuses a cell or a centre outside single precision" {
+    let limit = 3.4028234663852886e38
+    for cell in [f64.INFINITY,f64.NAN] { assert pool(1,cell,plain(1.0)) is .None }
+    for cell in [3.40282347e38f64,1.0e40] {
+        let large = pool(1,cell,plain(1.0)) ?? { assert false; return }
+        assert rows(large,0.0,false) is .None && rows(large,0.0,true) is .None
+    }
+    let p = pool(1,limit,plain(1.0)) ?? { assert false; return }
+    for centre in [rakt.spatial.v(limit*2.0,0.0,0.0),rakt.spatial.v(0.0,-limit*2.0,0.0),rakt.spatial.v(0.0,0.0,limit*2.0)] {
+        let d = mark(0.0,0.0)
+        d.place = centre
+        assert place(mut p,d) is .Some(_)
+        // The CPU can still lay it. Neither upload path may turn its centre into infinity.
+        assert lay(p,0,centre,UP,1,bare(),0.0,0.0).laid == 1
+        assert rows(p,0.0,true) is .None && rows(p,0.0,false) is .None
+        assert forget(mut p,0) == 1
+        assert rows(p,0.0,false) is .Some(_)
+    }
+    assert place(mut p,mark(limit,-limit)) is .Some(_)
+    let r = rows(p,0.0,true) ?? { assert false; return }
+    assert r.cell == limit && r.marks[0] == limit && r.marks[2] == -limit
+}
+test "decal upload checks sizes and picture values before narrowing" {
+    let p = pool(1,1.0e38,plain(1.0)) ?? { assert false; return }
+    let d = mark(0.0,0.0)
+    d.half.z = 4.0e38
+    assert place(mut p,d) is .Some(_)
+    assert rows(p,0.0,true) is .None
+    let q = pool(1,1.0,plain(-1.0e40)) ?? { assert false; return }
+    assert rows(q,0.0,true) is .None
+}
+test "a decal refuses an unbounded reach before converting to cell numbers" {
+    let p = pool(1,0.5,plain(1.0)) ?? { assert false; return }
+    let d = mark(0.0,0.0)
+    d.half.x = 1.0e300
+    assert place(mut p,d) is .None && p.count == 0 && p.refused == 1
+    let far = pool(1,1.0e308,plain(1.0)) ?? { assert false; return }
+    d.place.x = -1.0e308
+    d.half.x = 1.0e308
+    assert place(mut far,d) is .None && far.count == 0
+}
+
+test "the largest decal cell reaches the shader parameter block" {
+    let limit = 3.4028234663852886e38
+    let p = pool(1,limit,plain(1.0)) ?? { assert false; return }
+    assert place(mut p,mark(limit,-limit)) is .Some(_)
+    let r = rows(p,0.0,false) ?? { assert false; return }
+    let k = rakt.kernels.lay_marks()
+    let data = rakt.shade.pack(k,[1.0,r.cell]) ?? { assert false; return }
+    assert data.len() == 8 && std.bytes.load_u32_le(data.view_of(),4) == 0x7f7fffff
+    for cell in [f64.NAN,f64.INFINITY,3.40282347e38,1.0e40] { assert rakt.shade.pack(k,[1.0,cell]) is .None }
+}
+
+test "a CPU-only cell can hold its mark but cannot be uploaded" {
+    let p = pool(1,1.0e40,plain(1.0)) ?? { assert false; return }
+    let d = mark(0.0,0.0)
+    assert place(mut p,d) is .Some(_)
+    assert lay(p,0,d.place,UP,1,bare(),0.0,0.0).laid == 1
+    assert rows(p,0.0,true) is .None && rows(p,0.0,false) is .None
+}
+
+test "only a seventeenth visible decal should mark the surface as over depth" {
+    let p = pool(18,1.0,plain(1.0)) ?? { assert false; return }
+    let at = rakt.spatial.v(0.0,0.0,0.0)
+    let other = mark(0.0,0.0)
+    other.kinds = 2
+    assert place(mut p,other) is .Some(_)
+    for _ in 0u64..16 { assert place(mut p,mark(0.0,0.0)) is .Some(_) }
+    for kinds in [1u64,3] {
+        let ref = lay_slow(p,0,at,UP,kinds,bare(),0.0,0.0)
+        let hit = lay(p,0,at,UP,kinds,bare(),0.0,0.0)
+        assert ref.laid == 16 && ref.over == (kinds == 3)
+        assert hit.laid == ref.laid && hit.over == ref.over
+    }
+}

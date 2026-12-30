@@ -1,0 +1,317 @@
+namespace rakt.motion
+
+/// Right-handed rotations about axes in the same metre basis as Point.
+@derive(Copy,std.Json)
+pub struct Q { pub x:f64 = 0.0, pub y:f64 = 0.0, pub z:f64 = 0.0, pub w:f64 = 1.0 }
+
+@derive(Copy,std.Json)
+pub struct Joint {
+    pub role:u64
+    /// One-based index into the skeleton. Zero attaches to the root.
+    pub parent:u64
+    pub offset:rakt.spatial.Point
+}
+
+@derive(Copy,std.Json)
+pub struct Transform { pub p:rakt.spatial.Point, pub q:Q }
+
+@derive(std.Json)
+pub struct Pose {
+    pub root:rakt.spatial.Point
+    pub facing:Q = .{}
+    pub local:Vec<Q>
+}
+
+pub fn plus(a:rakt.spatial.Point,b:rakt.spatial.Point) -> rakt.spatial.Point {
+    rakt.spatial.v(a.x+b.x,a.y+b.y,a.z+b.z)
+}
+pub fn scale(a:rakt.spatial.Point,k:f64) -> rakt.spatial.Point { rakt.spatial.v(a.x*k,a.y*k,a.z*k) }
+priv fn delta(a:rakt.spatial.Point,b:rakt.spatial.Point) -> rakt.spatial.Point { rakt.spatial.minus(a,b) }
+priv fn length(a:rakt.spatial.Point) -> f64 { std.f64.sqrt(rakt.spatial.dot(a,a)) }
+pub fn distance(a:rakt.spatial.Point,b:rakt.spatial.Point) -> f64 { length(delta(a,b)) }
+priv fn finite(p:rakt.spatial.Point) -> bool {
+    std.f64.is_finite(p.x) && std.f64.is_finite(p.y) && std.f64.is_finite(p.z)
+}
+priv fn unit(p:rakt.spatial.Point) -> rakt.spatial.Point {
+    let n = length(p)
+    if n <= 0.000000001 { return rakt.spatial.v(1.0,0.0,0.0) }
+    scale(p,1.0/n)
+}
+priv fn mix(a:rakt.spatial.Point,b:rakt.spatial.Point,t:f64) -> rakt.spatial.Point {
+    plus(a,scale(delta(b,a),t))
+}
+priv fn scalar(a:Q,b:Q) -> f64 { a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w }
+priv fn valid_rotation(a:Q) -> bool { std.f64.abs(scalar(a,a)-1.0) < 0.0001 }
+priv fn normalized(q:Q) -> Q {
+    let n = std.f64.sqrt(scalar(q,q))
+    if n < 0.000000001 { return .{} }
+    .{x:q.x/n,y:q.y/n,z:q.z/n,w:q.w/n}
+}
+
+pub fn inverse(a:Q) -> Q { .{x:-a.x,y:-a.y,z:-a.z,w:a.w} }
+
+pub fn product(a:Q,b:Q) -> Q {
+    normalized(.{x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+                y:a.w*b.y+a.y*b.w+a.z*b.x-a.x*b.z,
+                z:a.w*b.z+a.z*b.w+a.x*b.y-a.y*b.x,
+                w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z})
+}
+
+pub fn rotate(a:Q,p:rakt.spatial.Point) -> rakt.spatial.Point {
+    let v = rakt.spatial.v(a.x,a.y,a.z)
+    let twice = scale(rakt.spatial.cross(v,p),2.0)
+    plus(plus(p,scale(twice,a.w)),rakt.spatial.cross(v,twice))
+}
+
+pub fn yaw(angle:f64) -> Q { .{y:std.f64.sin(angle*0.5),w:std.f64.cos(angle*0.5)} }
+
+/// `product` with explicit lanes and exactly the same steps. Left to itself the
+/// compiler uses lanes or not depending on unrelated code in the program, and
+/// a whole crowd was 15% slower when it did not.
+@inline(always)
+priv fn product4(a:Q,b:Q) -> Q {
+    let s = std.simd.f64x4.mul(std.simd.f64x4.splat(a.w),std.simd.f64x4.from_array([b.x,b.y,b.z,b.w]))
+    let flip = std.simd.f64x4.from_array([1.0,1.0,1.0,-1.0])
+    s = std.simd.f64x4.add(s,std.simd.f64x4.mul(flip,std.simd.f64x4.mul(std.simd.f64x4.from_array([a.x,a.y,a.z,a.x]),std.simd.f64x4.from_array([b.w,b.w,b.w,b.x]))))
+    s = std.simd.f64x4.add(s,std.simd.f64x4.mul(flip,std.simd.f64x4.mul(std.simd.f64x4.from_array([a.y,a.z,a.x,a.y]),std.simd.f64x4.from_array([b.z,b.x,b.y,b.y]))))
+    s = std.simd.f64x4.sub(s,std.simd.f64x4.mul(std.simd.f64x4.from_array([a.z,a.x,a.y,a.z]),std.simd.f64x4.from_array([b.y,b.z,b.x,b.z])))
+    normal4(s)
+}
+/// `rotate` with explicit lanes and exactly the same steps, in lanes.
+@inline(always)
+priv fn turn4(a:Q,p:rakt.spatial.Point) -> simd<f64,4> {
+    let v1 = std.simd.f64x4.from_array([a.y,a.z,a.x,0.0])
+    let v2 = std.simd.f64x4.from_array([a.z,a.x,a.y,0.0])
+    let p0 = std.simd.f64x4.from_array([p.x,p.y,p.z,0.0])
+    let c = std.simd.f64x4.sub(std.simd.f64x4.mul(v1,std.simd.f64x4.from_array([p.z,p.x,p.y,0.0])),std.simd.f64x4.mul(v2,std.simd.f64x4.from_array([p.y,p.z,p.x,0.0])))
+    let t = std.simd.f64x4.mul(c,std.simd.f64x4.splat(2.0))
+    let t1 = std.simd.f64x4.from_array([std.simd.f64x4.lane(t,1),std.simd.f64x4.lane(t,2),std.simd.f64x4.lane(t,0),0.0])
+    let t2 = std.simd.f64x4.from_array([std.simd.f64x4.lane(t,2),std.simd.f64x4.lane(t,0),std.simd.f64x4.lane(t,1),0.0])
+    let d = std.simd.f64x4.sub(std.simd.f64x4.mul(v1,t2),std.simd.f64x4.mul(v2,t1))
+    std.simd.f64x4.add(std.simd.f64x4.add(p0,std.simd.f64x4.mul(t,std.simd.f64x4.splat(a.w))),d)
+}
+@inline(always)
+priv fn point4(r:simd<f64,4>) -> rakt.spatial.Point { rakt.spatial.v(std.simd.f64x4.lane(r,0),std.simd.f64x4.lane(r,1),std.simd.f64x4.lane(r,2)) }
+/// `plus(at,rotate(a,p))` with explicit lanes and exactly the same steps.
+@inline(always)
+priv fn carry4(at:rakt.spatial.Point,a:Q,p:rakt.spatial.Point) -> rakt.spatial.Point { point4(std.simd.f64x4.add(std.simd.f64x4.from_array([at.x,at.y,at.z,0.0]),turn4(a,p))) }
+@inline(always)
+priv fn lanes(a:Q) -> simd<f64,4> { std.simd.f64x4.from_array([a.x,a.y,a.z,a.w]) }
+/// The four products added from the first to the last, as `scalar` does.
+@inline(always)
+priv fn scalar4(a:simd<f64,4>,b:simd<f64,4>) -> f64 { let q = std.simd.f64x4.mul(a,b); std.simd.f64x4.lane(q,0)+std.simd.f64x4.lane(q,1)+std.simd.f64x4.lane(q,2)+std.simd.f64x4.lane(q,3) }
+/// `normalized` with explicit lanes.
+@inline(always)
+priv fn normal4(s:simd<f64,4>) -> Q {
+    let n = std.f64.sqrt(scalar4(s,s))
+    if n < 0.000000001 { return .{} }
+    let r = std.simd.f64x4.div(s,std.simd.f64x4.splat(n))
+    .{x:std.simd.f64x4.lane(r,0),y:std.simd.f64x4.lane(r,1),z:std.simd.f64x4.lane(r,2),w:std.simd.f64x4.lane(r,3)}
+}
+/// `blend` with explicit lanes and exactly the same steps.
+@inline(always)
+priv fn blend4(a:Q,b:Q,t:f64) -> Q {
+    let v = std.num.clamp(t,0.0,1.0)
+    let x = lanes(a)
+    let y = lanes(b)
+    let k = if scalar4(x,y) < 0.0 { -v } else { v }
+    normal4(std.simd.f64x4.add(std.simd.f64x4.mul(x,std.simd.f64x4.splat(1.0-v)),std.simd.f64x4.mul(y,std.simd.f64x4.splat(k))))
+}
+/// Normalized shortest-arc interpolation, including antipodal keys.
+pub fn blend(a:Q,b:Q,t:f64) -> Q {
+    let v = std.num.clamp(t,0.0,1.0)
+    let k = if scalar(a,b) < 0.0 { -v } else { v }
+    normalized(.{x:a.x*(1.0-v)+b.x*k,y:a.y*(1.0-v)+b.y*k,
+                z:a.z*(1.0-v)+b.z*k,w:a.w*(1.0-v)+b.w*k})
+}
+
+priv fn perpendicular(a:rakt.spatial.Point) -> rakt.spatial.Point {
+    let b = if std.f64.abs(a.x) < 0.8 { rakt.spatial.v(1.0,0.0,0.0) } else { rakt.spatial.v(0.0,1.0,0.0) }
+    unit(rakt.spatial.cross(a,b))
+}
+
+pub fn align(a0:rakt.spatial.Point,b0:rakt.spatial.Point) -> Q {
+    let a = unit(a0)
+    let b = unit(b0)
+    let k = 1.0+rakt.spatial.dot(a,b)
+    if k < 0.000000001 {
+        let n = perpendicular(a)
+        return .{x:n.x,y:n.y,z:n.z,w:0.0}
+    }
+    let n = rakt.spatial.cross(a,b)
+    normalized(.{x:n.x,y:n.y,z:n.z,w:k})
+}
+
+pub fn valid_rig(rig:[Joint]) -> bool {
+    if rig.len() == 0 || rig.len() > 256 { return false }
+    for i in 0..rig.len() {
+        if rig[i].role == 0 || rig[i].parent > i || !finite(rig[i].offset) { return false }
+        for j in 0..i { if rig[j].role == rig[i].role { return false } }
+    }
+    true
+}
+
+pub fn rest(rig:[Joint]) -> Pose {
+    .{root:rakt.spatial.v(0.0,0.0,0.0),local:Vec.filled<Q>(rig.len(),.{})}
+}
+
+pub fn joint(rig:[Joint],role:u64) -> Option<u64> {
+    for i in 0..rig.len() { if rig[i].role == role { return .Some(i) } }
+    .None
+}
+
+pub fn world(rig:[Joint],pose:Pose) -> Option<Vec<Transform>> {
+    let result:Vec<Transform> = []
+    if world_into(rig,pose,mut result) { .Some(move result) } else { .None }
+}
+
+/// The same transforms in caller-owned storage. Reuse one list per thread to
+/// avoid allocating every frame. A refused pose leaves the list incomplete.
+pub fn world_into(rig:[Joint],pose:Pose,mut result:Vec<Transform>) -> bool {
+    result.truncate(0)
+    if pose.local.len() != rig.len() || !finite(pose.root) || !valid_rotation(pose.facing) { return false }
+    // Most joints hang on the one before. Reading it back from the list right
+    // after it was written makes the processor wait.
+    let last = Transform {p:pose.root,q:pose.facing}
+    for i in 0..rig.len() {
+        if rig[i].parent > i || !(std.f64.abs(scalar4(lanes(pose.local[i]),lanes(pose.local[i]))-1.0) < 0.0001) { return false }
+        let a = if rig[i].parent == 0 { Transform {p:pose.root,q:pose.facing} } else if rig[i].parent == i { last } else { result[rig[i].parent-1] }
+        let p = carry4(a.p,a.q,rig[i].offset)
+        if !finite(p) { return false }
+        last = .{p:p,q:product4(a.q,pose.local[i])}
+        result.push(last)
+    }
+    true
+}
+
+@derive(Copy,std.Json)
+pub struct Vertex {
+    pub bind:rakt.spatial.Point
+    pub normal:rakt.spatial.Point
+    pub a:u64
+    pub b:u64
+    /// Weight of the second zero-based joint.
+    pub weight:f64
+}
+
+@derive(Copy,std.Json)
+pub struct Skinned { pub p:rakt.spatial.Point, pub normal:rakt.spatial.Point }
+
+/// Linear blend skinning with inverse binds. Rig offsets use aligned bind
+/// axes, so the reference orientation is identity at every joint.
+pub fn skin(bind:[Transform],posed:[Transform],vertices:[Vertex]) -> Option<Vec<Skinned>> {
+    if bind.len() != posed.len() { return .None }
+    let result:Vec<Skinned> = []
+    for v in vertices {
+        if v.a >= bind.len() || v.b >= bind.len() || !std.f64.is_finite(v.weight) ||
+           v.weight < 0.0 || v.weight > 1.0 || !finite(v.bind) || !finite(v.normal) { return .None }
+        let a = product(posed[v.a].q,inverse(bind[v.a].q))
+        let b = product(posed[v.b].q,inverse(bind[v.b].q))
+        let x = plus(posed[v.a].p,rotate(a,delta(v.bind,bind[v.a].p)))
+        let y = plus(posed[v.b].p,rotate(b,delta(v.bind,bind[v.b].p)))
+        let n = mix(rotate(a,v.normal),rotate(b,v.normal),v.weight)
+        result.push(.{p:mix(x,y,v.weight),normal:unit(n)})
+    }
+    .Some(move result)
+}
+
+/// A joint's bind-to-pose matrix as four columns of four lanes.
+@derive(Copy)
+pub struct Bone { c:[f64;16] }
+
+/// Turn each joint into one matrix, so vertices need only multiply and add.
+pub fn palette(bind:[Transform],posed:[Transform],mut bones:Vec<Bone>) -> bool {
+    bones.truncate(0)
+    if bind.len() != posed.len() { return false }
+    for i in 0..bind.len() {
+        let q = product(posed[i].q,inverse(bind[i].q))
+        let x = rotate(q,rakt.spatial.v(1.0,0.0,0.0))
+        let y = rotate(q,rakt.spatial.v(0.0,1.0,0.0))
+        let z = rotate(q,rakt.spatial.v(0.0,0.0,1.0))
+        let t = delta(posed[i].p,rotate(q,bind[i].p))
+        if !finite(x) || !finite(y) || !finite(z) || !finite(t) { return false }
+        bones.push(.{c:[x.x,x.y,x.z,0.0,y.x,y.y,y.z,0.0,z.x,z.y,z.z,0.0,t.x,t.y,t.z,0.0]})
+    }
+    true
+}
+
+/// Vertices checked once for a joint count, ready for fast skinning.
+pub struct Skin { joints:u64, vertices:Vec<Vertex> }
+
+pub fn skin_mesh(vertices:[Vertex],joints:u64) -> Option<Skin> {
+    let list = Vec.with_capacity<Vertex>(vertices.len())
+    for v in vertices {
+        if v.a >= joints || v.b >= joints || !(v.weight >= 0.0 && v.weight <= 1.0) || !finite(v.bind) || !finite(v.normal) { return .None }
+        list.push(v)
+    }
+    .Some(.{joints:joints,vertices:move list})
+}
+
+/// Linear blend skinning into caller-owned storage. It blends the two joint
+/// matrices, then transforms once with four lanes. `skin` is the scalar
+/// reference and the tests bound the difference.
+pub fn skin_into(bones:[Bone],mesh:Skin,mut out:Vec<Skinned>) -> bool {
+    if bones.len() != mesh.joints { out.truncate(0); return false }
+    let n = mesh.vertices.len()
+    if out.len() > n { out.truncate(n) }
+    while out.len() < n { out.push(.{p:rakt.spatial.v(0.0,0.0,0.0),normal:rakt.spatial.v(1.0,0.0,0.0)}) }
+    for i in 0..n {
+        let v = mesh.vertices[i]
+        let c0 = std.simd.f64x4.load_slice(bones[v.a].c,0)
+        let c1 = std.simd.f64x4.load_slice(bones[v.a].c,4)
+        let c2 = std.simd.f64x4.load_slice(bones[v.a].c,8)
+        let c3 = std.simd.f64x4.load_slice(bones[v.a].c,12)
+        if v.weight > 0.0 {
+            let k = std.simd.f64x4.splat(v.weight)
+            c0 = std.simd.f64x4.fma(std.simd.f64x4.sub(std.simd.f64x4.load_slice(bones[v.b].c,0),c0),k,c0)
+            c1 = std.simd.f64x4.fma(std.simd.f64x4.sub(std.simd.f64x4.load_slice(bones[v.b].c,4),c1),k,c1)
+            c2 = std.simd.f64x4.fma(std.simd.f64x4.sub(std.simd.f64x4.load_slice(bones[v.b].c,8),c2),k,c2)
+            c3 = std.simd.f64x4.fma(std.simd.f64x4.sub(std.simd.f64x4.load_slice(bones[v.b].c,12),c3),k,c3)
+        }
+        let p = std.simd.f64x4.fma(c0,std.simd.f64x4.splat(v.bind.x),std.simd.f64x4.fma(c1,std.simd.f64x4.splat(v.bind.y),
+            std.simd.f64x4.fma(c2,std.simd.f64x4.splat(v.bind.z),c3)))
+        let m = std.simd.f64x4.fma(c0,std.simd.f64x4.splat(v.normal.x),std.simd.f64x4.fma(c1,std.simd.f64x4.splat(v.normal.y),
+            std.simd.f64x4.mul(c2,std.simd.f64x4.splat(v.normal.z))))
+        // Normalize in lanes. A point built here can pass through memory in
+        // two parts, and reading it back stalls every vertex.
+        let d = std.simd.f64x4.mul(m,m)
+        let size = std.f64.sqrt(std.simd.f64x4.lane(d,0)+std.simd.f64x4.lane(d,1)+std.simd.f64x4.lane(d,2))
+        let flat = size <= 0.000000001
+        let q = std.simd.f64x4.mul(m,std.simd.f64x4.splat(if flat { 0.0 } else { 1.0/size }))
+        out[i] = .{p:rakt.spatial.v(std.simd.f64x4.lane(p,0),std.simd.f64x4.lane(p,1),std.simd.f64x4.lane(p,2)),
+            normal:rakt.spatial.v(if flat { 1.0 } else { std.simd.f64x4.lane(q,0) },std.simd.f64x4.lane(q,1),std.simd.f64x4.lane(q,2))}
+    }
+    true
+}
+
+/// Match simulated world rotations to the rig before blending. World
+/// origins come from the game, while segment lengths remain authoritative.
+pub fn simulated(rig:[Joint],root:Transform,bodies:[Transform]) -> Option<Pose> {
+    if bodies.len() != rig.len() || !valid_rig(rig) || !finite(root.p) || !valid_rotation(root.q) { return .None }
+    let p = rest(rig)
+    p.root = root.p
+    p.facing = root.q
+    for i in 0..rig.len() {
+        if !valid_rotation(bodies[i].q) { return .None }
+        let a = if rig[i].parent == 0 { root.q } else { bodies[rig[i].parent-1].q }
+        p.local[i] = product(inverse(a),bodies[i].q)
+    }
+    .Some(move p)
+}
+
+pub fn handoff(mut pose:Pose,sim:Pose,root_weight:f64,weights:[f64]) -> bool {
+    if weights.len() != pose.local.len() || sim.local.len() != weights.len() ||
+       !std.f64.is_finite(root_weight) || root_weight < 0.0 || root_weight > 1.0 ||
+       !finite(sim.root) || !valid_rotation(sim.facing) { return false }
+    for i in 0..weights.len() {
+        if !std.f64.is_finite(weights[i]) || weights[i] < 0.0 || weights[i] > 1.0 ||
+           !valid_rotation(sim.local[i]) { return false }
+    }
+    pose.root = mix(pose.root,sim.root,root_weight)
+    pose.facing = blend(pose.facing,sim.facing,root_weight)
+    for i in 0..weights.len() {
+        let q = blend(pose.local[i],sim.local[i],weights[i])
+        pose.local[i] = q
+    }
+    true
+}

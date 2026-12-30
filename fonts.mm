@@ -1,0 +1,85 @@
+// Rasterise outlines into one distance field per glyph. One small texture
+// then stays sharp from captions to the title, and every glyph has its own
+// padded cell, so neighbours can never bleed into each other's edges.
+#import <CoreText/CoreText.h>
+#import <Foundation/Foundation.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+struct P{double x,y;};struct Seg{P a,b;};
+static const int em=88,spread=9,W=1024;
+struct Cell{int font,index,w,h,ox,oy,u,v;double adv;std::vector<unsigned char> px;};
+static void flatten(void* info,const CGPathElement* e){
+ auto &s=*(std::pair<std::vector<Seg>,std::pair<P,P>>*)info;P &cur=s.second.first,&start=s.second.second;
+ auto to=[&](P p){if(p.x!=cur.x||p.y!=cur.y)s.first.push_back({cur,p});cur=p;};
+ auto pt=[&](int i){return P{e->points[i].x,e->points[i].y};};
+ if(e->type==kCGPathElementMoveToPoint)cur=start=pt(0);
+ else if(e->type==kCGPathElementAddLineToPoint)to(pt(0));
+ else if(e->type==kCGPathElementAddQuadCurveToPoint){P a=cur,b=pt(0),c=pt(1);for(int i=1;i<=12;i++){double t=i/12.,k=1-t;to({k*k*a.x+2*k*t*b.x+t*t*c.x,k*k*a.y+2*k*t*b.y+t*t*c.y});}}
+ else if(e->type==kCGPathElementAddCurveToPoint){P a=cur,b=pt(0),c=pt(1),d=pt(2);for(int i=1;i<=16;i++){double t=i/16.,k=1-t;to({k*k*k*a.x+3*k*k*t*b.x+3*k*t*t*c.x+t*t*t*d.x,k*k*k*a.y+3*k*k*t*b.y+3*k*t*t*c.y+t*t*t*d.y});}}
+ else to(start);
+}
+int main(int argc,char**argv){@autoreleasepool{
+ // The order after ASCII matches glyphIndex() in src/ui.h.
+ std::vector<UniChar> set;for(int c=32;c<127;c++)set.push_back(c);
+ for(int c:{0xB7,0xB0,0x2013,0x2019,0x2190,0x2191,0x2192,0x2193,0xD7,0x2039,0x203A,0x2032})set.push_back(c);
+ std::vector<Cell> cells;std::vector<std::vector<int>> kern(2,std::vector<int>(95*95));
+ CTFontRef fonts[2];
+ for(int f=0;f<2;f++){
+  auto d=CGDataProviderCreateWithFilename(argv[1+f]);auto g=CGFontCreateWithDataProvider(d);
+  if(!g){fprintf(stderr,"cannot read %s\n",argv[1+f]);return 1;}
+  fonts[f]=CTFontCreateWithGraphicsFont(g,em,0,0);
+ }
+ for(int f=0;f<2;f++){
+  CTFontRef ct=fonts[f];
+  for(int k=0;k<(int)set.size();k++){
+   CGGlyph gl;CTFontRef use=ct;
+   if(!CTFontGetGlyphsForCharacters(ct,&set[k],&gl,1)){use=fonts[0];if(!CTFontGetGlyphsForCharacters(use,&set[k],&gl,1)){fprintf(stderr,"no glyph for %x\n",set[k]);return 1;}}
+   CGSize adv;CTFontGetAdvancesForGlyphs(use,kCTFontOrientationHorizontal,&gl,&adv,1);
+   std::pair<std::vector<Seg>,std::pair<P,P>> s;
+   CGPathRef path=CTFontCreatePathForGlyph(use,gl,0);if(path)CGPathApply(path,&s,flatten);
+   Cell c{f,k,0,0,0,0,0,0,adv.width/em,{}};
+   if(!s.first.empty()){
+    double x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(auto&q:s.first)for(P p:{q.a,q.b}){x0=fmin(x0,p.x);x1=fmax(x1,p.x);y0=fmin(y0,p.y);y1=fmax(y1,p.y);}
+    int l=floor(x0)-spread,r=ceil(x1)+spread,t=ceil(y1)+spread,b=floor(y0)-spread;
+    c.w=r-l;c.h=t-b;c.ox=l;c.oy=t;c.px.resize(c.w*c.h);
+    for(int j=0;j<c.h;j++)for(int i=0;i<c.w;i++){
+     double x=l+i+.5,y=t-j-.5,best=1e18;int wind=0;
+     for(auto&q:s.first){
+      double dx=q.b.x-q.a.x,dy=q.b.y-q.a.y,u=((x-q.a.x)*dx+(y-q.a.y)*dy)/(dx*dx+dy*dy);u=fmin(1,fmax(0,u));
+      double ex=x-q.a.x-u*dx,ey=y-q.a.y-u*dy;best=fmin(best,ex*ex+ey*ey);
+      if((q.a.y<=y)!=(q.b.y<=y)){double cx=q.a.x+(y-q.a.y)*dx/dy;if(cx>x)wind+=dy>0?1:-1;}
+     }
+     double dist=sqrt(best)*(wind?1:-1);
+     c.px[i+j*c.w]=(unsigned char)lround(255*fmin(1,fmax(0,.5+.5*dist/spread)));
+    }
+   }
+   cells.push_back(c);
+  }
+  // Pair spacing as the shaper would set it, from kern or GPOS tables.
+  auto width=[&](UniChar*u,int n){auto s=CFStringCreateWithCharacters(0,u,n);
+   const void* keys[]={kCTFontAttributeName,kCTLigatureAttributeName};int zero=0;auto z=CFNumberCreate(0,kCFNumberIntType,&zero);const void* vals[]={ct,z};
+   auto a=CFDictionaryCreate(0,keys,vals,2,&kCFTypeDictionaryKeyCallBacks,&kCFTypeDictionaryValueCallBacks);
+   auto as=CFAttributedStringCreate(0,s,a);auto line=CTLineCreateWithAttributedString(as);double w=CTLineGetTypographicBounds(line,0,0,0);
+   CFRelease(line);CFRelease(as);CFRelease(a);CFRelease(z);CFRelease(s);return w;};
+  double solo[95];for(int i=0;i<95;i++){UniChar u=32+i;solo[i]=width(&u,1);}
+  for(int i=1;i<95;i++)for(int j=1;j<95;j++){UniChar u[2]={(UniChar)(32+i),(UniChar)(32+j)};kern[f][i*95+j]=(int)lround(1000*(width(u,2)-solo[i]-solo[j])/em);}
+ }
+ // Shelf packing, tallest first.
+ std::vector<Cell*> order;for(auto&c:cells)if(c.w)order.push_back(&c);
+ std::sort(order.begin(),order.end(),[](Cell*a,Cell*b){return a->h!=b->h?a->h>b->h:a->w>b->w;});
+ int x=0,y=0,row=0;for(auto c:order){if(x+c->w>W){x=0;y+=row;row=0;}c->u=x;c->v=y;x+=c->w;row=std::max(row,c->h);}
+ int H=(y+row+63)/64*64;std::vector<unsigned char> atlas(W*H);
+ for(auto c:order)for(int j=0;j<c->h;j++)for(int i=0;i<c->w;i++)atlas[(c->v+j)*W+c->u+i]=c->px[i+j*c->w];
+ FILE*o=fopen("assets/text.bin","wb");fwrite(atlas.data(),1,atlas.size(),o);fclose(o);
+ o=fopen("assets/widths.h","w");
+ fprintf(o,"// Generated by fonts.py. Cells and offsets in atlas pixels at %d per em, advances in ems.\n",em);
+ fprintf(o,"constexpr int glyphW=%d,glyphH=%d,glyphEm=%d,glyphSpread=%d,glyphSet=%d;\n",W,H,em,spread,(int)set.size());
+ fprintf(o,"struct Glyph{short u,v,w,h,ox,oy;float adv;};\nstatic const Glyph glyphs[]={");
+ for(auto&c:cells)fprintf(o,"{%d,%d,%d,%d,%d,%d,%.5ff},",c.u,c.v,c.w,c.h,c.ox,c.oy,c.adv);
+ fprintf(o,"};\n// Pair spacing in thousandths of an em, printable ASCII by printable ASCII.\nstatic const short kerning[2][%d]={",95*95);
+ int pairs=0;for(int f=0;f<2;f++){fprintf(o,"{");for(int v:kern[f]){fprintf(o,"%d,",v);pairs+=v!=0;}fprintf(o,"},");}
+ fprintf(o,"};\n");fclose(o);
+ printf("atlas %dx%d, %d glyphs, %d kerning pairs\n",W,H,(int)order.size(),pairs);
+}}

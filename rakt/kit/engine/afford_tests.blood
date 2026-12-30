@@ -1,0 +1,144 @@
+namespace rakt.afford
+
+priv fn two() -> Vec<Feature> {
+    [.{name:"light",steps:[.{amount:32.0,cpu_us:500,gpu_us:1000,bytes:100,worth:1.0},.{amount:128.0,cpu_us:1000,gpu_us:3000,bytes:200,worth:4.0},.{amount:512.0,cpu_us:2000,gpu_us:9000,bytes:400,worth:5.0}]},
+     .{name:"hair",steps:[.{amount:0.2,cpu_us:200,gpu_us:500,bytes:10,worth:1.0},.{amount:1.0,cpu_us:1500,gpu_us:2000,bytes:50,worth:2.0}]}]
+}
+priv fn air() -> Class { .{name:"air",hz:30,cpu_us:4000,gpu_us:7000,bytes:1000} }
+
+test "a plan starts with the best that fits and refuses what never can" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    assert step(p,0) == 1 && step(p,1) == 1 && amount(p,"light") == .Some(128.0) && amount(p,"fog") is .None
+    let c = cost(p)
+    assert c.cpu_us <= 4000 && c.gpu_us <= 7000 && c.bytes <= 1000 && worth(p) == 6.0
+    let small = air()
+    small.bytes = 50
+    assert plan(two(),move small) is .Err("memory of the least steps")
+    let slow = air()
+    slow.gpu_us = 1000
+    assert plan(two(),move slow) is .Err("time of the least steps")
+    let wrong = two()
+    wrong[0].steps[1].worth = 0.5
+    assert plan(move wrong,air()) is .Err("steps of light")
+    let impossible = air()
+    impossible.gpu_us = 40000
+    assert plan(two(),move impossible) is .Err("class")
+}
+
+test "late frames lower the side that is late, and one spike changes nothing" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    for i in 0u64..60 { let k = observe(mut p,3000,.Some(if i%5 == 0 { 9000 } else { 5000 })); assert k.feature is .None }
+    let seen:Vec<Change> = []
+    for _ in 0u64..3 { seen.push(observe(mut p,3000,.Some(9000))) }
+    assert seen[2].feature == .Some(1) || seen[2].feature == .Some(0)
+    assert seen[2].why is .GpuLate && p.changes == 1
+    // At the floor it says so and does not trap.
+    for _ in 0u64..200 { let _ = observe(mut p,9000,.Some(20000)) }
+    assert step(p,0) == 0 && step(p,1) == 0 && observe(mut p,9000,.Some(20000)).at_floor
+}
+
+test "missing graphics time never raises quality, and quality returns with room" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    for _ in 0u64..200 { let _ = observe(mut p,9000,.Some(20000)) }
+    for _ in 0u64..5000 { assert observe(mut p,300,.None).feature is .None }
+    for _ in 0u64..5000 { let c = cost(p); let _ = observe(mut p,c.cpu_us,.Some(c.gpu_us)) }
+    assert step(p,0) == 1 && step(p,1) == 1
+    assert observe(mut p,0,.None).feature is .None && observe(mut p,1,.Some(0)).feature is .None
+}
+
+test "a fast machine climbs although some times are missing" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    for t in 0u64..2000 { let c = cost(p); let _ = observe(mut p,c.cpu_us/3+1,if t%50 == 0 { .None } else { .Some(c.gpu_us/3+1) }) }
+    assert step(p,0) == 2 && step(p,1) == 1
+}
+
+// The existing game profile charges four and eight contact samples equally
+// on the CPU. Only turning the effect off saves processor time.
+priv fn contact_steps() -> Feature {
+    .{name:"contact shadow steps",steps:[
+        .{amount:0.0,cpu_us:0,gpu_us:0,bytes:0,worth:0.0},
+        .{amount:4.0,cpu_us:50,gpu_us:900,bytes:6,worth:0.9},
+        .{amount:8.0,cpu_us:50,gpu_us:1700,bytes:6,worth:1.2}]}
+}
+
+test "machine pressure crosses a flat processor cost without skipping a step" {
+    let .Ok(p) = plan([contact_steps()],air()) else { assert false; return }
+    assert step(p,0) == 2
+    for t in 0u64..45 {
+        let k = observe(mut p,4100,.None)
+        assert k.at_floor == (t == 44)
+        if t == 2 || t == 23 {
+            assert k.why is .CpuLate && k.feature == .Some(0)
+        } else { assert k.feature is .None }
+        assert step(p,0) == (if t < 2 { 2u64 } else if t < 23 { 1u64 } else { 0u64 })
+    }
+    assert p.changes == 2
+}
+
+test "machine pressure can still reduce the other late cost at a true floor" {
+    let f = contact_steps()
+    f.steps[0].cpu_us = 50
+    let .Ok(p) = plan([move f],air()) else { assert false; return }
+    for _ in 0u64..3 { let _ = observe(mut p,12000,.None) }
+    assert observe(mut p,12000,.None).at_floor && step(p,0) == 2
+    for _ in 0u64..2 { assert observe(mut p,12000,.Some(8000)).at_floor }
+    let k = observe(mut p,12000,.Some(8000))
+    assert k.why is .GpuLate && k.feature == .Some(0) && k.step == 1 && !k.at_floor
+}
+
+test "machine pressure compares very long observed frames without overflow" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    for _ in 0u64..2 { let _ = observe(mut p,std.u64.MAX,.Some(std.u64.MAX)) }
+    let k = observe(mut p,std.u64.MAX,.Some(std.u64.MAX))
+    assert k.why is .CpuLate && k.feature == .Some(1)
+}
+
+test "machine pressure counts all lost worth before taking a flat step" {
+    let immediate = Feature {name:"lamps",steps:[
+        .{amount:0.0,cpu_us:0,gpu_us:0,bytes:0,worth:0.0},
+        .{amount:1.0,cpu_us:100,gpu_us:100,bytes:4,worth:1.0}]}
+    let .Ok(p) = plan([contact_steps(),move immediate],air()) else { assert false; return }
+    // 100/1 beats 50/1.2. Scoring just the next loss would give 50/0.3.
+    for _ in 0u64..2 { let _ = observe(mut p,4100,.None) }
+    let first = observe(mut p,4100,.None)
+    assert first.feature == .Some(1) && first.why is .CpuLate && step(p,0) == 2
+    for _ in 0u64..20 { assert observe(mut p,4100,.None).feature is .None }
+    assert observe(mut p,4100,.None).feature == .Some(0) && step(p,0) == 1
+}
+
+test "machine pressure reaches the last saving through sixteen graphics levels" {
+    let feature = Feature {name:"fog",steps:[]}
+    for k in 0u64..16 {
+        feature.steps.push(.{amount:k.to_f64(),cpu_us:k+1,gpu_us:if k == 0 { 20u64 } else { 40 },bytes:4,worth:k.to_f64()})
+    }
+    let .Ok(p) = plan([move feature],air()) else { assert false; return }
+    for t in 0u64..318 {
+        let k = observe(mut p,100,.Some(7500))
+        if t >= 2 && (t-2)%21 == 0 {
+            if t == 317 { assert k.at_floor && k.feature is .None }
+            else { assert k.feature == .Some(0) && k.step == 14-(t-2)/21 && k.why is .GpuLate }
+        } else { assert !k.at_floor && k.feature is .None }
+    }
+    assert p.changes == 15 && step(p,0) == 0
+}
+
+test "machine pressure resolves exact equal ratios and one microsecond differences" {
+    let .Ok(p) = plan(two(),air()) else { assert false; return }
+    let big = std.u64.MAX/7000
+    let cpu = big*4000
+    let gpu = big*7000
+    assert !gpu_later(p,cpu,gpu)
+    assert gpu_later(p,cpu,gpu+1)
+    assert !gpu_later(p,cpu+1,gpu)
+    assert !gpu_later(p,cpu+3999,gpu+1)
+    assert gpu_later(p,cpu-1,gpu)
+}
+
+test "machine pressure keeps making decisions when the public count is full" {
+    let .Ok(p) = plan([contact_steps()],air()) else { assert false; return }
+    p.changes = std.u64.MAX
+    for _ in 0u64..2 { let _ = observe(mut p,4100,.None) }
+    let k = observe(mut p,4100,.None)
+    assert k.feature == .Some(0) && k.why is .CpuLate && step(p,0) == 1
+    assert p.changes == std.u64.MAX
+}

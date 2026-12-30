@@ -1,0 +1,32 @@
+namespace veyra
+
+// RAKT's top-down plane corresponds to the island's X/Z in metres. Perform
+// the origin shift in integer space so tiny moves near (0,0) are preserved.
+const SCALE: f32 = 4294967296.0
+const HALF: i64 = 17171279249408
+fn fixed(metres: f32) -> i64 { (metres * SCALE).to_i64() }
+
+@repr(C) @derive(Copy)
+pub struct Motion {
+    x: f32
+    z: f32
+}
+
+@export("veyra_move")
+pub fn travel(mut p: Motion, dx: f32, dz: f32) {
+    let x = fixed(p.x)
+    let z = fixed(p.z)
+    let actor = rakt.core.Body { x: HALF + x, y: HALF + z, radius: 0, layer: 1 }
+    rakt.core.translate(mut actor, fixed(p.x + dx) - x, fixed(p.z + dz) - z, HALF * 2, HALF * 2)
+    p.x = (actor.x - HALF).to_f32() / SCALE
+    p.z = (actor.y - HALF).to_f32() / SCALE
+}
+
+test "world bounds use both axes and preserve small displacements" {
+    let p = Motion { x: 3997.75, z: -3997.75 }
+    travel(mut p, 1.0, -1.0)
+    assert p.x == 3998.0 && p.z == -3998.0
+    p = Motion { x: 0.0, z: 0.0 }
+    travel(mut p, -0.0001, 0.0001)
+    assert p.x < -0.000099 && p.z > 0.000099
+}

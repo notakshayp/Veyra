@@ -1,0 +1,24 @@
+<section id="perf">
+<small>Build 0.1 &nbsp; / &nbsp; 22 December 2026 &nbsp; / &nbsp; MacBook Air M5</small>
+<h3 style="margin-top:14px">Walking across the headland</h3>
+<p>The 5,400-frame test averaged <strong>56.72 fps</strong> over 95.2 seconds. The walker turns, enters rain and returns to clear skies. Most frames arrived in about 17 ms. The slowest took 87 ms, long enough to interrupt a smooth pan. A longer test is still needed to check heat and frame pacing.</p>
+<table class="meters">
+<thead><tr><th>Test</th><th>Frames</th><th>Avg fps</th><th>95th · ms</th><th>Worst · ms</th></tr></thead>
+<tbody>
+<tr><td>Kestrel Head</td><td>399</td><td>59.85</td><td>16.69</td><td>32.34</td></tr>
+<tr><td>Juniper Wood</td><td>399</td><td>59.85</td><td>16.69</td><td>27.12</td></tr>
+<tr><td>Strand in rain</td><td>399</td><td>59.70</td><td>16.68</td><td>54.49</td></tr>
+<tr><td>Mirror Tarn</td><td>399</td><td>60.00</td><td>16.68</td><td>16.70</td></tr>
+<tr><td>Changing weather</td><td>5,400</td><td>56.72</td><td>24.82</td><td>87.44</td></tr>
+</tbody></table>
+<p style="font-size:15px">These timings measure the app’s frame loop in a window. Balanced draws the landscape at 1460 × 876, then applies the camera treatment and draws the interface at 2560 × 1536. For the longer run, 95% of frames took 24.82 ms or less. Fullscreen speed, power consumption and performance on other devices remain unmeasured.</p>
+<h3>What still gives it away</h3>
+<p>The headland works best when you stand still. The reflection, mountain haze and open view make the bay feel large. In motion, you can see sparse grass give way to smooth turf, and the same branch shape repeats across the grove. The shore needs a longer run of foam up the beach and a more visible retreat.</p>
+<p>I listened to seven stereo excerpts rendered by the mixer. The sea has a convincing swell and release. Small waves at the tarn sound separate from the surf. Wind is quiet enough to let the shore through. The rain stays too even, and each step has a sharp, regular attack. The problem is clearest inland, where grass brushing past the boot is louder than the air around it.</p>
+<p><b>Next test</b> &nbsp; Compare two walks along the same route. Keep the surf and lake as the reference. Separate the weight of a footfall from the brush of a blade, then vary the brush with speed, vegetation height and wetness. Compare the sound of rain on open water, stone and the forest canopy. Check the slow frames again in a long session.</p>
+<details><summary>What changed after testing</summary>
+<p>I replaced a polling timer with display-synchronised updates on newer versions of macOS. The first benchmark rendered in only one quarter of the Retina window. I caught the error in a screenshot of the installed app, corrected the conversion from layout points to pixels and reran every graphics test. The table includes only the corrected results.</p>
+<p>The early pine crowns were dense and uniform. Finer clusters of needles, varied branch lengths and uneven canopy cover now let more daylight reach the ground. The first wet stones reflected the sky even under trees. The updated surface shader estimates how much sky is visible through the canopy.</p>
+<p>The island is finite. The three seeds vary terrain and vegetation within a common layout. Trees still share a base model, steep cliffs need stronger geological detail and wave breaking remains an approximation. The next visual check is a slow walk up from the strand in low, sideways light.</p>
+</details>
+</section>

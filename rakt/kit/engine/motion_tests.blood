@@ -1,0 +1,153 @@
+namespace rakt.motion
+
+priv fn limb_rig() -> Vec<Joint> {
+    [.{role:10,parent:0,offset:rakt.spatial.v(0.0,0.0,0.0)},
+     .{role:20,parent:1,offset:rakt.spatial.v(1.0,0.0,0.0)},
+     .{role:30,parent:2,offset:rakt.spatial.v(0.8,0.0,0.0)}]
+}
+
+test "a pole controls bend and unreachable targets retain bone lengths" {
+    let rig = limb_rig()
+    let p = rest(rig.view_of())
+    let chain = Limb {base:0,middle:1,tip:2}
+    let pole = rakt.spatial.v(0.0,0.0,1.0)
+    let .Some(hit) = reach(rig.view_of(),mut p,chain,rakt.spatial.v(0.8,0.6,0.0),pole) else { assert false; return }
+    assert !hit.clamped && hit.error_m < 0.000001
+    let .Some(a) = world(rig.view_of(),p) else { assert false; return }
+    assert a[1].p.z > 0.0
+    let .Some(far) = reach(rig.view_of(),mut p,chain,rakt.spatial.v(0.0,5.0,0.0),pole) else { assert false; return }
+    assert far.clamped && far.error_m > 3.19 && far.error_m < 3.21
+    let .Some(b) = world(rig.view_of(),p) else { assert false; return }
+    assert std.f64.abs(distance(b[1].p,b[0].p)-1.0) < 0.000001
+    assert std.f64.abs(distance(b[2].p,b[1].p)-0.8) < 0.000001
+}
+
+test "skin blends inverse bind transforms and simulation handoff respects a partial mask" {
+    let rig = limb_rig()
+    let rest_pose = rest(rig.view_of())
+    let .Some(bind) = world(rig.view_of(),rest_pose) else { assert false; return }
+    let sim = rest_pose.clone()
+    sim.root.y = 2.0
+    sim.local[1] = yaw(3.141592653589793)
+    let .Some(bones) = world(rig.view_of(),sim) else { assert false; return }
+    let .Some(back) = simulated(rig.view_of(),.{p:sim.root,q:.{}},bones.view_of()) else { assert false; return }
+    let weights:Vec<f64> = [0.0,1.0,0.0]
+    assert handoff(mut rest_pose,back,0.5,weights.view_of())
+    assert rest_pose.root.y == 1.0
+    let .Some(out) = world(rig.view_of(),rest_pose) else { assert false; return }
+    let vertices:Vec<Vertex> = [.{bind:bind[2].p,normal:rakt.spatial.v(0.0,1.0,0.0),a:0,b:1,weight:0.25}]
+    let .Some(skinned) = skin(bind.view_of(),out.view_of(),vertices.view_of()) else { assert false; return }
+    assert distance(skinned[0].p,rakt.spatial.v(1.4,1.0,0.0)) < 0.000001
+    assert !handoff(mut rest_pose,back,2.0,weights.view_of())
+}
+
+test "role mapping survives reordered siblings and LOD keeps root and event clocks" {
+    let source = limb_rig()
+    source[2].parent = 1
+    let target:Vec<Joint> = [source[0],source[2],source[1]]
+    target[1].offset.x = 1.5
+    let c = Clip {id:9,group:1,ticks:4,
+        root:[.{at:0,p:rakt.spatial.v(0.0,0.0,0.0),yaw:0.0},.{at:4,p:rakt.spatial.v(0.0,0.0,2.0),yaw:0.0}],
+        tracks:[.{role:20,keys:[.{at:0,rotation:.{}},.{at:4,rotation:yaw(1.0)}]}],
+        markers:[.{at:3,code:8}]}
+    let lib = Library {source:move source,clips:[move c]}
+    let .Ok(g) = compile(std.json.encode(lib),target.view_of(),2.0) else { assert false; return }
+    let p = player(g)
+    assert choose(g,p.pose,1,rakt.spatial.v(0.0,0.0,1.0),0.0,0) is .None
+    assert transition(g,mut p,.{clip:9},2)
+    let .Some(first) = advance(g,mut p,4) else { assert false; return }
+    assert first.evaluated && p.pose.local[2].y > 0.0 && p.pose.local[1].y == 0.0
+    let .Some(skip) = advance(g,mut p,4) else { assert false; return }
+    assert !skip.evaluated && p.pose.root.z == 2.0
+    let .Some(mark) = advance(g,mut p,4) else { assert false; return }
+    assert mark.evaluated && mark.markers.len() == 1 && mark.markers[0] == 8 && p.pose.root.z == 3.0
+    assert advance(g,mut p,4) is .Some(_) && advance(g,mut p,4) is .None
+    lib.clips[0].tracks[0].role = 99
+    assert compile(std.json.encode(lib),target.view_of(),1.0) is .Err("source_role")
+}
+
+test "fast skinning matches the scalar reference and refuses a mismatched rig" {
+    let bind:Vec<Transform> = []
+    let posed:Vec<Transform> = []
+    for i in 0u64..12 {
+        let k = i.to_f64()
+        bind.push(.{p:rakt.spatial.v(k*0.1,1.0+k*0.2,-k*0.05),q:.{}})
+        posed.push(.{p:rakt.spatial.v(k*0.3-1.0,2.0-k*0.1,k*0.15),q:product(yaw(k*0.7),align(rakt.spatial.v(0.0,1.0,0.0),rakt.spatial.v(k-5.0,3.0,1.0)))})
+    }
+    let vertices:Vec<Vertex> = []
+    for i in 0u64..600 {
+        let k = i.to_f64()
+        vertices.push(.{bind:rakt.spatial.v(std.f64.sin(k),1.5+std.f64.cos(k*1.7),std.f64.sin(k*0.3)),
+            normal:rakt.spatial.v(std.f64.cos(k),std.f64.sin(k),0.4),a:i%12,b:(i*5+1)%12,weight:(i%11).to_f64()*0.1})
+    }
+    let .Some(slow) = skin(bind.view_of(),posed.view_of(),vertices.view_of()) else { assert false; return }
+    let .Some(mesh) = skin_mesh(vertices.view_of(),12) else { assert false; return }
+    let bones:Vec<Bone> = []
+    let fast:Vec<Skinned> = []
+    assert palette(bind.view_of(),posed.view_of(),mut bones) && skin_into(bones.view_of(),mesh,mut fast)
+    assert fast.len() == slow.len()
+    for i in 0..slow.len() {
+        assert distance(slow[i].p,fast[i].p) < 0.000000000001 && distance(slow[i].normal,fast[i].normal) < 0.0000000001
+    }
+    assert skin_mesh(vertices.view_of(),11) is .None
+    bones.truncate(11)
+    assert !skin_into(bones.view_of(),mesh,mut fast) && fast.is_empty()
+}
+
+priv fn chance(mut n:u64,span:f64) -> f64 { n = (n*1103515245+12345)%2147483648; ((n>>7)%100003).to_f64()/100003.0*span-span*0.5 }
+priv fn same_bits(a:f64,b:f64) -> bool { std.f64.to_bits(a) == std.f64.to_bits(b) }
+test "turns with lanes give the same bits as the plain ones" {
+    let n = 7u64
+    for i in 0u64..4000 {
+        let a = Q {x:chance(mut n,2.0),y:chance(mut n,2.0),z:chance(mut n,2.0),w:chance(mut n,2.0)}
+        let b = Q {x:chance(mut n,2.0),y:chance(mut n,2.0),z:chance(mut n,2.0),w:chance(mut n,2.0)}
+        // Turns about one axis and none at all bring zeros of both signs.
+        if i%5 == 0 { a.x = 0.0; a.z = -0.0 }
+        if i%7 == 0 { b = .{} }
+        if i%501 == 0 { a = .{x:0.0,y:0.0,z:0.0,w:0.0} }
+        let c = product(a,b)
+        let d = product4(a,b)
+        assert same_bits(c.x,d.x) && same_bits(c.y,d.y) && same_bits(c.z,d.z) && same_bits(c.w,d.w)
+        let t = chance(mut n,3.0)
+        let g = blend(a,b,t)
+        let h = blend4(a,b,t)
+        assert same_bits(g.x,h.x) && same_bits(g.y,h.y) && same_bits(g.z,h.z) && same_bits(g.w,h.w)
+        let r = normalized(a)
+        let s = normal4(lanes(a))
+        assert same_bits(r.x,s.x) && same_bits(r.y,s.y) && same_bits(r.z,s.z) && same_bits(r.w,s.w) && same_bits(scalar(a,b),scalar4(lanes(a),lanes(b)))
+        let at = rakt.spatial.v(chance(mut n,200.0),chance(mut n,200.0),if i%3 == 0 { 0.0 } else { chance(mut n,200.0) })
+        let p = rakt.spatial.v(chance(mut n,2.0),if i%4 == 0 { -0.0 } else { chance(mut n,2.0) },chance(mut n,2.0))
+        let e = plus(at,rotate(a,p))
+        let f = carry4(at,a,p)
+        assert same_bits(e.x,f.x) && same_bits(e.y,f.y) && same_bits(e.z,f.z)
+    }
+}
+
+test "the way of the root in lanes gives the same bits" {
+    let n = 11u64
+    for _ in 0u64..500 {
+        let a = RootKey {at:3,p:rakt.spatial.v(chance(mut n,20.0),-0.0,chance(mut n,20.0)),yaw:chance(mut n,6.0)}
+        let b = RootKey {at:10,p:rakt.spatial.v(chance(mut n,20.0),chance(mut n,20.0),a.p.z),yaw:chance(mut n,6.0)}
+        let c = Clip {id:1,group:1,ticks:10,root:[a,b],tracks:[],markers:[]}
+        for t in 3u64..11 {
+            let k = (t-3).to_f64()/7.0
+            let want = mix(a.p,b.p,k)
+            let got = root_at(c,t)
+            assert got.at == t && same_bits(got.p.x,want.x) && same_bits(got.p.y,want.y) && same_bits(got.p.z,want.z) && same_bits(got.yaw,a.yaw+(b.yaw-a.yaw)*k)
+        }
+    }
+}
+test "a joint may hang on any one before it" {
+    // A chain, a branch back to the middle, one on the root and one on the last.
+    let rig:[Joint] = [.{role:1,parent:0,offset:rakt.spatial.v(0.0,1.0,0.0)},.{role:2,parent:1,offset:rakt.spatial.v(0.0,1.0,0.0)},.{role:3,parent:2,offset:rakt.spatial.v(1.0,0.0,0.0)},.{role:4,parent:2,offset:rakt.spatial.v(-1.0,0.0,0.0)},.{role:5,parent:0,offset:rakt.spatial.v(0.0,0.0,2.0)},.{role:6,parent:5,offset:rakt.spatial.v(0.0,1.0,0.0)}]
+    let pose = Pose {root:rakt.spatial.v(5.0,0.0,0.0),facing:yaw(0.7),local:[]}
+    for i in 0u64..6 { pose.local.push(yaw(i.to_f64()*0.4-0.9)) }
+    let got:Vec<Transform> = []
+    assert world_into(rig,pose,mut got) && got.len() == 6
+    for i in 0u64..6 {
+        let a = if rig[i].parent == 0 { Transform {p:pose.root,q:pose.facing} } else { got[rig[i].parent-1] }
+        let p = plus(a.p,rotate(a.q,rig[i].offset))
+        let q = product(a.q,pose.local[i])
+        assert same_bits(got[i].p.x,p.x) && same_bits(got[i].p.y,p.y) && same_bits(got[i].p.z,p.z) && same_bits(got[i].q.y,q.y) && same_bits(got[i].q.w,q.w)
+    }
+}

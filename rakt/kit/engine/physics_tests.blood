@@ -1,0 +1,149 @@
+namespace rakt.physics
+
+test "relative sweeps exchange velocities without passing through an opposing sphere" {
+    let w = World {}
+    let items:Vec<Body> = [
+        .{id:1,center:.{x:-4.0},velocity:.{x:600.0},radius:0.25,inverse_mass:1.0,restitution:1.0},
+        .{id:2,center:.{x:4.0},velocity:.{x:-600.0},radius:0.25,inverse_mass:1.0,restitution:1.0}]
+    assert insert(mut w,items.view_of())
+    let before = energy(w,.{})
+    assert step(mut w,.{}).is_empty() && contacts(w).len() == 1
+    let .Some(a) = body(w,1) else { assert false; return }
+    let .Some(b) = body(w,2) else { assert false; return }
+    assert a.velocity.x == -600.0 && b.velocity.x == 600.0
+    assert std.f64.abs(a.center.x+1.5) < 0.000001 && std.f64.abs(b.center.x-1.5) < 0.000001
+    assert std.f64.abs(energy(w,.{})-before) < 0.000001
+}
+
+test "resting contact sleeps and a noncentral impulse wakes and rotates the body" {
+    let w = World {}
+    let items:Vec<Body> = [
+        .{id:1,center:.{y:-0.25},half:.{x:2.0,y:0.25,z:2.0}},
+        .{id:2,center:.{y:0.5},radius:0.5,inverse_mass:1.0}]
+    assert insert(mut w,items.view_of())
+    for _ in 0u64..40 { assert step(mut w,.{y:-9.81}).is_empty() }
+    let .Some(resting) = body(w,2) else { assert false; return }
+    assert resting.asleep && resting.center.y == 0.5
+    assert impulse(mut w,2,.{y:2.0},.{x:0.25})
+    assert step(mut w,.{y:-9.81}).is_empty()
+    let .Some(up) = body(w,2) else { assert false; return }
+    assert !up.asleep && up.center.y > 0.5 && up.spin.z > 0.0 && up.rotation.axis.z > 0.0
+    let norm = up.rotation.scalar*up.rotation.scalar+dot(up.rotation.axis,up.rotation.axis)
+    assert std.f64.abs(norm-1.0) < 0.000001
+}
+
+test "rounded corners, three dimensional masks, and invalid registration" {
+    let w = World {}
+    let items:Vec<Body> = [.{id:3,center:.{},half:.{x:0.5,y:0.5,z:0.5},filter:.{layer:2,mask:1}}]
+    assert insert(mut w,items.view_of()) && !insert(mut w,items.view_of())
+    assert debug_shapes(w).len() == 1 && !attach(mut w,.{a:3,b:9,length:1.0})
+    let c = Capsule {center:.{x:-2.0,y:0.9,z:0.9},radius:0.4}
+    let q = sweep(w,c,.{x:4.0},.{},0)
+    assert q.candidates == 1 && q.hit is .None
+    c.center.z = 0.6
+    assert sweep(w,c,.{x:4.0},.{},0).hit is .None
+    c.center.y = 0.7
+    assert sweep(w,c,.{x:4.0},.{},0).hit is .Some(_)
+    assert sweep(w,c,.{x:4.0},.{layer:4},0).hit is .None
+    assert sweep(w,c,.{x:4.0},.{mask:1},0).hit is .None
+    assert ray(w,.{z:-5.0},.{z:10.0},.{}).hit is .Some(_)
+    assert overlap(w,.{center:.{x:0.6},radius:0.2},.{},0).hit is .Some(_)
+}
+
+test "a thin wall stops an upright capsule and a ceiling refuses a step" {
+    let w = World {}
+    let items:Vec<Body> = [
+        .{id:1,center:.{y:-0.1},half:.{x:4.0,y:0.1,z:3.0}},
+        .{id:2,center:.{x:0.7,y:0.075},half:.{x:0.1,y:0.075,z:2.0}},
+        .{id:3,center:.{y:1.15},half:.{x:4.0,y:0.1,z:3.0}},
+        .{id:4,center:.{z:-1.0,y:0.5},half:.{x:4.0,y:0.5,z:0.01}}]
+    assert insert(mut w,items.view_of())
+    let pawn = Walker {shape:.{center:.{y:0.5},radius:0.15,half:0.35},ground:1}
+    let .Some(a) = walk(w,mut pawn,.{x:0.7}) else { assert false; return }
+    assert a.blocked == 2 && pawn.shape.center.x <= 0.451 && a.climbed == 0.0
+    let .Some(b) = walk(w,mut pawn,.{z:-5.0}) else { assert false; return }
+    assert b.blocked == 4 && pawn.shape.center.z >= -0.841
+}
+
+test "a fixed clock keeps partial credit and refuses invalid elapsed time" {
+    let c = Clock {}
+    assert due(mut c,8000000) == .Some(0)
+    assert due(mut c,1000000001) is .None
+    assert due(mut c,9000000) == .Some(2)
+    assert due(mut c,983000000) == .Some(118)
+}
+
+priv fn dropped(n:u64) -> World {
+    let w = World {}
+    let items:Vec<Body> = [.{id:1,center:.{y:-0.5},half:.{x:100.0,y:0.5,z:100.0}}]
+    for i in 0..n {
+        items.push(.{id:i+2,center:.{x:(i%32).to_f64()*1.5,y:0.6+(i%7).to_f64()*0.01,z:(i/32).to_f64()*1.5},
+            radius:0.5,inverse_mass:1.0})
+    }
+    assert insert(mut w,items.view_of())
+    w
+}
+
+test "sixty four landings in one step keep the world advancing until it sleeps" {
+    for n in [32u64,64,256] {
+        let w = dropped(n)
+        for _ in 0u64..180 { assert step(mut w,.{y:-9.81}).is_empty() }
+        assert tick(w) == 180 && costs(w).peak_penetration < 0.001
+        for b in w.bodies {
+            if b.inverse_mass > 0.0 { assert b.asleep && std.f64.abs(b.center.y-0.5) < 0.001 }
+        }
+    }
+}
+
+test "an exhausted impact budget solves the same small world together" {
+    // Two walls close on an elastic ball faster than exact ordering allows.
+    let w = World {}
+    let items:Vec<Body> = [
+        .{id:1,center:.{z:0.6},half:.{x:1.0,y:1.0,z:0.05},restitution:1.0},
+        .{id:2,center:.{z:-0.6},half:.{x:1.0,y:1.0,z:0.05},restitution:1.0},
+        .{id:3,center:.{},radius:0.5,velocity:.{z:900.0},inverse_mass:1.0,restitution:1.0}]
+    assert insert(mut w,items.view_of())
+    for _ in 0u64..20 {
+        assert step(mut w,.{}).is_empty()
+        let .Some(b) = body(w,3) else { assert false; return }
+        assert std.f64.abs(b.center.z) < 0.06 && length(b.velocity) < 901.0
+    }
+    assert tick(w) == 20
+}
+
+priv fn scattered() -> World {
+    let w = dropped(40)
+    let extra:Vec<Body> = [
+        .{id:900,center:.{x:-20.0,y:2.0},half:.{x:0.005,y:2.0,z:2.0}},
+        .{id:901,center:.{x:-24.0,y:2.0},velocity:.{x:900.0},radius:0.1,inverse_mass:1.0},
+        .{id:902,center:.{x:-40.0,y:3.0},velocity:.{y:-0.6},half:.{x:1.0,y:0.1,z:1.0}},
+        .{id:903,center:.{x:-40.0,y:3.61},radius:0.5,inverse_mass:1.0}]
+    assert insert(mut w,extra.view_of())
+    for _ in 0u64..120 { assert step(mut w,.{y:-9.81}).is_empty() }
+    w
+}
+
+test "a crowd does not cross a thin wall, wakes with its support and repeats exactly" {
+    let a = scattered()
+    let b = scattered()
+    assert std.json.encode(debug_shapes(a)) == std.json.encode(debug_shapes(b))
+    assert std.json.encode(contacts(a)) == std.json.encode(contacts(b))
+    let .Some(shot) = body(a,901) else { assert false; return }
+    let .Some(deck) = body(a,902) else { assert false; return }
+    let .Some(rider) = body(a,903) else { assert false; return }
+    assert shot.center.x < -20.09 && deck.center.y < 2.41
+    assert !rider.asleep && std.f64.abs(rider.center.y-deck.center.y-0.6) < 0.002
+}
+
+test "a head-on crowd impact conserves momentum and wakes a sleeping island" {
+    let w = dropped(40)
+    for _ in 0u64..180 { assert step(mut w,.{y:-9.81}).is_empty() }
+    let .Some(first) = body(w,2) else { assert false; return }
+    assert first.asleep && impulse(mut w,2,.{x:4.0},.{})
+    let total = 0.0
+    assert step(mut w,.{}).is_empty()
+    for _ in 0u64..30 { assert step(mut w,.{y:-9.81}).is_empty() }
+    for b in w.bodies { if b.inverse_mass > 0.0 { total += b.velocity.x } }
+    let .Some(next) = body(w,3) else { assert false; return }
+    assert !next.asleep && next.velocity.x > 0.5 && total > 0.0 && total <= 4.000001
+}

@@ -1,0 +1,234 @@
+namespace rakt.pixels
+
+/// Bottom left origin. Drawing and fixed-size capture require a full
+/// 320 x 180 canvas. Use bitmap for an explicitly sized buffer.
+pub struct Canvas { pub rgb: Vec<u32> }
+
+pub fn blank() -> Canvas { Canvas { rgb: Vec.filled<u32>(57600,0) } }
+
+pub fn pixel(mut f: Canvas, x: i64, y: i64, color: u32) {
+    if f.rgb.len() == 57600 && x >= 0 && x < 320 && y >= 0 && y < 180 {
+        f.rgb[(y*320+x).to_u64()] = color
+    }
+}
+
+// The caller rejects nonpositive lengths and origins beyond the edge.
+priv fn clipped_end(start:i64,length:i64,limit:i64) -> u64 {
+    if start >= 0 && length >= limit-start { return limit.to_u64() }
+    std.num.clamp<i64>(start+length,0,limit).to_u64()
+}
+
+pub fn rect(mut f: Canvas, x: i64, y: i64, width: i64, height: i64, color: u32) {
+    if f.rgb.len() != 57600 || width <= 0 || height <= 0 || x >= 320 || y >= 180 { return }
+    let x0 = std.num.clamp<i64>(x,0,320).to_u64()
+    let x1 = clipped_end(x,width,320)
+    let y0 = std.num.clamp<i64>(y,0,180).to_u64()
+    let y1 = clipped_end(y,height,180)
+    for row in y0..y1 {
+        for col in x0..x1 { f.rgb[row*320+col] = color }
+    }
+}
+
+// Bound 12*r*r in glow and clip before iteration, even for a very
+// large off-screen disc. The center must be in range before adding r.
+priv fn disc_visible(f:Canvas,x:i64,y:i64,r:i64) -> bool {
+    f.rgb.len() == 57600 && r >= 0 && r <= 536870912 &&
+        x >= -r && x < 320+r && y >= -r && y < 180+r
+}
+
+pub fn circle(mut f: Canvas, x: i64, y: i64, radius: i64, color: u32) {
+    if !disc_visible(f,x,y,radius) { return }
+    for row in std.num.max<i64>(0,y-radius)..std.num.min<i64>(180,y+radius+1) {
+        let dy = row-y
+        let dx = std.f64.sqrt((radius*radius-dy*dy).to_f64()).to_i64()
+        rect(mut f,x-dx,row,dx*2+1,1,color)
+    }
+}
+
+pub fn mix(a: u32, b: u32, amount: u32) -> u32 {
+    let inv: u32 = 256 - amount
+    let rb = (((a & 0xff00ff)*inv + (b & 0xff00ff)*amount) >> 8) & 0xff00ff
+    rb | ((((a & 0xff00)*inv + (b & 0xff00)*amount) >> 8) & 0xff00)
+}
+
+pub fn glow(mut f: Canvas, x: i64, y: i64, radius: i64, color: u32) {
+    if !disc_visible(f,x,y,radius) || radius == 0 { return }
+    let size = radius*radius
+    for yy in std.num.max<i64>(0,y-radius)..std.num.min<i64>(180,y+radius+1) {
+        let dy = yy-y
+        for xx in std.num.max<i64>(0,x-radius)..std.num.min<i64>(320,x+radius+1) {
+            let dx = xx-x
+            let delta = size - dx*dx - dy*dy
+            if delta <= 0 { continue }
+            let idx = (320*yy+xx).to_u64()
+            let q = delta*12/size
+            f.rgb[idx] = mix(f.rgb[idx],color,(q*q).to_u32())
+        }
+    }
+}
+
+/// Original 3x5 glyphs, rows from top to bottom.
+priv fn glyph(b: u8) -> u32 {
+    let table: Vec<u32> = [
+        0x2bed,0x6bae,0x3923,0x6b6e,0x79a7,0x79a4,0x396b,0x5bed,0x7497,
+        0x124a,0x5bad,0x4927,0x5fed,0x5ffd,0x2b6a,0x6ba4,0x2b7b,0x6bad,
+        0x79cf,0x7492,0x5b6f,0x5b6a,0x5bfd,0x5aad,0x5a92,0x72a7,
+    ]
+    if b >= 65 && b <= 90 { return table[(b-65).to_u64()] }
+    let digits: Vec<u32> = [0x7b6f,0x3497,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7249,0x7bef,0x7bcf]
+    if b >= 48 && b <= 57 { return digits[(b-48).to_u64()] }
+    match b {
+        47 => 0x12a4
+        46 => 0x0002
+        44 => 0x0014
+        45 => 0x01c0
+        63 => 0x7282
+        33 => 0x2482
+        _ => 0
+    }
+}
+
+pub fn label(mut f: Canvas, x: i64, y: i64, text: str, scale: i64, color: u32) {
+    // Keep five glyph rows and the next advance representable.
+    if f.rgb.len() != 57600 || scale <= 0 || scale > (1i64<<60) || y >= 180 || y <= -5*scale { return }
+    let left = x
+    for i in 0..text.len() {
+        if left >= 320 { break }
+        let bits = glyph(text.byte(i))
+        for k in 0u32..15 {
+            if (bits & (1u32 << (14-k))) != 0 {
+                rect(mut f,left+(k%3).to_i64()*scale,y+(4-(k/3).to_i64())*scale,scale,scale,color)
+            }
+        }
+        left += 4*scale
+    }
+}
+
+pub fn bmp(f: Canvas) -> std.bytes.Bytes { bitmap(f,320,180) }
+
+pub fn bitmap(f: Canvas, width:u32, height:u32) -> std.bytes.Bytes {
+    if width == 0 || height == 0 || width > 4096 || height > 4096 || (width*height).to_u64() != f.rgb.len() {
+        return std.bytes.Bytes.new()
+    }
+    let n = width*height*4
+    let b = std.bytes.Bytes.with_capacity(n.to_u64()+54)
+    b.push_str("BM")
+    b.push_u32_le(n+54)
+    b.push_u32_le(0)
+    b.push_u32_le(54)
+    b.push_u32_le(40)
+    b.push_u32_le(width)
+    b.push_u32_le(height)
+    b.push_u16_le(1)
+    b.push_u16_le(32)
+    b.push_u32_le(0)
+    b.push_u32_le(n)
+    for _ in 0u64..4 { b.push_u32_le(0) }
+    for c in f.rgb { b.push_u32_le(c | 0xff000000) }
+    b
+}
+
+test "clip the corner without wrapping or spilling" {
+    let f = blank()
+    rect(mut f,-3,-3,4,4,0xff0000)
+    assert f.rgb[0] == 0xff0000 && f.rgb[1] == 0 && f.rgb[320] == 0
+    assert bmp(f).len() == 230454
+}
+
+test "clip rectangles at all four corners without wrapping into adjacent rows" {
+    // x, y, width, height, expected indices in the bottom-up canvas
+    let cases: Vec<Vec<i64>> = [
+        [-2,-2,4,4,0,1,320,321], [318,-2,4,4,318,319,638,639],
+        [-2,178,4,4,56960,56961,57280,57281], [318,178,4,4,57278,57279,57598,57599],
+        [-4,2,4,3], [320,2,4,3], [12,-3,4,3], [12,180,4,3],
+        [19,9,0,3], [19,9,4,0], [0,0,0,0]
+    ]
+    for item in cases {
+        let actual = blank()
+        let expected = blank()
+        rect(mut actual,item[0],item[1],item[2],item[3],0x56afef)
+        for i in 4u64..item.len() { expected.rgb[item[i].to_u64()] = 0x56afef }
+        for i in 0u64..57600 { assert actual.rgb[i] == expected.rgb[i] }
+    }
+}
+
+priv fn chunk(mut b: std.bytes.Bytes, tag: str, data: [u8]) {
+    b.push_u32_be(data.len().to_u32())
+    let start = b.len()
+    b.push_str(tag)
+    b.push_bytes(data)
+    let sum = std.hash.crc32(b.view_of()[start..])
+    b.push_u32_be(sum)
+}
+
+/// 8-bit RGB with no filtering. PNG rows start at the top.
+pub fn png_rgb(width: u32, height: u32, scans: [u8]) -> std.bytes.Bytes {
+    encode_png(width,height,8,2,scans)
+}
+
+/// Single-channel data. Each row starts with a zero filter byte. Supply
+/// samples in network order, as PNG requires for a 16-bit depth channel.
+pub fn png_gray(width:u32,height:u32,bits:u8,scans:[u8]) -> std.bytes.Bytes {
+    if (bits != 8 && bits != 16) || width == 0 || height == 0 || width > 4096 || height > 4096 {
+        return std.bytes.Bytes.new()
+    }
+    let row = 1+width.to_u64()*(bits.to_u64()/8)
+    if scans.len() != row*height.to_u64() { return std.bytes.Bytes.new() }
+    for i in 0..height.to_u64() {
+        if scans[row*i] != 0 { return std.bytes.Bytes.new() }
+    }
+    encode_png(width,height,bits,0,scans)
+}
+
+priv fn encode_png(width:u32,height:u32,bits:u8,kind:u8,scans:[u8]) -> std.bytes.Bytes {
+    let result = std.bytes.Bytes.new()
+    result.push_u32_be(0x89504e47)
+    result.push_u32_be(0x0d0a1a0a)
+    let header = std.bytes.Bytes.new()
+    header.push_u32_be(width)
+    header.push_u32_be(height)
+    header.push_byte(bits)
+    header.push_byte(kind)
+    header.push_u24_be(0)
+    chunk(mut result,"IHDR",header)
+    let packed = std.compress.deflate.deflate_zlib(scans)
+    chunk(mut result,"IDAT",packed)
+    chunk(mut result,"IEND",b"")
+    result
+}
+
+pub fn png(f: Canvas) -> std.bytes.Bytes {
+    if f.rgb.len() != 57600 { return std.bytes.Bytes.new() }
+    let rows = std.bytes.Bytes.with_capacity(172980)
+    for j in 0u64..180 {
+        rows.push_byte(0)
+        for x in 0u64..320 {
+            rows.push_u24_be(f.rgb[(179-j)*320+x])
+        }
+    }
+    png_rgb(320,180,rows)
+}
+
+test "CPU buffers reject short canvases without partial draws" {
+    let f = Canvas {rgb:[0]}
+    pixel(mut f,319,179,1)
+    rect(mut f,0,0,320,180,2)
+    circle(mut f,0,0,2,3)
+    glow(mut f,0,0,4,0xffffff)
+    label(mut f,0,0,"A",1,4)
+    assert f.rgb[0] == 0 && png(f).len() == 0 && bmp(f).len() == 0
+    assert bitmap(f,1,1).len() == 58
+}
+
+test "CPU buffers clip discs and huge extents before iteration" {
+    let f = blank()
+    circle(mut f,0,0,-1,1)
+    glow(mut f,0,0,-1,1)
+    assert f.rgb[0] == 0
+    circle(mut f,-1,0,2,42)
+    assert f.rgb[0] == 42 && f.rgb[1] == 42 && f.rgb[2] == 0
+    rect(mut f,319,179,9223372036854775807i64,9223372036854775807i64,11)
+    assert f.rgb[57599] == 11 && f.rgb[57598] == 0
+    glow(mut f,0,0,1000000,0xffffff)
+    assert f.rgb[0] == mix(42,0xffffff,144)
+}

@@ -1,0 +1,160 @@
+#pragma once
+#include <atomic>
+#include <thread>
+#include <vector>
+// Every small sound that used to be missing, or was the same one each time.
+// Twenty takes of each are struck from noise, springs and loose grains once,
+// off to the side while the island loads. A shuffle bag deals them out, so
+// none comes back before all the others were heard, and each is played at its
+// own pitch, level and place. The game thread sends events; the audio thread
+// only plays, never allocates and never waits.
+namespace foley {
+constexpr int takes=20;constexpr float sr=48000;
+enum Kind{ // ground under a boot
+ Moss,Sand,Stone,Cave,Snow,Mud,Litter,Grounds,
+ // things that happen
+ Landing=Grounds,Splash,Surface,Creak,Rustle,Twig,Pebble,Cloth,LampOn,LampOff,Paper,PaperShut,Pin,Whoosh,Tick,Pick,
+ // the weapons, in the order armed::sound counts them
+ ShotRifle,ShotPistol,Action,Sling,MagOut,MagIn,Brass,Dry,Swing,Thud,Rack,Kinds};
+typedef std::vector<short> Take;
+static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
+// ---- Making them -------------------------------------------------------------
+struct Maker{
+ unsigned x;std::vector<float> o;
+ float u(){x^=x<<13;x^=x>>17;x^=x<<5;return (x>>8)*(1.f/16777216.f);}
+ float w(){return 2*u()-1;}
+ float in(float a,float b){return a+(b-a)*u();}
+ void open(float sec){o.assign(size_t(sec*sr),0.f);}
+ // Breath of noise between two frequencies, with a rise and a fall in seconds.
+ void hiss(float at,float len,float gain,float lo,float hi,float rise,float fall){
+  float a=1-expf(-TAU*hi/sr),b=1-expf(-TAU*lo/sr),p=0,q=0,h=0;int s=int(at*sr),n=int(len*sr);
+  for(int i=0;i<n&&s+i<(int)o.size();i++){float t=i/sr,e=t<rise?t/rise:expf(-(t-rise)/fall);p+=a*(w()-p);q+=a*(p-q);h+=b*(q-h);if(s+i>=0)o[s+i]+=gain*e*(q-h);}}
+ // Something struck: a decaying tone that may fall or rise as it dies.
+ void ring(float at,float hz,float fall,float gain,float bend=0){
+  int s=int(at*sr);float ph=u();for(int i=0;s+i<(int)o.size();i++){float t=i/sr,e=expf(-t/fall);if(e<.0005f)break;ph+=(hz+bend*(1-expf(-t*22)))/sr;if(s+i>=0)o[s+i]+=gain*e*mn(1,i/18.f)*sinf(TAU*ph);}}
+ // Loose grains: many tiny strikes, thick where the weight is.
+ void grains(float at,float len,int count,float lo,float hi,float fall,float gain,float lean=1){
+  for(int k=0;k<count;k++){float q=powf(u(),lean),e=sinf(PI*mn(1,q*1.25f+.05f));ring(at+len*q,lo*powf(hi/lo,u()),fall*in(.5f,1.7f),gain*e*u()*u());}}
+ // Push the peaks together, as air and ears do beside something this loud.
+ void crush(float k){float m=1e-6f;for(float v:o)m=mx(m,absf(v));for(float&v:o)v=tanhf(v/m*k);}
+ // One round: the snap of the bullet, the punch of the gas, the body of the
+ // barrel, then the hills handing it back, later and duller each time.
+ void shot(float body,float snap,float tail){open(1.7f);float a=.0015f;o[72]+=3.2f;o[74]-=2.6f;hiss(a,.012f,7.5f*snap,1800,15000,.00015f,.0016f);hiss(a,.06f,6.f,500,in(6500,9000),.0004f,in(.0080f,.0115f));hiss(a,.16f,4.4f,90,in(1300,1900),.0012f,in(.026f,.036f));
+  ring(a,in(118,136)*body,.030f,2.6f,-58*body);ring(a+.001f,in(58,68)*body,.062f,2.4f,-18);ring(a+.002f,in(330,420)*body,.010f,.9f,-120);crush(2.6f);
+  std::vector<float> dry(o.begin(),o.begin()+size_t(.11f*sr));for(int e=0;e<7;e++){float t=in(.05f,.10f)+e*in(.055f,.115f),g=tail*.30f*expf(-e*.46f)*in(.6f,1.2f),k=.30f/(1+e*.8f),z=0,y=0;int s=int(t*sr);for(size_t i=0;i<dry.size()&&s+i<o.size();i++){z+=k*(dry[i]-z);y+=k*(z-y);o[s+i]+=g*y;}}
+  hiss(.03f,1.6f,.34f*tail,70,in(700,1000),.06f,in(.24f,.34f));hiss(.02f,.8f,.22f*tail,300,2600,.03f,.11f);}
+ void done(Take&t,float peak){float m=1e-6f;for(float v:o)m=mx(m,absf(v));t.resize(o.size());int n=(int)o.size(),tail=mn(1400,n/3);
+  for(int i=0;i<n;i++){float e=i>n-tail?(n-i)/float(tail):1;t[i]=short(32000*clamp(o[i]/m*peak*e,-1,1));}}
+};
+static void make(){
+ if(ready.load())return;Maker m;
+ for(int k=0;k<takes;k++)for(int g=0;g<Kinds;g++){
+  m.x=0x9e3779b9u^(unsigned(k+1)*2654435761u)^(unsigned(g+3)*40503u);for(int i=0;i<6;i++)m.u();
+  Take&t=bank[g][k];float heel=m.in(.003f,.034f),toe=heel+m.in(.10f,.19f),press=m.in(.7f,1.2f);
+  switch(g){
+  case Moss:m.open(.42f);m.ring(heel,m.in(56,128),m.in(.018f,.040f),m.in(.35f,.85f),m.in(-26,6));m.hiss(heel,.20f,1.1f*press,120,m.in(700,1500),.016f,.040f);m.hiss(toe,.18f,.6f,180,m.in(900,2100),.030f,.035f);m.grains(heel,.24f,int(m.in(4,14)),500,1700,.0022f,.10f);m.done(t,m.in(.42f,.60f));break;
+  case Sand:m.open(.44f);m.ring(heel,m.in(78,118),.016f,.35f);m.hiss(heel,.16f,1.f,420,m.in(2600,4800),.012f,.034f);m.hiss(toe,.20f,.8f*press,600,m.in(3200,6000),.032f,.042f);m.grains(heel,.30f,int(m.in(60,130)),1700,6200,.0009f,.12f);m.done(t,m.in(.40f,.58f));break;
+  case Stone:m.open(.34f);m.ring(heel,m.in(120,190),.014f,.55f);m.ring(heel+.001f,m.in(620,1250),.0052f,.42f);m.ring(heel+.0014f,m.in(1500,2900),.0030f,.26f);m.hiss(heel,.05f,.8f,500,5200,.0008f,.0065f);m.hiss(toe,.10f,.32f*press,700,4200,.014f,.018f);m.grains(heel+.01f,.22f,int(m.in(3,16)),1900,5600,.0016f,.20f);m.done(t,m.in(.46f,.64f));break;
+  case Cave:m.open(.44f);m.ring(heel,m.in(72,176),m.in(.014f,.034f),m.in(.40f,.8f),m.in(-24,8));m.ring(heel+.001f,m.in(380,980),.0075f,.36f);m.hiss(heel,.07f,.8f,300,3400,.0014f,.012f);m.hiss(toe,.14f,.42f*press,400,3000,.020f,.026f);m.grains(heel+.012f,.32f,int(m.in(10,34)),900,3900,.0024f,.22f,1.3f);if(m.u()<.3f)m.ring(toe+m.in(.05f,.12f),m.in(1300,2400),.004f,.30f);m.done(t,m.in(.46f,.64f));break;
+  case Snow:m.open(.48f);m.ring(heel,m.in(70,104),.022f,.4f);m.grains(heel,.17f,int(m.in(90,170)),520,2300,.0026f,.24f,.8f);m.grains(toe,.16f,int(m.in(50,110)),700,3000,.0021f,.19f,.8f);m.hiss(heel,.22f,.5f,700,m.in(2400,3800),.030f,.050f);if(m.u()<.55f)m.ring(heel+m.in(.02f,.07f),m.in(480,760),.030f,.10f,m.in(60,210));m.done(t,m.in(.44f,.62f));break;
+  case Mud:m.open(.46f);m.ring(heel,m.in(50,118),m.in(.020f,.044f),m.in(.45f,.9f),m.in(-28,4));m.hiss(heel,.16f,.9f,110,m.in(600,1200),.010f,.040f);for(int b=0,n=int(m.in(3,9));b<n;b++)m.ring(m.in(heel+.02f,toe+.12f),m.in(260,720),m.in(.006f,.018f),m.in(.08f,.34f),m.in(120,520));m.hiss(toe,.14f,.5f*press,500,2600,.024f,.020f);m.done(t,m.in(.44f,.60f));break;
+  case Litter:m.open(.44f);m.ring(heel,m.in(56,140),m.in(.014f,.032f),m.in(.25f,.6f),m.in(-24,6));m.hiss(heel,.18f,.9f,160,m.in(1100,2300),.012f,.032f);m.grains(heel,.32f,int(m.in(26,72)),1300,6400,.0011f,.24f,1.2f);m.grains(toe,.14f,int(m.in(8,26)),900,3800,.0018f,.18f);if(m.u()<.22f){float a=m.in(heel+.02f,toe);m.ring(a,m.in(700,1300),.006f,.55f);m.hiss(a,.03f,.8f,900,6000,.0004f,.004f);}m.done(t,m.in(.42f,.60f));break;
+  case Landing:m.open(.60f);{float a=m.in(.003f,.020f),b=a+m.in(.018f,.075f);m.ring(a,m.in(44,104),m.in(.030f,.070f),m.in(.5f,.9f),m.in(-26,2));m.ring(b,m.in(58,132),m.in(.022f,.050f),m.in(.35f,.9f),m.in(-26,2));}m.hiss(.004f,.26f,1.2f,60,m.in(420,900),.004f,.050f);m.hiss(.03f,.30f,.35f,400,2600,.016f,.060f);m.grains(.02f,.36f,int(m.in(8,30)),700,3200,.002f,.14f,1.6f);m.done(t,m.in(.60f,.78f));break;
+  case Splash:m.open(1.5f);m.ring(.004f,m.in(52,84),.070f,.7f,-10);m.hiss(.002f,.5f,1.4f,160,m.in(2600,5200),.010f,m.in(.09f,.16f));m.hiss(.10f,1.2f,.5f,700,m.in(4200,7600),.09f,m.in(.18f,.32f));for(int b=0,n=int(m.in(14,34));b<n;b++)m.ring(.06f+1.1f*m.u()*m.u(),m.in(330,1500),m.in(.008f,.026f),m.in(.03f,.20f),m.in(80,620));m.done(t,.72f);break;
+  case Surface:m.open(1.1f);m.hiss(.01f,.8f,1.f,260,m.in(2200,4600),.05f,m.in(.10f,.18f));for(int b=0,n=int(m.in(12,26));b<n;b++)m.ring(.03f+.9f*m.u(),m.in(700,2600),m.in(.006f,.018f),m.in(.03f,.16f),m.in(60,500));m.done(t,.50f);break;
+  case Creak:{float len=m.in(.7f,1.9f);m.open(len+.3f);float f0=m.in(150,420),f1=f0*m.in(2.1f,2.7f),slip=m.in(16,42),ph=0,drift=0,to=0;for(int i=0;i<int(len*sr);i++){float q=i/(len*sr);if(i%2400==0)to=m.w();drift+=.0006f*(to-drift);ph+=slip*(1+.7f*drift+.5f*q)/sr;if(ph>=1){ph-=1;float a=sinf(PI*q);m.ring(i/sr,f0*(1+.05f*m.w()),.014f,.5f*a*m.in(.5f,1));m.ring(i/sr,f1*(1+.05f*m.w()),.007f,.24f*a*m.u());}}m.done(t,.55f);}break;
+  case Rustle:{float len=m.in(.7f,2.1f);m.open(len+.2f);int n=int(m.in(5,12));for(int b=0;b<n;b++){float a=len*m.u()*.8f;m.hiss(a,.4f,m.in(.2f,1),m.in(900,1800),m.in(3400,7000),m.in(.03f,.12f),m.in(.05f,.13f));}m.grains(0,len,int(m.in(20,70)),1800,6000,.0012f,.10f);m.done(t,.42f);}break;
+  case Twig:{m.open(.5f);int n=1+int(2.4f*m.u());float a=.004f;for(int b=0;b<n;b++){m.ring(a,m.in(520,1150),m.in(.005f,.011f),.8f);m.ring(a+.0006f,m.in(1500,2800),.0035f,.5f);m.hiss(a,.04f,1.2f,700,m.in(5000,8500),.0003f,.0045f);a+=m.in(.025f,.10f);}m.done(t,.62f);}break;
+  case Pebble:{m.open(2.2f);float a=.004f,gap=m.in(.10f,.24f),g=1;int n=int(m.in(3,11));float f=m.in(1100,2600);for(int b=0;b<n&&a<2;b++){float r=m.in(.86f,1.16f);m.ring(a,f*r,m.in(.004f,.010f),.6f*g);m.ring(a+.0004f,f*r*m.in(1.7f,2.4f),.0035f,.32f*g);m.ring(a,m.in(170,330),.010f,.35f*g);m.hiss(a,.03f,.5f*g,900,6000,.0004f,.004f);a+=gap*m.in(.7f,1.2f);gap*=m.in(.68f,.97f);g*=m.in(.62f,.95f);}m.done(t,.60f);}break;
+  case Cloth:m.open(.5f);for(int b=0,n=int(m.in(2,5));b<n;b++)m.hiss(m.in(0,.2f),.3f,m.in(.3f,1),500,m.in(1800,3600),m.in(.02f,.06f),m.in(.03f,.07f));m.done(t,.30f);break;
+  case LampOn:case LampOff:{m.open(.12f);bool on=g==LampOn;float a=.003f;m.ring(a,m.in(1700,2300)*(on?1:.82f),.0040f,.7f);m.ring(a,m.in(3600,4600),.0022f,.35f);m.hiss(a,.02f,.9f,1200,8000,.0002f,.0018f);a+=m.in(.016f,.028f);m.ring(a,m.in(1100,1500)*(on?1.1f:.8f),.0050f,.5f);m.hiss(a,.02f,.5f,900,6000,.0002f,.002f);m.done(t,.40f);}break;
+  case Paper:case PaperShut:{bool shut=g==PaperShut;m.open(.62f);int n=int(m.in(3,6));for(int b=0;b<n;b++)m.hiss(m.in(0,shut?.16f:.30f),.22f,m.in(.3f,1),900,m.in(4200,7600),m.in(.010f,.05f),m.in(.02f,.06f));m.grains(.01f,shut?.2f:.38f,int(m.in(24,60)),2200,7600,.0008f,.22f);if(shut)m.ring(.16f,m.in(150,230),.016f,.30f);m.done(t,.34f);}break;
+  case Pin:m.open(.16f);m.ring(.003f,m.in(420,560),.016f,.6f,-60);m.ring(.003f,m.in(1400,1900),.0045f,.3f);m.hiss(.002f,.02f,.4f,700,4000,.0003f,.003f);m.done(t,.36f);break;
+  case Whoosh:{float len=m.in(1.3f,1.8f);m.open(len+.4f);float lp=0,bp=0,peak=m.in(.34f,.46f);for(int i=0;i<(int)m.o.size();i++){float q=i/(len*sr),e=q<peak?q/peak:mx(0,1-(q-peak)/(1.2f-peak));e=e*e*(3-2*e);float f=2*sinf(PI*(170+720*e)/sr);lp+=f*bp;bp+=f*(m.w()-lp-.85f*bp);m.o[i]+=e*bp;}m.ring(len*peak,m.in(52,66),.20f,.18f);m.done(t,.46f);}break;
+  case Tick:m.open(.05f);m.ring(.002f,m.in(900,1250),.0045f,.6f);m.hiss(.001f,.01f,.3f,1500,6000,.0002f,.0012f);m.done(t,.16f);break;
+  case ShotRifle:m.shot(1,1,1);m.done(t,.97f);break;
+  case ShotPistol:m.shot(1.22f,.8f,.78f);m.done(t,.90f);break;
+  case Action:m.open(.12f);{float a=.002f;m.hiss(a,.02f,1.f,1400,9000,.0002f,.0016f);m.ring(a,m.in(1700,2300),.0060f,.7f);m.ring(a,m.in(3900,5100),.0040f,.4f);a+=m.in(.020f,.028f);m.ring(a,m.in(1200,1600),.0075f,.8f);m.hiss(a,.02f,.9f,900,7000,.0002f,.0022f);m.ring(a,m.in(380,460),.012f,.4f);}m.done(t,.60f);break;
+  case Sling:m.open(.42f);m.hiss(.01f,.3f,.8f,300,m.in(1800,2800),.04f,.07f);m.hiss(.10f,.2f,.5f,700,4200,.02f,.04f);m.grains(.02f,.25f,14,1500,5200,.004f,.35f);m.done(t,.42f);break;
+  case MagOut:m.open(.34f);m.ring(.003f,m.in(1300,1700),.006f,.8f);m.hiss(.002f,.02f,.9f,1200,8000,.0002f,.0018f);m.hiss(.03f,.16f,.7f,500,m.in(2600,3600),.03f,.03f);m.ring(.10f,m.in(520,680),.014f,.35f);m.grains(.04f,.14f,18,1400,4600,.003f,.3f);m.done(t,.55f);break;
+  case MagIn:m.open(.36f);m.hiss(.002f,.05f,.5f,500,3200,.01f,.016f);m.ring(.045f,m.in(210,270),.022f,1.f,-40);m.ring(.046f,m.in(880,1120),.010f,.8f);m.ring(.046f,m.in(2100,2700),.005f,.5f);m.hiss(.045f,.03f,1.2f,500,7000,.0003f,.0034f);m.ring(.075f,m.in(1500,1900),.005f,.35f);m.done(t,.75f);break;
+  case Brass:{m.open(.5f);float a=.002f,g_=1,f0=m.in(4300,6100);for(int b=0;b<4;b++){m.ring(a,f0*m.in(.97f,1.03f),.045f*g_,.6f*g_);m.ring(a,f0*1.52f,.030f*g_,.3f*g_);a+=m.in(.045f,.10f)*g_;g_*=.62f;}m.done(t,.35f);break;}
+  case Dry:m.open(.08f);m.ring(.002f,m.in(1900,2400),.0040f,.8f);m.ring(.002f,m.in(700,900),.0060f,.5f);m.hiss(.001f,.012f,.6f,1500,9000,.0002f,.0012f);m.done(t,.45f);break;
+  case Swing:{float len=.30f;m.open(len+.05f);float lp=0,bp=0;for(int i=0;i<(int)m.o.size();i++){float q=i/(len*sr),e=q<1?sinf(PI*q):0;float f=2*sinf(PI*(260+900*e)/sr);lp+=f*bp;bp+=f*(m.w()-lp-.7f*bp);m.o[i]+=e*e*bp;}m.done(t,.40f);break;}
+  case Thud:m.open(.30f);m.ring(.002f,m.in(130,210),.020f,1.f,-50);m.hiss(.001f,.06f,1.6f,300,m.in(2600,4200),.0006f,.010f);m.grains(.01f,.22f,int(m.in(16,40)),1200,5200,.0012f,.4f,1.6f);m.done(t,.60f);break;
+  case Rack:m.open(.46f);m.hiss(.002f,.09f,.8f,700,m.in(3600,4800),.012f,.022f);m.ring(.075f,m.in(980,1250),.009f,.7f);m.hiss(.075f,.02f,.9f,900,8000,.0003f,.0026f);m.hiss(.19f,.05f,.6f,800,4600,.008f,.012f);m.ring(.235f,m.in(300,380),.020f,.8f);m.ring(.236f,m.in(1500,1900),.007f,.9f);m.hiss(.235f,.03f,1.4f,700,9000,.0002f,.0030f);m.done(t,.72f);break;
+  case Pick:m.open(.12f);m.ring(.002f,m.in(560,700),.014f,.6f);m.ring(.012f,m.in(840,1050),.018f,.4f);m.hiss(.001f,.012f,.3f,1200,5000,.0002f,.0015f);m.done(t,.22f);break;
+  }}
+ ready.store(true,std::memory_order_release);
+}
+static void load(){if(ready.load())return;static std::atomic<bool> once{false};if(once.exchange(true))return;std::thread(make).detach();}
+// ---- From the game thread to the audio thread ----------------------------------
+struct Event{int kind;float gain,rate,side,front,far;};
+constexpr unsigned Q=64;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
+// side and front: metres to the right of and ahead of the listener.
+static void send(int kind,float gain,float rate=1,float side=0,float front=0){
+ unsigned h=head.load(std::memory_order_relaxed);if(h-tail.load(std::memory_order_acquire)>=Q)return;
+ line[h%Q]={kind,gain,rate,side,front,len(side,front)};head.store(h+1,std::memory_order_release);}
+static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the ground under the next step, and how much of it is this kind
+// ---- Audio thread ----------------------------------------------------------------
+struct Bag{unsigned char left[takes];int n,last;
+ int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
+static Bag bags[Kinds];
+struct Voice{const Take*t;double p;float rate,gain,k,z,zz,room;place::Spatial ear;float side,front;};
+struct Player{
+ Voice v[30];RNG r;bool seeded;float g;
+ void render(short*dst,int n){
+  if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
+  unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
+  while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
+   *b=Voice();b->t=&bank[e.kind][bags[e.kind].draw(r)];b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;}
+  tail.store(t,std::memory_order_release);
+  for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
+  float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
+  for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
+   for(auto&q:v){if(!q.t)continue;size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain/32768.f);q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
+   if(i<4096)place::send[i]+=s_;
+   if(L!=0||R!=0){auto knee=[](float x){float a=absf(x);return a<.6f?x:(x<0?-1:1)*(.6f+.38f*tanhf((a-.6f)/.38f));};L=knee(L);R=knee(R); // a burst leans on the ceiling, it does not hit it
+    dst[2*i]=soundscape::engine.quantize(dst[2*i]/32767.f+L*g);dst[2*i+1]=soundscape::engine.quantize(dst[2*i+1]/32767.f+R*g);}}
+ }
+};
+static Player bus;
+// ---- Game thread: what is underfoot, and what stirs nearby ---------------------------
+static RNG luck{0x51ed270bu};
+static void ground_(float above,float rock,float path,float grass,float tree,float cave,float y){
+ auto&p=player;int k=-1;float s=0;float sl=slopeAt(p.x,p.z);
+ if(cave>.45f){k=Cave;s=.90f;}
+ else if(perch>.06f||sl>.60f){k=Stone;s=.86f;}
+ else if(y>505+60*n(p.x,p.z,140,91)){k=Snow;s=.94f;}
+ // High ground is moss and bare stone by turns, a few strides of each.
+ else if(rock>.55f){bool bare=n(p.x,p.z,5,49)>-.05f;k=bare?Stone:Moss;s=bare?.84f:.72f;}
+ else if(above<2.6f&&waterAt(p.x,p.z)<1){k=Sand;s=.74f;}
+ else if(p.wet>.5f&&grass>.3f&&luck.next()<.30f+.5f*p.rain){k=Mud;s=.70f;}
+ else if(tree>.30f&&path<.6f){k=Litter;s=.80f;}
+ else if(path<.5f&&n(p.x,p.z,9,47)>.12f){k=Moss;s=.66f;}
+ under.store(k,std::memory_order_relaxed);share.store(s,std::memory_order_relaxed);
+}
+static void world(float dt,bool paused,float tree,float cave,float rock,float y,float depth){
+ static float creak=9,rustle=4,twig=50,pebble=24,fall=0;static bool air=false,wet_=false,under_=false,lamp=false,map=false;static int menuWas=1,selWas=0;static U came=0;
+ auto away=[&](float a,float b,float&s,float&f){float d=a+(b-a)*luck.next(),q=TAU*luck.next();s=d*cos(q);f=d*sin(q);};float s,f;
+ // Hands and paper.
+ if(lampOn!=lamp){lamp=lampOn;send(lamp?LampOn:LampOff,.34f,1,.1f,.1f);}
+ if((showMap!=0)!=map){map=showMap;send(map?Paper:PaperShut,.42f,1,0,.4f);}
+ if(menu!=menuWas){menuWas=menu;send(Pick,.30f);selWas=sel;}else if(menu&&sel!=selWas){selWas=sel;send(Tick,.24f);}
+ if(cameraArrival!=came){came=cameraArrival;air=false;fall=0;wet_=depth>.5f;under_=submerged>.5f;return;}
+ if(paused)return;
+ // Falling, landing, going in and coming up.
+ if(airborne){air=true;fall=mn(fall,lift_);}else if(air&&depth>.62f){air=false;float hit=clamp(-fall/16.f);fall=0;wet_=true;send(Splash,.36f+.55f*hit,1.08f-.36f*hit);if(hit>.45f)send(Landing,.40f*hit,.7f);
+ }else if(air){air=false;float hit=clamp((-fall-1.6f)/6.f);fall=0;if(hit>.02f){send(Landing,.30f+.55f*hit,1.08f-.22f*hit);int k=under.load();if(k>=0)send(k,.45f+.4f*hit,.92f);if(hit>.25f)send(Cloth,.30f);}}
+ bool in=depth>.62f;if(in&&!wet_&&len(vx,vz)+absf(lift_)>1.2f)send(Splash,.34f+.30f*clamp(len(vx,vz)/4),1);wet_=in||(wet_&&depth>.35f);
+ bool down=submerged>.5f;if(down!=under_){under_=down;send(down?Splash:Surface,down?.30f:.42f,down?.8f:1);}
+ // Loose ground running away under the boots.
+ {static float scree=0;float s=len(skidX,skidZ);if(s>1.2f&&!airborne){scree-=dt*s;if(scree<0){scree=.55f+.5f*luck.next();int k=under.load();send(k==Snow||k==Sand||k==Litter?k:luck.next()<.5f?Pebble:Stone,.20f+.03f*mn(s,8),.8f+.4f*luck.next(),.6f*(luck.next()-.5f),.4f);}}}
+ // The wood moves when the wind does; loose stone lets go by itself.
+ float hushed=unease::ease(player.x,player.z),blow=player.wind*(.4f+.8f*place::gustAt(player.x,player.z));
+ creak-=dt*tree*blow*hushed;if(creak<0){creak=5+16*luck.next();away(7,26,s,f);send(Creak,.30f*tree,.8f+.5f*luck.next(),s,f);}
+ rustle-=dt*(tree+.15f)*blow*hushed*(1-cave);if(rustle<0){rustle=2.2f+7*luck.next();if(tree>.15f){away(3,16,s,f);send(Rustle,.24f*tree+.05f,.85f+.3f*luck.next(),s,f);}}
+ twig-=dt*tree*hushed;if(twig<0){twig=45+110*luck.next();away(16,38,s,f);send(Twig,.42f,.8f+.4f*luck.next(),s,f);}
+ float loose=mx(cave*.9f,rock*sm(180,420,y));pebble-=dt*loose;if(pebble<0){pebble=16+48*luck.next();away(cave>.4f?4:12,cave>.4f?17:44,s,f);send(Pebble,.44f,.72f+.6f*luck.next(),s,f);}
+}
+}

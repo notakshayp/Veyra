@@ -1,0 +1,287 @@
+namespace veyra
+
+// The stage: RAKT opens the device, the queue and the window surface, then
+// encodes, submits, presents and times every frame of the game. The game
+// records its passes as a flat list of words (rakt/gl.h). The words are native
+// handles and plain numbers, borrowed until this call returns; the command
+// buffers keep what they need after that.
+//
+// State, 18 words owned by this module:
+// 0 device, 1 queue, 2 layer, 3 view, 4 width, 5 height, 6 window pipeline,
+// 7 and 8 the older frame in flight (picture, window), 9 and 12 the newer,
+// 10 GPU nanoseconds of the last finished frame, 11 nanoseconds waiting for
+// the window, 13 mesh pipeline, 14 depth state, 15 frames submitted, 16 and 17
+// host seconds (as bits) when the last finished frame began and ended on the GPU.
+
+@repr(C)
+struct Viewport { x:f64, y:f64, w:f64, h:f64, near:f64, far:f64 }
+
+@repr(C)
+struct Scissor { x:u64, y:u64, w:u64, h:u64 }
+
+extern service Encoder {
+    // Darwin arm64 passes these records by reference.
+    fn viewport(obj:u64, selector:u64, mut v:Viewport) = "objc_msgSend"
+    fn scissor(obj:u64, selector:u64, mut r:Scissor) = "objc_msgSend"
+    fn tint(obj:u64, selector:u64, r:f32, g:f32, b:f32, a:f32) = "objc_msgSend"
+    fn draw(obj:u64, selector:u64, kind:u64, first:u64, count:u64, instances:u64) = "objc_msgSend"
+    fn indexed(obj:u64, selector:u64, kind:u64, count:u64, format:u64, buffer:u64, offset:u64, instances:u64) = "objc_msgSend"
+    fn read_back(obj:u64, selector:u64, src:u64, slice:u64, level:u64, mut origin:rakt.mac.MetalTriple,
+        mut size:rakt.mac.MetalTriple, dst:u64, offset:u64, row:u64, image:u64) = "objc_msgSend"
+}
+
+// RAKT configures its indexed route from two named functions. The game brings
+// its own pipelines, so these only have to be valid.
+const SEED:str = "#include <metal_stdlib>\nusing namespace metal;\nvertex float4 drawWorld(uint i [[vertex_id]]){return float4(0,0,0,1);}\nfragment float4 recordSurface(){return float4(0);}\n"
+
+fn unpack(s:[u64]) -> rakt.mac.Renderer {
+    .{device:s[0],queue:s[1],layer:s[2],view:s[3],drawable_width:s[4],drawable_height:s[5],mesh:s[13],compare:s[14]}
+}
+
+fn pack(mut s:[u64],g:rakt.mac.Renderer) {
+    s[0] = g.device
+    s[1] = g.queue
+    s[2] = g.layer
+    s[3] = g.view
+    s[4] = g.drawable_width
+    s[5] = g.drawable_height
+    s[13] = g.mesh
+    s[14] = g.compare
+}
+
+@export("veyra_stage_open")
+pub fn stage_open(mut s:[u64],parent:u64) -> i32 {
+    if s.len() != 18 || s[0] != 0 { return -1 }
+    provide { rakt.mac.Cocoa } {
+        let g = rakt.mac.Renderer {}
+        let error = rakt.mac.open_indexed(mut g,SEED)
+        if !error.is_empty() { rakt.mac.shutdown(mut g); return -2 }
+        if parent != 0 {
+            if !rakt.mac.install(mut g,parent) || !rakt.mac.reveal_display(g) { rakt.mac.shutdown(mut g); return -3 }
+        }
+        pack(mut s,g)
+        1
+    }
+}
+
+@export("veyra_stage_size")
+pub fn stage_size(mut s:[u64],w:u64,h:u64) -> i32 {
+    if s.len() != 18 || s[2] == 0 { return -1 }
+    provide { rakt.mac.Cocoa } {
+        let g = unpack(s)
+        // RAKT accepts drawables up to 4096 pixels a side; the layer scales.
+        let most = if w > h { w } else { h }
+        let ok = if most <= 4096 { rakt.mac.resize(mut g,w,h) }
+                 else { rakt.mac.resize(mut g,w*4096/most,h*4096/most) }
+        s[4] = g.drawable_width
+        s[5] = g.drawable_height
+        if ok { 1 } else { -2 }
+    }
+}
+
+fn span_ns(begin:f64,end:f64) -> u64 {
+    if begin <= 0.0 || end <= begin { 0 } else { ((end-begin)*1000000000.0).to_u64() }
+}
+
+// Wait for the older frame, note its GPU time and let it go.
+fn retire(mut s:[u64]) -> bool needs { rakt.mac.Cocoa } {
+    if s[7] == 0 { return true }
+    let last = if s[8] != 0 { s[8] } else { s[7] }
+    let _ = rakt.mac.Cocoa.send(last,rakt.mac.Cocoa.sel(c"waitUntilCompleted"))
+    let good = rakt.mac.Cocoa.send(s[7],rakt.mac.Cocoa.sel(c"status")) == 4 && rakt.mac.Cocoa.send(last,rakt.mac.Cocoa.sel(c"status")) == 4
+    s[10] = span_ns(rakt.mac.Cocoa.seconds(s[7],rakt.mac.Cocoa.sel(c"GPUStartTime")),rakt.mac.Cocoa.seconds(s[7],rakt.mac.Cocoa.sel(c"GPUEndTime")))
+    s[16] = std.f64.to_bits(rakt.mac.Cocoa.seconds(s[7],rakt.mac.Cocoa.sel(c"GPUStartTime")))
+    s[17] = std.f64.to_bits(rakt.mac.Cocoa.seconds(last,rakt.mac.Cocoa.sel(c"GPUEndTime")))
+    rakt.mac.drop_object(s[7])
+    if s[8] != 0 { rakt.mac.drop_object(s[8]) }
+    s[7] = s[9]
+    s[8] = s[12]
+    s[9] = 0
+    s[12] = 0
+    good
+}
+
+@export("veyra_stage_wait")
+pub fn stage_wait(mut s:[u64]) -> i32 {
+    if s.len() != 18 || s[0] == 0 { return -1 }
+    provide { rakt.mac.Cocoa } {
+        let good = true
+        while s[7] != 0 { if !retire(mut s) { good = false } }
+        if good { 1 } else { -2 }
+    }
+}
+
+@export("veyra_stage_close")
+pub fn stage_close(mut s:[u64]) {
+    if s.len() != 18 || s[0] == 0 { return }
+    let _ = stage_wait(mut s)
+    provide { rakt.mac.Cocoa } {
+        let g = unpack(s)
+        rakt.mac.shutdown(mut g)
+    }
+    for i in 0..18 { s[i] = 0 }
+}
+
+/// The number of words a list needs, or None when it is malformed.
+fn checked(ops:[u64]) -> bool {
+    let i:u64 = 0
+    while i < ops.len() {
+        let code = ops[i] & 255
+        let n = ops[i] >> 8
+        if code == 0 || code > 20 || n > 13 || i+1+n > ops.len() { return false }
+        i += 1+n
+    }
+    true
+}
+
+fn close_encoder(mut e:u64) needs { rakt.mac.Cocoa } {
+    if e != 0 { let _ = rakt.mac.Cocoa.send(e,rakt.mac.Cocoa.sel(c"endEncoding")); e = 0 }
+}
+
+fn blit(cmd:u64,mut e:u64) -> u64 needs { rakt.mac.Cocoa } {
+    if e == 0 { e = rakt.mac.Cocoa.send(cmd,rakt.mac.Cocoa.sel(c"blitCommandEncoder")) }
+    e
+}
+
+fn encode(cmd:u64,ops:[u64]) -> i32 needs { rakt.mac.Cocoa, Encoder } {
+    let set_pipe = rakt.mac.Cocoa.sel(c"setRenderPipelineState:")
+    let set_depth = rakt.mac.Cocoa.sel(c"setDepthStencilState:")
+    let set_view = rakt.mac.Cocoa.sel(c"setViewport:")
+    let set_scissor = rakt.mac.Cocoa.sel(c"setScissorRect:")
+    let set_vb = rakt.mac.Cocoa.sel(c"setVertexBuffer:offset:atIndex:")
+    let set_fb = rakt.mac.Cocoa.sel(c"setFragmentBuffer:offset:atIndex:")
+    let set_vt = rakt.mac.Cocoa.sel(c"setVertexTexture:atIndex:")
+    let set_ft = rakt.mac.Cocoa.sel(c"setFragmentTexture:atIndex:")
+    let set_vs = rakt.mac.Cocoa.sel(c"setVertexSamplerState:atIndex:")
+    let set_fs = rakt.mac.Cocoa.sel(c"setFragmentSamplerState:atIndex:")
+    let draw = rakt.mac.Cocoa.sel(c"drawPrimitives:vertexStart:vertexCount:instanceCount:")
+    let indexed = rakt.mac.Cocoa.sel(c"drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:")
+    let e:u64 = 0   // render encoder
+    let b:u64 = 0   // blit encoder
+    let i:u64 = 0
+    while i < ops.len() {
+        let code = ops[i] & 255
+        let n = ops[i] >> 8
+        let a = i+1
+        i += 1+n
+        if code >= 16 && code <= 19 {
+            if e != 0 { return -11 }
+            if blit(cmd,mut b) == 0 { return -12 }
+        }
+        if code >= 3 && code <= 15 && e == 0 { return -13 }
+        if code == 1 {
+            close_encoder(mut b)
+            e = rakt.mac.Cocoa.one(cmd,rakt.mac.Cocoa.sel(c"renderCommandEncoderWithDescriptor:"),ops[a])
+            if e == 0 { return -14 }
+        } else if code == 2 { close_encoder(mut e) }
+        else if code == 3 { let _ = rakt.mac.Cocoa.one(e,set_pipe,ops[a]) }
+        else if code == 4 { let _ = rakt.mac.Cocoa.one(e,set_depth,ops[a]) }
+        else if code == 5 {
+            let v = Viewport {x:std.f64.from_bits(ops[a]),y:std.f64.from_bits(ops[a+1]),w:std.f64.from_bits(ops[a+2]),
+                h:std.f64.from_bits(ops[a+3]),near:0.0,far:1.0}
+            Encoder.viewport(e,set_view,mut v)
+        } else if code == 6 {
+            let r = Scissor {x:ops[a],y:ops[a+1],w:ops[a+2],h:ops[a+3]}
+            Encoder.scissor(e,set_scissor,mut r)
+        }
+        else if code == 7 { let _ = rakt.mac.Cocoa.three(e,set_vb,ops[a],ops[a+1],ops[a+2]) }
+        else if code == 8 { let _ = rakt.mac.Cocoa.three(e,set_fb,ops[a],ops[a+1],ops[a+2]) }
+        else if code == 9 { let _ = rakt.mac.Cocoa.two(e,set_vt,ops[a],ops[a+1]) }
+        else if code == 10 { let _ = rakt.mac.Cocoa.two(e,set_ft,ops[a],ops[a+1]) }
+        else if code == 11 { let _ = rakt.mac.Cocoa.two(e,set_vs,ops[a],ops[a+1]) }
+        else if code == 12 { let _ = rakt.mac.Cocoa.two(e,set_fs,ops[a],ops[a+1]) }
+        else if code == 13 { Encoder.draw(e,draw,3,ops[a],ops[a+1],ops[a+2]) }
+        else if code == 14 { Encoder.indexed(e,indexed,3,ops[a],ops[a+1],ops[a+2],ops[a+3],ops[a+4]) }
+        else if code == 15 {
+            Encoder.tint(e,rakt.mac.Cocoa.sel(c"setBlendColorRed:green:blue:alpha:"),std.f64.from_bits(ops[a]).to_f32(),
+                std.f64.from_bits(ops[a+1]).to_f32(),std.f64.from_bits(ops[a+2]).to_f32(),std.f64.from_bits(ops[a+3]).to_f32())
+        }
+        else if code == 16 { let _ = rakt.mac.Cocoa.one(b,rakt.mac.Cocoa.sel(c"generateMipmapsForTexture:"),ops[a]) }
+        else if code == 17 { let _ = rakt.mac.Cocoa.two(b,rakt.mac.Cocoa.sel(c"copyFromTexture:toTexture:"),ops[a],ops[a+1]) }
+        else if code == 18 {
+            let size = rakt.mac.MetalTriple {x:ops[a+4],y:ops[a+5],z:ops[a+6]}
+            let origin = rakt.mac.MetalTriple {x:ops[a+10],y:ops[a+11],z:ops[a+12]}
+            rakt.mac.Cocoa.blit_level(b,rakt.mac.Cocoa.sel(c"copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"),
+                ops[a],ops[a+1],ops[a+2],ops[a+3],mut size,ops[a+7],ops[a+8],ops[a+9],mut origin)
+        }
+        else if code == 19 {
+            let origin = rakt.mac.MetalTriple {x:ops[a+1],y:ops[a+2],z:0}
+            let size = rakt.mac.MetalTriple {x:ops[a+3],y:ops[a+4],z:1}
+            Encoder.read_back(b,rakt.mac.Cocoa.sel(c"copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:"),
+                ops[a],0,0,mut origin,mut size,ops[a+5],0,ops[a+6],ops[a+6]*ops[a+4])
+        }
+        else { let _ = rakt.mac.Cocoa.two(e,rakt.mac.Cocoa.sel(c"setVisibilityResultMode:offset:"),ops[a],ops[a+1]) }
+    }
+    if e != 0 { return -15 }
+    close_encoder(mut b)
+    1
+}
+
+// Show the finished picture. A window that is hidden gives no drawable, and
+// then the frame is simply not shown.
+fn show(mut s:[u64],picture:u64) -> u64 needs { rakt.mac.Cocoa } {
+    let before = rakt.mac.Cocoa.host_seconds()
+    let drawable = rakt.mac.Cocoa.send(s[2],rakt.mac.Cocoa.sel(c"nextDrawable"))
+    s[11] = span_ns(before,rakt.mac.Cocoa.host_seconds())
+    if drawable == 0 { return 0 }
+    let pass = rakt.mac.Cocoa.send(rakt.mac.Cocoa.cls(c"MTLRenderPassDescriptor"),rakt.mac.Cocoa.sel(c"renderPassDescriptor"))
+    let out = rakt.mac.attachment(pass)
+    let _ = rakt.mac.Cocoa.one(out,rakt.mac.Cocoa.sel(c"setTexture:"),rakt.mac.Cocoa.send(drawable,rakt.mac.Cocoa.sel(c"texture")))
+    let _ = rakt.mac.Cocoa.one(out,rakt.mac.Cocoa.sel(c"setLoadAction:"),0)
+    let _ = rakt.mac.Cocoa.one(out,rakt.mac.Cocoa.sel(c"setStoreAction:"),1)
+    let cmd = rakt.mac.Cocoa.send(rakt.mac.Cocoa.send(s[1],rakt.mac.Cocoa.sel(c"commandBuffer")),rakt.mac.Cocoa.sel(c"retain"))
+    let e = rakt.mac.Cocoa.one(cmd,rakt.mac.Cocoa.sel(c"renderCommandEncoderWithDescriptor:"),pass)
+    let _ = rakt.mac.Cocoa.one(e,rakt.mac.Cocoa.sel(c"setRenderPipelineState:"),s[6])
+    let _ = rakt.mac.Cocoa.two(e,rakt.mac.Cocoa.sel(c"setFragmentTexture:atIndex:"),picture,0)
+    let _ = rakt.mac.Cocoa.three(e,rakt.mac.Cocoa.sel(c"drawPrimitives:vertexStart:vertexCount:"),3,0,3)
+    let _ = rakt.mac.Cocoa.send(e,rakt.mac.Cocoa.sel(c"endEncoding"))
+    let _ = rakt.mac.Cocoa.one(cmd,rakt.mac.Cocoa.sel(c"presentDrawable:"),drawable)
+    let _ = rakt.mac.Cocoa.send(cmd,rakt.mac.Cocoa.sel(c"commit"))
+    cmd
+}
+
+/// Encode one recorded frame, start it, and show `picture` when it is not zero.
+/// On return at most one frame is still running, so the game may reuse
+/// everything it uploaded two calls ago.
+@export("veyra_stage_run")
+pub fn stage_run(mut s:[u64],ops:[u64],picture:u64) -> i32 {
+    if s.len() != 18 || s[0] == 0 { return -1 }
+    if !checked(ops) { return -2 }
+    provide { rakt.mac.Cocoa, Encoder } {
+        let pool = rakt.mac.Cocoa.pool()
+        defer rakt.mac.Cocoa.drain(pool)
+        let cmd = rakt.mac.Cocoa.send(rakt.mac.Cocoa.send(s[1],rakt.mac.Cocoa.sel(c"commandBuffer")),rakt.mac.Cocoa.sel(c"retain"))
+        if cmd == 0 { return -3 }
+        let result = encode(cmd,ops)
+        if result != 1 { rakt.mac.drop_object(cmd); return result }
+        let _ = rakt.mac.Cocoa.send(cmd,rakt.mac.Cocoa.sel(c"commit"))
+        s[15] += 1
+        let window = if picture != 0 && s[2] != 0 { show(mut s,picture) } else { 0 }
+        if s[7] == 0 { s[7] = cmd; s[8] = window }
+        else {
+            s[9] = cmd
+            s[12] = window
+            if !retire(mut s) { return -4 }
+        }
+        1
+    }
+}
+
+test "a frame list is checked before anything reaches the GPU" {
+    assert checked([])
+    assert checked([2])
+    assert checked([3|(1<<8),77,2])
+    assert !checked([0])
+    assert !checked([21])
+    assert !checked([3|(2<<8),77])
+    let s:[u64;18] = [0;18]
+    assert stage_run(mut s,[2],0) == -1
+    assert stage_wait(mut s) == -1
+    assert stage_size(mut s,10,10) == -1
+    stage_close(mut s)
+}
+
+test "GPU time ignores missing stamps" {
+    assert span_ns(0.0,1.0) == 0 && span_ns(2.0,1.0) == 0
+    assert span_ns(1.0,1.5) == 500000000
+}

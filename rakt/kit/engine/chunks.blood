@@ -1,0 +1,369 @@
+namespace rakt.spatial
+
+/// Handles are local to a single store. A reused slot gets a fresh serial.
+/// Object/material IDs in the fourth vertex word remain entirely game owned.
+@derive(Copy, Eq, std.Json)
+pub struct ChunkHandle { pub slot:u64, pub serial:u64 }
+
+@derive(Copy, std.Json)
+pub struct ChunkStats {
+    pub live:u64 = 0
+    pub resident_bytes:u64 = 0
+    pub uploaded_bytes:u64 = 0
+    pub peak_bytes:u64 = 0
+}
+
+@derive(Copy)
+pub struct ChunkLayout {
+    bounds:Aabb
+    bytes:u64
+    count:u64
+}
+
+pub struct ChunkStore {
+    entries:Vec<ChunkLayout> = []
+    free:Vec<u64> = []
+    next:u64 = 1
+    totals:ChunkStats = .{}
+}
+
+pub fn chunk_stats(store:ChunkStore) -> ChunkStats { store.totals }
+
+pub fn chunk_exists(store:ChunkStore,h:ChunkHandle) -> bool {
+    h.serial != 0 && h.slot < store.entries.len() && store.entries[h.slot].bounds.id == h.serial
+}
+
+pub fn chunk_bounds(store:ChunkStore,h:ChunkHandle) -> Option<Aabb> {
+    if !chunk_exists(store,h) { return .None }
+    .Some(store.entries[h.slot].bounds)
+}
+
+priv fn triangle_stream(n:u64) -> bool { n != 0 && n%12 == 0 && n/4 <= 0xffffffff }
+priv fn vertex_stream(n:u64) -> bool { n != 0 && n%16 == 0 }
+
+pub fn valid_triangle_indices(indices:std.bytes.Bytes,vertex_count:u64) -> bool {
+    let n = indices.len()
+    if !triangle_stream(n) { return false }
+    let ids = indices.view_of()
+    for i in 0..n/4 {
+        if std.bytes.load_u32_le(ids,i*4).to_u64() >= vertex_count { return false }
+    }
+    true
+}
+
+/// Bound the actual packed positions once at upload. Include unused vertices
+/// conservatively. A bad index or non-finite position cannot enter a draw.
+pub fn chunk_layout(data:Indexed) -> Option<ChunkLayout> {
+    let n = data.vertices.len()
+    if !vertex_stream(n) || !valid_triangle_indices(data.indices,n/16) { return .None }
+    let (layout,_) = packed_chunk_layout(data.vertices,data.indices.len(),false) ?? return .None
+    .Some(layout)
+}
+
+/// Prepare scene buffers and their flat selectors in one index traversal.
+/// With fewer vertices than corners, check for either tag during bounds.
+pub fn scene_chunk_layout(data:Indexed) -> Option<(ChunkLayout,SceneMeshSlots)> {
+    let n = data.vertices.len()
+    let corners = data.indices.len()/4
+    if !vertex_stream(n) || !triangle_stream(data.indices.len()) { return .None }
+    let vertices = n/16
+    let probe_tags = vertices < corners
+    let (layout,first_tag) = packed_chunk_layout(data.vertices,data.indices.len(),probe_tags) ?? return .None
+    if probe_tags && first_tag is .None {
+        if !valid_triangle_indices(data.indices,vertices) { return .None }
+        return .Some((layout,.{cutouts:.Some(0),materials:.Some(0),vertex_tag_reads:vertices}))
+    }
+    let slots = scan_scene_slots(data,true,true,true) ?? return .None
+    slots.vertex_tag_reads = if first_tag is .Some(i) { i+1 } else { 0 }
+    slots.corner_word_reads = corners
+    .Some((layout,slots))
+}
+
+priv fn packed_chunk_layout(vertices:std.bytes.Bytes,index_bytes:u64,probe_tags:bool) -> Option<(ChunkLayout,Option<u64>)> {
+    let n = vertices.len()
+    let raw = vertices.view_of()
+    let low = v(0.0,0.0,0.0)
+    let high = low
+    let first_tag:Option<u64> = .None
+    let checking = probe_tags
+    for i in 0..n/16 {
+        let at = i*16
+        let p = v(std.f32.from_bits(std.bytes.load_u32_le(raw,at)).to_f64(),
+                  std.f32.from_bits(std.bytes.load_u32_le(raw,at+4)).to_f64(),
+                  std.f32.from_bits(std.bytes.load_u32_le(raw,at+8)).to_f64())
+        if !std.f64.is_finite(p.x) || !std.f64.is_finite(p.y) || !std.f64.is_finite(p.z) { return .None }
+        if checking {
+            let tag = raw[at+15]
+            if tag == 0xd0 || tag == 0x98 { first_tag = .Some(i); checking = false }
+        }
+        if i == 0 { low = p; high = p; continue }
+        low = v(std.num.min<f64>(low.x,p.x),std.num.min<f64>(low.y,p.y),std.num.min<f64>(low.z,p.z))
+        high = v(std.num.max<f64>(high.x,p.x),std.num.max<f64>(high.y,p.y),std.num.max<f64>(high.z,p.z))
+    }
+    let layout = ChunkLayout {bounds:.{id:0,low:low,high:high},bytes:n+index_bytes,count:index_bytes/4}
+    .Some((layout,first_tag))
+}
+
+/// Plan a new vertex buffer against the existing immutable index buffer.
+/// A different vertex count or a tagged selector needs a complete upload.
+pub fn scene_vertex_layout(store:ChunkStore,key:ChunkHandle,vertices:std.bytes.Bytes) -> Result<ChunkLayout,str> {
+    if !chunk_exists(store,key) { return .Err("stale_chunk") }
+    let old = store.entries[key.slot]
+    let index_bytes = old.count*4
+    if vertices.len() != old.bytes-index_bytes { return .Err("vertex_layout_changed") }
+    let (layout,tag) = packed_chunk_layout(vertices,index_bytes,true) ?? return .Err("invalid_indexed_mesh")
+    if tag is .Some(_) { return .Err("tagged_chunk") }
+    .Ok(layout)
+}
+
+/// Commit only after both device buffers are ready. A replacement retains its
+/// handle and draw position. Peak counts logical resident geometry only.
+pub fn commit_chunk(mut store:ChunkStore,layout:ChunkLayout,replace:Option<ChunkHandle>) -> Result<ChunkHandle,str> {
+    commit_chunk_bytes(mut store,layout,replace,layout.bytes)
+}
+
+/// Publish a checked vertex replacement and charge only its uploaded bytes.
+pub fn commit_scene_vertices(mut store:ChunkStore,layout:ChunkLayout,key:ChunkHandle) -> Result<ChunkHandle,str> {
+    if !chunk_exists(store,key) { return .Err("stale_chunk") }
+    let old = store.entries[key.slot]
+    if layout.bytes != old.bytes || layout.count != old.count { return .Err("vertex_layout_changed") }
+    commit_chunk_bytes(mut store,layout,.Some(key),layout.bytes-layout.count*4)
+}
+
+priv fn commit_chunk_bytes(mut store:ChunkStore,layout:ChunkLayout,replace:Option<ChunkHandle>,uploaded:u64)
+                        -> Result<ChunkHandle,str> {
+    let next = layout
+    let slot = store.entries.len()
+    let prior = 0u64
+    if replace is .Some(h) {
+        if !chunk_exists(store,h) { return .Err("stale_chunk") }
+        slot = h.slot
+        prior = store.entries[slot].bytes
+        next.bounds.id = h.serial
+    } else {
+        if store.next == 0xffffffffffffffff { return .Err("chunk_exhausted") }
+        if !store.free.is_empty() { slot = store.free[store.free.len()-1] }
+        next.bounds.id = store.next
+    }
+    if next.bytes == 0 || uploaded > 0xffffffffffffffff-store.totals.uploaded_bytes {
+        return .Err("chunk_size")
+    }
+    if replace is .None {
+        store.next += 1
+        store.totals.live += 1
+        if slot < store.entries.len() { store.free.truncate(store.free.len()-1) }
+    }
+    if slot == store.entries.len() { store.entries.push(next) } else { store.entries[slot] = next }
+    store.totals.uploaded_bytes += uploaded
+    store.totals.resident_bytes = store.totals.resident_bytes-prior+next.bytes
+    store.totals.peak_bytes = std.num.max<u64>(store.totals.peak_bytes,store.totals.resident_bytes)
+    .Ok(.{slot:slot,serial:next.bounds.id})
+}
+
+pub fn retire_chunk(mut store:ChunkStore,h:ChunkHandle) -> bool {
+    if !chunk_exists(store,h) { return false }
+    let old = store.entries[h.slot]
+    store.totals.live -= 1
+    store.totals.resident_bytes -= old.bytes
+    old.bounds.id = 0
+    store.entries[h.slot] = old
+    store.free.push(h.slot)
+    true
+}
+
+@derive(Copy)
+pub struct ChunkView {
+    pub lens:Projection
+    pub water_y:Option<f64> = .None
+    /// Reference mode still clips in the shader, but submits every live chunk.
+    pub unculled:bool = false
+}
+
+@derive(Copy, std.Json)
+pub struct ChunkDraw { pub handle:ChunkHandle, pub indices:u64 }
+
+pub struct ChunkPass {
+    pub lens:Projection
+    pub clip_sign:f64
+    pub reverse_winding:bool
+    pub draws:Vec<ChunkDraw>
+}
+
+priv fn empty_chunk_pass(lens:Projection) -> ChunkPass {
+    .{lens:lens,clip_sign:0.0,reverse_winding:false,draws:[]}
+}
+
+/// Query the entire store for each pass, never the camera's selection.
+pub fn chunk_pass(store:ChunkStore,view:ChunkView) -> Result<ChunkPass,str> {
+    let pass = empty_chunk_pass(view.lens)
+    let issue = fill_chunk_pass(store,view,mut pass)
+    if !issue.is_empty() { return .Err(move issue) }
+    .Ok(move pass)
+}
+
+priv fn fill_chunk_pass(store:ChunkStore,view:ChunkView,mut pass:ChunkPass) -> str {
+    let p = view.lens
+    if !projection_valid(p) || !indexed_extent(p.width,p.height) { return "invalid_view" }
+    let sign:f64 = 0.0
+    if view.water_y is .Some(y) {
+        if !std.f64.is_finite(y) { return "invalid_reflector" }
+        sign = if p.camera.eye.y >= y { 1.0 } else { -1.0 }
+    }
+    let f = if view.water_y is .Some(y) { prepare_reflection_frustum(p,y) } else { prepare_frustum(p) }
+    if !f.valid { return "invalid_view" }
+    pass.lens = f.lens
+    pass.clip_sign = sign
+    pass.reverse_winding = f.reverse_winding
+    pass.draws.clear()
+    let planes = f.planes[..f.count]
+    for i in 0..store.entries.len() {
+        let c = store.entries[i]
+        if c.bounds.id == 0 || (!view.unculled && !intersects_planes(planes,c.bounds)) { continue }
+        pass.draws.push(.{handle:.{slot:i,serial:c.bounds.id},indices:c.count})
+    }
+    ""
+}
+
+priv fn chunk_triangle(z:f64) -> Indexed {
+    let s = std.bytes.Bytes.new()
+    append_world(mut s,v(-1.0,1.0,z),1)
+    append_world(mut s,v(-0.5,2.0,z),2)
+    append_world(mut s,v(0.5,1.0,z),3)
+    indexed(s)
+}
+
+test "scene vertex updates preserve indices and reject unsafe replacements" {
+    let store = ChunkStore {}
+    let .Some((first,_)) = scene_chunk_layout(chunk_triangle(5.0)) else { assert false; return }
+    let .Ok(key) = commit_chunk(mut store,first,.None) else { assert false; return }
+    let next = chunk_triangle(7.0)
+    assert scene_vertex_layout(store,key,std.bytes.Bytes.new()) is .Err("vertex_layout_changed")
+    let bad = chunk_triangle(std.f32.from_bits(0x7fc00000).to_f64())
+    assert scene_vertex_layout(store,key,bad.vertices) is .Err("invalid_indexed_mesh")
+    for tag in [0xd0u8,0x98] {
+        next.vertices.set(15,tag)
+        assert scene_vertex_layout(store,key,next.vertices) is .Err("tagged_chunk")
+    }
+    next.vertices.set(15,0)
+    let .Some(before) = chunk_bounds(store,key) else { assert false; return }
+    assert chunk_stats(store).uploaded_bytes == 60 && before.low.z == 5.0
+    let .Ok(layout) = scene_vertex_layout(store,key,next.vertices) else { assert false; return }
+    let .Ok(same) = commit_scene_vertices(mut store,layout,key) else { assert false; return }
+    let stats = chunk_stats(store)
+    assert same == key && stats.resident_bytes == 60 && stats.peak_bytes == 60 && stats.uploaded_bytes == 108
+    let view = ChunkView {lens:projection(.{eye:v(0.0,0.0,0.0)},320,180)}
+    let .Ok(draws) = chunk_pass(store,view) else { assert false; return }
+    assert draws.draws.len() == 1 && draws.draws[0].indices == 3 && draws.draws[0].handle == key
+    let .Some(bounds) = chunk_bounds(store,key) else { assert false; return }
+    assert bounds.low.z == 7.0 && bounds.high.z == 7.0
+    store.totals.uploaded_bytes = std.u64.MAX-47
+    assert commit_scene_vertices(mut store,first,key) is .Err("chunk_size")
+    let .Some(after) = chunk_bounds(store,key) else { assert false; return }
+    assert after.low.z == 7.0 && chunk_stats(store).uploaded_bytes == std.u64.MAX-47
+    assert retire_chunk(mut store,key)
+    assert scene_vertex_layout(store,key,next.vertices) is .Err("stale_chunk")
+    assert commit_scene_vertices(mut store,layout,key) is .Err("stale_chunk")
+}
+
+test "chunk update changes one allocation and retired handles stay dead on slot reuse" {
+    let book = ChunkStore {}
+    let .Some(a) = chunk_layout(chunk_triangle(5.0)) else { assert false; return }
+    let .Ok(one) = commit_chunk(mut book,a,.None) else { assert false; return }
+    let .Ok(two) = commit_chunk(mut book,a,.None) else { assert false; return }
+    let .Some(b) = chunk_bounds(book,one) else { assert false; return }
+    assert b.low.x == -1.0 && b.high.x == 0.5 && b.low.y == 1.0 && b.high.y == 2.0
+    let view = ChunkView {lens:projection(.{eye:v(0.0,0.0,0.0)},320,180)}
+    let .Ok(both) = chunk_pass(book,view) else { assert false; return }
+    assert both.draws.len() == 2 && both.draws[0].indices == 3
+    let other = chunk_triangle(-5.0)
+    other.indices.push_u32_le(2)
+    other.indices.push_u32_le(1)
+    other.indices.push_u32_le(0)
+    let .Some(back) = chunk_layout(other) else { assert false; return }
+    let .Ok(same) = commit_chunk(mut book,back,.Some(one)) else { assert false; return }
+    assert one == same && chunk_stats(book).resident_bytes == 132 && chunk_stats(book).uploaded_bytes == 192
+    let .Ok(front) = chunk_pass(book,view) else { assert false; return }
+    assert front.draws.len() == 1 && front.draws[0].handle == two
+    view.unculled = true
+    let .Ok(full) = chunk_pass(book,view) else { assert false; return }
+    assert full.draws.len() == 2 && full.draws[0].indices == 6
+    assert retire_chunk(mut book,one) && !retire_chunk(mut book,one)
+    assert chunk_bounds(book,one) is .None && chunk_stats(book).resident_bytes == 60
+    let .Ok(three) = commit_chunk(mut book,a,.None) else { assert false; return }
+    assert one.slot == three.slot && three.serial != one.serial
+    assert commit_chunk(mut book,back,.Some(one)) is .Err("stale_chunk")
+    assert !retire_chunk(mut book,one) && chunk_exists(book,three)
+    assert !chunk_exists(book,.{slot:0xffffffffffffffff,serial:three.serial})
+    assert !chunk_exists(book,.{slot:0,serial:0})
+    assert retire_chunk(mut book,three) && retire_chunk(mut book,two)
+    let s = chunk_stats(book)
+    assert s.live == 0 && s.peak_bytes == 132 && s.uploaded_bytes == 252 && s.resident_bytes == 0
+    let .Ok(empty) = chunk_pass(book,view) else { assert false; return }
+    assert empty.draws.is_empty()
+}
+
+test "chunk checks reject invalid positions, indices, targets and water" {
+    let a = chunk_triangle(3.0)
+    a.indices.set(0,3)
+    assert chunk_layout(a) is .None
+    a.indices.set(0,0)
+    a.vertices.set(2,0x80)
+    a.vertices.set(3,0x7f)
+    assert chunk_layout(a) is .None
+    a.vertices.set(2,0xc0)
+    assert chunk_layout(a) is .None
+    let view = ChunkView {lens:projection(.{eye:v(0.0,0.0,0.0)},320,180)}
+    let store = ChunkStore {}
+    view.water_y = .Some(std.f32.from_bits(0x7fc00000).to_f64())
+    assert chunk_pass(store,view) is .Err("invalid_reflector")
+    view.water_y = .None
+    view.lens.width = 0
+    assert chunk_pass(store,view) is .Err("invalid_view")
+    view.lens.width = 4097
+    assert chunk_pass(store,view) is .Err("invalid_view")
+}
+
+/// Four independent targets in a two-by-two sheet. A shared selection lens
+/// is optional for comparisons and debugging. Keep the view's projection
+/// and clipping even when comparing against another lens's candidate list.
+pub fn chunk_sheet(store:ChunkStore,views:[ChunkView],selection:Option<Projection>) -> Result<Vec<ChunkPass>,str> {
+    if views.len() != 4 { return .Err("sheet_count") }
+    let w = views[0].lens.width
+    let h = views[0].lens.height
+    if w == 0 || h == 0 || w > 2048 || h > 2048 { return .Err("sheet_extent") }
+    let passes:Vec<ChunkPass> = []
+    let empty = ChunkStore {}
+    let camera:Vec<ChunkDraw> = []
+    if selection is .Some(p) {
+        let .Ok(fixed) = chunk_pass(store,.{lens:p}) else { return .Err("sheet_selection") }
+        camera = move fixed.draws
+    }
+    for v in views {
+        if v.lens.width != w || v.lens.height != h { return .Err("sheet_extent") }
+        let view = if selection is .None { chunk_pass(store,v) } else { chunk_pass(empty,v) }
+        let .Ok(plan) = view else { return .Err("sheet_view") }
+        for d in camera { plan.draws.push(d) }
+        passes.push(move plan)
+    }
+    .Ok(move passes)
+}
+
+test "view sheets validate each lens and preserve independent near and reflection planes" {
+    let book = ChunkStore {}
+    let .Some(a) = chunk_layout(chunk_triangle(5.0)) else { assert false; return }
+    let .Ok(_) = commit_chunk(mut book,a,.None) else { assert false; return }
+    let cam = Camera {eye:v(0.0,1.0,0.0)}
+    let lens = projection(cam,320,180)
+    let views:Vec<ChunkView> = [.{lens:lens},.{lens:lens,water_y:.Some(0.0)},.{lens:lens,water_y:.Some(3.0)}]
+    assert chunk_sheet(book,views.view_of(),.None) is .Err("sheet_count")
+    let away = cam
+    away.yaw = 3.14159265359
+    views.push(.{lens:projection(away,320,180)})
+    let .Ok(plan) = chunk_sheet(book,views.view_of(),.None) else { assert false; return }
+    assert plan[0].draws.len() == 1 && plan[3].draws.is_empty()
+    assert plan[1].clip_sign == 1.0 && plan[2].clip_sign == -1.0
+    let .Ok(control) = chunk_sheet(book,views.view_of(),.Some(lens)) else { assert false; return }
+    assert control[3].draws.len() == 1 && control[3].lens.camera.yaw == away.yaw
+    views[3].lens.width = 1
+    assert chunk_sheet(book,views.view_of(),.None) is .Err("sheet_extent")
+}

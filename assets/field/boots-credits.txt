@@ -1,0 +1,17 @@
+Veyra | Footfall recordings
+
+Steps in the tall grass, recording 1024, BigSoundBank.com
+https://bigsoundbank.com/steps-in-the-tall-grass-s1024.html
+Source onsets in seconds: 39.945, 23.885, 26.065, 7.885, 40.975, 6.075, 14.38, 28.785, 7.055, 20.88, 36.445, 3.23, 38.755, 13.41, 34.345, 33.125
+
+Footsteps on gravels 2, recording 1117, BigSoundBank.com
+https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html
+Source onsets in seconds: 40.855, 74.67, 58.46, 13.22, 2.405, 27.3, 89.54, 31.82, 37.46, 66.72, 35.125, 71.28, 19.195, 81.455, 80.25, 45.4
+
+Both original WAV files identify their terms as CC0 / WTFPL / Public domain.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Adaptations include onset detection, isolation of 16 single contacts per
+surface, rumble filtering, upper-midrange attenuation, gain matching, softened
+peaks and faded tails. Runtime playback varies material, speed, stereo position,
+pitch, volume, moisture response and damping under shallow water.

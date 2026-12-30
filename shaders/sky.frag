@@ -1,0 +1,98 @@
+in vec2 uv;out vec4 color;
+float cloudDetail(vec2 p){
+ vec2 a=vec2(.71*p.x+.71*p.y,.71*p.y-.71*p.x);
+ vec4 w=textureLod(grain,a*5.73,0.),v=textureLod(grain,p*15.21,0.);
+ return (.59-w.r)*.149+(.39-v.g)*.057+(.49-w.b)*.043;
+}
+// Round the caves the turf is cut away, and the rock does not reach every edge
+// of the cut. Below the horizon there is always ground, so a ray that slips
+// through a gap finds packed earth here instead of open sky.
+bool earthBehind(vec3 d){
+ if(d.y>-.004||pass>.5)return false;
+ float near_=1e9;for(int i=0;i<2;i++){vec2 mid=vec2(hollowAt[i].x+.5*hollowSize[i].x/hollowSize[i].w,hollowAt[i].y-.5*hollowSize[i].y/hollowSize[i].w);near_=min(near_,distance(mid,eye.xz)-.75*max(hollowSize[i].x,hollowSize[i].y)/hollowSize[i].w);}
+ if(near_>90.)return false;
+ float t=.6;vec3 p=eye;bool hit=false;
+ for(int i=0;i<22;i++){p=eye+d*t;if(p.y<h0(p.xz)-.05){hit=true;break;}t+=max(.35,(p.y-h0(p.xz))*.7);if(t>160.)break;}
+ if(!hit&&underRock<.5||hollowOf(p)<0)return false;
+ vec4 g=texture(grain,p.xz*.9+p.y*.6);float day=sat(hollowLight(p+vec3(0.,1.2,0.)).x);
+ color=vec4(air(vec3(.052,.043,.032)*(.45+1.1*g.g)*(ambient()*(.10+.5*day)+solar()*.16*day*landShadow(p)),d,t,p.y),.5);return true;
+}
+void main(){later=uvec4(0u);
+ vec2 v=uv*2.-1.;vec3 d=normalize(front+lens*(side*v.x*aspect+up*v.y));
+ if(below(d)){color=vec4(murkGlow(d),1.);return;}
+ if(earthBehind(d))return;
+ float t=daylight(),h=max(.0,d.y);
+ float ds=dot(sun,d),s=sat(ds),m=sat(-ds);
+ vec3 top=mix(vec3(.003,.009,.03),mix(vec3(.023,.111,.274),vec3(.154,.199,.269),clouds),t);
+ vec3 sky=mix(horizon(d),top,1.-exp(-h*4.05));
+ vec3 glow=solar()*(.21*pow(s,6.)+.58*pow(s,120.)+2.5*pow(s,1350.)+8.*smoothstep(.99991,.99995,s));
+ sky+=glow;
+ if(t<.94&&d.y>0.){
+   vec2 st=vec2(atan(d.z,d.x)+clockH*.14,asin(d.y))*395.;
+   vec2 cell=floor(st);float j=rnd(cell);
+   vec2 delta=fract(st)-.5;
+   float stars=step(.993,j)*exp(-dot(delta,delta)*16.)*(.1+1.9*pow(rnd(cell+22.),5.));
+   sky+=vec3(.81,.901,1.)*(1.-t)*(stars*smoothstep(0.,.2,d.y)+.091*pow(m,225.)+ .26*pow(m,2300.));
+   vec3 a=normalize(cross(-sun,vec3(0,1,0)));
+   vec2 moon=vec2(dot(d,a),dot(d,cross(a,-sun)))*46.;
+   if(m>.99&&length(moon)<1.)sky=mix(sky,vec3(1.,.96,.843)*(1.3+textureLod(grain,moon*.31,0.).g*.85+moon.x*.79),smoothr(1.,.94,length(moon)));
+ }
+ if(d.y>0.){
+  float ht=pass>.5?other.w:eye.y;
+  vec2 ray=d.xz/(h+.032);
+  // Clouds are humps on one flat base. The field that shades the ground sets
+  // how high each column grows; the ray gathers light on its way through.
+  float distant=1.-exp(-h*(6.+clouds*6.)),opacity=0.;vec3 cl=vec3(0.);
+  if(h>.012){
+   const float base=1470.;float tall=mix(640.,330.,clouds*clouds),edge=.690-clouds*.268;
+   float t0=max(0.,(base-ht)/h),t1=(base+tall-ht)/h;t1=min(t1,t0+5200.);
+   int n=pass>.5?3:7;float dt=(t1-t0)/float(n);
+   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
+   float through=1.;vec3 L=lightVec();vec2 lean_=L.xz/max(L.y,.16);
+   // Forward scattering lights the rims, back scattering the far side.
+   float ph=.50+.62*pow(sat(dot(d,L)*.5+.5),6.)+2.2*pow(sat(dot(d,L)),40.);
+   vec3 sunIn=solar()*1.12,skyIn=ambient()*.80,under=ambient()*.46+solar()*.045;
+   for(int i=0;i<n;i++){
+    float t=t0+(float(i)+j)*dt;vec3 q=vec3(eye.x,ht,eye.z)+d*t;float y=(q.y-base)/tall;
+    vec2 u=cloudUV(q.xz);float f=cloudField(u),hump=(f-edge)*(7.2-3.*clouds);
+    if(hump<-.55)continue;
+    vec2 drift=vec2(time*7.9,time*1.85);
+    // Billows bulge upward and outward; the base frays into wisps.
+    // Two upright slices through the noise, one along each axis, make lumps
+    // that are as varied from bottom to top as they are from side to side.
+    vec2 w=q.xz+drift;vec4 a=.5*(textureLod(grain,vec2(w.x+.37*w.y,q.y*1.25)/1210.,0.)+textureLod(grain,vec2(w.y-.31*w.x,q.y*1.25+400.)/1370.,0.));
+    vec4 b=.5*(textureLod(grain,vec2(w.x+.5*w.y,q.y*1.1-time*2.)/357.,0.)+textureLod(grain,vec2(w.y-.6*w.x,q.y*1.1+90.-time*2.)/311.,0.));
+    float curl=(a.r-.6)*2.1+(.4-a.g)*1.1+((b.r-.6)*1.05+(.4-b.g)*.85)*mix(.8,1.2,sat(y));
+    float body=hump+curl*.62-max(y,0.)*1.02;
+    float dens=smoothstep(0.,.20,body)*smoothstep(-.02,.09+.10*b.g,y);
+    if(dens<.004)continue;
+    // How much cloud stands between this point and the sun.
+    float g1=(cloudField(u+lean_*tall*.34/11020.)-edge)*(7.2-3.*clouds)-(y+.34),g2=(cloudField(u+lean_*tall*.8/11020.)-edge)*(7.2-3.*clouds)-(y+.8);
+    float tau=max(0.,g1+curl*.5)*1.9+max(0.,g2)*1.3+max(0.,body)*1.15;
+    float direct=.78*exp(-tau*1.5)+.22*exp(-tau*.36); // light that bounced inside still arrives
+    vec3 c=sunIn*direct*ph+mix(under,skyIn*1.08,sat(y*.9+.18))*(.62+.38*exp(-max(0.,body)*1.1));
+    c*=1.-.24*rain;
+    float al=1.-exp(-dens*dt*mix(.0125,.019,clouds));
+    cl+=through*al*c;through*=1.-al;if(through<.02)break;
+   }
+   opacity=1.-through;cl/=max(opacity,.001);
+   cl=mix(horizon(d),cl,exp(-t0*(.000028+.00003*clouds)));
+   opacity*=distant;
+  }
+  // Fine high-altitude streaks drift independently of the cumulus.
+  vec2 streak=vec2(.46*ray.x-.18*ray.y,.385*ray.x+.76*ray.y);
+  float veil=smoothstep(.56,.83,textureLod(grain,streak*.21+time*.00042,0.).r)*.23*distant;
+  sky=mix(sky,ambient()+solar()*.55,veil);
+  sky=mix(sky,cl,opacity);
+  sky+=solar()*pow(s,36.)*.16*(1.-opacity);
+ }
+ // Distant showers trail from the cloud to the horizon.
+ float wetSky=max(rain,.8*smoothstep(.55,.85,clouds));
+ if(wetSky>.02&&d.y>0.&&d.y<.3){
+  float a=atan(d.x,-d.z),lean_=d.y*.35;
+  float s=textureLod(grain,vec2((a+lean_)*.55+time*.0004,.31+time*.00007),0.).r*.7+textureLod(grain,vec2((a+lean_)*3.1,.7+d.y*.05),1.).r*.3;
+  sky=mix(sky,horizon(d)*.80,smoothstep(.60,.74,s)*smoothr(.26,.02,d.y)*wetSky*.62);
+ }
+ float murky=foggy*(.30+.62*smoothr(.38,.0,d.y));
+ color=vec4(mix(sky,horizon(d),murky),1.);
+}

@@ -1,0 +1,191 @@
+namespace rakt.graph
+
+/// The raster executors support a stack of color and depth draws.
+/// More general plans remain inspectable and must be rejected by a renderer
+/// that cannot implement an operation or a required shader variant.
+pub fn raster_schedule(g:Graph,caps:Capabilities,optimize:bool) -> Result<Schedule,str> {
+    let built = compile(g,caps,optimize)
+    if built is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(s) = built else { return .Err("schedule") }
+    if g.resources.len() != 2 { return .Err("raster_resources") }
+    let color = g.resources[0]
+    let depth = g.resources[1]
+    if color.format != .Bgra8 || !color.exported || color.imported || color.samples != 1 ||
+       depth.format != .Depth32 || depth.exported || depth.imported { return .Err("raster_format") }
+    for i in 0..s.steps.len() {
+        let p = g.passes[s.steps[i].source]
+        let .Some(d) = p.depth else { return .Err("raster_depth") }
+        let start = if i == 0 { Begin.Clear } else { Begin.Load }
+        let finish = if i+1 == s.steps.len() { End.Discard } else { End.Store }
+        if p.color.id != color.id || d.id != depth.id || p.color.begin != start || d.begin != start ||
+           p.color.end != .Store || d.end != finish || !p.reads.is_empty() ||
+           p.indirect != .Off || p.fetch != .Off || p.arrays != .Off { return .Err("raster_operation") }
+    }
+    .Ok(move s)
+}
+
+@derive(Copy,std.Json)
+pub struct Stamp { pub id:u64, pub start_ns:u64, pub end_ns:u64 }
+
+@derive(Copy,std.Json)
+pub struct DeviceTime { pub start_s:f64, pub end_s:f64 }
+
+@derive(std.Json)
+pub struct Trace {
+    pub schedule:Schedule
+    pub timestamps:Vec<Stamp>
+    pub gpu:Option<DeviceTime> = .None
+}
+
+/// Linear RGB in the low 24 bits, bottom row first. Alpha is unused.
+pub struct Frame {
+    pub width:u64
+    pub height:u64
+    pub pixels:Vec<u32>
+    pub trace:Trace
+}
+
+pub fn png(f:Frame) -> std.bytes.Bytes {
+    if f.width == 0 || f.height == 0 || f.width > 8192 || f.height > 8192 ||
+       f.pixels.len() != f.width*f.height { return std.bytes.Bytes.new() }
+    let rows = std.bytes.Bytes.with_capacity(f.height*(1+f.width*3))
+    for y in 0..f.height {
+        rows.push_byte(0)
+        for x in 0..f.width { rows.push_u24_be(f.pixels[(f.height-1-y)*f.width+x]&0xffffff) }
+    }
+    rakt.pixels.png_rgb(f.width.to_u32(),f.height.to_u32(),rows)
+}
+
+@derive(Copy,std.Json)
+pub struct Difference {
+    pub pixels:u64
+    pub tolerance:f64
+    pub max_error:f64 = 0.0
+    pub outside:u64 = 0
+}
+
+/// Compare corresponding pass IDs and linear RGB channels in [0,1].
+pub fn compare(a:Frame,b:Frame,tolerance:f64) -> Result<Difference,str> {
+    if !std.f64.is_finite(tolerance) || tolerance < 0.0 || tolerance > 1.0 { return .Err("tolerance") }
+    if a.width == 0 || a.height == 0 || a.width > 8192 || a.height > 8192 ||
+       a.width != b.width || a.height != b.height || a.pixels.len() != b.pixels.len() ||
+       a.width*a.height != a.pixels.len() { return .Err("image_extent") }
+    let left = a.trace.schedule.steps
+    let right = b.trace.schedule.steps
+    if left.is_empty() || left.len() != right.len() { return .Err("pass_count") }
+    for i in 0..left.len() { if left[i].id != right[i].id { return .Err("pass_order") } }
+    let out = Difference {pixels:a.pixels.len(),tolerance:tolerance}
+    for i in 0..a.pixels.len() {
+        let delta = 0.0f64
+        for k in [0u32,8,16] {
+            let x = ((a.pixels[i]>>k)&255).to_f64()
+            let y = ((b.pixels[i]>>k)&255).to_f64()
+            delta = std.f64.max(delta,std.f64.abs(x-y)/255.0)
+        }
+        if delta > tolerance { out.outside += 1 }
+        out.max_error = std.f64.max(out.max_error,delta)
+    }
+    .Ok(out)
+}
+
+pub struct Layer { pub id:u64, pub data:rakt.spatial.Indexed }
+
+/// One aligned vertex span and its UInt32 index span, in declaration order.
+/// Offsets and bytes refer to the whole immutable upload. Count is in indices.
+@derive(Copy)
+pub struct Span { pub vertices:u64, pub indices:u64, pub count:u64 }
+
+pub struct Raster {
+    pub schedule:Schedule
+    pub lens:rakt.spatial.Projection
+    pub spans:Vec<Span>
+    pub bytes:u64
+}
+
+pub const MAX_RASTER_BYTES:u64 = 128*1024*1024
+
+priv fn largest(v:rakt.spatial.Point) -> f64 {
+    std.f64.max(std.f64.abs(v.x),std.f64.max(std.f64.abs(v.y),std.f64.abs(v.z)))
+}
+
+/// All checks precede native allocation and access. Bound even the
+/// intermediate dot products and the multiplication before lens division.
+pub fn raster_plan(g:Graph,layers:[Layer],camera:rakt.spatial.Camera,caps:Capabilities,optimize:bool)
+    -> Result<Raster,str> {
+    let built = raster_schedule(g,caps,optimize)
+    if built is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(s) = built else { return .Err("schedule") }
+    let w = g.resources[0].width
+    let h = g.resources[0].height
+    let scale = h/180
+    if scale < 1 || scale > 6 || w != 320*scale || h != 180*scale { return .Err("raster_extent") }
+    let eye = largest(camera.eye)
+    let focal = std.f64.max(camera.focal_px,1.0)
+    if !std.f64.is_finite(camera.yaw) || !std.f64.is_finite(camera.pitch) ||
+       camera.near_m <= 0.0 || camera.near_m > 3.4e38 || camera.focal_px > 3.4e38 ||
+       camera.focal_px < 1.2e-38 || eye*3.0*focal > 3.4e38 { return .Err("raster_camera") }
+    let p = rakt.spatial.projection(camera,w,h)
+    if !rakt.spatial.projection_valid(p) { return .Err("raster_camera") }
+    if layers.len() != s.steps.len() { return .Err("layer_count") }
+    let spans = Vec.with_capacity<Span>(layers.len())
+    let bytes = 0u64
+    for i in 0..layers.len() {
+        if layers[i].id != g.passes[i].id { return .Err("layer_id") }
+        let data = layers[i].data
+        let at = (bytes+15)/16*16
+        if at > MAX_RASTER_BYTES || data.vertices.len() > MAX_RASTER_BYTES-at ||
+           data.indices.len() > MAX_RASTER_BYTES-at-data.vertices.len() { return .Err("layer_bytes") }
+        let .Some(m) = rakt.spatial.chunk_layout(data) else { return .Err("layer_mesh") }
+        let edge = std.f64.max(largest(m.bounds.low),largest(m.bounds.high))
+        if (edge+eye)*3.0*focal > 3.4e38 { return .Err("layer_range") }
+        spans.push(.{vertices:at,indices:at+data.vertices.len(),count:m.count})
+        bytes = at+m.bytes
+    }
+    .Ok(.{schedule:move s,lens:p,spans:move spans,bytes:bytes})
+}
+
+priv fn point(raw:[u8],i:u64) -> rakt.spatial.Point {
+    rakt.spatial.v(std.f32.from_bits(std.bytes.load_u32_le(raw,i*16)).to_f64(),
+        std.f32.from_bits(std.bytes.load_u32_le(raw,i*16+4)).to_f64(),
+        std.f32.from_bits(std.bytes.load_u32_le(raw,i*16+8)).to_f64())
+}
+
+priv fn draw(mut frame:rakt.spatial.View,data:rakt.spatial.Indexed) {
+    let v = data.vertices.view_of()
+    let ids = data.indices.view_of()
+    for i in 0..ids.len()/12 {
+        let a = std.bytes.load_u32_le(ids,i*12).to_u64()
+        let b = std.bytes.load_u32_le(ids,i*12+4).to_u64()
+        let c = std.bytes.load_u32_le(ids,i*12+8).to_u64()
+        let rgb = std.bytes.load_u32_le(v,16*a+12)&0xffffff
+        rakt.spatial.triangle(mut frame,point(v,a),point(v,b),point(v,c),rgb,1)
+    }
+}
+
+/// Layer order matches graph declarations. The compiler chooses execution
+/// order. A split group materializes and restores both buffers. A fused group
+/// rasterizes directly into the previous pass's backing storage.
+pub fn capture_cpu(g:Graph,layers:[Layer],camera:rakt.spatial.Camera,optimize:bool)
+    -> Result<Frame,str> needs { std.sys.Clock } {
+    let built = raster_plan(g,layers,camera,.{backend:.Cpu,fusion:true},optimize)
+    if built is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(plan) = built else { return .Err("schedule") }
+    let w = plan.lens.width
+    let h = plan.lens.height
+    let s = move plan.schedule
+    let frame = rakt.spatial.scaled(camera,h/180)
+    let times:Vec<Stamp> = []
+    for i in 0..s.steps.len() {
+        let step = s.steps[i]
+        let start = std.sys.Clock.now()
+        if i > 0 && step.group != s.steps[i-1].group {
+            let colors = frame.canvas.rgb.clone()
+            let depth = frame.depth.clone()
+            frame.canvas.rgb = move colors
+            frame.depth = move depth
+        }
+        draw(mut frame,layers[step.source].data)
+        times.push(.{id:step.id,start_ns:start,end_ns:std.sys.Clock.now()})
+    }
+    .Ok(.{width:w,height:h,pixels:move frame.canvas.rgb,trace:.{schedule:move s,timestamps:move times}})
+}

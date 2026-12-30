@@ -1,0 +1,1966 @@
+namespace rakt.mac
+
+/// CPU wall time in a successful configure call, including any driver waits.
+@derive(Copy,std.Json)
+pub struct SetupTimes {
+    pub device_ns:u64 = 0
+    pub queue_ns:u64 = 0
+    pub library_ns:u64 = 0
+    pub pipeline_ns:u64 = 0
+    pub depth_ns:u64 = 0
+}
+
+/// One owner per window. Command buffers retain their resources until completion.
+pub struct Renderer {
+    pub setup:SetupTimes = .{}
+    pub device:u64 = 0
+    pub queue:u64 = 0
+    pub mesh:u64 = 0
+    programs:ProgramCache = .{}
+    fallback_id:str = ""
+    warming:bool = false
+    warming_id:str = ""
+    warm_serial:u64 = 0
+    previous_slot:u64 = 0
+    audit:ProgramAudit = .{}
+    encounters:Vec<CompileAttempt> = []
+    missed:rakt.variants.MissLog = .{}
+    pub finish:u64 = 0
+    pub compare:u64 = 0
+    vertex_count:u64 = 0
+    pub fixed:u64 = 0
+    pub indices:u64 = 0
+    pub fixed_count:u64 = 0
+    /// Owned R8Unorm mip chain from upload_opacity. Zero leaves the slot unbound.
+    pub opacity:u64 = 0
+    /// RGBA8 color or data atlas at fragment texture slot 1.
+    pub atlas:u64 = 0
+    /// One immutable uint4 per addressable scene island, replaced with the atlas.
+    island_table:u64 = 0
+    island_slots:u64 = 0
+    transfer_queue:u64 = 0
+    pending_atlas:AtlasTransfer = .{}
+    atlas_bytes:u64 = 0
+    pub main:Surface = .{}
+    spare:Surface = .{}
+    display:DisplayQueue = .{}
+    oldest:Flight = .{}
+    newest:Flight = .{}
+    pub mirror:Surface = .{}
+    pub light:Surface = .{}
+    pub layer:u64 = 0
+    pub view:u64 = 0
+    pub drawable_width:u64 = 0
+    pub drawable_height:u64 = 0
+    pub profile:bool = false
+    pub last_gpu_us:u64 = 0
+    chunks:rakt.spatial.ChunkStore = .{}
+    buffers:Vec<ChunkBuffers> = []
+    scene_mode:bool = false
+    // Lists are read during encoding on the owner thread. Submitted commands retain their buffers.
+    scene_plan:rakt.spatial.ScenePlan = .{}
+    scene_window:u64 = 0
+    mask_cutoff:u8 = 0
+    mask_bytes:u64 = 0
+    materials:SceneBindings = .{}
+    spare_mirror:Surface = .{}
+    spare_light:Surface = .{}
+}
+
+@derive(Copy)
+pub struct Surface {
+    pub color:u64 = 0
+    pub depth:u64 = 0
+    pub width:u64 = 0
+    pub height:u64 = 0
+}
+
+priv fn buffer(dev:u64, bytes:std.bytes.Bytes) -> u64 needs { Cocoa } {
+    Cocoa.upload(dev,Cocoa.sel(c"newBufferWithBytes:length:options:"),bytes.view_of(),0)
+}
+
+/// BGRA8 for presentation. Mesh targets use RGBA8 plus reverse-Z Depth32Float.
+pub fn texture(dev:u64, format:u64, w:u64, h:u64, shared:bool) -> u64 needs { Cocoa } {
+    let info = Cocoa.texture_desc(Cocoa.cls(c"MTLTextureDescriptor"),Cocoa.sel(c"texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),format,w,h,0)
+    let _ = Cocoa.one(info,Cocoa.sel(c"setStorageMode:"),if shared { 0 } else { 2 })
+    let _ = Cocoa.one(info,Cocoa.sel(c"setUsage:"),5)
+    Cocoa.one(dev,Cocoa.sel(c"newTextureWithDescriptor:"),info)
+}
+
+priv fn surface(dev:u64,w:u64,h:u64) -> Surface needs { Cocoa } {
+    .{color:texture(dev,70,w,h,false),depth:texture(dev,252,w,h,false),width:w,height:h}
+}
+
+priv fn release_surface(f:Surface) needs { Cocoa } {
+    drop_object(f.color)
+    drop_object(f.depth)
+}
+
+pub fn shutdown(mut g:Renderer) needs { Cocoa } {
+    let _ = shutdown_indexed(mut g)
+}
+
+/// Remaining draws in submission order. ID zero marks an unused slot.
+pub struct ShutdownReport {
+    pub first:Completion = .{}
+    pub second:Completion = .{}
+}
+
+priv fn record_completion(mut report:ShutdownReport,move done:Completion) {
+    if done.id == 0 { return }
+    if report.first.id == 0 { report.first = done } else { report.second = done }
+}
+
+/// Wait on the owner thread and keep both results even if the oldest failed.
+pub fn shutdown_indexed(mut g:Renderer) -> ShutdownReport needs { Cocoa } {
+    let report = ShutdownReport {}
+    while pending_indexed(g) != 0 {
+        record_completion(mut report,collect_indexed(mut g,true))
+    }
+    release_watch(g.display.front)
+    release_watch(g.display.back)
+    release_surface(g.spare)
+    release_surface(g.spare_mirror)
+    release_surface(g.spare_light)
+    release_bindings(g.materials)
+    release_transfer(g.pending_atlas)
+    drop_object(g.transfer_queue)
+    release_surface(g.main)
+    release_surface(g.mirror)
+    release_surface(g.light)
+    drop_object(g.opacity)
+    drop_object(g.indices)
+    drop_object(g.atlas)
+    drop_object(g.island_table)
+    for pair in g.buffers { free_pair(pair) }
+    drop_object(g.fixed)
+    drop_object(g.compare)
+    discard_programs(g.programs)
+    drop_object(g.mesh)
+    drop_object(g.finish)
+    if g.view != 0 {
+        let _ = Cocoa.send(g.view,Cocoa.sel(c"removeFromSuperview"))
+        drop_object(g.view)
+    }
+    drop_object(g.layer)
+    if g.scene_window != 0 { close_window(g.scene_window) }
+    drop_object(g.queue)
+    drop_object(g.device)
+    g = .{}
+    report
+}
+
+priv fn pipeline(dev:u64, lib:u64, geometry:bool, direct:bool) -> u64 needs { Cocoa } {
+    let v = if geometry { string(c"drawWorld") } else { string(c"coverScreen") }
+    let f = if geometry { string(c"recordSurface") } else { string(c"developScene") }
+    let vertex = Cocoa.one(lib,Cocoa.sel(c"newFunctionWithName:"),v)
+    let fragment = Cocoa.one(lib,Cocoa.sel(c"newFunctionWithName:"),f)
+    defer drop_object(vertex)
+    defer drop_object(fragment)
+    if vertex == 0 || fragment == 0 { return 0 }
+    let d = Cocoa.send(alloc(c"MTLRenderPipelineDescriptor"),Cocoa.sel(c"init"))
+    defer drop_object(d)
+    let _ = Cocoa.one(d,Cocoa.sel(c"setVertexFunction:"),vertex)
+    let _ = Cocoa.one(d,Cocoa.sel(c"setFragmentFunction:"),fragment)
+    let _ = Cocoa.one(attachment(d),Cocoa.sel(c"setPixelFormat:"),if geometry && !direct { 70 } else { 80 })
+    if geometry { let _ = Cocoa.one(d,Cocoa.sel(c"setDepthAttachmentPixelFormat:"),252) }
+    Cocoa.two(dev,Cocoa.sel(c"newRenderPipelineStateWithDescriptor:error:"),d,0)
+}
+
+/// Return a stable error to the caller so the game can fall back to the CPU.
+priv fn configure(mut g:Renderer, shader:str, direct:bool) -> str needs { Cocoa } {
+    if g.device != 0 { return "already_initialized" }
+    if shader.is_empty() { return "missing_shader" }
+    let start = std.perf.now_ns()
+    g.device = Cocoa.default_gpu()
+    if g.device == 0 { return "no_metal_device" }
+    let device = std.perf.now_ns()
+    g.queue = Cocoa.send(g.device,Cocoa.sel(c"newCommandQueue"))
+    if g.queue == 0 { return "command_queue" }
+    let queue = std.perf.now_ns()
+    let source = native_text(shader)
+    defer drop_object(source)
+    let lib = Cocoa.three(g.device,Cocoa.sel(c"newLibraryWithSource:options:error:"),source,0,0)
+    if lib == 0 { return "shader_compilation" }
+    defer drop_object(lib)
+    let library = std.perf.now_ns()
+    g.mesh = pipeline(g.device,lib,true,direct)
+    if !direct { g.finish = pipeline(g.device,lib,false,false) }
+    if g.mesh == 0 || (!direct && g.finish == 0) { return "pipeline" }
+    let pipelines = std.perf.now_ns()
+    let desc = Cocoa.send(alloc(c"MTLDepthStencilDescriptor"),Cocoa.sel(c"init"))
+    defer drop_object(desc)
+    let _ = Cocoa.one(desc,Cocoa.sel(c"setDepthCompareFunction:"),4)
+    let _ = Cocoa.one(desc,Cocoa.sel(c"setDepthWriteEnabled:"),1)
+    g.compare = Cocoa.one(g.device,Cocoa.sel(c"newDepthStencilStateWithDescriptor:"),desc)
+    if g.compare == 0 { return "depth_state" }
+    g.setup = .{device_ns:device-start,queue_ns:queue-device,library_ns:library-queue,
+        pipeline_ns:pipelines-library,depth_ns:std.perf.now_ns()-pipelines}
+    ""
+}
+
+pub fn valid_mesh(data:rakt.spatial.Indexed) -> bool {
+    let v = data.vertices.len()
+    v != 0 && v%16 == 0 && rakt.spatial.valid_triangle_indices(data.indices,v/16)
+}
+
+/// Validate and allocate first. A rejected replacement leaves the previous draw intact.
+pub fn upload_mesh(mut g:Renderer, data:rakt.spatial.Indexed) -> str needs { Cocoa } {
+    if g.device == 0 { return "no_metal_device" }
+    if !valid_mesh(data) { return "invalid_indexed_mesh" }
+    let vertices = buffer(g.device,data.vertices)
+    let indices = buffer(g.device,data.indices)
+    if vertices == 0 || indices == 0 {
+        drop_object(vertices)
+        drop_object(indices)
+        return "mesh_buffer"
+    }
+    drop_object(g.fixed)
+    drop_object(g.indices)
+    g.fixed = vertices
+    g.vertex_count = data.vertices.len()/16
+    g.indices = indices
+    g.fixed_count = data.indices.len()/4
+    ""
+}
+
+/// Switch LOD or visibility while retaining the vertex buffer from upload_mesh.
+/// Replace, never overwrite, the buffer retained by already encoded draws.
+pub fn upload_indices(mut g:Renderer,indices:std.bytes.Bytes) -> str needs { Cocoa } {
+    if g.device == 0 { return "no_metal_device" }
+    if g.fixed == 0 || g.vertex_count == 0 { return "mesh_not_ready" }
+    if !rakt.spatial.valid_triangle_indices(indices,g.vertex_count) { return "invalid_indices" }
+    let replacement = buffer(g.device,indices)
+    if replacement == 0 { return "mesh_buffer" }
+    drop_object(g.indices)
+    g.indices = replacement
+    g.fixed_count = indices.len()/4
+    ""
+}
+
+/// A complete, tightly packed chain: power-of-two sides halving to one texel,
+/// each level starting where the previous one ends, with no trailing bytes.
+pub fn valid_opacity(mask:rakt.spatial.OpacityMask) -> bool {
+    let n = mask.levels.len()
+    if mask.cutoff == 0 || n == 0 { return false }
+    let side = mask.levels[0].side
+    if !rakt.spatial.valid_opacity_side(side) { return false }
+    let offset:u64 = 0
+    for i in 0..n {
+        let m = mask.levels[i]
+        if side == 0 || m.side != side || m.offset != offset { return false }
+        offset += side*side
+        side = side/2
+    }
+    side == 0 && offset == mask.data.len()
+}
+
+/// Copy the mask into a shared R8Unorm texture bound to recordSurface at
+/// [[texture(0)]] in every geometry pass. A rejected replacement leaves the
+/// previous texture intact. The shader owns the UVs, sampler and cutoff.
+pub fn upload_opacity(mut g:Renderer,mask:rakt.spatial.OpacityMask) -> str needs { Cocoa } {
+    if g.device == 0 { return "no_metal_device" }
+    if !valid_opacity(mask) { return "invalid_opacity_mask" }
+    let n = mask.levels.len()
+    let base = mask.levels[0].side
+    // MTLPixelFormatR8Unorm, MTLStorageModeShared and MTLTextureUsageShaderRead.
+    let info = Cocoa.texture_desc(Cocoa.cls(c"MTLTextureDescriptor"),Cocoa.sel(c"texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),10,base,base,1)
+    let _ = Cocoa.one(info,Cocoa.sel(c"setStorageMode:"),0)
+    let _ = Cocoa.one(info,Cocoa.sel(c"setUsage:"),1)
+    let replacement = Cocoa.one(g.device,Cocoa.sel(c"newTextureWithDescriptor:"),info)
+    if replacement == 0 { return "opacity_texture" }
+    if Cocoa.send(replacement,Cocoa.sel(c"mipmapLevelCount")) != n {
+        drop_object(replacement)
+        return "opacity_texture"
+    }
+    let data = mask.data.view_of()
+    let put_row = Cocoa.sel(c"replaceRegion:mipmapLevel:withBytes:bytesPerRow:")
+    for i in 0..n {
+        let m = mask.levels[i]
+        for y in 0..m.side {
+            let at = m.offset+y*m.side
+            let area = MetalRegion {x:0,y:y,z:0,w:m.side,h:1,d:1}
+            Cocoa.write_row(replacement,put_row,mut area,i,data[at..at+m.side])
+        }
+    }
+    drop_object(g.opacity)
+    g.opacity = replacement
+    g.mask_cutoff = mask.cutoff
+    g.mask_bytes = mask.data.len()
+    ""
+}
+
+@derive(Copy)
+priv struct AtlasTransfer {
+    command:u64 = 0
+    texture:u64 = 0
+    table:u64 = 0
+    slots:u64 = 0
+    first:u64 = 0
+    bytes:u64 = 0
+    started:u64 = 0
+    submitted:u64 = 0
+}
+
+priv fn release_transfer(t:AtlasTransfer) needs { Cocoa } {
+    drop_object(t.command)
+    drop_object(t.texture)
+    drop_object(t.table)
+}
+
+priv fn accepts_slots(g:Renderer,slots:u64) -> bool {
+    for pair in g.buffers {
+        if (pair.slots & slots) != pair.slots { return false }
+    }
+    true
+}
+
+priv fn atlas_target(g:Renderer,atlas:rakt.spatial.TextureAtlas,first:u64,shared:bool,color:bool) -> Result<AtlasTransfer,str> needs { Cocoa } {
+    if g.device == 0 { return .Err("no_metal_device") }
+    if g.pending_atlas.command != 0 { return .Err("atlas_busy") }
+    if !rakt.spatial.valid_atlas(atlas) || first >= atlas.levels.len() { return .Err("invalid_atlas") }
+    let base = atlas.levels[first].side
+    let count = atlas.levels.len()-first
+    // MTLPixelFormatRGBA8Unorm_sRGB for color, MTLPixelFormatRGBA8Unorm for data.
+    let format = if atlas.plan.space is .Srgb { 71u64 } else { 70u64 }
+    let info = Cocoa.texture_desc(Cocoa.cls(c"MTLTextureDescriptor"),
+        Cocoa.sel(c"texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),format,base,base,0)
+    if info == 0 { return .Err("atlas_descriptor") }
+    let _ = Cocoa.one(info,Cocoa.sel(c"setMipmapLevelCount:"),count)
+    let _ = Cocoa.one(info,Cocoa.sel(c"setStorageMode:"),if shared { 0 } else { 2 })
+    let _ = Cocoa.one(info,Cocoa.sel(c"setUsage:"),1)
+    let next = Cocoa.one(g.device,Cocoa.sel(c"newTextureWithDescriptor:"),info)
+    if next == 0 { return .Err("atlas_texture") }
+    if Cocoa.send(next,Cocoa.sel(c"mipmapLevelCount")) != count {
+        drop_object(next)
+        return .Err("atlas_texture")
+    }
+    let t = AtlasTransfer {texture:next,first:first,bytes:atlas.data.len()-atlas.levels[first].offset}
+    if g.scene_mode && color {
+        let records = scene_islands(atlas,first)
+        t.slots = records.slots
+        if !accepts_slots(g,t.slots) { drop_object(next); return .Err("cutout_in_use") }
+        t.table = buffer(g.device,records.bytes)
+        if t.table == 0 { drop_object(next); return .Err("island_buffer") }
+    }
+    .Ok(t)
+}
+
+priv fn publish_atlas(mut g:Renderer,t:AtlasTransfer) needs { Cocoa } {
+    drop_object(g.atlas)
+    drop_object(g.island_table)
+    g.island_table = t.table
+    g.island_slots = t.slots
+    g.atlas = t.texture
+    g.atlas_bytes = t.bytes
+}
+
+/// Replace a resident RGBA8 chain with a contiguous suffix of cooked levels.
+/// Texture level zero corresponds to first. Never bind uninitialized levels.
+pub fn upload_atlas(mut g:Renderer,atlas:rakt.spatial.TextureAtlas,first:u64) -> str needs { Cocoa } {
+    if g.materials.count != 0 { return "scene_materials_bound" }
+    let target = atlas_target(g,atlas,first,true,true)
+    if target is .Err(error) { return error.clone() }
+    let .Ok(t) = target else { return "atlas_texture" }
+    fill_atlas(t,atlas,first)
+    publish_atlas(mut g,t)
+    ""
+}
+
+priv fn fill_atlas(t:AtlasTransfer,atlas:rakt.spatial.TextureAtlas,first:u64) needs { Cocoa } {
+    let data = atlas.data.view_of()
+    let put = Cocoa.sel(c"replaceRegion:mipmapLevel:withBytes:bytesPerRow:")
+    for i in first..atlas.levels.len() {
+        let m = atlas.levels[i]
+        let stride = m.side*4
+        for y in 0..m.side {
+            let at = m.offset+y*stride
+            let area = MetalRegion {x:0,y:y,z:0,w:m.side,h:1,d:1}
+            Cocoa.write_row(t.texture,put,mut area,i-first,data[at..at+stride])
+        }
+    }
+}
+
+/// One BGRA8 color pass, reverse depth and a caller-owned shader.
+pub fn open_indexed(mut g:Renderer, shader:str) -> str needs { Cocoa } {
+    let issue = configure(mut g,shader,true)
+    if issue.is_empty() { g.fallback_id = rakt.variants.source_id(shader) }
+    issue
+}
+
+pub fn install(mut g:Renderer, parent:u64) -> bool needs { Cocoa } {
+    if parent == 0 || g.device == 0 || g.layer != 0 { return false }
+    g.layer = Cocoa.send(alloc(c"CAMetalLayer"),Cocoa.sel(c"init"))
+    if g.layer == 0 { return false }
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setDevice:"),g.device)
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setPixelFormat:"),80)
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setOpaque:"),1)
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setDisplaySyncEnabled:"),1)
+    g.view = Cocoa.frame_view(alloc(c"NSView"),Cocoa.sel(c"initWithFrame:"),0.0,0.0,960.0,540.0)
+    if g.view == 0 { return false }
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setAutoresizingMask:"),18)
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setLayer:"),g.layer)
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setWantsLayer:"),1)
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),1)
+    let _ = Cocoa.one(parent,Cocoa.sel(c"addSubview:"),g.view)
+    true
+}
+
+/// Expose the installed layer before requesting the first drawable.
+/// The first view update can precede the compositor's window registration.
+/// This does not request, submit or discard a drawable.
+pub fn reveal_display(g:Renderer) -> bool needs { Cocoa } {
+    if g.view == 0 || g.layer == 0 { return false }
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),0)
+    true
+}
+
+/// Keep synchronization on by default. Games with their own pacing can opt out.
+pub fn display_sync(g:Renderer,enabled:bool) -> bool needs { Cocoa } {
+    if g.layer == 0 { return false }
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setDisplaySyncEnabled:"),if enabled { 1 } else { 0 })
+    (Cocoa.flag(g.layer,Cocoa.sel(c"displaySyncEnabled")) != 0) == enabled
+}
+
+priv fn vector(mut bytes:std.bytes.Bytes, a:rakt.spatial.Point, w:f64) {
+    rakt.spatial.append_world(mut bytes,a,std.f32.to_bits(w.to_f32()))
+}
+
+priv fn camera_record(cam:rakt.spatial.Camera, seconds:f64, extra:f64) -> std.bytes.Bytes {
+    let c = std.f64.cos(cam.yaw)
+    let s = std.f64.sin(cam.yaw)
+    let cp = std.f64.cos(cam.pitch)
+    let sp = std.f64.sin(cam.pitch)
+    let bytes = std.bytes.Bytes.with_capacity(80)
+    vector(mut bytes,cam.eye,seconds)
+    vector(mut bytes,rakt.spatial.v(c,0.0,-s),cam.focal_px)
+    vector(mut bytes,rakt.spatial.v(-s*sp,cp,-c*sp),extra)
+    vector(mut bytes,rakt.spatial.v(s*cp,sp,c*cp),cam.near_m)
+    bytes
+}
+
+priv fn pass_for(color:u64, depth:u64) -> u64 needs { Cocoa } {
+    let pass = Cocoa.send(Cocoa.cls(c"MTLRenderPassDescriptor"),Cocoa.sel(c"renderPassDescriptor"))
+    let output = attachment(pass)
+    let _ = Cocoa.one(output,Cocoa.sel(c"setTexture:"),color)
+    let _ = Cocoa.one(output,Cocoa.sel(c"setLoadAction:"),2)
+    let _ = Cocoa.one(output,Cocoa.sel(c"setStoreAction:"),1)
+    if depth != 0 {
+        let z = Cocoa.send(pass,Cocoa.sel(c"depthAttachment"))
+        let _ = Cocoa.one(z,Cocoa.sel(c"setTexture:"),depth)
+        let _ = Cocoa.one(z,Cocoa.sel(c"setLoadAction:"),2)
+        let _ = Cocoa.one(z,Cocoa.sel(c"setStoreAction:"),1)
+        Cocoa.depth_value(z,Cocoa.sel(c"setClearDepth:"),0.0)
+    }
+    pass
+}
+
+priv fn geometry_encoder(g:Renderer,commands:u64,target:Surface,camera:u64) -> u64 needs { Cocoa } {
+    let pass = pass_for(target.color,target.depth)
+    let e = Cocoa.one(commands,Cocoa.sel(c"renderCommandEncoderWithDescriptor:"),pass)
+    if e == 0 { return 0 }
+    let state = if g.programs.active == 0 { g.mesh } else { g.programs.states[g.programs.active-1] }
+    let _ = Cocoa.one(e,Cocoa.sel(c"setRenderPipelineState:"),state)
+    let _ = Cocoa.one(e,Cocoa.sel(c"setDepthStencilState:"),g.compare)
+    let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),camera,0,1)
+    if g.opacity != 0 { let _ = Cocoa.two(e,Cocoa.sel(c"setFragmentTexture:atIndex:"),g.opacity,0) }
+    if g.atlas != 0 { let _ = Cocoa.two(e,Cocoa.sel(c"setFragmentTexture:atIndex:"),g.atlas,1) }
+    if g.island_table != 0 { let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),g.island_table,0,2) }
+    if g.scene_mode {
+        // Legacy draws leave the new slots unused but still bind valid resources.
+        let rough = if g.materials.count == 0 { g.atlas } else { g.materials.rough }
+        let table = if g.materials.count == 0 { camera } else { g.materials.table }
+        let _ = Cocoa.two(e,Cocoa.sel(c"setFragmentTexture:atIndex:"),rough,2)
+        let _ = Cocoa.three(e,Cocoa.sel(c"setFragmentBuffer:offset:atIndex:"),table,0,0)
+    }
+    e
+}
+
+priv fn draw_mesh(g:Renderer, commands:u64, target:Surface, camera:u64, moving:u64, count:u64) -> bool needs { Cocoa } {
+    let e = geometry_encoder(g,commands,target,camera)
+    if e == 0 { return false }
+    let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),g.fixed,0,0)
+    // MTLPrimitiveTypeTriangle and MTLIndexTypeUInt32. Reuse these buffers in all views.
+    Cocoa.indexed_draw(e,Cocoa.sel(c"drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:"),3,g.fixed_count,1,g.indices,0)
+    if count != 0 {
+        let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),moving,0,0)
+        let _ = Cocoa.three(e,Cocoa.sel(c"drawPrimitives:vertexStart:vertexCount:"),3,0,count)
+    }
+    let _ = Cocoa.send(e,Cocoa.sel(c"endEncoding"))
+    true
+}
+
+/// Completed Metal command timestamps are seconds. A zero timestamp is unavailable.
+priv fn gpu_duration(begin:f64,end:f64) -> u64 {
+    if begin <= 0.0 || end <= begin { return 0 }
+    ((end-begin)*1000000.0+0.5).to_u64()
+}
+
+test "GPU time ignores missing and reversed timestamps" {
+    assert gpu_duration(0.0,1.0) == 0 && gpu_duration(7.0,0.0) == 0
+    assert gpu_duration(1.0,0.9) == 0 && gpu_duration(3.0,3.00125) == 1250
+}
+
+priv fn commit_draw(cmd:u64,drawable:u64) needs { Cocoa } {
+    if drawable != 0 { let _ = Cocoa.one(cmd,Cocoa.sel(c"presentDrawable:"),drawable) }
+    let _ = Cocoa.send(cmd,Cocoa.sel(c"commit"))
+}
+
+priv fn submit(mut g:Renderer,cmd:u64,drawable:u64) -> str needs { Cocoa } {
+    commit_draw(cmd,drawable)
+    let before = if g.display.tracing { host_us() } else { 0 }
+    let _ = Cocoa.send(cmd,Cocoa.sel(c"waitUntilCompleted"))
+    if g.display.tracing { g.display.wait_us = host_us()-before }
+    if Cocoa.send(cmd,Cocoa.sel(c"status")) != 4 { return "command_failed" }
+    if g.profile {
+        g.last_gpu_us = gpu_duration(Cocoa.seconds(cmd,Cocoa.sel(c"GPUStartTime")),
+                                    Cocoa.seconds(cmd,Cocoa.sel(c"GPUEndTime")))
+    }
+    ""
+}
+
+@derive(Copy)
+priv struct Flight { command:u64 = 0, id:u64 = 0 }
+
+pub struct Completion {
+    pub id:u64 = 0
+    pub error:str = ""
+    pub gpu_us:u64 = 0
+}
+
+pub fn pending_indexed(g:Renderer) -> u64 {
+    if g.newest.command != 0 { return 2 }
+    if g.oldest.command != 0 { return 1 }
+    0
+}
+
+// Zero selects synchronous submission. Never acquire a drawable while full.
+priv fn admission(g:Renderer,id:u64) -> str {
+    if id == 0 && pending_indexed(g) != 0 { return "frames_pending" }
+    if g.newest.command != 0 { return "queue_full" }
+    if id != 0 && id == g.oldest.id { return "duplicate_frame" }
+    ""
+}
+
+priv fn track(mut g:Renderer,f:Flight) {
+    if g.oldest.command == 0 { g.oldest = f } else { g.newest = f }
+    // FIFO collection makes the next target safe once admission succeeds.
+    let used = g.main
+    g.main = g.spare
+    g.spare = used
+    if g.scene_mode {
+        let mirror = g.mirror
+        let light = g.light
+        g.mirror = g.spare_mirror
+        g.light = g.spare_light
+        g.spare_mirror = mirror
+        g.spare_light = light
+    }
+}
+
+priv fn retire(mut g:Renderer,status:u64,start:f64,end:f64) -> Completion {
+    if status < 4 { return .{error:"pending"} }
+    let id = g.oldest.id
+    g.oldest = g.newest
+    g.newest = .{}
+    if status != 4 { return .{id:id,error:"command_failed"} }
+    .{id:id,gpu_us:gpu_duration(start,end)}
+}
+
+/// Reap the oldest submission on the owner thread. ID zero means no retirement.
+pub fn collect_indexed(mut g:Renderer,wait:bool) -> Completion needs { Cocoa } {
+    let cmd = g.oldest.command
+    if cmd == 0 { return .{error:"empty_queue"} }
+    if wait { let _ = Cocoa.send(cmd,Cocoa.sel(c"waitUntilCompleted")) }
+    let status = Cocoa.send(cmd,Cocoa.sel(c"status"))
+    if status != 4 {
+        if status > 4 { drop_object(cmd) }
+        return retire(mut g,status,0.0,0.0)
+    }
+    defer drop_object(cmd)
+    retire(mut g,status,Cocoa.seconds(cmd,Cocoa.sel(c"GPUStartTime")),Cocoa.seconds(cmd,Cocoa.sel(c"GPUEndTime")))
+}
+
+priv fn ensure_depth(mut g:Renderer,width:u64,height:u64) -> str needs { Cocoa } {
+    if g.main.width != width || g.main.height != height {
+        let depth = texture(g.device,252,width,height,false)
+        if depth == 0 { return "depth_texture" }
+        release_surface(g.main)
+        g.main = .{depth:depth,width:width,height:height}
+    }
+    ""
+}
+
+priv fn draw_indexed(mut g:Renderer,cam:rakt.spatial.Camera,t:f64,target:u64,drawable:u64,id:u64) -> str needs { Cocoa } {
+    g.audit.started = true
+    if g.finish != 0 || g.mesh == 0 || g.fixed_count == 0 { return "mesh_not_ready" }
+    if target == 0 { return "no_target" }
+    let width = Cocoa.send(target,Cocoa.sel(c"width"))
+    let height = Cocoa.send(target,Cocoa.sel(c"height"))
+    if !extent(width,height) { return "bad_dimensions" }
+    let depth_error = ensure_depth(mut g,width,height)
+    if !depth_error.is_empty() { return depth_error }
+    let camera = buffer(g.device,camera_record(cam,t,0.0))
+    defer drop_object(camera)
+    if camera == 0 { return "camera_buffer" }
+    let cmd = Cocoa.send(g.queue,Cocoa.sel(c"commandBuffer"))
+    let frame = g.main
+    frame.color = target
+    if !draw_mesh(g,cmd,frame,camera,0,0) { return "draw_encoder" }
+    if g.display.tracing && g.display.copy != 0 {
+        let blit = Cocoa.send(cmd,Cocoa.sel(c"blitCommandEncoder"))
+        if blit == 0 { return "display_copy" }
+        let _ = Cocoa.two(blit,Cocoa.sel(c"copyFromTexture:toTexture:"),target,g.display.copy)
+        let _ = Cocoa.send(blit,Cocoa.sel(c"endEncoding"))
+    }
+    if id == 0 { return submit(mut g,cmd,drawable) }
+    // commandBuffer retains the encoded buffers. Keep the command itself
+    // alive across the caller's per-frame autorelease pool until collection.
+    let _ = Cocoa.send(cmd,Cocoa.sel(c"retain"))
+    commit_draw(cmd,drawable)
+    track(mut g,.{command:cmd,id:id})
+    ""
+}
+
+priv fn extent(w:u64,h:u64) -> bool { rakt.spatial.indexed_extent(w,h) }
+
+/// The application chooses drawable size in pixels independently of window points.
+pub fn resize(mut g:Renderer,width:u64,height:u64) -> bool needs { Cocoa } {
+    if g.layer == 0 || !extent(width,height) { return false }
+    if g.drawable_width == width && g.drawable_height == height { return true }
+    Cocoa.size(g.layer,Cocoa.sel(c"setDrawableSize:"),width.to_f64(),height.to_f64())
+    g.drawable_width = width
+    g.drawable_height = height
+    true
+}
+
+pub fn present_indexed(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64) -> str needs { Cocoa } {
+    present_frame(mut g,cam,seconds,0)
+}
+
+/// Opt in per call. A successful return means committed, not completed.
+pub fn queue_indexed(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64,id:u64) -> str needs { Cocoa } {
+    if id == 0 { return "invalid_frame" }
+    present_frame(mut g,cam,seconds,id)
+}
+
+priv fn present_frame(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64,id:u64) -> str needs { Cocoa } {
+    let error = admission(g,id)
+    if !error.is_empty() { return error }
+    if g.layer == 0 || g.view == 0 { return "no_layer" }
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),0)
+    let before = if g.display.tracing { host_us() } else { 0 }
+    let drawable = Cocoa.send(g.layer,Cocoa.sel(c"nextDrawable"))
+    if drawable == 0 { return "drawable" }
+    let target = Cocoa.send(drawable,Cocoa.sel(c"texture"))
+    if g.display.tracing {
+        g.display.acquire_us = host_us()-before
+        let w = Cocoa.send(target,Cocoa.sel(c"width"))
+        let h = Cocoa.send(target,Cocoa.sel(c"height"))
+        if w != g.drawable_width || h != g.drawable_height { return "display_extent" }
+        if g.display.proof {
+            g.display.copy = texture(g.device,80,w,h,true)
+            if g.display.copy == 0 { return "display_texture" }
+        }
+    }
+    let error_draw = draw_indexed(mut g,cam,seconds,target,drawable,id)
+    if g.display.tracing && error_draw.is_empty() {
+        let item = Watch {frame:g.display.tracing_id,drawable:Cocoa.send(drawable,Cocoa.sel(c"retain")),copy:g.display.copy,
+            width:g.drawable_width,height:g.drawable_height}
+        if g.display.front.frame == 0 { g.display.front = item } else { g.display.back = item }
+        g.display.copy = 0
+    }
+    error_draw
+}
+
+/// The previous camera must describe the same output size. Pass None on
+/// first use, cuts, seeks and resizes. The shader decides what pass means.
+@derive(Copy)
+pub struct ReductionView {
+    pub camera:rakt.spatial.Camera
+    pub previous:Option<rakt.spatial.Camera> = .None
+    pub pass:f64 = 0.0
+}
+
+priv fn reduction_record(v:ReductionView,width:u64,height:u64,samples:u64,secondary:bool) -> std.bytes.Bytes {
+    let current = camera_record(v.camera,samples.to_f64(),if secondary { 1.0 } else { 0.0 })
+    let old = camera_record(v.previous ?? v.camera,if v.previous is .Some(_) { 1.0 } else { 0.0 },v.pass)
+    current.push_bytes(old.view_of())
+    vector(mut current,rakt.spatial.v(width.to_f64(),height.to_f64(),0.0),0.0)
+    current
+}
+
+/// Both draws share depth, indices and vertices. Only their 144-byte camera
+/// records differ. See engine/reduction.metal for the vertex buffer 1 ABI.
+priv fn draw_reduction(mut g:Renderer,d:rakt.spatial.ReductionDraw,v:ReductionView,target:u64,drawable:u64) -> str needs { Cocoa } {
+    if g.finish != 0 || g.mesh == 0 || g.fixed == 0 || g.indices == 0 || g.scene_mode { return "mesh_not_ready" }
+    if !rakt.spatial.valid_reduction_draw(d,g.fixed_count) { return "invalid_reduction_draw" }
+    if target == 0 { return "no_target" }
+    let w = Cocoa.send(target,Cocoa.sel(c"width"))
+    let h = Cocoa.send(target,Cocoa.sel(c"height"))
+    if !extent(w,h) { return "bad_dimensions" }
+    let depth = ensure_depth(mut g,w,h)
+    if !depth.is_empty() { return depth }
+    let first = buffer(g.device,reduction_record(v,w,h,d.coarse_samples,false))
+    defer drop_object(first)
+    let second = if d.secondary is .Some(_) { buffer(g.device,reduction_record(v,w,h,d.coarse_samples,true)) } else { 0u64 }
+    defer drop_object(second)
+    if first == 0 || (d.secondary is .Some(_) && second == 0) { return "camera_buffer" }
+    let cmd = Cocoa.send(g.queue,Cocoa.sel(c"commandBuffer"))
+    let frame = g.main
+    frame.color = target
+    let e = geometry_encoder(g,cmd,frame,first)
+    if e == 0 { return "draw_encoder" }
+    let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),g.fixed,0,0)
+    let draw = Cocoa.sel(c"drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:")
+    Cocoa.indexed_draw(e,draw,3,d.primary.count,1,g.indices,d.primary.first*4)
+    if d.secondary is .Some(b) {
+        let _ = Cocoa.three(e,Cocoa.sel(c"setVertexBuffer:offset:atIndex:"),second,0,1)
+        Cocoa.indexed_draw(e,draw,3,b.count,1,g.indices,b.first*4)
+    }
+    let _ = Cocoa.send(e,Cocoa.sel(c"endEncoding"))
+    submit(mut g,cmd,drawable)
+}
+
+pub fn present_reduction(mut g:Renderer,d:rakt.spatial.ReductionDraw,v:ReductionView) -> str needs { Cocoa } {
+    if pending_indexed(g) != 0 { return "frames_pending" }
+    if g.layer == 0 || g.view == 0 { return "no_layer" }
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),0)
+    let drawable = Cocoa.send(g.layer,Cocoa.sel(c"nextDrawable"))
+    if drawable == 0 { return "drawable" }
+    draw_reduction(mut g,d,v,Cocoa.send(drawable,Cocoa.sel(c"texture")),drawable)
+}
+
+/// Top-down BGRA8, one contiguous row after another. No readback on the
+/// live path. last_gpu_us excludes the readback when profiling is enabled.
+pub fn capture_reduction(mut g:Renderer,d:rakt.spatial.ReductionDraw,v:ReductionView,w:u64,h:u64) -> Result<std.bytes.Bytes,str> needs { Cocoa } {
+    if pending_indexed(g) != 0 { return .Err("frames_pending") }
+    if !extent(w,h) || g.device == 0 { return .Err("invalid_capture") }
+    let target = texture(g.device,80,w,h,true)
+    defer drop_object(target)
+    let error = draw_reduction(mut g,d,v,target,0)
+    if !error.is_empty() { return .Err(error.clone()) }
+    let row = std.bytes.Bytes.new()
+    row.resize(w*4,0)
+    let out = std.bytes.Bytes.with_capacity(w*h*4)
+    for y in 0..h {
+        if !scanline(target,mut row,y) { return .Err("reduction_readback") }
+        out.push_bytes(row.view_of())
+    }
+    .Ok(move out)
+}
+
+/// Explicit diagnostic draw into shared BGRA8. Live presentation never reads back.
+pub fn capture_indexed(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64,width:u64,height:u64) -> std.bytes.Bytes needs { Cocoa } {
+    let rows = capture_indexed_rows(mut g,cam,seconds,width,height)
+    if rows.len() == 0 { return rows }
+    rakt.pixels.png_rgb(width.to_u32(),height.to_u32(),rows)
+}
+
+/// Uncompressed RGB scanlines with a zero filter byte at each row start,
+/// suitable for numerical comparisons or rakt.pixels.png_rgb.
+pub fn capture_indexed_rows(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64,width:u64,height:u64) -> std.bytes.Bytes needs { Cocoa } {
+    if pending_indexed(g) != 0 || !extent(width,height) || g.device == 0 { return std.bytes.Bytes.new() }
+    let target = texture(g.device,80,width,height,true)
+    defer drop_object(target)
+    if !draw_indexed(mut g,cam,seconds,target,0,0).is_empty() { return std.bytes.Bytes.new() }
+    bgra_rows(target,width,height)
+}
+
+/// Synchronous, top row first, one 0xAARRGGBB word per BGRA8 pixel.
+/// Keep all four bytes so a game can also capture packed auxiliary passes.
+pub fn capture_indexed_words(mut g:Renderer,cam:rakt.spatial.Camera,seconds:f64,width:u64,height:u64) -> Result<Vec<u32>,str> needs { Cocoa } {
+    if pending_indexed(g) != 0 { return .Err("frames_pending") }
+    if !extent(width,height) || g.device == 0 { return .Err("capture_target") }
+    let target = texture(g.device,80,width,height,true)
+    defer drop_object(target)
+    let issue = draw_indexed(mut g,cam,seconds,target,0,0)
+    if !issue.is_empty() { return .Err(issue) }
+    let row = std.bytes.Bytes.new()
+    row.resize(width*4,0)
+    let pixels = Vec.with_capacity<u32>(width*height)
+    for y in 0..height {
+        if !scanline(target,mut row,y) { return .Err("capture_readback") }
+        let data = row.view_of()
+        for x in 0..width { pixels.push(std.bytes.load_u32_le(data,x*4)) }
+    }
+    .Ok(move pixels)
+}
+
+priv fn bgra_png(target:u64,width:u64,height:u64) -> std.bytes.Bytes needs { Cocoa } {
+    let rows = bgra_rows(target,width,height)
+    if rows.len() == 0 { return rows }
+    rakt.pixels.png_rgb(width.to_u32(),height.to_u32(),rows)
+}
+
+priv fn bgra_rows(target:u64,width:u64,height:u64) -> std.bytes.Bytes needs { Cocoa } {
+    if !extent(width,height) || Cocoa.send(target,Cocoa.sel(c"height")) != height { return std.bytes.Bytes.new() }
+    let row = std.bytes.Bytes.new()
+    row.resize(width*4,0)
+    let out = std.bytes.Bytes.with_capacity(height*(1+width*3))
+    for y in 0..height {
+        if !scanline(target,mut row,y) { return std.bytes.Bytes.new() }
+        let data = row.view_of()
+        out.push_byte(0)
+        for x in 0..width { out.push_u24_be(std.bytes.load_u32_le(data,x*4)&0xffffff) }
+    }
+    out
+}
+
+test "LOD changes accept only complete triangles within the resident vertex range" {
+    let ids = std.bytes.Bytes.new()
+    assert !rakt.spatial.valid_triangle_indices(ids,3)
+    ids.push_u32_le(0)
+    ids.push_u32_le(2)
+    assert !rakt.spatial.valid_triangle_indices(ids,3)
+    ids.push_u32_le(1)
+    assert rakt.spatial.valid_triangle_indices(ids,3) && !rakt.spatial.valid_triangle_indices(ids,2)
+    ids.push_u32_le(0)
+    ids.push_u32_le(1)
+    ids.push_u32_le(0xffffffff)
+    assert !rakt.spatial.valid_triangle_indices(ids,3)
+}
+
+test "opacity uploads accept only a complete packed mip chain" {
+    let mask = rakt.spatial.OpacityMask {cutoff:128,levels:[],data:std.bytes.Bytes.new()}
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:2,offset:0},.{side:1,offset:4}]
+    assert !valid_opacity(mask)
+    mask.data.resize(5,0)
+    assert valid_opacity(mask)
+    mask.cutoff = 0
+    assert !valid_opacity(mask)
+    mask.cutoff = 128
+    // Trailing bytes, then a gap, an overlap and an out-of-range offset.
+    mask.data.resize(6,0)
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:2,offset:0},.{side:1,offset:5}]
+    assert !valid_opacity(mask)
+    mask.data.resize(5,0)
+    mask.levels = [.{side:2,offset:0},.{side:1,offset:3}]
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:2,offset:0},.{side:1,offset:0xffffffffffffffff}]
+    assert !valid_opacity(mask)
+    // A repeated side and an empty level after the last texel.
+    mask.levels = [.{side:2,offset:0},.{side:2,offset:4}]
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:2,offset:0},.{side:1,offset:4},.{side:0,offset:5}]
+    assert !valid_opacity(mask)
+    // The chain must reach one texel.
+    mask.data.resize(4,0)
+    mask.levels = [.{side:2,offset:0}]
+    assert !valid_opacity(mask)
+}
+
+test "opacity uploads reject bad base sizes and accept generated masks" {
+    let mask = rakt.spatial.OpacityMask {cutoff:128,levels:[.{side:3,offset:0},.{side:1,offset:9}],data:std.bytes.Bytes.new()}
+    mask.data.resize(10,0)
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:0,offset:0}]
+    assert !valid_opacity(mask)
+    mask.levels = [.{side:8192,offset:0}]
+    assert !valid_opacity(mask)
+    let source = std.bytes.Bytes.new()
+    source.resize(1,255)
+    let .Some(dot) = rakt.spatial.cutout_mips(1,128,source) else { assert false; return }
+    assert valid_opacity(dot)
+    source.resize(64,0)
+    let .Some(card) = rakt.spatial.cutout_mips(8,128,source) else { assert false; return }
+    assert card.levels.len() == 4 && valid_opacity(card)
+}
+
+test "validate triangle count and indices before GPU upload" {
+    let data = rakt.spatial.Indexed {vertices:std.bytes.Bytes.new(),indices:std.bytes.Bytes.new()}
+    assert !valid_mesh(data)
+    data.vertices.resize(48,0)
+    data.indices.push_u32_le(0)
+    data.indices.push_u32_le(1)
+    assert !valid_mesh(data)
+    data.indices.push_u32_le(2)
+    assert valid_mesh(data)
+    data.indices.set(8,3)
+    assert !valid_mesh(data)
+    assert extent(1280,720) && !extent(0,540) && !extent(960,4097)
+    assert camera_record(.{eye:rakt.spatial.v(0.0,0.0,0.0)},1.0,0.0).len() == 64
+}
+
+/// Programs must use the fallback's indexed ABI and attachment formats.
+pub struct Program { pub key:rakt.variants.Key, pub source:str }
+
+/// Lifetime counters survive cache replacements. A synchronous compilation
+/// after the first indexed draw is an unexpected encounter. Selection and
+/// the declared asynchronous warmup path never compile on that thread.
+@derive(Copy,std.Json)
+pub struct ProgramAudit {
+    pub started:bool = false
+    pub unexpected:u64 = 0
+    pub last_compile:Option<rakt.variants.Key> = .None
+    pub misses:u64 = 0
+    pub last_missing:Option<rakt.variants.Key> = .None
+    pub deferred:u64 = 0
+}
+
+pub fn program_audit(g:Renderer) -> ProgramAudit { g.audit }
+
+/// Inspect the first 64 distinct fallback requests by requested build and key.
+pub fn program_misses(g:Renderer) -> [rakt.variants.Miss] from {g} { rakt.variants.misses(g.missed) }
+pub fn program_misses_dropped(g:Renderer) -> u64 { rakt.variants.dropped_misses(g.missed) }
+
+/// Collect a new route without resetting lifetime program counters.
+pub fn clear_program_misses(mut g:Renderer) { rakt.variants.clear_misses(mut g.missed) }
+
+@derive(Copy,std.Json)
+pub struct CompileAttempt {
+    pub sequence:u64
+    pub build:u64
+    pub key:rakt.variants.Key
+}
+
+/// Retain the latest 64 attempts. Sequence numbers expose overwrites.
+pub fn unexpected_programs(g:Renderer) -> [CompileAttempt] from {g} {
+    g.encounters.view_of()
+}
+
+priv fn runtime_compile(mut g:Renderer,build:u64,key:rakt.variants.Key) {
+    if !g.audit.started { return }
+    let n = g.audit.unexpected
+    let entry = CompileAttempt {sequence:n+1,build:build,key:key}
+    if n < 64 { g.encounters.push(entry) } else { g.encounters[n%64] = entry }
+    g.audit.unexpected += 1
+    g.audit.last_compile = .Some(key)
+}
+
+priv struct ProgramCache {
+    build:u64 = 0
+    active:u64 = 0
+    keys:Vec<rakt.variants.Key> = []
+    sources:Vec<str> = []
+    states:Vec<u64> = []
+    misses:u64 = 0
+    requests:u64 = 0
+}
+
+@derive(Copy, std.Json)
+pub struct ProgramStats {
+    pub build:u64
+    pub entries:u64
+    pub active:u64
+    pub requests:u64
+    pub misses:u64
+}
+
+pub fn program_stats(g:Renderer) -> ProgramStats {
+    let c = g.programs
+    .{build:c.build,entries:c.states.len()+(if g.mesh == 0 { 0u64 } else { 1u64 }),
+        active:c.active,requests:c.requests,misses:c.misses}
+}
+
+priv fn discard_programs(c:ProgramCache) needs { Cocoa } {
+    for state in c.states { drop_object(state) }
+}
+
+priv fn indexed_program(device:u64,code:str) -> u64 needs { Cocoa } {
+    if code.is_empty() { return 0 }
+    let source = native_text(code)
+    defer drop_object(source)
+    if source == 0 { return 0 }
+    let lib = Cocoa.three(device,Cocoa.sel(c"newLibraryWithSource:options:error:"),source,0,0)
+    if lib == 0 { return 0 }
+    defer drop_object(lib)
+    pipeline(device,lib,true,true)
+}
+
+priv fn retained_programs(m:rakt.variants.Manifest,programs:[Program]) -> Result<Vec<u64>,str> {
+    if programs.len() > 65536 { return .Err("variant_count") }
+    let keys:Vec<rakt.variants.Key> = []
+    for entry in programs { keys.push(entry.key) }
+    match rakt.variants.plan_catalog(m,keys.view_of()) {
+        .Ok((_,indices)) => .Ok(move indices),
+        .Err(reason) => .Err(move reason),
+    }
+}
+
+priv fn same_programs(cache:ProgramCache,build:u64,programs:[Program],ids:Vec<u64>) -> bool {
+    if cache.build != build || cache.keys.len() != ids.len() { return false }
+    for i in 0..ids.len() {
+        let index = ids[i]
+        if cache.keys[i] != programs[index].key || cache.sources[i] != programs[index].source { return false }
+    }
+    true
+}
+
+priv fn retained_bytes(programs:[Program],ids:Vec<u64>,cap:rakt.variants.Limits) -> Option<u64> {
+    let bytes:u64 = 0
+    for i in ids {
+        let n = programs[i].source.len()
+        if !rakt.variants.source_fits(cap,bytes,n) { return .None }
+        bytes += n
+    }
+    .Some(bytes)
+}
+
+/// Load between routes on the renderer's owner thread. Reuse an exact
+/// manifest and source match. A failed replacement preserves the previous
+/// states, counters and active selection. The fallback belongs to open_indexed.
+pub fn warm_indexed(mut g:Renderer,m:rakt.variants.Manifest,programs:[Program]) -> Result<u64,str> needs { Cocoa } {
+    if g.device == 0 || g.mesh == 0 || g.finish != 0 { return .Err("indexed_required") }
+    if g.warming { return .Err("variant_busy") }
+    let retained = retained_programs(m,programs)
+    if retained is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(ids) = retained else { return .Err("invalid_manifest") }
+    let cap = rakt.variants.Limits {source_bytes:rakt.variants.PROGRAM_BYTES,disk_bytes:0}
+    if retained_bytes(programs,ids,cap) is .None { return .Err("source_budget") }
+    if same_programs(g.programs,m.build,programs,ids) {
+        g.programs.active = 0
+        return .Ok(0)
+    }
+    let next = ProgramCache {build:m.build}
+    for index in ids {
+        if !programs[index].source.is_empty() { runtime_compile(mut g,m.build,programs[index].key) }
+        let state = indexed_program(g.device,programs[index].source)
+        if state == 0 {
+            discard_programs(next)
+            return .Err("variant_pipeline")
+        }
+        next.states.push(state)
+        next.sources.push(programs[index].source.clone())
+        next.keys.push(programs[index].key)
+    }
+    discard_programs(g.programs)
+    g.programs = move next
+    .Ok(ids.len())
+}
+
+/// No shader source, allocation or compilation in the draw-time lookup.
+/// A miss returns zero and selects the original fallback immediately.
+pub fn select_program(mut g:Renderer,build:u64,key:rakt.variants.Key) -> u64 {
+    if g.warming {
+        g.audit.deferred += 1
+        g.programs.active = 0
+        return 0
+    }
+    let slot = rakt.variants.slot(build,g.programs.build,g.programs.keys.view_of(),key)
+    g.programs.active = slot
+    g.programs.requests += 1
+    if slot == 0 {
+        g.programs.misses += 1
+        g.audit.misses += 1
+        g.audit.last_missing = .Some(key)
+        rakt.variants.note_miss(mut g.missed,build,key)
+    }
+    slot
+}
+
+test "indexed queue protects both depth slots through delay, resize and failure" {
+    let g = Renderer {}
+    g.main = .{depth:10,width:960}
+    assert admission(g,41).is_empty()
+    track(mut g,.{command:1,id:41})
+    assert pending_indexed(g) == 1 && g.main.depth == 0
+    assert admission(g,41) == "duplicate_frame" && admission(g,0) == "frames_pending"
+    g.main = .{depth:20,width:1280}
+    track(mut g,.{command:2,id:42})
+    assert retire(mut g,3,0.0,0.0).error == "pending"
+    assert admission(g,43) == "queue_full" && pending_indexed(g) == 2
+    let failed = retire(mut g,5,0.0,0.0)
+    assert failed.id == 41 && failed.error == "command_failed"
+    assert admission(g,43).is_empty() && g.main.depth == 10 && g.spare.depth == 20
+    g.main = .{depth:30,width:1280}
+    track(mut g,.{command:3,id:43})
+    let ok = retire(mut g,4,1.0,1.125)
+    assert ok.id == 42 && ok.error.is_empty() && ok.gpu_us == 125000
+    assert g.main.depth == 20 && g.spare.depth == 30
+    let last = retire(mut g,4,0.0,0.0)
+    assert last.id == 43 && last.gpu_us == 0
+    assert pending_indexed(g) == 0 && admission(g,0).is_empty()
+}
+
+test "indexed queue shutdown preserves both IDs after a failed first draw" {
+    let g = Renderer {}
+    let report = ShutdownReport {}
+    assert report.first.id == 0 && report.second.id == 0
+    track(mut g,.{command:1,id:239})
+    track(mut g,.{command:2,id:240})
+    record_completion(mut report,retire(mut g,3,0.0,0.0))
+    assert report.first.id == 0 && pending_indexed(g) == 2
+    record_completion(mut report,retire(mut g,5,0.0,0.0))
+    assert report.first.id == 239 && report.first.error == "command_failed"
+    assert report.second.id == 0 && pending_indexed(g) == 1
+    record_completion(mut report,retire(mut g,4,1.0,1.125))
+    assert report.first.id == 239 && report.first.error == "command_failed"
+    assert report.second.id == 240 && report.second.error.is_empty()
+    assert report.second.gpu_us == 125000 && pending_indexed(g) == 0
+}
+
+@derive(Copy)
+priv struct ChunkBuffers { vertices:u64 = 0, indices:u64 = 0, slots:u64 = 0, materials:u64 = 0 }
+
+priv fn free_pair(b:ChunkBuffers) needs { Cocoa } {
+    drop_object(b.vertices)
+    drop_object(b.indices)
+}
+
+pub fn resident_stats(g:Renderer) -> rakt.spatial.ChunkStats { rakt.spatial.chunk_stats(g.chunks) }
+
+pub fn resident_bounds(g:Renderer,h:rakt.spatial.ChunkHandle) -> Option<rakt.spatial.Aabb> {
+    rakt.spatial.chunk_bounds(g.chunks,h)
+}
+
+/// None adds a chunk. Some(handle) replaces only that chunk. Allocate both
+/// immutable buffers before making a change visible to any subsequent draw.
+pub fn upload_chunk(mut g:Renderer,data:rakt.spatial.Indexed,replace:Option<rakt.spatial.ChunkHandle>) -> Result<rakt.spatial.ChunkHandle,str> needs { Cocoa } {
+    if g.device == 0 || g.mesh == 0 || (g.finish != 0 && !g.scene_mode) { return .Err("indexed_required") }
+    if replace is .Some(h) && !rakt.spatial.chunk_exists(g.chunks,h) { return .Err("stale_chunk") }
+    let checked:Option<(rakt.spatial.ChunkLayout,rakt.spatial.SceneMeshSlots)> = if g.scene_mode {
+        rakt.spatial.scene_chunk_layout(data)
+    } else {
+        let layout = rakt.spatial.chunk_layout(data) ?? return .Err("invalid_indexed_mesh")
+        .Some((layout,rakt.spatial.SceneMeshSlots {}))
+    }
+    let .Some((layout,selection)) = checked else { return .Err("invalid_indexed_mesh") }
+    let slots:u64 = 0
+    let materials:u64 = 0
+    if g.scene_mode {
+        let .Some(refs) = selection.cutouts else { return .Err("mixed_cutout") }
+        if (refs & g.island_slots) != refs { return .Err("unbound_cutout") }
+        slots = refs
+        let .Some(ids) = selection.materials else { return .Err("mixed_material") }
+        if !bound_materials(g.materials.count,ids) { return .Err("unbound_material") }
+        materials = ids
+    }
+    let pair = ChunkBuffers {vertices:buffer(g.device,data.vertices),indices:buffer(g.device,data.indices),slots:slots,materials:materials}
+    if pair.vertices == 0 || pair.indices == 0 {
+        free_pair(pair)
+        return .Err("mesh_buffer")
+    }
+    let result = rakt.spatial.commit_chunk(mut g.chunks,layout,replace)
+    let .Ok(key) = result else { free_pair(pair); return result }
+    if key.slot == g.buffers.len() { g.buffers.push(pair) }
+    else {
+        free_pair(g.buffers[key.slot])
+        g.buffers[key.slot] = pair
+    }
+    .Ok(key)
+}
+
+/// Retain the resident, immutable index buffer and replace only the packed
+/// vertices. Use upload_chunk for topology changes or material slot selectors.
+pub fn replace_scene_vertices(mut g:Renderer,key:rakt.spatial.ChunkHandle,vertices:std.bytes.Bytes)
+                            -> Result<rakt.spatial.ChunkHandle,str> needs { Cocoa } {
+    if !g.scene_mode || g.device == 0 || g.mesh == 0 { return .Err("scene_required") }
+    if !rakt.spatial.chunk_exists(g.chunks,key) { return .Err("stale_chunk") }
+    let old = g.buffers[key.slot]
+    if old.slots != 0 || old.materials != 0 { return .Err("tagged_chunk") }
+    let layout = match rakt.spatial.scene_vertex_layout(g.chunks,key,vertices) {
+        .Ok(layout) => layout,
+        .Err(reason) => return .Err(move reason),
+    }
+    let next = buffer(g.device,vertices)
+    if next == 0 { return .Err("mesh_buffer") }
+    let result = rakt.spatial.commit_scene_vertices(mut g.chunks,layout,key)
+    if result is .Err(_) { drop_object(next); return result }
+    // In-flight command buffers retain their own references. This only drops
+    // the renderer's reference to the previous vertex buffer.
+    g.buffers[key.slot].vertices = next
+    drop_object(old.vertices)
+    result
+}
+
+pub fn remove_chunk(mut g:Renderer,key:rakt.spatial.ChunkHandle) -> bool needs { Cocoa } {
+    if !rakt.spatial.retire_chunk(mut g.chunks,key) { return false }
+    free_pair(g.buffers[key.slot])
+    g.buffers[key.slot] = .{}
+    true
+}
+
+/// First four vectors preserve the indexed camera layout. The final two
+/// supply lens shift, horizontal extent, far plane and the water clip.
+priv fn chunk_record(pass:rakt.spatial.ChunkPass,seconds:f64,water:f64) -> std.bytes.Bytes {
+    let p = pass.lens
+    let bytes = std.bytes.Bytes.with_capacity(96)
+    vector(mut bytes,p.camera.eye,seconds)
+    vector(mut bytes,p.side,p.camera.focal_px)
+    vector(mut bytes,p.up,if pass.reverse_winding { -1.0 } else { 1.0 })
+    vector(mut bytes,p.forward,std.num.max<f64>(p.camera.near_m,0.001))
+    vector(mut bytes,rakt.spatial.v(p.shift_x,p.shift_y,90.0*p.width.to_f64()/p.height.to_f64()),p.far_m ?? 0.0)
+    vector(mut bytes,rakt.spatial.v(water,pass.clip_sign,0.0),0.0)
+    bytes
+}
+
+pub struct ChunkFrame {
+    pub draws:Vec<rakt.spatial.ChunkDraw>
+    pub png:std.bytes.Bytes
+    pub gpu:Option<rakt.timing.GpuSpan> = .None
+    pub drawable_wait_ns:Option<u64> = .None
+}
+
+priv fn encode_chunks(g:Renderer,cmd:u64,frame:Surface,camera:u64,pass:rakt.spatial.ChunkPass) -> bool needs { Cocoa } {
+    let e = geometry_encoder(g,cmd,frame,camera)
+    if e == 0 { return false }
+    let bind = Cocoa.sel(c"setVertexBuffer:offset:atIndex:")
+    let draw = Cocoa.sel(c"drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:")
+    for d in pass.draws {
+        let pair = g.buffers[d.handle.slot]
+        let _ = Cocoa.three(e,bind,pair.vertices,0,0)
+        Cocoa.indexed_draw(e,draw,3,d.indices,1,pair.indices,0)
+    }
+    let _ = Cocoa.send(e,Cocoa.sel(c"endEncoding"))
+    true
+}
+
+priv fn submit_chunks(mut g:Renderer,view:rakt.spatial.ChunkView,seconds:f64,target:u64,drawable:u64,readback:bool,wait:Option<u64>) -> Result<ChunkFrame,str> needs { Cocoa } {
+    if g.mesh == 0 || g.finish != 0 { return .Err("indexed_required") }
+    if target == 0 { return .Err("no_target") }
+    let width = view.lens.width
+    let height = view.lens.height
+    if width != Cocoa.send(target,Cocoa.sel(c"width")) || height != Cocoa.send(target,Cocoa.sel(c"height")) {
+        return .Err("view_extent")
+    }
+    let plan = rakt.spatial.chunk_pass(g.chunks,view)
+    if plan is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(pass) = plan else { return .Err("invalid_view") }
+    let depth_error = ensure_depth(mut g,width,height)
+    if !depth_error.is_empty() { return .Err(move depth_error) }
+    let camera = buffer(g.device,chunk_record(pass,seconds,view.water_y ?? 0.0))
+    defer drop_object(camera)
+    if camera == 0 { return .Err("camera_buffer") }
+    let cmd = Cocoa.send(g.queue,Cocoa.sel(c"commandBuffer"))
+    let frame = g.main
+    frame.color = target
+    if !encode_chunks(g,cmd,frame,camera,pass) { return .Err("draw_encoder") }
+    let error = submit(mut g,cmd,drawable)
+    if !error.is_empty() { return .Err(move error) }
+    let gpu:Option<rakt.timing.GpuSpan> = .None
+    if g.profile {
+        let a = Cocoa.seconds(cmd,Cocoa.sel(c"GPUStartTime"))
+        let b = Cocoa.seconds(cmd,Cocoa.sel(c"GPUEndTime"))
+        if a > 0.0 && b > a {
+            gpu = .Some(.{start_ns:(a*1000000000.0).to_u64(),end_ns:(b*1000000000.0).to_u64()})
+        }
+    }
+    let png = if readback { bgra_png(target,width,height) } else { std.bytes.Bytes.new() }
+    if readback && png.len() == 0 { return .Err("chunk_readback") }
+    .Ok(.{draws:move pass.draws,png:move png,gpu:gpu,drawable_wait_ns:wait})
+}
+
+// Chunk draws share the indexed depth targets. Check before acquiring a
+// drawable or creating a readback texture, even if just one slot is busy.
+priv fn chunk_admission(g:Renderer,view:rakt.spatial.ChunkView,capture:bool) -> str {
+    let error = admission(g,0)
+    if !error.is_empty() { return error }
+    if capture && g.device == 0 { return "no_metal_device" }
+    if !capture && (g.layer == 0 || g.view == 0) { return "no_layer" }
+    if !extent(view.lens.width,view.lens.height) { return "bad_dimensions" }
+    ""
+}
+
+/// Render a synchronous offscreen pass, rebuilding visibility from all
+/// resident bounds. Skip CPU transfer and PNG encoding for timing.
+pub fn offscreen_chunks(mut g:Renderer,view:rakt.spatial.ChunkView,seconds:f64,readback:bool) -> Result<ChunkFrame,str> needs { Cocoa } {
+    let error = chunk_admission(g,view,true)
+    if !error.is_empty() { return .Err(move error) }
+    let target = texture(g.device,80,view.lens.width,view.lens.height,true)
+    defer drop_object(target)
+    submit_chunks(mut g,view,seconds,target,0,readback,.None)
+}
+
+pub fn capture_chunks(mut g:Renderer,view:rakt.spatial.ChunkView,seconds:f64) -> Result<ChunkFrame,str> needs { Cocoa } {
+    offscreen_chunks(mut g,view,seconds,true)
+}
+
+/// Present on the installed layer using the same geometry pass, without readback.
+pub fn present_chunks(mut g:Renderer,view:rakt.spatial.ChunkView,seconds:f64) -> Result<ChunkFrame,str> needs { Cocoa } {
+    let error = chunk_admission(g,view,false)
+    if !error.is_empty() { return .Err(move error) }
+    let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),0)
+    let before = if g.profile { Cocoa.host_seconds() } else { 0.0 }
+    let drawable = Cocoa.send(g.layer,Cocoa.sel(c"nextDrawable"))
+    let wait:Option<u64> = if g.profile { .Some(((Cocoa.host_seconds()-before)*1000000000.0).to_u64()) } else { .None }
+    if drawable == 0 { return .Err("drawable") }
+    submit_chunks(mut g,view,seconds,Cocoa.send(drawable,Cocoa.sel(c"texture")),drawable,false,wait)
+}
+
+test "indexed queue blocks synchronous chunks until collection" {
+    let g = Renderer {}
+    let view = rakt.spatial.ChunkView {lens:rakt.spatial.projection(.{eye:rakt.spatial.v(0.0,0.0,0.0)},320,180)}
+    track(mut g,.{command:1,id:10})
+    track(mut g,.{command:2,id:11})
+    assert chunk_admission(g,view,true) == "frames_pending"
+    assert chunk_admission(g,view,false) == "frames_pending"
+    assert retire(mut g,5,0.0,0.0).id == 10
+    assert chunk_admission(g,view,true) == "frames_pending"
+    assert chunk_admission(g,view,false) == "frames_pending"
+    assert retire(mut g,4,0.0,0.0).id == 11
+    assert chunk_admission(g,view,true) == "no_metal_device"
+    assert chunk_admission(g,view,false) == "no_layer"
+    g.device = 1
+    g.layer = 2
+    g.view = 3
+    assert chunk_admission(g,view,true).is_empty() && chunk_admission(g,view,false).is_empty()
+}
+
+/// Presentation and command completion have independent lifetimes. Hold at
+/// most two drawables, leaving the third CAMetalLayer slot available.
+@derive(Copy)
+priv struct Watch {
+    frame:u64 = 0
+    drawable:u64 = 0
+    copy:u64 = 0
+    width:u64 = 0
+    height:u64 = 0
+}
+
+priv struct DisplayQueue {
+    front:Watch = .{}
+    back:Watch = .{}
+    proof:bool = false
+    tracing:bool = false
+    tracing_id:u64 = 0
+    copy:u64 = 0
+    acquire_us:u64 = 0
+    wait_us:u64 = 0
+}
+
+priv fn release_watch(w:Watch) needs { Cocoa } {
+    drop_object(w.copy)
+    drop_object(w.drawable)
+}
+
+pub fn host_us() -> u64 needs { Cocoa } {
+    (Cocoa.host_seconds()*1000000.0+0.5).to_u64()
+}
+
+/// Set on a separate verification renderer before its first resize or draw.
+/// Copies the actual drawable in the same command. Never enable during timing.
+pub fn enable_display_copies(mut g:Renderer) -> bool needs { Cocoa } {
+    if g.layer == 0 || g.drawable_width != 0 || pending_indexed(g) != 0 || g.display.front.frame != 0 { return false }
+    let _ = Cocoa.one(g.layer,Cocoa.sel(c"setFramebufferOnly:"),0)
+    g.display.proof = Cocoa.flag(g.layer,Cocoa.sel(c"framebufferOnly")) == 0
+    g.display.proof
+}
+
+@derive(Copy,std.Json)
+pub struct DrawCost {
+    pub acquire_us:u64
+    pub wait_us:u64
+    pub gpu_us:u64
+    pub pending:u64
+}
+
+priv fn can_observe(g:Renderer,frame:u64) -> str {
+    if frame == 0 { return "invalid_frame" }
+    if g.display.back.frame != 0 { return "display_full" }
+    if g.display.front.frame == frame { return "duplicate_frame" }
+    ""
+}
+
+/// Submit via the normal indexed API. Queued GPU time is only available
+/// through collect_indexed, with the original frame ID.
+pub fn observe_indexed(mut g:Renderer,cam:rakt.spatial.Camera,t:f64,frame:u64,queued:bool) -> Result<DrawCost,str> needs { Cocoa } {
+    let error = can_observe(g,frame)
+    if !error.is_empty() { return .Err(move error) }
+    let profile = g.profile
+    g.profile = true
+    g.display.tracing = true
+    g.display.tracing_id = frame
+    g.display.wait_us = 0
+    let draw = present_frame(mut g,cam,t,if queued { frame } else { 0 })
+    g.profile = profile
+    g.display.tracing = false
+    if !draw.is_empty() {
+        drop_object(g.display.copy)
+        g.display.copy = 0
+        return .Err(move draw)
+    }
+    .Ok(.{acquire_us:g.display.acquire_us,wait_us:g.display.wait_us,
+        gpu_us:if queued { 0 } else { g.last_gpu_us },pending:pending_indexed(g)})
+}
+
+pub struct DisplayReceipt {
+    pub frame:u64
+    pub presented_us:Option<u64>
+    pub png:std.bytes.Bytes
+}
+
+priv fn pop_watch(mut q:DisplayQueue) -> Watch {
+    let item = q.front
+    q.front = q.back
+    q.back = .{}
+    item
+}
+
+/// Poll in FIFO order. A zero stamp is ambiguous, never a completion time.
+/// Expire only at the caller's sampling deadline. Never read an in-flight copy.
+pub fn collect_display(mut g:Renderer,expire:bool) -> Result<DisplayReceipt,str> needs { Cocoa } {
+    let front = g.display.front
+    if front.frame == 0 { return .Err("empty_display") }
+    if front.copy != 0 && pending_indexed(g) != 0 { return .Err("frames_pending") }
+    let stamp = Cocoa.seconds(front.drawable,Cocoa.sel(c"presentedTime"))
+    if !(stamp > 0.0) && !expire { return .Err("pending") }
+    let item = pop_watch(mut g.display)
+    defer release_watch(item)
+    let png = if item.copy == 0 { std.bytes.Bytes.new() } else { bgra_png(item.copy,item.width,item.height) }
+    if item.copy != 0 && png.len() == 0 { return .Err("display_readback") }
+    let time:Option<u64> = if stamp > 0.0 { .Some((stamp*1000000.0+0.5).to_u64()) } else { .None }
+    .Ok(.{frame:item.frame,presented_us:time,png:move png})
+}
+
+test "display observation bounds drawable retention independently of command retirement" {
+    let g = Renderer {}
+    assert can_observe(g,0) == "invalid_frame"
+    g.display.front = .{frame:41}
+    assert can_observe(g,41) == "duplicate_frame"
+    assert can_observe(g,42).is_empty()
+    g.display.back = .{frame:42}
+    assert pending_indexed(g) == 0 && can_observe(g,43) == "display_full"
+    assert pop_watch(mut g.display).frame == 41
+    assert can_observe(g,43).is_empty() && g.display.front.frame == 42
+    assert pop_watch(mut g.display).frame == 42 && g.display.front.frame == 0
+}
+
+/// A dedicated, single-writer directory for a single route. Bump compiler
+/// when changing the toolchain or other pipeline options between releases.
+pub struct ProgramArchive {
+    pub directory:str
+    pub compiler:u64
+    pub limits:rakt.variants.Limits
+    /// Optional read-only directory in the trusted installed game.
+    pub packaged_directory:str = ""
+}
+
+@derive(Copy,std.Json)
+pub struct Warmup {
+    pub source_bytes:u64 = 0
+    pub disk_bytes:u64 = 0
+    pub packaged_archive:bool = false
+    pub libraries:u64 = 0
+    pub archive_hits:u64 = 0
+    pub compiled:u64 = 0
+    pub rejected:bool = false
+    pub worker_ns:u64 = 0
+    pub background:bool = false
+}
+
+priv struct BuiltPrograms {
+    states:Vec<u64> = []
+    info:Warmup = .{}
+    error:str = ""
+}
+
+priv fn worker_drop(obj:u64) needs { ProgramMetal } {
+    let _ = ProgramMetal.send(obj,ProgramMetal.sel(c"release"))
+}
+
+priv fn worker_string(text:str) -> u64 needs { ProgramMetal } {
+    let s = ProgramMetal.send(ProgramMetal.cls(c"NSString"),ProgramMetal.sel(c"alloc"))
+    ProgramMetal.source(s,ProgramMetal.sel(c"initWithBytes:length:encoding:"),text,4)
+}
+
+priv fn file_url(path:str) -> u64 needs { ProgramMetal } {
+    let s = worker_string(path)
+    defer worker_drop(s)
+    if s == 0 { return 0 }
+    ProgramMetal.one(ProgramMetal.cls(c"NSURL"),ProgramMetal.sel(c"fileURLWithPath:"),s)
+}
+
+priv fn metal_archive(device:u64,path:str) -> u64 needs { ProgramMetal } {
+    let box = ProgramMetal.send(ProgramMetal.cls(c"MTLBinaryArchiveDescriptor"),ProgramMetal.sel(c"alloc"))
+    let desc = ProgramMetal.send(box,ProgramMetal.sel(c"init"))
+    defer worker_drop(desc)
+    if desc == 0 { return 0 }
+    if !path.is_empty() {
+        let url = file_url(path)
+        if url == 0 { return 0 }
+        let _ = ProgramMetal.one(desc,ProgramMetal.sel(c"setUrl:"),url)
+    }
+    ProgramMetal.two(device,ProgramMetal.sel(c"newBinaryArchiveWithDescriptor:error:"),desc,0)
+}
+
+priv fn program_descriptor(device:u64,code:str) -> u64 needs { ProgramMetal } {
+    if code.is_empty() { return 0 }
+    let text = worker_string(code)
+    defer worker_drop(text)
+    let lib = ProgramMetal.three(device,ProgramMetal.sel(c"newLibraryWithSource:options:error:"),text,0,0)
+    defer worker_drop(lib)
+    if lib == 0 { return 0 }
+    let v = worker_string("drawWorld")
+    let f = worker_string("recordSurface")
+    defer worker_drop(v)
+    defer worker_drop(f)
+    let vert = ProgramMetal.one(lib,ProgramMetal.sel(c"newFunctionWithName:"),v)
+    let frag = ProgramMetal.one(lib,ProgramMetal.sel(c"newFunctionWithName:"),f)
+    defer worker_drop(vert)
+    defer worker_drop(frag)
+    if vert == 0 || frag == 0 { return 0 }
+    let obj = ProgramMetal.send(ProgramMetal.cls(c"MTLRenderPipelineDescriptor"),ProgramMetal.sel(c"alloc"))
+    let d = ProgramMetal.send(obj,ProgramMetal.sel(c"init"))
+    let _ = ProgramMetal.one(d,ProgramMetal.sel(c"setVertexFunction:"),vert)
+    let _ = ProgramMetal.one(d,ProgramMetal.sel(c"setFragmentFunction:"),frag)
+    let colors = ProgramMetal.send(d,ProgramMetal.sel(c"colorAttachments"))
+    let first = ProgramMetal.one(colors,ProgramMetal.sel(c"objectAtIndexedSubscript:"),0)
+    let _ = ProgramMetal.one(first,ProgramMetal.sel(c"setPixelFormat:"),80)
+    let _ = ProgramMetal.one(d,ProgramMetal.sel(c"setDepthAttachmentPixelFormat:"),252)
+    d
+}
+
+/// MTLPipelineOptionFailOnBinaryArchiveMiss = 4. Count only strict hits.
+/// A stale archive cannot silently trigger a synchronous driver fallback.
+priv fn archived_state(device:u64,desc:u64,archive:u64) -> u64 needs { ProgramMetal } {
+    if archive == 0 { return 0 }
+    let list = ProgramMetal.one(ProgramMetal.cls(c"NSArray"),ProgramMetal.sel(c"arrayWithObject:"),archive)
+    let set = ProgramMetal.sel(c"setBinaryArchives:")
+    let _ = ProgramMetal.one(desc,set,list)
+    let sel = ProgramMetal.sel(c"newRenderPipelineStateWithDescriptor:options:reflection:error:")
+    let state = ProgramMetal.state(device,sel,desc,4,0,0)
+    let _ = ProgramMetal.one(desc,set,0)
+    state
+}
+
+priv fn clear_piece(file:str) needs { std.sys.Fs } {
+    if std.sys.Fs.exists(file) ?? false { std.sys.Fs.remove(file) ?? return }
+}
+
+priv fn clear_archive(dir:str) needs { std.sys.Fs } {
+    clear_piece("$dir/pipelines.id")
+    clear_piece("$dir/pipelines.bin")
+}
+
+priv fn archive_present(dir:str) -> bool needs { std.sys.Fs } {
+    !dir.is_empty() && ((std.sys.Fs.exists("$dir/pipelines.bin") ?? false) ||
+        (std.sys.Fs.exists("$dir/pipelines.id") ?? false))
+}
+
+priv fn open_archive(device:u64,entry:rakt.variants.ArchiveEntry,mut info:Warmup) -> u64 needs { ProgramMetal } {
+    let archive = metal_archive(device,entry.path)
+    if archive == 0 { info.rejected = true }
+    else {
+        info.disk_bytes = entry.disk_bytes
+        info.packaged_archive = entry.packaged
+    }
+    archive
+}
+
+priv fn load_archive(device:u64,config:ProgramArchive,id:str,mut info:Warmup) -> u64 needs { ProgramMetal,std.sys.Fs } {
+    let candidate = rakt.variants.archive_candidate(config.directory,config.packaged_directory,id,config.limits)
+    let .Some(entry) = candidate else {
+        let local = archive_present(config.directory)
+        if local { clear_archive(config.directory) }
+        info.rejected = local || archive_present(config.packaged_directory)
+        return 0
+    }
+    if entry.packaged {
+        if archive_present(config.directory) {
+            info.rejected = true
+            clear_archive(config.directory)
+        }
+        return open_archive(device,entry,mut info)
+    }
+    let local = open_archive(device,entry,mut info)
+    if local != 0 { return local }
+    clear_archive(config.directory)
+    let packaged = rakt.variants.archive_candidate("",config.packaged_directory,id,config.limits) ?? return 0
+    open_archive(device,packaged,mut info)
+}
+
+/// Replace the fixed entry only after validating the size. Write its stamp
+/// last. A partial swap or corrupt file becomes a cold load on restart.
+priv fn save_archive(archive:u64,config:ProgramArchive,id:str) -> u64 needs { ProgramMetal,std.sys.Fs } {
+    let path = config.directory.clone()
+    std.sys.Fs.make_dir_all(path) ?? return 0
+    let temp = "$path/pipelines.next"
+    clear_piece(temp)
+    defer clear_piece(temp)
+    let url = file_url(temp)
+    if url == 0 || ProgramMetal.flag(archive,ProgramMetal.sel(c"serializeToURL:error:"),url,0) == 0 { return 0 }
+    let data = rakt.variants.read_archive_binary(temp,config.limits) ?? return 0
+    let stamp = rakt.variants.archive_stamp(id,data.view_of())
+    std.sys.Fs.rename(temp,"$path/pipelines.bin") ?? return 0
+    std.sys.Fs.write_atomic("$path/pipelines.id",stamp) ?? { clear_piece("$path/pipelines.bin"); return 0 }
+    data.len()+stamp.len()
+}
+
+priv fn compile_route(device:u64,config:ProgramArchive,id:str,sources:Vec<str>,mut built:BuiltPrograms)
+                   needs { ProgramMetal,std.sys.Fs } {
+    let pool = ProgramMetal.pool()
+    defer ProgramMetal.drain(pool)
+    let archive = load_archive(device,config,id,mut built.info)
+    defer worker_drop(archive)
+    let writing = archive == 0 && config.limits.disk_bytes > rakt.variants.STAMP_BYTES
+    let fresh = if writing { metal_archive(device,"") } else { 0u64 }
+    defer worker_drop(fresh)
+    let complete = fresh != 0
+    let archive_missed = false
+    for code in sources {
+        let d = program_descriptor(device,code)
+        if d == 0 { built.error = "variant_library"; return }
+        defer worker_drop(d)
+        built.info.libraries += 1
+        let state = archived_state(device,d,archive)
+        if state != 0 {
+            built.info.archive_hits += 1
+        } else {
+            if archive != 0 {
+                built.info.rejected = true
+                archive_missed = true
+            }
+            if complete {
+                let add = ProgramMetal.sel(c"addRenderPipelineFunctionsWithDescriptor:error:")
+                complete = ProgramMetal.flag(fresh,add,d,0) != 0
+                if complete { state = archived_state(device,d,fresh) }
+            }
+            if state == 0 { state = ProgramMetal.two(device,ProgramMetal.sel(c"newRenderPipelineStateWithDescriptor:error:"),d,0) }
+            if state == 0 { built.error = "variant_pipeline"; return }
+            built.info.compiled += 1
+        }
+        built.states.push(state)
+    }
+    if archive_missed {
+        if !built.info.packaged_archive { clear_archive(config.directory) }
+        built.info.disk_bytes = 0
+    }
+    if complete && !sources.is_empty() { built.info.disk_bytes = save_archive(fresh,config,id) }
+}
+
+/// A request contains source and identity data only. The compiler worker
+/// obtains its own device reference and never borrows a renderer.
+pub struct ProgramRequest {
+    id:str
+    serial:u64
+    renderer:u64
+    target:rakt.variants.Target
+    config:ProgramArchive
+    owner:u64
+    keys:Vec<rakt.variants.Key>
+    sources:Vec<str>
+    bytes:u64
+}
+
+/// Each worker result must be consumed exactly once on the owner.
+pub linear struct PreparedPrograms {
+    id:str
+    serial:u64
+    result:BuiltPrograms
+}
+
+pub fn prepare_programs(request:ProgramRequest,ready:std.sync.WaitFlag)
+                    -> PreparedPrograms needs { ProgramMetal,std.sys.Fs,std.sys.Clock } {
+    let start = std.sys.Clock.now()
+    let result = BuiltPrograms {}
+    result.info.background = std.perf.thread_id() != request.owner
+    if !result.info.background {
+        // An immediate blocking join can execute an unstarted job inline.
+        // Refuse it before touching the compiler on the render thread.
+        result.error = "variant_owner"
+        ready.notify_all()
+        return .{id:request.id.clone(),serial:request.serial,result:move result}
+    }
+    let separate = rakt.variants.distinct_archive_directories(request.config.directory,request.config.packaged_directory)
+    let device = if separate { ProgramMetal.default_gpu() } else { 0u64 }
+    if !separate {
+        result.error = "archive_config"
+    } else if device == 0 || ProgramMetal.send(device,ProgramMetal.sel(c"registryID")) != request.target.device {
+        result.error = "archive_device"
+    } else { compile_route(device,request.config,request.id,request.sources,mut result) }
+    worker_drop(device)
+    result.info.source_bytes = request.bytes
+    result.info.worker_ns = std.sys.Clock.now()-start
+    ready.notify_all()
+    .{id:request.id.clone(),serial:request.serial,result:move result}
+}
+
+/// Plan on the owner. Run prepare_programs in a scoped PoolTasks fork
+/// while the main thread pumps events and draws the validated fallback.
+pub fn begin_programs(mut g:Renderer,m:rakt.variants.Manifest,programs:[Program],config:ProgramArchive)
+                -> Result<ProgramRequest,str> needs { Cocoa } {
+    if g.device == 0 || g.mesh == 0 || g.finish != 0 || g.fallback_id.is_empty() { return .Err("indexed_required") }
+    if g.warming { return .Err("variant_busy") }
+    if config.directory.is_empty() || config.compiler == 0 || config.limits.disk_bytes > rakt.variants.PROGRAM_BYTES ||
+       config.limits.source_bytes > rakt.variants.PROGRAM_BYTES ||
+       config.packaged_directory == config.directory { return .Err("archive_config") }
+    let retained = retained_programs(m,programs)
+    if retained is .Err(reason) { return .Err(reason.clone()) }
+    let .Ok(ids) = retained else { return .Err("invalid_manifest") }
+    let .Some(bytes) = retained_bytes(programs,ids,config.limits) else { return .Err("source_budget") }
+    let keys:Vec<rakt.variants.Key> = []
+    let sources:Vec<str> = []
+    for i in ids {
+        keys.push(programs[i].key)
+        sources.push(programs[i].source.clone())
+    }
+    let process = Cocoa.send(Cocoa.cls(c"NSProcessInfo"),Cocoa.sel(c"processInfo"))
+    let system = Cocoa.send(process,Cocoa.sel(c"operatingSystemVersionString"))
+    let target = rakt.variants.Target {device:Cocoa.send(g.device,Cocoa.sel(c"registryID")),compiler:config.compiler,
+        system:Cocoa.send(system,Cocoa.sel(c"hash")),build:m.build}
+    let .Some(id) = rakt.variants.archive_id(target,g.fallback_id,keys.view_of(),sources.view_of())
+        else { return .Err("archive_identity") }
+    g.previous_slot = g.programs.active
+    g.programs.active = 0
+    g.warming = true
+    g.warm_serial += 1
+    g.warming_id = id.clone()
+    .Ok(.{id:id.clone(),serial:g.warm_serial,renderer:g.mesh,target:target,config:config.clone(),owner:std.perf.thread_id(),
+        keys:move keys,sources:move sources,bytes:bytes})
+}
+
+pub fn cancel_programs(mut g:Renderer) {
+    if !g.warming { return }
+    g.warming = false
+    g.warming_id = ""
+    g.programs.active = g.previous_slot
+}
+
+/// Publish all states together. A cancelled request, device change or
+/// failed shader leaves the previous program cache intact.
+pub fn finish_programs(mut g:Renderer,move request:ProgramRequest,move prepared:PreparedPrograms)
+                -> Result<Warmup,str> needs { Cocoa } {
+    let PreparedPrograms {id,serial,result} = move prepared
+    if !g.warming || g.warming_id != request.id || request.id != id || request.owner != std.perf.thread_id() ||
+       g.warm_serial != serial || request.serial != serial || request.renderer != g.mesh {
+        for state in result.states { drop_object(state) }
+        return .Err("renderer_changed")
+    }
+    cancel_programs(mut g)
+    if !result.error.is_empty() {
+        for state in result.states { drop_object(state) }
+        return .Err(result.error.clone())
+    }
+    let ProgramRequest {id:_,serial:_,renderer:_,target,config:_,owner:_,keys,sources,bytes:_} = move request
+    discard_programs(g.programs)
+    g.programs = .{build:target.build,keys:move keys,sources:move sources,states:move result.states}
+    .Ok(result.info)
+}
+
+test "a deferred selection cannot accidentally bind a stale program" {
+    let g = Renderer {}
+    let k = rakt.variants.Key {material:3,pass_id:1}
+    g.programs.keys.push(k)
+    g.programs.build = 12
+    assert select_program(mut g,12,k) == 1
+    g.warming = true
+    assert select_program(mut g,12,k) == 0 && program_stats(g).active == 0
+    assert program_misses(g).is_empty()
+    g.warming = false
+    assert select_program(mut g,13,k) == 0
+    let log = program_audit(g)
+    assert log.deferred == 1 && log.misses == 1 && log.last_missing == .Some(k) && log.unexpected == 0
+    assert program_misses(g).len() == 1 && program_misses(g)[0].build == 13 &&
+        program_misses(g)[0].key == k && program_misses(g)[0].attempts == 1
+    runtime_compile(mut g,12,k)
+    assert unexpected_programs(g).is_empty()
+    g.audit.started = true
+    for i in 0u64..65 { runtime_compile(mut g,i+1,k) }
+    assert unexpected_programs(g).len() == 64 && unexpected_programs(g)[0].sequence == 65
+    assert unexpected_programs(g)[1].build == 2 && g.audit.unexpected == 65
+}
+
+test "variant feedback retains build and pass, bounds distinct keys and resets per route" {
+    let g = Renderer {}
+    let a = rakt.variants.Key {material:3,pass_id:2}
+    let b = rakt.variants.Key {material:3,pass_id:1}
+    g.programs.keys.push(b)
+    g.programs.build = 21
+    assert select_program(mut g,21,b) == 1 && program_misses(g).is_empty()
+    assert select_program(mut g,21,a) == 0 && select_program(mut g,20,a) == 0
+    assert select_program(mut g,21,a) == 0 && select_program(mut g,20,b) == 0
+    assert program_misses(g).len() == 3 && program_misses(g)[0].build == 21 &&
+        program_misses(g)[0].key == a && program_misses(g)[0].attempts == 2 &&
+        program_misses(g)[1].build == 20 && program_misses(g)[1].key == a &&
+        program_misses(g)[2].build == 20 && program_misses(g)[2].key == b
+    for material in 100u64..162 {
+        assert select_program(mut g,21,.{material:material,pass_id:1}) == 0
+    }
+    assert program_misses(g).len() == 64 && program_misses(g)[63].key.material == 160
+    assert program_misses_dropped(g) == 1
+    assert select_program(mut g,21,a) == 0 && program_misses(g)[0].attempts == 3
+    clear_program_misses(mut g)
+    assert program_misses(g).is_empty() && program_misses_dropped(g) == 0 && program_audit(g).misses == 67
+    assert select_program(mut g,21,b) == 1 && select_program(mut g,20,b) == 0
+    assert program_misses(g).len() == 1 && program_misses(g)[0].build == 20 && program_misses(g)[0].key == b
+}
+
+/// Four non-overlapping views share one color and depth target. The game
+/// shader applies the final NDC scale and translation from camera slot 1.
+pub struct SheetFrame {
+    pub passes:Vec<rakt.spatial.ChunkPass>
+    pub build_us:u64
+    pub acquire_us:u64
+    pub wait_us:u64
+    pub gpu_us:u64
+    pub png:std.bytes.Bytes
+}
+
+/// Frame zero requests an offline capture. Nonzero IDs are live observations
+/// and must be released with collect_display. Live draws never read pixels.
+pub fn draw_chunk_sheet(mut g:Renderer,views:[rakt.spatial.ChunkView],selection:Option<rakt.spatial.Projection>,
+                        t:f64,id:u64) -> Result<SheetFrame,str> needs { Cocoa } {
+    if pending_indexed(g) != 0 { return .Err("frames_pending") }
+    if g.mesh == 0 || g.finish != 0 || g.scene_mode { return .Err("indexed_required") }
+    if id != 0 {
+        let issue = can_observe(g,id)
+        if !issue.is_empty() { return .Err(move issue) }
+        if g.layer == 0 || g.view == 0 { return .Err("no_layer") }
+    }
+    let begin = host_us()
+    let result = rakt.spatial.chunk_sheet(g.chunks,views,selection)
+    if result is .Err(e) { return .Err(e.clone()) }
+    let .Ok(plans) = result else { return .Err("sheet_plan") }
+    let w = views[0].lens.width*2
+    let h = views[0].lens.height*2
+    let issue = ensure_depth(mut g,w,h)
+    if !issue.is_empty() { return .Err(move issue) }
+    let uniforms:Vec<u64> = []
+    for i in 0u64..4 {
+        let record = chunk_record(plans[i],t,views[i].water_y ?? 0.0)
+        vector(mut record,rakt.spatial.v(0.5,0.5,if i%2==0 { -0.5 } else { 0.5 }),if i<2 { 0.5 } else { -0.5 })
+        let u = buffer(g.device,record)
+        if u == 0 {
+            for prior in uniforms { drop_object(prior) }
+            return .Err("camera_buffer")
+        }
+        uniforms.push(u)
+    }
+    defer release_cameras(uniforms.view_of())
+    let start = host_us()
+    let acquired:u64 = 0
+    let drawable:u64 = 0
+    let target:u64 = 0
+    if id == 0 {
+        target = texture(g.device,80,w,h,true)
+    } else {
+        if !resize(mut g,w,h) { return .Err("sheet_resize") }
+        let _ = Cocoa.one(g.view,Cocoa.sel(c"setHidden:"),0)
+        drawable = Cocoa.send(g.layer,Cocoa.sel(c"nextDrawable"))
+        if drawable == 0 { return .Err("drawable") }
+        target = Cocoa.send(drawable,Cocoa.sel(c"texture"))
+        acquired = host_us()-start
+    }
+    defer { if id == 0 { drop_object(target) } }
+    if target == 0 || Cocoa.send(target,Cocoa.sel(c"width")) != w ||
+       Cocoa.send(target,Cocoa.sel(c"height")) != h { return .Err("sheet_target") }
+    let cmd = Cocoa.send(g.queue,Cocoa.sel(c"commandBuffer"))
+    let frame = g.main
+    frame.color = target
+    let e = geometry_encoder(g,cmd,frame,uniforms[0])
+    if e == 0 { return .Err("draw_encoder") }
+    let bind = Cocoa.sel(c"setVertexBuffer:offset:atIndex:")
+    let draw = Cocoa.sel(c"drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:")
+    for i in 0u64..4 {
+        let _ = Cocoa.three(e,bind,uniforms[i],0,1)
+        for d in plans[i].draws {
+            let pair = g.buffers[d.handle.slot]
+            let _ = Cocoa.three(e,bind,pair.vertices,0,0)
+            Cocoa.indexed_draw(e,draw,3,d.indices,1,pair.indices,0)
+        }
+    }
+    let _ = Cocoa.send(e,Cocoa.sel(c"endEncoding"))
+    let built = host_us()-begin-acquired
+    let profile = g.profile
+    g.profile = true
+    g.display.tracing = true
+    let error = submit(mut g,cmd,drawable)
+    g.profile = profile
+    g.display.tracing = false
+    if !error.is_empty() { return .Err(move error) }
+    if id != 0 {
+        let item = Watch {frame:id,drawable:Cocoa.send(drawable,Cocoa.sel(c"retain")),width:w,height:h}
+        if g.display.front.frame == 0 { g.display.front = item } else { g.display.back = item }
+    }
+    let png = if id == 0 { bgra_png(target,w,h) } else { std.bytes.Bytes.new() }
+    if id == 0 && png.len() == 0 { return .Err("sheet_capture") }
+    .Ok(.{passes:move plans,build_us:built,acquire_us:acquired,wait_us:g.display.wait_us,gpu_us:g.last_gpu_us,png:move png})
+}
+
+priv fn release_cameras(cameras:[u64]) needs { Cocoa } {
+    for camera in cameras { drop_object(camera) }
+}
+
+@derive(Copy, std.Json)
+pub struct AtlasReceipt {
+    pub first:u64
+    pub bytes:u64
+    pub peak_bytes:u64
+    pub cpu_ns:u64
+    pub gpu_us:u64
+    pub observed_ns:u64
+}
+
+/// Stage a contiguous mip suffix for asynchronous transfer on a separate
+/// queue. The existing binding remains live until poll_atlas publishes a
+/// complete result. A second transfer cannot overtake the first.
+pub fn queue_atlas(mut g:Renderer,atlas:rakt.spatial.TextureAtlas,first:u64,
+                   transfer_limit:u64,peak_limit:u64) -> str needs { Cocoa,std.sys.Clock } {
+    let start = std.sys.Clock.now()
+    if g.materials.count != 0 { return "scene_materials_bound" }
+    if g.device == 0 || g.atlas == 0 { return "atlas_fallback_required" }
+    if g.pending_atlas.command != 0 { return "atlas_busy" }
+    if first >= atlas.levels.len() || atlas.levels[first].offset > atlas.data.len() { return "invalid_atlas" }
+    let base = atlas.levels[first].offset
+    let bytes = atlas.data.len()-base
+    if bytes > transfer_limit || peak_limit < g.atlas_bytes || bytes > (peak_limit-g.atlas_bytes)/2 {
+        return "atlas_budget"
+    }
+    let pool = Cocoa.pool()
+    defer Cocoa.drain(pool)
+    if g.transfer_queue == 0 { g.transfer_queue = Cocoa.send(g.device,Cocoa.sel(c"newCommandQueue")) }
+    if g.transfer_queue == 0 { return "atlas_queue" }
+    let target = atlas_target(g,atlas,first,false,true)
+    if target is .Err(why) { return why.clone() }
+    let .Ok(t) = target else { return "atlas_texture" }
+    let staging = Cocoa.upload(g.device,Cocoa.sel(c"newBufferWithBytes:length:options:"),atlas.data.view_of()[base..],0)
+    if staging == 0 { release_transfer(t); return "atlas_staging" }
+    // A normal Metal command buffer retains the encoded resources, including
+    // the staging allocation, until execution completes.
+    defer drop_object(staging)
+    let cmd = Cocoa.send(g.transfer_queue,Cocoa.sel(c"commandBuffer"))
+    let blit = Cocoa.send(cmd,Cocoa.sel(c"blitCommandEncoder"))
+    if blit == 0 { release_transfer(t); return "atlas_blit" }
+    let copy = Cocoa.sel(c"copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:")
+    for i in first..atlas.levels.len() {
+        let m = atlas.levels[i]
+        let origin = MetalTriple {x:0,y:0,z:0}
+        let size = MetalTriple {x:m.side,y:m.side,z:1}
+        Cocoa.blit_level(blit,copy,staging,m.offset-base,m.side*4,0,mut size,t.texture,0,i-first,mut origin)
+    }
+    let _ = Cocoa.send(blit,Cocoa.sel(c"endEncoding"))
+    g.pending_atlas = t
+    g.pending_atlas.command = Cocoa.send(cmd,Cocoa.sel(c"retain"))
+    g.pending_atlas.started = start
+    let _ = Cocoa.send(cmd,Cocoa.sel(c"commit"))
+    g.pending_atlas.submitted = std.sys.Clock.now()
+    ""
+}
+
+/// Poll once per tick. None means use the resident fallback again.
+/// A failed transfer or changed set of required cutout slots leaves it intact.
+pub fn poll_atlas(mut g:Renderer) -> Result<Option<AtlasReceipt>,str> needs { Cocoa,std.sys.Clock } {
+    let t = g.pending_atlas
+    if t.command == 0 { return .Err("no_atlas_transfer") }
+    let status = Cocoa.send(t.command,Cocoa.sel(c"status"))
+    if status < 4 { return .Ok(.None) }
+    g.pending_atlas = .{}
+    if status != 4 { release_transfer(t); return .Err("atlas_transfer") }
+    if !accepts_slots(g,t.slots) { release_transfer(t); return .Err("cutout_in_use") }
+    let us = gpu_duration(Cocoa.seconds(t.command,Cocoa.sel(c"GPUStartTime")),Cocoa.seconds(t.command,Cocoa.sel(c"GPUEndTime")))
+    let peak = g.atlas_bytes+2*t.bytes
+    drop_object(t.command)
+    publish_atlas(mut g,t)
+    .Ok(.Some(.{first:t.first,bytes:t.bytes,peak_bytes:peak,gpu_us:us,
+        cpu_ns:t.submitted-t.started,observed_ns:std.sys.Clock.now()-t.started}))
+}
+
+/// A submitted drawable can become visible after its GPU command completed.
+/// Keep the FIFO entry until Metal supplies a real display stamp or the
+/// sampling deadline expires. A timeout always preserves a missing stamp.
+pub fn await_display(mut g:Renderer,max_us:u64) -> Result<DisplayReceipt,str> needs { Cocoa,std.sys.Clock } {
+    if max_us > 250000 { return .Err("display_timeout") }
+    let begin = std.sys.Clock.now()
+    while std.sys.Clock.now()-begin < max_us*1000 {
+        let latest = collect_display(mut g,false)
+        if latest is .Err("pending") {
+            std.sys.Clock.sleep(.{ns:250000})
+            continue
+        }
+        return latest
+    }
+    collect_display(mut g,true)
+}

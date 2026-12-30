@@ -1,0 +1,360 @@
+#pragma once
+#include "render.h"
+#include <vector>
+#include "ascent.h"
+#include "worthy.h"
+#include <random>
+#include <thread>
+#include <string>
+#include <strings.h>
+static bool zoomMap;
+#include "sound.h"
+#include "armed/noise.h"
+static bool quitGame=false;
+static const char* savePath;
+static const State* savedWalk=&player; // photo mode moves the camera, never the saved walk
+static bool firstWalk;
+static const char* climates[]={"Passing fronts","Clear","Low cloud","Rain","Sea mist"};
+static const char* grades[]={"Natural","Nordic","Amber film","Silver","Vivid","Field camera","Cinema","Camcorder","Fujifilm","Anamorphic"};
+constexpr int looks=10;static bool lampKnown;
+static const char* meters[]={"Off","Simple","Full"};
+static const char* budgets[]={"Light","Balanced","Fine"};
+static char notification[140];
+static float ttl,autosave;
+static void keepWorlds(const State&);
+void saveGame(){
+ if(!savePath||worldBusy||firstWalk)return; // nor a world nobody has entered, nor half of one
+ auto f=fopen(savePath,"wb");if(!f)return;
+ // Bit 1 of `fixed` remembers a walker who is under the rock. The file
+ // keeps its size and older versions read it as before.
+ State s=*savedWalk;s.fixed=(s.fixed&1)|(hollows::stand(s.x,s.z,feet).under?2:0);
+ fwrite(&s,sizeof(State),1,f);fclose(f);music::keep(savePath,true);keepWorlds(s);
+}
+// Outside each cave, where its mouth can first be made out.
+static void toDoor(int i){
+ auto a=hollows::site[i];float m=hollows::mir[i];player.x=a.x+m*(i?6:25);player.z=a.z+(i?17:17.5f);
+ player.pitch=i?.10f:.17f;player.yaw=m*(i?-.27f:-.88f);resetMotion();
+}
+// After a save has been read back. The island may have changed since.
+static void settleIn(){
+ // Trees grow where none stood when an older save was made. Nobody should wake
+ // inside a trunk, so step out to the side with the nearest open ground.
+ for(int k=0;k<6;k++){const Trunk*t=nearTrunk(player.x,player.z,.30f);if(!t)break;float dx=player.x-t->x,dz=player.z-t->z,d=len(dx,dz);if(d<.01f){dx=1;dz=0;d=1;}player.x=t->x+dx/d*(t->r+.36f);player.z=t->z+dz/d*(t->r+.36f);if(k==5||!nearTrunk(player.x,player.z,.30f))resetMotion();}
+ auto&p=player;float nx,nz;
+ if(inRock(p.x,p.z)){
+  // Saved in or near one of the caves, perhaps by a version that dug them
+  // differently. Keep the spot if there is room to stand and a way to leave
+  // it, otherwise go to the door.
+  auto s=standing(p.x,p.z);bool stay=!s.wall&&s.roof-s.floor>=1.95f&&s.floor>=waterAt(p.x,p.z)-8&&wallTop(p.x,p.z,nx,nz)<feet+stepUp;int ways=0;
+  for(int k=0;k<12&&stay;k++){float X=p.x,Z=p.z;bool ok=true;for(int q=0;q<14&&ok;q++)ok=stepOn(p.x+.09f*cos(k*PI/6),p.z+.09f*sin(k*PI/6));ways+=ok;p.x=X;p.z=Z;}
+  if(!stay||ways<2)toDoor(len(p.x-hollows::site[0].x,p.z-hollows::site[0].z)<len(p.x-hollows::site[1].x,p.z-hollows::site[1].z)?0:1);
+ }else if(ground(p.x,p.z)>waterAt(p.x,p.z)&&slopeAt(p.x,p.z)>=.91f)arrive(0);
+}
+static void recall(bool resume);
+void boot(const char* path){
+ savePath=path;music::keep(path,false);auto f=fopen(path,"rb");bool resume=false;
+ if(f){
+  State a;
+  if(fread(&a,sizeof a,1,f)==1&&a.id==player.id&&a.quality>=0&&a.quality<=2&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1){
+   startBelow=a.fixed&2;a.fixed&=1;player=a;resume=true;
+  }
+  fclose(f);
+ }
+ seed=player.key;hollows::behind=true;makeWorld();initRenderer();uploadWorld();hollows::await();
+ firstWalk=!resume;if(!resume)arrive(0);else resetMotion();
+ recall(resume);
+ // An island that has changed shape may leave a saved walker on a cliff.
+ if(resume)settleIn();
+}
+void announce(const char* s){sprintf(notification,"%s",s);ttl=2.2f;}
+#include "studio.h"
+// The menu: a start screen, a pause menu, and the short pages they share.
+constexpr int worldsShown=7;
+enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
+ RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,
+ RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName};
+static int page=PageStart,rootPage=PageStart; // the root is where Back leads
+// Every world that was ever played, the latest first: worlds[0] is this one.
+struct World{char name[28];State s;};
+static std::vector<World> worlds;static int worldTop=0;
+static char typed[25]="",offered[28]="";static bool renaming=false; // the name being typed, and the one suggested
+static bool typing(){return menu&&page==PageName;}
+static const std::vector<int>& rowsOf(int k){
+ static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowWorlds,RowSettings,RowControls,RowQuit},
+  {RowWalk,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
+  {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowBack},{RowBack}},
+  naming={RowCreate,RowShuffle,RowBack};
+ static std::vector<int> list[worldsShown+1];
+ if(k==PageName)return naming;
+ if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);l.push_back(RowNew);l.push_back(RowBack);}return l;}
+ return k==PageStart&&firstWalk?first:all[k];
+}
+static void suggest();
+static void turnTo(int k){int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
+ sel=from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowNew:rowsOf(k)[0];}
+static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
+static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
+void beginHint();
+static bool hintLater=false; // the keys are shown once, on arrival
+void closeMenu(){menu=0;ttl=0;if(rootPage==PageStart){page=rootPage=PagePause;}if(firstWalk){firstWalk=false;hintLater=true;}}
+// The last frames as they really arrived, for the performance display.
+namespace pace_{
+ static float log_[600];static int at_=0,late=0,seen=0;static float worst=0;
+ static float back(int i){return log_[(at_+599-i)%600];}
+ static void add(float dt){ // a frame that misses its turn leaves the last one standing
+  log_[at_]=dt*1000;at_=(at_+1)%600;late=seen=0;worst=0;float t=0;
+  for(int i=0;i<600;i++){float ms=back(i);if(ms<=0||(t+=ms)>10000)break;seen++;worst=mx(worst,ms);if(ms>20.5f)late+=int(ms/16.67f-.23f);}
+ }
+}
+// ---- Going anywhere -------------------------------------------------------
+// The map takes a click anywhere. The pin settles on the nearest spot with room
+// to stand, or on open water, where the walker arrives swimming.
+struct Pin{bool on,water;float x,z,y;const char*name;float yaw,pitch;};static Pin pin;
+static bool roomToStand(float x,float z){
+ if(absf(x)>3980||absf(z)>3980||inRock(x,z))return false;
+ float h=ground(x,z)-waterAt(x,z);if(h<.25f||slopeAt(x,z)>.62f)return false;
+ return !nearTrunk(x,z,.70f);
+}
+static void openView(float x,float z,float&yaw,float&pitch){ // face the widest view
+ float ear=mx(ground(x,z),waterAt(x,z))+1.7f,best=1e9f;yaw=player.yaw;pitch=-.03f;
+ for(int k=0;k<24;k++){float a=k*TAU/24,top=-.5f,mean=0;int n=0;for(float d=6;d<1400;d*=1.35f){float u=x+sin(a)*d,v=z-cos(a)*d;if(absf(u)>4000||absf(v)>4000)break;float e=(mx(relief(u,v),waterAt(u,v))-ear)/d;top=mx(top,e);mean+=e;n++;}
+  // Neither a wall in the face nor an empty sea: some land to look at, some way off.
+  float s=absf(top-.10f)+.25f*mx(0,top-.3f)-.10f*(n?mean/n:0);if(s<best){best=s;yaw=a;pitch=clamp(top*.35f-.05f,-.16f,.10f);}}
+}
+// Where a new game opens: of the named places, the one that sees most of its
+// world, facing that way. Far land and water count, high land more, and a hill
+// in the face hides whatever lies behind it. Some sky must show, and the two
+// high places are left out: they mostly face walls of rock.
+static void openGrandly(){
+ float best=-1;State pick=player;
+ for(int i=0;i<4;i++){arrive(i);float x=player.x,z=player.z,ear=eyeHeight,see[32],top[32];
+  for(int k=0;k<32;k++){float a=k*TAU/32,up=-9,sum=0;for(float d=8;d<3600;d*=1.13f){float u=x+sin(a)*d,v=z-cos(a)*d;if(absf(u)>4000||absf(v)>4000)break;float e=(mx(relief(u,v),waterAt(u,v))-ear)/d;if(e>up-.0004f){if(d>170)sum+=relief(u,v)>waterAt(u,v)?1+9*clamp(e,0,.35f):.55f;up=mx(up,e);}}see[k]=sum-90*mx(0,up-.30f)-(up<.02f?6.f:0.f);top[k]=up;}
+  for(int k=0;k<32;k++){float s=see[k]+.8f*(see[(k+1)&31]+see[(k+31)&31])+.5f*(see[(k+2)&31]+see[(k+30)&31]);if(s>best){best=s;pick=player;pick.yaw=k*TAU/32;pick.pitch=clamp(top[k]*.30f-.03f,-.12f,.09f);}}}
+ player.x=pick.x;player.z=pick.z;player.yaw=pick.yaw;player.pitch=pick.pitch;resetMotion();
+}
+static bool dropPin(float x,float z){
+ x=clamp(x,-3960,3960);z=clamp(z,-3960,3960);Pin p{true,false,x,z,0,nullptr,0,0};
+ float deep=waterAt(x,z)-ground(x,z);
+ if(!inRock(x,z)&&deep>1.5f)p.water=true;
+ else{bool ok=false;for(float r=0;r<=260&&!ok;r+=r<24?1.5f:5){int n=r==0?1:int(mx(8,TAU*r/(r<24?1.8f:6)));for(int k=0;k<n&&!ok;k++){float u=x+r*cos(k*TAU/n),v=z+r*sin(k*TAU/n);if(roomToStand(u,v)){p.x=u;p.z=v;ok=true;}}}
+  if(!ok)return false;}
+ p.y=mx(ground(p.x,p.z),waterAt(p.x,p.z));openView(p.x,p.z,p.yaw,p.pitch);pin=p;foley::send(foley::Pin,.40f);return true;
+}
+static float arriving=0; // a short dark breath while the new place is made ready
+static void teleport(){
+ if(!pin.on)return;
+ arriving=1;foley::send(foley::Whoosh,.40f);player.x=pin.x;player.z=pin.z;player.yaw=pin.yaw;player.pitch=pin.pitch;startBelow=false;
+ resetMotion();closeMenu();showMap=0;char a[96];
+ if(pin.name){sprintf(a,"%s",pin.name);announce(a);}pin.on=false;
+}
+// ---- Other worlds ----------------------------------------------------------
+// A new game draws a world from a number nobody has seen, looks it over, and
+// draws another if it is not fit to walk. That takes about ten seconds, on a
+// thread of its own, so the window stays alive.
+static const U approved[]={90210,777,11,606,404,6174}; // walked end to end by the checks; the fallback
+static U islandAsked;static int islandWait;static bool freshWorld,returning,worldInline=false;static State returnTo;static char comingName[28];
+static bool sane(const State&a){return a.id==player.id&&a.quality>=0&&a.quality<=2&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1;}
+static bool readPlace(const char*tail,State&a){
+ if(!savePath)return false;FILE*f=fopen((std::string(savePath)+tail).c_str(),"rb");if(!f)return false;
+ bool ok=fread(&a,sizeof a,1,f)==1&&sane(a);fclose(f);return ok;
+}
+// ---- Names ---------------------------------------------------------------
+static void nameFor(U k,char*out){ // a name that goes with the number, for anyone who does not want to think of one
+ if(handmade(k)){snprintf(out,28,"%s",k==7321?"Veyra":k==42?"Kestrel":"Juniper");return;}
+ static const char*a[]={"Heron","Amber","Selkie","Rowan","Petrel","Silver","Raven","Hazel","Tern","Hollow","Curlew","Winter","Otter","Larch","Osprey","Quiet","Marten","Ember","Alder","Morning"},
+  *b[]={"Skerry","Fell","Sound","Holm","Reach","Haven","Isle","Water","Moor","Strand","Rise","Vale"};
+ RNG r{hash1(k*29+5)};r.next();int i=int(r.next()*19.99f),j=int(r.next()*11.99f);snprintf(out,28,"%s %s",a[i],b[j]);
+}
+static bool nameTaken(const char*n){for(auto&w:worlds)if(!strcasecmp(w.name,n))return true;return false;}
+static void suggest(){static std::random_device dice;char was[28];memcpy(was,offered,28);for(int k=0;k<40;k++){nameFor(dice()|0x80000000u,offered);if(!nameTaken(offered)&&strcmp(was,offered))break;}}
+static void uiText(const char*s){ // printable letters only: they are all the lettering has
+ if(!typing())return;size_t n=strlen(typed);for(;*s&&n<sizeof typed-1;s++)if(*s>=32&&*s<127&&(*s!=' '||n))typed[n++]=*s;typed[n]=0;sel=RowCreate;}
+static void uiErase(){size_t n=strlen(typed);if(typing()&&n)typed[n-1]=0;}
+static void chosenName(char*out){snprintf(out,28,"%s",typed);for(size_t n=strlen(out);n&&out[n-1]==' ';)out[--n]=0;if(!out[0])snprintf(out,28,"%s",offered);}
+// ---- The list of worlds --------------------------------------------------
+static void writeWorlds(){
+ if(!savePath)return;std::string to=std::string(savePath)+".worlds",part=to+".new";FILE*f=fopen(part.c_str(),"wb");if(!f)return;
+ unsigned head[2]={0x31575956,(unsigned)worlds.size()};bool ok=fwrite(head,sizeof head,1,f)==1&&(worlds.empty()||fwrite(worlds.data(),sizeof(World),worlds.size(),f)==worlds.size());ok=!fclose(f)&&ok;
+ if(ok){
+#ifdef _WIN32
+  remove(to.c_str());
+#endif
+  rename(part.c_str(),to.c_str());}
+}
+static void keepWorlds(const State&s){if(!worlds.empty()&&worlds[0].s.key==s.key){worlds[0].s=s;writeWorlds();}}
+static State whereNow(){State a=player;a.fixed=(a.fixed&1)|(hollows::stand(a.x,a.z,feet).under?2:0);return a;}
+static void enterWorld(const char*name){ // to the front of the list, new or not
+ for(size_t i=0;i<worlds.size();i++)if(worlds[i].s.key==seed){World w=worlds[i];w.s=whereNow();worlds.erase(worlds.begin()+i);worlds.insert(worlds.begin(),w);writeWorlds();return;}
+ World w{};snprintf(w.name,28,"%s",name);w.s=whereNow();worlds.insert(worlds.begin(),w);writeWorlds();
+}
+static void recall(bool resume){
+ worlds.clear();worldTop=0;if(!savePath)return;
+ if(FILE*f=fopen((std::string(savePath)+".worlds").c_str(),"rb")){unsigned head[2];if(fread(head,sizeof head,1,f)==1&&head[0]==0x31575956&&head[1]<10000)for(unsigned i=0;i<head[1];i++){World w;if(fread(&w,sizeof w,1,f)!=1)break;w.name[27]=0;if(sane(w.s))worlds.push_back(w);}fclose(f);}
+ else for(const char*tail:{".last",".home"}){State a;if(!readPlace(tail,a)||(resume&&a.key==seed))continue;World w{};nameFor(a.key,w.name);w.s=a;worlds.push_back(w);} // from before worlds had names
+ if(resume){char n[28];nameFor(seed,n);enterWorld(n);}
+}
+static void sailTo(U to,const State*back=nullptr){
+ if(islandAsked)return;saveGame();returning=back!=nullptr;if(back)returnTo=*back;freshWorld=!to;
+ islandAsked=to?to:1;islandWait=0;worldSince=0;
+}
+static U unseen(){static std::random_device dice;U k;bool used;do{k=dice()|0x80000000u;used=k==seed;for(auto&w:worlds)used|=w.s.key==k;}while(used);return k;}
+static void newGame(){renaming=false;turnTo(PageName);}
+static void createWorld(){
+ char n[28];chosenName(n);
+ if(renaming){renaming=false;if(!worlds.empty()){snprintf(worlds[0].name,28,"%s",n);writeWorlds();}turnTo(PageWorlds);return;}
+ snprintf(comingName,28,"%s",n);bool first=firstWalk;closeMenu();showMap=0;firstWalk=first;sailTo(0);firstWalk=false;
+}
+static void chooseWorld(int i){
+ i+=worldTop;if(i<0||i>=(int)worlds.size())return;closeMenu();showMap=0;if(worlds[i].s.key==seed)return;
+ snprintf(comingName,28,"%s",worlds[i].name);State a=worlds[i].s;sailTo(a.key,&a);
+}
+static void raiseWorld(){ // touches only the land, never the pictures
+ if(!freshWorld){makeWorld();hollows::await();return;}
+ hasty=true; // land that does not join up is dropped before its caves are dug
+ for(int k=0,dug=0;;k++){bool last=dug>=6||k>60;seed=last?approved[hash1(unseen())%6]:unseen();makeWorld();if(!landFits)continue;hollows::await();dug++;if(last||worthy::island())break;}
+ hasty=false;
+}
+static void landfall(){
+ if(!islandAsked)return;
+ if(!worldBusy){
+  if(++islandWait<3)return; // let the word reach the screen first
+  worldBusy=1;seed=islandAsked;if(worldInline){raiseWorld();worldBusy=2;}else std::thread([]{pthread_setname_np("world");raiseWorld();worldBusy=2;}).detach();
+ }
+ if(worldBusy!=2)return;
+ worldBusy=0;islandAsked=0;memset(keys,0,sizeof keys);player.key=seed;uploadWorld();pin.on=false;arrive(0);
+ if(returning){player.x=returnTo.x;player.z=returnTo.z;player.yaw=returnTo.yaw;player.pitch=returnTo.pitch;startBelow=returnTo.fixed&2;resetMotion();settleIn();}
+ else if(freshWorld){openGrandly();player.hour=8.6f;player.preset=0;}
+ returning=false;arriving=1;enterWorld(comingName);saveGame();announce(comingName);ttl=3.4f;
+}
+static void visitOverlook(){
+ ascent::surveyRidge();if(!outlook::count)return;
+ auto a=outlook::spot;player.x=a.x;player.z=a.z;player.pitch=a.pitch;player.yaw=a.yaw;
+ resetMotion();closeMenu();showMap=0;announce(a.name);
+}
+static void visitHollow(int i){
+ toDoor(i);closeMenu();showMap=0;announce(hollows::site[i].name);
+}
+void cycle(int i,int d){
+ auto&p=player;
+ switch(i){
+ case RowWalk:showMap=0;closeMenu();return;
+ case RowHour:p.hour+=d*1.5f;if(p.hour>=24)p.hour-=24;if(p.hour<0)p.hour+=24;break;
+ case RowDay:p.fixed=!p.fixed;break;
+ case RowWeather:p.preset=(p.preset+5+d)%5;if(!menu)announce(climates[p.preset]);break;
+ case RowLamp:lampKnown=true;lampOn=!lampOn;if(!menu&&!photo)announce(lampOn?"Headlight on":"Headlight off");break;
+ case RowMap:showMap=true;menu=0;break;
+ case RowPhoto:enterPhoto();break;
+ case RowColour:p.grade=(p.grade+looks+d)%looks;if(!menu)announce(grades[p.grade]);break;
+ case RowDetail:p.quality=(p.quality+3+d)%3;if(!menu)announce(budgets[p.quality]);break;
+ case RowStats:stats=(stats+3+d)%3;if(!menu&&!stats)announce("Performance display off");break;
+ case RowSound:p.volume=clamp(p.volume+.05f*d);break;
+ case RowMusic:music::level.store(clamp(music::level.load()+.05f*d));break;
+ case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
+ case RowQuit:saveGame();quitGame=true;break;
+ case RowScreen:if(flipScreen)flipScreen();break;
+ case RowSettings:turnTo(PageSettings);break;
+ case RowControls:turnTo(PageControls);break;
+ case RowWorlds:turnTo(PageWorlds);break;
+ case RowRename:renaming=true;turnTo(PageName);if(!worlds.empty())snprintf(typed,sizeof typed,"%s",worlds[0].name);break;
+ case RowCreate:createWorld();return;
+ case RowShuffle:typed[0]=0;suggest();break;
+ case RowBack:if(page==PageName&&renaming){renaming=false;turnTo(PageWorlds);}else turnTo(rootPage);break;
+ case RowNew:newGame();return;
+ default:if(i>=RowWorld&&i<RowRename)chooseWorld(i-RowWorld);break;
+ }
+}
+void zoomChart(float amount,float fx,float fy);static void panChart(float dx,float dz);static float wantStep();
+static int armedHint=2;
+void keyEvent(int k,bool down){
+ if(k<0||k>255)return;
+ if(islandAsked){keys[k]=false;return;} // nobody is anywhere yet
+ if(!down){keys[k]=false;return;}
+ if(keys[k])return;
+ keys[k]=true;
+ if(typing()&&k!=27&&k!=13&&k!=38&&k!=40)return; // letters are for the name
+ if(k=='L'&&!showMap&&!photoHold){cycle(RowLamp,1);return;}
+ if(photo){photoKey(k);return;}
+ if(k==27){if(showMap)showMap=0;else if(menu){if(page!=rootPage)cycle(RowBack,1);else if(page==PagePause)closeMenu();}else openMenu();walkMode=0;ttl=0;saveGame();return;}
+ bool title=menu&&rootPage==PageStart; // nothing but the menu's own keys there
+ if((k=='M'||k==9)&&!title){showMap=!showMap;menu=0;walkMode=0;return;}
+ if(k== 'H'){cycle(RowStats,1);return;}
+ if(showMap){
+  if(k=='G'){zoomMap=!zoomMap;return;}
+  if(k=='='||k=='+')zoomChart(1.5f,-1,-1);
+  if(k=='-')zoomChart(1/1.5f,-1,-1);
+  if(k==13)teleport();
+  {float s=wantStep();if(k==37)panChart(-s,0);if(k==39)panChart(s,0);if(k==38)panChart(0,-s);if(k==40)panChart(0,s);}
+  return;
+ }
+ if(k=='O'&&!title){enterPhoto();return;}
+ if(menu){
+  bool turns=sel>=RowHour&&sel<=RowLook;auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
+  if(page==PageWorlds){ // the list slides under the last row and the first
+   if((k==40||k=='S')&&sel==RowWorld+worldsShown-1&&worldTop+worldsShown<(int)worlds.size()){worldTop++;return;}
+   if((k==38||k=='W')&&sel==RowWorld&&worldTop){worldTop--;return;}}
+  if(k==40||k=='S')sel=r[(at+1)%n];
+  if(k==38||k=='W')sel=r[(at+n-1)%n];
+  if(k==13||k==32||((k==37||k==39||k=='A'||k=='D')&&turns))cycle(sel,k==37||k=='A'?-1:1);
+  return;
+ }
+ if(k==32){leap=true;return;}
+ if(k=='G'){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
+ if(armed::on){
+  if(k=='R'){armed::reload();return;}
+  if(k=='1'||k=='2'){armed::swap(k-'1');return;}
+  if(k=='Q'){armed::swap(1-armed::next_);return;}
+  if(k=='E'){armed::strike();return;}
+ }
+ if(k=='V'){walkMode=!walkMode;announce(walkMode?"Walking on. S to stop":"Manual walking");}
+ if(k=='T')cycle(RowHour,keys[16]?-1:1);
+ if(k=='P'){cycle(RowDay,1);announce(player.fixed?"Time held":"Time flows");}
+ if(k=='C')cycle(RowWeather,1);
+ if(k=='F')cycle(RowColour,1);
+ if(k=='Q'&&keys[16])cycle(RowDetail,1); // Shift too: Q sits beside W and A
+ if(k=='B'){player.volume=player.volume>.01f?0:.5f;announce(player.volume>0?"Sound on":"Sound off");}
+ if(k=='R'){saveGame();announce("Place saved");}
+}
+void look(float dx,float dy){
+ if(menu||showMap||photoHold||islandAsked)return;
+ float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim);
+ player.yaw+=dx*player.sensitivity*slow;
+ player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
+}
+void climate(float dt){
+ auto&p=player;
+ float c=.17f+.78f*noise(elapsed*.0058f,18.37f,seed);
+ float r=sm(.625f,.9f,c);
+ float m=sm(.53f,.95f,c)*.24f+.025f;
+ if(p.preset){c=p.preset==1?.045f:p.preset==2?.86f:p.preset==3?.978f:.74f;r=p.preset==3?.97f:0;m=p.preset==4?.93f:p.preset==2?.19f:p.preset==3?.36f:.01f;}
+ float a=1-exp(-dt*.78f);
+ p.cloud=mix(p.cloud,c,a);p.rain=mix(p.rain,r,a);p.mist=mix(p.mist,m,a);p.wind=mix(p.wind,mn(1.f,.34f+.46f*c+.24f*r),a);
+ p.wet=mix(p.wet,p.rain,1-exp(-dt*(p.rain>p.wet?.16f:.022f)));
+}
+void tick(float dt){
+ landfall();if(worldBusy){opticalDT=mn(dt,.05f);worldSince+=opticalDT;return;}
+ if(hintLater&&!menu&&!islandAsked){hintLater=false;beginHint();}
+ static int n;static float seconds;
+ if(!menu&&!showMap&&dt<2)pace_::add(dt);arriving=mx(0,arriving-mn(dt,.034f)/.45f);
+ seconds+=dt;++n;if(seconds>.6f){frameRate=n/seconds;n=0;seconds=0;}
+ dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
+ opticalDT=dt;elapsed+=dt;ttl-=dt;
+ climate(dt);
+ // The lamp is strapped to the head: it trails a quick look by a moment and
+ // nods with each step. Its light swells over a tenth of a second.
+ {float k=1-exp(-dt*13);float turn=player.yaw-lampYaw;turn-=TAU*fl(turn/TAU+.5f);
+  lampYaw=absf(turn)>1.2f?player.yaw:lampYaw+turn*k;lampPitch=mix(lampPitch,player.pitch,k);
+  lampBob=.011f*pace*sin(2*gait);lampGlow=mix(lampGlow,lampOn?1.f:0.f,1-exp(-dt*(lampOn?22:34)));if(lampGlow<.002f)lampGlow=0;
+  // Once, on the first dark evening, say that it exists.
+  if(!lampKnown&&!lampOn&&!menu&&!showMap&&!photo&&ttl<=0&&sin((player.hour-6)*PI/12)<-.10f){lampKnown=true;announce("L turns on your headlight");ttl=4.5f;}}
+ if(photo)photoTick(dt);
+ else if(!menu&&!showMap){
+  if(!player.fixed)player.hour+=dt/100;
+  if(player.hour>=24)player.hour-=24;
+  look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
+  marching=armed::on;updateWalk(dt,armed::on?mix(1.32f,.80f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);
+  autosave+=dt;if(autosave>18){saveGame();autosave=0;}
+ }
+ syncSound(dt,menu||showMap);
+}
+#include "ui.h"

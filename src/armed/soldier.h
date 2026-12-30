@@ -1,0 +1,151 @@
+#pragma once
+// The soldier who carries the weapon. His legs and trunk follow recorded steps
+// chosen by how fast and which way the walker goes; his feet are put on the real
+// ground; his arms reach for the very weapon the player sees, held as recorded.
+// His own space: x left, y up, z ahead. All places are kept from an anchor near him.
+namespace armed{namespace man{
+enum{Hip,Waist,Spine1,Spine2,Neck1,Neck2,Head,ArmL,ArmR=28,LegL=49,LegR=55,Pouch=61,Bones=69};
+enum{Clav,Up1,Up2,Fore1,Fore2,Hand,Finger};enum{Thigh1,Thigh2,Calf1,Calf2,Foot_,Toe_};
+struct Piece{int mat,group,nv,ni,first,base;};struct Grip{V3 palm,his;int k[16];Q c[16];};
+struct Feat{V3 v[13];Q q[6];}; // middle of the hips, then knee, ankle, toe and shoulder, elbow, wrist, left first; turns of hips, spine, chest, head, feet
+struct Gait{std::string name;float time;V3 v;std::vector<float> d;float low,flat;Q mean[4];float speed()const{return size(v)*.87f;}};
+constexpr int steps_=48,kinds=4,wide=63;
+static std::vector<Piece> pieces_;static std::vector<Vert> vtx;static std::vector<unsigned> idx;static std::vector<Gait> gaits;static V3 bind[Bones];static Grip grip[2];static bool ready=false;
+static float legLong=.8f;constexpr V3 eyeBind{0,1.711f,.105f};constexpr float handSize=.93f;
+static Q fromAxes(V3 x,V3 y,V3 z){float m[3][3]={{x.x,y.x,z.x},{x.y,y.y,z.y},{x.z,y.z,z.z}},t=m[0][0]+m[1][1]+m[2][2];Q q;
+ if(t>0){float s=__builtin_sqrtf(t+1)*2;q={(m[2][1]-m[1][2])/s,(m[0][2]-m[2][0])/s,(m[1][0]-m[0][1])/s,s/4};}
+ else{int i=m[0][0]>m[1][1]?(m[0][0]>m[2][2]?0:2):(m[1][1]>m[2][2]?1:2),j=(i+1)%3,k=(i+2)%3;float s=__builtin_sqrtf(mx(1e-9f,m[i][i]-m[j][j]-m[k][k]+1))*2,o[4];o[i]=s/4;o[j]=(m[j][i]+m[i][j])/s;o[k]=(m[k][i]+m[i][k])/s;o[3]=(m[k][j]-m[j][k])/s;q={o[0],o[1],o[2],o[3]};}
+ return q;}
+static Q along(V3 z,V3 x){z=unit(z);x=x-z*dot(x,z);x=unit(x);return fromAxes(x,cross(z,x),z);} // z this way, x as near to that as it can be
+static Q arc(V3 a,V3 b){a=unit(a);b=unit(b);float d=dot(a,b);if(d<-.9999f)return spin(cross(a,absf(a.x)<.8f?V3{1,0,0}:V3{0,1,0}),PI);V3 c=cross(a,b);Q q{c.x,c.y,c.z,1+d};float l=1/__builtin_sqrtf(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);return{q.x*l,q.y*l,q.z*l,q.w*l};}
+static float round_(float a){return a-TAU*fl(a/TAU+.5f);}
+static float slant(Q q){return asin(clamp(q.turn({0,0,1}).y,-1,1));}
+static Feat key(const Gait&g,int kind,int i){const float*f=&g.d[(size_t(kind)*steps_+size_t((i%steps_+steps_)%steps_))*wide];Feat o;for(int k=0;k<13;k++)o.v[k]={f[k*3],f[k*3+1],f[k*3+2]};for(int k=0;k<6;k++)o.q[k]={f[39+k*4],f[40+k*4],f[41+k*4],f[42+k*4]};return o;}
+static Feat at(const Gait&g,int kind,float phase){
+ float f=(phase-fl(phase))*steps_;int i=int(f);f-=i;Feat a[4];for(int k=0;k<4;k++)a[k]=key(g,kind,i-1+k);float h=f*f,c=h*f,w[4]={-.5f*c+h-.5f*f,1.5f*c-2.5f*h+1,-1.5f*c+2*h+.5f*f,.5f*c-.5f*h};Feat o;
+ for(int k=0;k<13;k++){V3 s;for(int j=0;j<4;j++)s=s+a[j].v[k]*w[j];o.v[k]=s;}for(int k=0;k<6;k++)o.q[k]=slerp(a[1].q[k],a[2].q[k],f);return o;}
+static Feat mix_(const Feat&a,const Feat&b,float t){if(t<=0)return a;if(t>=1)return b;Feat o;for(int k=0;k<13;k++)o.v[k]=lerp(a.v[k],b.v[k],t);for(int k=0;k<6;k++)o.q[k]=slerp(a.q[k],b.q[k],t);return o;}
+static bool read(const std::string&dir){
+ FILE*f=fopen((dir+"/soldier.bin").c_str(),"rb");if(!f)return false;char m[4];unsigned n[2];bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SOL1",4)&&fread(n,8,1,f)==1&&n[0]<40&&n[1]==Bones;
+ pieces_.assign(ok?n[0]:0,Piece());for(auto&p:pieces_){unsigned c[4];ok=ok&&fread(c,16,1,f)==1;p={(int)c[0],(int)c[1],(int)c[2],(int)c[3],0,0};}
+ for(int b=0;b<Bones&&ok;b++){char s[16];ok=fread(s,16,1,f)==1&&fread(&bind[b],12,1,f)==1;}
+ for(auto&h:grip){ok=ok&&fread(&h.palm,12,1,f)==1&&fread(&h.his,12,1,f)==1;for(int k=0;k<16&&ok;k++){ok=fread(&h.k[k],4,1,f)==1&&fread(&h.c[k],16,1,f)==1&&h.k[k]>=0&&h.k[k]<38;}}
+ for(auto&p:pieces_){if(!ok)break;p.base=(int)vtx.size();p.first=(int)idx.size();vtx.resize(vtx.size()+p.nv);idx.resize(idx.size()+p.ni);ok=fread(&vtx[p.base],36,p.nv,f)==(size_t)p.nv&&fread(&idx[p.first],4,p.ni,f)==(size_t)p.ni;for(int i=0;i<p.ni;i++)idx[p.first+i]+=p.base;}
+ fclose(f);if(!ok)return false;
+ f=fopen((dir+"/moves.bin").c_str(),"rb");if(!f)return false;unsigned h[3];ok=fread(m,4,1,f)==1&&!memcmp(m,"MOV1",4)&&fread(h,12,1,f)==1&&h[0]==9&&h[1]==kinds&&h[2]==steps_;
+ for(unsigned i=0;i<(ok?h[0]:0);i++){Gait g;char s[17]={};ok=ok&&fread(s,16,1,f)==1&&fread(&g.time,4,1,f)==1&&fread(&g.v,12,1,f)==1;g.name=s;g.d.resize(size_t(kinds)*steps_*wide);ok=ok&&fread(g.d.data(),4,g.d.size(),f)==g.d.size();if(!ok)break;
+  // Where the ankle is when the foot is flat, and how the foot points then.
+  g.low=9;for(int k=0;k<kinds;k++)for(int j=0;j<steps_;j++){auto a=key(g,k,j);g.low=mn(g.low,mn(a.v[2].y,a.v[5].y));}float sum=0;int c=0;for(int k=0;k<kinds;k++)for(int j=0;j<steps_;j++){auto a=key(g,k,j);for(int s=0;s<2;s++)if(a.v[2+3*s].y<g.low+.012f){sum+=slant(a.q[4+s]);c++;}}g.flat=sum/mx(1,c);
+  for(int q=0;q<4;q++){Q m=key(g,0,0).q[q];float x=0,y=0,z=0,w=0;for(int k=0;k<kinds;k++)for(int j=0;j<steps_;j++){Q a=key(g,k,j).q[q];float s=a.x*m.x+a.y*m.y+a.z*m.z+a.w*m.w<0?-1:1;x+=a.x*s;y+=a.y*s;z+=a.z*s;w+=a.w*s;}float l=1/__builtin_sqrtf(x*x+y*y+z*z+w*w);g.mean[q]={x*l,y*l,z*l,w*l};}
+  gaits.push_back(g);}
+ fclose(f);legLong=size(bind[LegL+Thigh1]-bind[LegL+Calf1])+size(bind[LegL+Calf1]-bind[LegL+Foot_]);return ok;}
+// ---- One frame -----------------------------------------------------------------
+struct Bend{V3 mid;Q upper,lower;V3 end;}; // two bones to a place, the joint between them leaning towards the pole
+static Bend reach(V3 a,V3 to,V3 pole,V3 ba,V3 bm,V3 be,V3 bpole){
+ float l1=size(bm-ba),l2=size(be-bm);V3 d=to-a;float r=size(d),most=(l1+l2)*.9985f,least=absf(l1-l2)*1.05f+.02f;V3 n=unit(d);if(r>most){r=most;}if(r<least)r=least;V3 end=a+n*r;V3 q=pole-n*dot(pole,n);q=size(q)>1e-4f?unit(q):unit(cross(n,V3{1,0,0}));
+ float x=(l1*l1-l2*l2+r*r)/(2*r),h=__builtin_sqrtf(mx(0,l1*l1-x*x));V3 mid=a+n*x+q*h,hinge=cross(q,n);
+ V3 bn=unit(be-ba),bq=bpole-bn*dot(bpole,bn),bh=cross(unit(bq),bn);return{mid,along(mid-a,hinge)*along(bm-ba,bh).back(),along(end-mid,hinge)*along(be-bm,bh).back(),end};}
+struct Plant{V3 p;float yaw=0;float t=1,last=.3f;V3 from,to;float yaw0=0,yaw1=0;}; // where a standing foot rests, or is on its way to
+static Plant plant[2];
+static V3 anchor,anchorWas,vel,lead;static float hipYaw=0,moving=0,back_=0,ground_=0,sink=0,phaseNow=0,airborne_=0,eyeLow=0,farHand=0;static bool backward=false,turning=false,placed=false;static int kind=0;static U arrival=~0u;
+static Pose bone[Bones];static float mats[Bones*12],matsWas[Bones*12],gunMats[8*12],gunWas[8*12];static bool fresh_=true;static Spring3 loose;static RNG luck{77};static V3 footAt[2];static bool footDown[2];
+// Where one recorded motion gives way to another there is a cut. The old motion
+// is carried over it, and what is left between the two fades away.
+struct Carry{V3 seen,went,rest;bool any=false;V3 go(V3 to,float dt,float most,float fade,bool anew){
+ if(anew||!any){any=true;seen=to;went=rest={0,0,0};return to;}rest=rest*(float)exp(-dt*fade);V3 now_=to+rest,off=now_-(seen+went);float l=size(off);if(l>most){V3 fix=off*((l-most*.5f)/l);rest=rest-fix;now_=now_-fix;}went=now_-seen;seen=now_;return now_;}};
+struct CarryQ{Q seen,rest;bool any=false;Q go(Q to,float dt,float most,float fade,bool anew){if(anew||!any){any=true;seen=to;rest=Q();return to;}rest=slerp(rest,Q(),1-exp(-dt*fade));Q now_=rest*to,d=seen*now_.back();float c=absf(d.w);if(c<cos(most*.5f)){rest=slerp(Q(),d,1-most*.5f/acos(mn(1,c)))*rest;now_=rest*to;}seen=now_;return now_;}};
+static Carry legs_[2],knees_[2],wrists[2];static CarryQ feet_[2],hands_[2];
+static float floorAt(float x,float z,float near_){float g=inRock(x,z)?hollows::stand(x,z,near_).floor:ground(x,z);if(solidTop){float t=solidTop(x,z);if(t>g&&t<near_+.5f)g=t;}return absf(g-near_)>.55f?near_:g;}
+static void put(float*o,Q q,V3 p,V3 b,float s=1){V3 c[3]={q.turn({s,0,0}),q.turn({0,s,0}),q.turn({0,0,s})};V3 t=p-(c[0]*b.x+c[1]*b.y+c[2]*b.z);float r[12]={c[0].x,c[1].x,c[2].x,t.x,c[0].y,c[1].y,c[2].y,t.y,c[0].z,c[1].z,c[2].z,t.z};memcpy(o,r,sizeof r);}
+static Q yawQ(float yaw){return spin({0,1,0},PI-yaw);} // his front towards a heading
+static Q nod(float up){return spin({1,0,0},-up);}
+static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.x,player.z)-feet)<.55f;}
+static float dtNow=.016f;static Pose near__[Bones];static float viewMats[Bones*12]; // the same arms again, in the player's own view
+static void arms(Pose W,int first,Pose*bone_){Q chest=bone_[Spine2].q;
+for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0]];Q hq=kw.q*h.c[0];V3 palm=kw.at(h.palm),wrist;if(bone_==bone)hq=hands_[s].go(hq,dtNow,.45f,12,fresh_);wrist=palm-hq.turn(h.his*handSize);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_);}
+   V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
+   V3 pole=chest.turn({s?-.55f:.42f,-1.f,(s?-.28f:-.05f)-1.6f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
+   Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;
+   bone_[b+Clav]={c,cq};bone_[b+Up1]={sh,slerp(sw,A.upper,.35f)};bone_[b+Up2]={lerp(sh,A.mid,size(bind[b+Up2]-bind[b+Up1])/size(bind[b+Fore1]-bind[b+Up1])),slerp(sw,A.upper,.80f)};bone_[b+Fore1]={A.mid,slerp(A.lower,hf,.12f)};bone_[b+Fore2]={lerp(A.mid,A.end,size(bind[b+Fore2]-bind[b+Fore1])/size(bind[b+Hand]-bind[b+Fore1])),slerp(A.lower,hf,.60f)};bone_[b+Hand]={A.end,hq};
+   for(int f=0;f<5;f++)for(int j=0;j<3;j++){int q=b+Finger+f*3+j,o=j?q-1:b+Hand;bone_[q].p=bone_[o].at((bind[q]-bind[o])*handSize);bone_[q].q=(W*pose[first+h.k[1+f*3+j]]).q*h.c[1+f*3+j];}}}
+static void step(float dt){
+ if(!ready||!on)return;dtNow=dt;auto&p=player;static float lx=0,lz=0;V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
+ if(arrival!=cameraArrival||!placed||size(mv)>40){arrival=cameraArrival;placed=true;vel=mv={0,0,0};hipYaw=p.yaw;moving=back_=sink=0;ground_=feet;for(auto&f:plant)f.t=2;fresh_=true;lead={0,0,-.10f};eyeLow=0;backward=turning=false;}
+ V3 was=anchor;anchor={fl(p.x*4)*.25f,0,fl(p.z*4)*.25f};V3 shift=was-anchor;for(auto&f:plant){f.p=f.p+shift;f.from=f.from+shift;f.to=f.to+shift;} // the feet stay where they are in the world
+ vel=lerp(vel,mv,1-exp(-dt*13));float v=len(vel.x,vel.z);airborne_+=((airborne?1.f:0.f)-airborne_)*(1-exp(-dt*(airborne?9:16)));
+ float go=sm(.22f,.75f,v);moving+=(go-moving)*(1-exp(-dt*(go>moving?13:9)));if(moving<.002f)moving=0;
+ static float heading=0;if(v>.35f)heading=atan2(vel.x,-vel.z);float turn_=round_(heading-p.yaw);if(v>.3f){if(!backward&&absf(turn_)>1.95f)backward=true;else if(backward&&absf(turn_)<1.45f)backward=false;}back_+=((backward?1.f:0.f)-back_)*(1-exp(-dt*10));
+ float toF=clamp(turn_,-.98f,.98f),toB=clamp(round_(turn_-PI),-.98f,.98f);
+ // Hips turn towards the way he goes; the chest stays with the weapon.
+ if(moving>.3f){float want=p.yaw+(backward?toB:toF);hipYaw+=round_(want-hipYaw)*(1-exp(-dt*9));turning=false;}
+ else{float off=round_(p.yaw-hipYaw);if(absf(off)>.75f)turning=true;if(turning){hipYaw+=off*(1-exp(-dt*7));if(absf(off)<.10f)turning=false;}if(absf(off)>1.15f)hipYaw=p.yaw-(off>0?1.15f:-1.15f);}
+ hipYaw=round_(hipYaw);float hipOff=round_(hipYaw-p.yaw);
+ // His step keeps time with the footfalls that are heard. When something breaks
+ // the rhythm he catches up over a few frames instead of skipping there.
+ {static float heard=0;float ph=((foot&1)?0:.5f)+.5f*stride,d=ph-heard;d-=fl(d+.5f);heard=ph;if(d<0||d>.12f)d=0;float was_=phaseNow;if(!airborne){phaseNow+=d;float off=ph-phaseNow;off-=fl(off+.5f);phaseNow+=clamp(off*(1-exp(-dt*7)),-1.6f*dt,1.6f*dt);phaseNow-=fl(phaseNow);}if(phaseNow<was_-.5f)kind=int(luck.next()*3.999f);}
+ // ---- The recorded steps, the two nearest in speed --------------------------------
+ static const int fw[]={1,2,5,6,7},bw[]={3,4,8};
+ struct Leg{V3 knee[2],ankle[2],toe;};auto way=[&](const int*g,int n,float a,Feat&F,Q*mean,V3*kn,V3*an,float*lift){
+  int i=0;while(i<n-2&&v>gaits[g[i+1]].speed())i++;auto&A=gaits[g[i]];auto&B=gaits[g[i+1]];float t=clamp((v-A.speed())/(B.speed()-A.speed()));Feat f[2]={at(A,kind,phaseNow),at(B,kind,phaseNow)};const Gait*gs[2]={&A,&B};V3 K[2][2],N[2][2];float L[2][2];
+  float r=a-hipOff;V3 go_{-(float)sin(r),0,(float)cos(r)};
+  for(int q=0;q<2;q++){V3 d=unit(gs[q]->v);d.y=0;d=unit(d);float pair=size(gs[q]->v)*gs[q]->time*legLong,k=clamp(2*stepLong/mx(.2f,pair),.25f,1.75f)*mix(1.f,.55f,airborne_);
+   for(int s=0;s<2;s++){auto lay=[&](V3 a_){float along_=a_.x*d.x+a_.z*d.z;V3 side_{a_.x-d.x*along_,0,a_.z-d.z*along_};V3 o=side_+go_*(along_*k);o.y=a_.y;return o;};K[q][s]=lay(f[q].v[1+3*s]);N[q][s]=lay(f[q].v[2+3*s]);L[q][s]=f[q].v[2+3*s].y-gs[q]->low;
+    f[q].q[4+s]=f[q].q[4+s]*spin({1,0,0},gs[q]->flat);}f[q].v[0].y-=gs[q]->low;}
+  F=mix_(f[0],f[1],t);for(int q=0;q<4;q++)mean[q]=slerp(A.mean[q],B.mean[q],t);for(int s=0;s<2;s++){kn[s]=lerp(K[0][s],K[1][s],t);an[s]=lerp(N[0][s],N[1][s],t);lift[s]=mix(L[0][s],L[1][s],t);}};
+ auto&I=gaits[0];static float slow=0;slow+=dt/I.time;Feat F=at(I,0,slow);F.v[0].y-=I.low;Q mean[4];for(int q=0;q<4;q++)mean[q]=I.mean[q];V3 kn[2],an[2];float lift[2];for(int s=0;s<2;s++){kn[s]=F.v[1+3*s];an[s]=F.v[2+3*s];lift[s]=0;F.q[4+s]=F.q[4+s]*spin({1,0,0},I.flat);}V3 rest_[2]={an[0],an[1]};Q restQ[2]={F.q[4],F.q[5]};
+ if(moving>0){Feat G;Q m2[4];V3 k2[2],a2[2];float l2[2];way(fw,5,turn_,G,m2,k2,a2,l2);
+  if(back_>.01f){Feat H;Q m3[4];V3 k3[2],a3[2];float l3[2];way(bw,3,turn_,H,m3,k3,a3,l3);G=mix_(G,H,back_);for(int q=0;q<4;q++)m2[q]=slerp(m2[q],m3[q],back_);for(int s=0;s<2;s++){k2[s]=lerp(k2[s],k3[s],back_);a2[s]=lerp(a2[s],a3[s],back_);l2[s]=mix(l2[s],l3[s],back_);}}
+  F=mix_(F,G,moving);for(int q=0;q<4;q++)mean[q]=slerp(mean[q],m2[q],moving);for(int s=0;s<2;s++){kn[s]=lerp(kn[s],k2[s],moving);an[s]=a2[s];lift[s]=l2[s]*moving;}}
+ // ---- Trunk, first as if he stood at the anchor -----------------------------------
+ Q aimQ=yawQ(p.yaw),hipQ=yawQ(hipYaw);float footH=bind[LegL+Foot_].y,a=aim*aim*(3-2*aim),r=run*run*(3-2*run);
+ float rush=sm(3.4f,7.4f,v)*(1-back_)*(1-airborne_); // a sprint leans into itself
+ bone[Hip].q=aimQ*nod(-.13f*rush)*aimQ.back()*hipQ*F.q[0];float held=now?.10f:mix(.42f,.20f,r); // the off shoulder leads
+ Q chest=aimQ*nod(p.pitch*(p.pitch<0?.30f:.55f)+.02f*r-.27f*rush)*spin({0,1,0},-held)*slerp(mean[2],F.q[2],mix(.55f,.18f,a));Q head=aimQ*nod(p.pitch*.90f)*slerp(Q(),F.q[3]*mean[3].back(),.35f)*spin({0,0,1},now?0:.16f*a);
+ bone[Waist].q=slerp(bone[Hip].q,chest,.28f);bone[Spine1].q=slerp(bone[Hip].q,chest,.62f);bone[Spine2].q=chest;bone[Neck1].q=slerp(chest,head,.40f);bone[Neck2].q=slerp(chest,head,.75f);bone[Head].q=head;
+ // Follow the ground under the boots, and let a landing press him down.
+ ground_=airborne?feet:ground_+(feet-ground_)*(1-exp(-dt*15));V3 sway=hipQ.turn({F.v[0].x,0,F.v[0].z})*legLong;float tall=F.v[0].y*legLong+footH+bind[Hip].y-bind[LegL+Thigh1].y+.035f*(1-moving)+mn(0,dip.x)*.8f;
+ auto chain=[&](V3 hip){bone[Hip].p=hip;const int up[]={Hip,Waist,Spine1,Spine2,Neck1,Neck2,Head};for(int k=1;k<7;k++)bone[up[k]].p=bone[up[k-1]].at(bind[up[k]]-bind[up[k-1]]);};
+ static Carry hips_;{V3 o=hips_.go({sway.x,tall,sway.z},dt,.022f+.004f*v,10,fresh_);sway.x=o.x;tall=o.y;sway.z=o.z;}chain(V3{sway.x,tall,sway.z});V3 e=bone[Head].at(eyeBind-bind[Head]);
+ // His eyes are the player's: the rest of him is placed below them.
+ {V3 l=aimQ.back().turn({e.x,0,e.z});l.z-=.115f;float k=fresh_?1:1-exp(-dt*9);lead=lerp(lead,l,k);}V3 out=aimQ.turn({lead.x,0,lead.z}),under{p.x-anchor.x-out.x,ground_,p.z-anchor.z-out.z};
+ // ---- Feet ------------------------------------------------------------------------
+ V3 foot_[2];Q footQ[2];float weight[2];float low=9;
+ for(int s=0;s<2;s++){auto&f=plant[s];V3 want=under+hipQ.turn({rest_[s].x*legLong,0,rest_[s].z*legLong});
+  if(f.t>1.5f){f.p=want;f.yaw=hipYaw;f.t=1;}
+  if(f.t<1){f.t=mn(1,f.t+dt/f.last);float k=f.t*f.t*(3-2*f.t);f.p=lerp(f.from,f.to,k);f.yaw=f.yaw0+round_(f.yaw1-f.yaw0)*k;}
+  else if(moving<.25f&&!airborne&&plant[1-s].t>=1){V3 d=want-f.p,o=under+hipQ.turn({rest_[1-s].x*legLong,0,rest_[1-s].z*legLong})-plant[1-s].p;float bad=len(d.x,d.z)/.13f+absf(round_(hipYaw-f.yaw))/.42f,other=len(o.x,o.z)/.13f+absf(round_(hipYaw-plant[1-s].yaw))/.42f;
+   if(bad>1&&bad>=other){f.from=f.p;f.to=want;f.yaw0=f.yaw;f.yaw1=hipYaw;f.t=0;f.last=clamp(.36f-.05f*bad,.22f,.34f);}}
+  V3 g=under+hipQ.turn({an[s].x*legLong,0,an[s].z*legLong});{V3 o=legs_[s].go({g.x-under.x,lift[s]*legLong,g.z-under.z},dt,.075f+.014f*v,11,fresh_);g.x=under.x+o.x;g.z=under.z+o.z;lift[s]=mx(0,o.y)/legLong;}V3 w=lerp(f.p,g,moving);if(moving>.5f){f.p=w;f.yaw=hipYaw;f.t=1;}
+  float up=lift[s]*legLong+(f.t<1?.075f*(float)sin(PI*f.t)*(1-moving):0),h=mix(floorAt(w.x+anchor.x,w.z+anchor.z,ground_),ground_,airborne_);up+=airborne_*(s?.10f:.17f);
+  static float sole[2];if(fresh_)sole[s]=h;else sole[s]+=(h-sole[s])*(1-exp(-dt*(24+11*v)));h=sole[s];
+  static V3 held_[2],off_[2];static bool down_[2];V3 abs_=w+anchor;{bool d_=up<.035f&&moving>.3f&&!airborne&&!fresh_;if(d_&&down_[s]){off_[s]=held_[s]-abs_;off_[s].y=0;float l=size(off_[s]);if(l>.16f)off_[s]=off_[s]*(.16f/l);}else off_[s]=off_[s]*(float)exp(-dt*11);if(!d_||!down_[s])held_[s]=abs_+off_[s];down_[s]=d_;if(fresh_)off_[s]={0,0,0};w=w+off_[s];}
+  Q flat=along(bind[LegL+6*s+Toe_]-bind[LegL+6*s+Foot_],{1,0,0});float his=slant(flat);
+  Q q=slerp(yawQ(f.yaw)*restQ[s],hipQ*F.q[4+s],moving)*spin({1,0,0},-his)*flat.back();q=feet_[s].go(q,dt,.42f,12,fresh_);
+  // The sole lies on the slope while it is down, and leaves it as the foot lifts.
+  float on_=clamp(1-up/.10f)*(1-airborne_);if(on_>0){float n=.16f,hx=floorAt(w.x+anchor.x+n,w.z+anchor.z,h)-floorAt(w.x+anchor.x-n,w.z+anchor.z,h),hz=floorAt(w.x+anchor.x,w.z+anchor.z+n,h)-floorAt(w.x+anchor.x,w.z+anchor.z-n,h);V3 u{clamp(-hx/(2*n),-.8f,.8f),1,clamp(-hz/(2*n),-.8f,.8f)};q=slerp(Q(),arc({0,1,0},u),on_)*q;}
+  w.y=h+footH+up;V3 toe=w+q.turn(bind[LegL+6*s+Toe_]-bind[LegL+6*s+Foot_]);float sunk_=h+bind[LegL+6*s+Toe_].y-toe.y;if(sunk_>0)w.y+=sunk_;foot_[s]=w;footQ[s]=q;weight[s]=clamp(1.25f-up/.07f);footAt[s]=w+anchor;footDown[s]=up<.03f;low=mn(low,h);}
+ // Hips come down until the lower foot can stand.
+ V3 hip=under+V3{sway.x,tall,sway.z};float need=0;for(int s=0;s<2;s++){V3 j=hip+bone[Hip].q.turn(bind[LegL+6*s+Thigh1]-bind[Hip]),d=foot_[s]-j;float flat_=len(d.x,d.z),most=legLong*.992f;float drop=flat_<most?-d.y-__builtin_sqrtf(most*most-flat_*flat_):-d.y;need=mx(need,drop*mx(weight[s],airborne_));}
+ need=clamp(need,0,.38f);sink+=(need-sink)*(1-exp(-dt*(need>sink?26:12)));hip.y-=sink;chain(hip);
+ for(int s=0;s<2;s++){int b=LegL+6*s;V3 j=bone[Hip].at(bind[b+Thigh1]-bind[Hip]);V3 k=under+knees_[s].go(hipQ.turn({kn[s].x*legLong,0,kn[s].z*legLong}),dt,.07f+.012f*v,11,fresh_);k.y=hip.y-(F.v[0].y-kn[s].y)*legLong;V3 m=lerp(j,foot_[s],.5f),pole=unit(k-m)*.6f+hipQ.turn({s?-.06f:.06f,.35f,.85f});
+  auto L=reach(j,foot_[s],pole,bind[b+Thigh1],bind[b+Calf1],bind[b+Foot_],{0,0,1});Q swing=arc(bone[Hip].q.turn(bind[b+Calf1]-bind[b+Thigh1]),L.mid-j)*bone[Hip].q;
+  bone[b+Thigh1]={j,slerp(swing,L.upper,.45f)};bone[b+Thigh2]={bone[b+Thigh1].p+(L.mid-j)*(size(bind[b+Thigh2]-bind[b+Thigh1])/size(bind[b+Calf1]-bind[b+Thigh1])),L.upper};bone[b+Calf1]={L.mid,L.lower};
+  Q ft=arc(footQ[s].turn(bind[b+Foot_]-bind[b+Calf1]),L.end-L.mid)*footQ[s];bone[b+Calf2]={lerp(L.mid,L.end,size(bind[b+Calf2]-bind[b+Calf1])/size(bind[b+Foot_]-bind[b+Calf1])),slerp(L.lower,ft,.35f)};bone[b+Foot_]={L.end,footQ[s]};
+  V3 t=bone[b+Foot_].at(bind[b+Toe_]-bind[b+Foot_]);float down=mx(0,-(slant(footQ[s]))),near_=clamp(1-(t.y-bind[b+Toe_].y-floorAt(t.x+anchor.x,t.z+anchor.z,ground_))/.06f)*(1-airborne_);bone[b+Toe_]={t,footQ[s]*spin({1,0,0},-mn(.75f,down)*near_)};}
+ // ---- Arms, reaching for the weapon -------------------------------------------------
+ e=bone[Head].at(eyeBind-bind[Head]);eyeLow=e.y;
+ {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(now?V3{0,-.03f,-.02f}:V3{.01f,-.085f,.105f},now?V3{0,0,.02f}:V3{0,-.022f,-.075f},a),Q()}; // seen from outside, the stock belongs in the shoulder
+  Pose W=eye*hold*root;int first=now?8:6;farHand=0;
+  for(int g=0;g<8;g++){Pose q=W*pose[g];put(gunMats+g*12,q.q,q.p,{0,0,0});}
+  arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,0,.05f});near__[Spine2].p=near__[Spine2].p+back_way;arms(view*root,first,near__);
+  Pose in=view.back();for(int b=0;b<Bones;b++){Pose q=in*near__[b];put(viewMats+b*12,q.q,q.p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);}}
+
+ // Loose pouches lag a little behind the hips.
+ {static V3 hv,hp;V3 h=bone[Hip].p+anchor,nv=(h-hp)*(1/mx(dt,1e-3f));hp=h;if(size(nv)>30)nv=hv={0,0,0};V3 ac=hipQ.back().turn(nv-hv);hv=nv;loose.go({clamp(ac.z*.035f,-.3f,.3f),0,clamp(-ac.x*.035f,-.3f,.3f)},17,.28f,dt);V3 l=loose.at();
+  for(int k=0;k<4;k++){Q q=bone[Hip].q*spin({1,0,0},clamp(l.x,-.35f,.35f)*(k==1||k==2?.45f:1))*spin({0,0,1},clamp(l.z,-.35f,.35f));V3 at_=bone[Hip].at(bind[Pouch+k*2]-bind[Hip]);bone[Pouch+k*2]={at_,slerp(bone[Hip].q,q,.5f)};bone[Pouch+k*2+1]={bone[Pouch+k*2].at(bind[Pouch+k*2+1]-bind[Pouch+k*2]),q};}}
+ for(int b=0;b<Bones;b++)put(mats+b*12,bone[b].q,bone[b].p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);
+ if(fresh_){memcpy(matsWas,mats,sizeof mats);memcpy(gunWas,gunMats,sizeof gunMats);anchorWas=anchor;fresh_=false;}
+}
+}
+static void luck_(){man::luck={77};dice={0x2545F491};}
+}

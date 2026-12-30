@@ -1,0 +1,16 @@
+# Local builds, captures, test results and pre-Git snapshots
+/build/
+/backup-*/
+*.app/
+*.dSYM/
+*.o
+*.spv
+*.pyc
+__pycache__/
+.DS_Store
+walk.bin
+.env
+.env.*
+
+# Blood workspace cache
+.blood/

@@ -1,0 +1,507 @@
+#include <array>
+#include <chrono>
+#include <memory>
+#include <mach/mach.h>
+// Windowless test renderer: screenshots and GPU stage timings, no game window.
+// build/shot OUTDIR [--shots a,b,c] [--view name:x,z,yaw,pitch,hour[,preset[,cloud[,rain]]]]
+//   [--scout count:seed[:low:high]] random walkable places between two heights, one contact sheet
+//   [--film name:frames:seconds] one contact sheet of a still camera over time
+//   [--bench] [--size WxH] [--quality q] [--settle n] [--crop fx,fy,fw,fh] [--walk name:frames]
+// The scene list matches the field test. --crop saves native pixels, 2x enlarged.
+#define GL_SILENCE_DEPRECATION
+#define FIELD_TEST
+#import <Cocoa/Cocoa.h>
+#ifdef VEYRA_RAKT
+#include <memory>
+#include "rakt/gl.h"
+#else
+#import <OpenGL/gl3.h>
+#import <OpenGL/OpenGL.h>
+#endif
+#import <ImageIO/ImageIO.h>
+#include "src/health.h"
+#include "src/game.h"
+#include <algorithm>
+#include <string>
+#include <vector>
+#include <sstream>
+void fail(const char*m){fprintf(stderr,"FAIL %s\n",m);exit(1);}
+static std::string outDir;static float cropBox[4]={0,0,0,0};
+static void save(const std::string& name){
+ std::vector<unsigned char> buf(size_t(width)*height*4),flip(size_t(width)*height*4);
+ glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
+ glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,buf.data());
+ for(int j=0;j<height;j++)memcpy(&flip[size_t(j)*width*4],&buf[size_t(height-1-j)*width*4],width*4);
+ CGColorSpaceRef cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+ auto write=[&](CGImageRef img,const std::string& path,CFStringRef type){
+  NSURL *u=[NSURL fileURLWithPath:[NSString stringWithUTF8String:path.c_str()]];
+  CGImageDestinationRef d=CGImageDestinationCreateWithURL((__bridge CFURLRef)u,type,1,0);
+  CGImageDestinationAddImage(d,img,(__bridge CFDictionaryRef)@{(__bridge id)kCGImageDestinationLossyCompressionQuality:@.9});
+  CGImageDestinationFinalize(d);CFRelease(d);};
+ CGContextRef src=CGBitmapContextCreate(flip.data(),width,height,8,width*4,cs,kCGImageAlphaNoneSkipLast);
+ CGImageRef full=CGBitmapContextCreateImage(src);
+ auto scaled=[&](CGImageRef im,int w,int h,CGInterpolationQuality q){
+  CGContextRef c=CGBitmapContextCreate(0,w,h,8,w*4,cs,kCGImageAlphaNoneSkipLast);CGContextSetInterpolationQuality(c,q);
+  CGContextDrawImage(c,CGRectMake(0,0,w,h),im);CGImageRef r=CGBitmapContextCreateImage(c);CGContextRelease(c);return r;};
+ CGImageRef small=scaled(full,1600,1600*height/width,kCGInterpolationHigh);write(small,outDir+"/"+name+".jpg",CFSTR("public.jpeg"));CGImageRelease(small);
+ if(cropBox[2]>0){
+  CGImageRef part=CGImageCreateWithImageInRect(full,CGRectMake(cropBox[0]*width,cropBox[1]*height,cropBox[2]*width,cropBox[3]*height));
+  CGImageRef big=scaled(part,2*(int)CGImageGetWidth(part),2*(int)CGImageGetHeight(part),kCGInterpolationNone);
+  write(big,outDir+"/"+name+"-crop.jpg",CFSTR("public.jpeg"));CGImageRelease(big);CGImageRelease(part);
+ }
+ CGImageRelease(full);CGContextRelease(src);CGColorSpaceRelease(cs);
+}
+// Contact sheet: every tile is one moment, read left to right, top to bottom.
+static void sheet(const std::string& name,int count,int columns,std::vector<std::vector<unsigned char>>& tiles,int tw,int th){
+ int rows=(count+columns-1)/columns,W=tw*columns,H1=th*rows;std::vector<unsigned char> all(size_t(W)*H1*4,255);
+ for(int k=0;k<count;k++)for(int j=0;j<th;j++)memcpy(&all[(size_t(k/columns*th+j)*W+k%columns*tw)*4],&tiles[k][size_t(j)*tw*4],tw*4);
+ CGColorSpaceRef cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);CGContextRef c=CGBitmapContextCreate(all.data(),W,H1,8,W*4,cs,kCGImageAlphaNoneSkipLast);CGImageRef im=CGBitmapContextCreateImage(c);
+ NSURL*u=[NSURL fileURLWithPath:[NSString stringWithUTF8String:(outDir+"/"+name+".jpg").c_str()]];CGImageDestinationRef d=CGImageDestinationCreateWithURL((__bridge CFURLRef)u,CFSTR("public.jpeg"),1,0);
+ CGImageDestinationAddImage(d,im,(__bridge CFDictionaryRef)@{(__bridge id)kCGImageDestinationLossyCompressionQuality:@.9});CGImageDestinationFinalize(d);CFRelease(d);CGImageRelease(im);CGContextRelease(c);CGColorSpaceRelease(cs);
+}
+static std::vector<unsigned char> grab(int tw,int th){
+ std::vector<unsigned char> b(size_t(width)*height*4),t(size_t(tw)*th*4);glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,b.data());
+ float x0=cropBox[2]>0?cropBox[0]:0,y0=cropBox[2]>0?cropBox[1]:0,w=cropBox[2]>0?cropBox[2]:1,h=cropBox[2]>0?cropBox[3]:1;
+ for(int j=0;j<th;j++)for(int i=0;i<tw;i++){int X0=(x0+w*i/tw)*width,X1=std::max(X0+1,int((x0+w*(i+1)/tw)*width)),Y0=(y0+h*j/th)*height,Y1=std::max(Y0+1,int((y0+h*(j+1)/th)*height));int s[3]={},n=0;
+  for(int y=Y0;y<Y1&&y<height;y++)for(int x=X0;x<X1&&x<width;x++){auto*q=&b[(size_t(height-1-y)*width+x)*4];for(int k=0;k<3;k++)s[k]+=q[k];n++;}
+  for(int k=0;k<3;k++)t[(size_t(j)*tw+i)*4+k]=s[k]/std::max(1,n);t[(size_t(j)*tw+i)*4+3]=255;}
+ return t;
+}
+static void iris(){ // settle auto exposure at once on a hard cut
+ float zero[4]={};glActiveTexture(GL_TEXTURE0+optics::unit);glBindTexture(GL_TEXTURE_2D,optics::history[optics::current]);
+ glTexSubImage2D(GL_TEXTURE_2D,0,0,0,1,1,GL_RGBA,GL_FLOAT,zero);
+}
+static int quality=1;
+static void base(int place){armed::on=armed::still=false;armed::bits.clear();armed::marks.clear();worldBusy=0;islandAsked=0;firstWalk=false;hintLater=false;leavePhoto();player=State();player.quality=quality;player.fixed=1;menu=showMap=0;page=rootPage=PagePause;sel=RowWalk;pin.on=false;pointX=pointY=-1;zoomMap=false;lampOn=false;lampGlow=0;lampKnown=true;ttl=0;walkMode=0;memset(keys,0,sizeof keys);arrive(place);}
+static void lamp(){lampOn=true;lampGlow=1;lampYaw=player.yaw;lampPitch=player.pitch;}
+static void weather(int preset,float cloud,float rain,float wet,float mist){auto&p=player;if(getenv("WIND"))p.wind=atof(getenv("WIND"));p.preset=preset;p.cloud=cloud;p.rain=rain;p.wet=wet;p.mist=mist;}
+static float heldDive=0;
+static void under_(float d){heldDive=d;dive=d;submerged=sm(.3f,.56f,d);eyeHeight=restingEye(player.x,player.z)-d;}
+static void wade(float depth,float yaw){auto&p=player;for(int i=0;i<4000&&waterAt(p.x,p.z)-relief(p.x,p.z)<depth;i++){p.x+=.1f*sin(yaw);p.z-=.1f*cos(yaw);}resetMotion();}
+// The flattest high ground, filled with snow in full sun.
+static void snowfield(){
+ float best=9;for(float z=-3600;z<3600;z+=16)for(float x=-3600;x<3600;x+=16){if(relief(x,z)<640)continue;float s=slopeAt(x,z);if(s<best){best=s;player.x=x;player.z=z;}}
+ player.pitch=-.42f;player.hour=12;weather(1,.03f,0,0,0);resetMotion();
+}
+static bool setup(const std::string& n){
+ heldDive=0;
+ auto&p=player;stats=0;hintLife=0;firstWalk=false;wasMap=false;
+ if(n=="menu"){base(0);openMenu();}
+ else if(n=="start"||n=="startSettings"||n=="startWorlds"||n=="naming"){base(0);menu=1;turnTo(PageStart);if(n!="start")turnTo(n=="startSettings"?PageSettings:n=="naming"?PageName:PageWorlds);}
+ else if(n=="opening"){base(0);openGrandly();p.hour=8.6f;}
+ else if(n=="first"){base(0);firstWalk=true;menu=1;turnTo(PageStart);}
+ else if(n=="settings"||n=="controls"||n=="worlds"){base(0);openMenu();turnTo(n=="settings"?PageSettings:n=="controls"?PageControls:PageWorlds);}
+ else if(n=="manyWorlds"){base(0);worlds.clear();for(const char*w:{"Kaveri","Night 7","Heron Skerry","Grandmother's valley","Veyra","Amber Fell","Selkie Sound","Quiet Water","Rowan Holm"}){World q{};snprintf(q.name,28,"%s",w);worlds.push_back(q);}openMenu();turnTo(PageWorlds);sel=RowWorld+1;}
+ else if(n.substr(0,3)=="gun"){base(getenv("AT")?atoi(getenv("AT")):0);using namespace armed;still=on=false;next_=n.find("Pistol")!=std::string::npos;bring(true);auto&g=guns[now];if(const char*h=getenv("HIP"))sscanf(h,"%f,%f,%f,%f,%f,%f",&g.hip.x,&g.hip.y,&g.hip.z,&g.hipTurn.x,&g.hipTurn.y,&g.hipTurn.z);if(const char*h=getenv("SHOW"))sscanf(h,"%f,%f,%f,%f,%f,%f",&g.show.x,&g.show.y,&g.show.z,&g.showTurn.x,&g.showTurn.y,&g.showTurn.z);rest(.001f);head_=g.idle.a;armed::fade=1;for(int i=0;i<30;i++){armed::tick(1/60.f);}
+  float at_=n.find("@")!=std::string::npos?atof(n.c_str()+n.find("@")+1):-1;if(at_>=0){queue_.assign({Cut{at_,at_+1,.001f}});head_=at_;act=Striking;armed::fade=1;wantAim=false;}
+  if(const char*h=getenv("HOUR"))p.hour=atof(h);if(getenv("LAMP"))lampOn=lampGlow=1;if(n.find("Run")!=std::string::npos){if(const char*h=getenv("RUNP")){auto&A=runAt[now],&B=runTurn[now];sscanf(h,"%f,%f,%f,%f,%f,%f",&A.x,&A.y,&A.z,&B.x,&B.y,&B.z);}for(int i=0;i<60;i++){keys[16]=1;vx=3.4f;vz=0;gait+=.18f;armed::tick(1/60.f);}keys[16]=0;vx=0;still=true;}
+  if(n.find("Aim")!=std::string::npos){wantAim=true;for(int i=0;i<40;i++)armed::tick(1/60.f);}
+  if(n.find("Fire")!=std::string::npos){p.pitch=-.10f;rounds[now]=9;wantFire=true;for(int i=0;i<13;i++){armed::tick(1/60.f);fly(1/60.f);}cool=0;armed::pulled=true;armed::tick(1/60.f);fly(.004f);wantFire=false;still=true;}if(at_>=0){queue_.assign({Cut{at_,at_+1,.001f}});head_=at_;act=Striking;armed::fade=1;if(at_>9&&at_<135){lift.x=1;act=Reloading;}armed::tick(1e-4f);still=true;}if(n.find("Hit")!=std::string::npos){armed::bits.clear();armed::marks.clear();still=false;rounds[now]=30;if(const char*l=getenv("LOOK"))sscanf(l,"%f,%f",&p.yaw,&p.pitch);if(getenv("TREE")){float best=9e9f;const Trunk*to=nullptr;for(float X=-14;X<14;X+=.35f)for(float Z=-14;Z<14;Z+=.35f)if(const Trunk*k=nearTrunk(p.x+X,p.z+Z,0)){float d=len(k->x-p.x,k->z-p.z);if(d>2.5f&&d<best&&k->r>.42f)best=d,to=k;}if(to){p.yaw=atan2(to->x-p.x,-(to->z-p.z));p.pitch=.02f;printf("tree at %.1f\n",best);}}wasYaw=p.yaw;wasPitch=p.pitch;wantFire=true;for(int i=0,m=getenv("LEN")?atoi(getenv("LEN")):24;i<m;i++){armed::tick(1/60.f);fly(1/60.f);}for(int i=0;i<4;i++){wantFire=false;armed::tick(1/60.f);fly(1/60.f);}still=true;printf("hit %d at %.1f\n",lastStuff,lastFar);}ttl=0;}
+ else if(n.substr(0,3)=="man"){ // the soldier: KEYS held for some frames (^ is Shift, a aims, f fires), then seen from CAM=angle,distance,height, or from his own eyes
+  base(getenv("AT")?atoi(getenv("AT")):0);if(const char*h=getenv("HOUR"))p.hour=atof(h);if(getenv("LAMP"))lamp();if(const char*h=getenv("SPOT"))sscanf(h,"%f,%f,%f",&p.x,&p.z,&p.yaw),resetMotion();p.pitch=getenv("PITCH")?atof(getenv("PITCH")):0;
+  armed::still=false;armed::luck_();armed::next_=n.find("Pistol")!=std::string::npos;armed::bring(true);armed::rest(.001f);armed::fade=1;armed::man::placed=false;int more=n.find("@")!=std::string::npos?atoi(n.c_str()+n.find("@")+1):0;const char*k=getenv("KEYS");
+  int N=getenv("FRAMES")?atoi(getenv("FRAMES")):150;float spin_=getenv("SPIN")?atof(getenv("SPIN")):0;for(int i=0;i<N+more;i++){if(i>20&&k)for(const char*c=k;*c;c++){if(*c=='^')keys[16]=true;else if(*c=='a')armed::wantAim=true;else if(*c=='f')armed::wantFire=true;else if(*c=='j'){if(i==N-14)leap=true;}else if(*c=='r'){if(i==N-30)armed::reload();}else if(*c==' '){if(i==N-14)leap=true;}else keys[(int)*c]=true;}if(i>N-40)p.yaw+=spin_/60;tick(1/60.f);}
+  if(n.find("Down")==std::string::npos){memset(keys,0,sizeof keys);armed::wantAim=armed::wantFire=false;}{auto&m=armed::man::footAt;printf("%s speed %.2f step %.2f moving %.2f sink %.3f hand short %.3f eye %.2f his %.2f feet %.3f %.3f kick %d\n",n.c_str(),len(vx,vz),stepLong,armed::man::moving,armed::man::sink,armed::man::farHand,eyeHeight-feet,armed::man::eyeLow-feet,m[0].y-feet,m[1].y-feet,(int)armed::act);}
+  if(n.find("Down")==std::string::npos){float g=.6f,d=3.0f,h=1.35f;if(const char*c=getenv("CAM"))sscanf(c,"%f,%f,%f",&g,&d,&h);enterPhoto();float y=walker.yaw+g;player.x=walker.x+d*sin(y);player.z=walker.z-d*cos(y);float up=feet+h;player.yaw=y+PI;{float to_=getenv("AIMAT")?atof(getenv("AIMAT")):.95f;player.pitch=atan2(feet+to_-up,d);}eyeHeight=up;photoIdle=99;}}
+ else if(n=="mapTarn"){base(2);showMap=1;}
+ else if(n=="mapName"){base(1);showMap=1;layoutMap();chartE=8196;chartX=chartZ=0;auto s4=landingSpot(3);pointX=chartU(s4.x)+3;pointY=chartV(s4.z)+3;}
+ else if(n=="coast")base(0);
+ else if(n=="beach"){base(1);p.hour=15;}
+ else if(n=="lake"){base(2);p.hour=10.1f;}
+ else if(n=="forest"){base(3);p.hour=13.5f;}
+ else if(n=="pass"){base(4);p.hour=16.5f;}
+ else if(n=="scar"){base(5);p.hour=15.7f;}
+ else if(n=="night"){base(0);p.hour=.15f;p.yaw=0;p.pitch=.25f;}
+ else if(n=="rain"){base(1);p.hour=12.5f;weather(3,.98f,.97f,1,.37f);}
+ else if(n=="mapui"){base(1);showMap=1;}
+ // Interface screens over the hardest backgrounds: snow, night, forest.
+ else if(n=="menuNight"){setup("night");openMenu();turnTo(PageSettings);sel=RowSound;}
+ else if(n=="menuSnow"){base(0);snowfield();openMenu();turnTo(PageSettings);sel=RowHour;}
+ else if(n=="mapPin"){base(1);showMap=1;dropPin(600,-300);}
+ else if(n=="mapPinSea"){base(1);showMap=1;zoomMap=true;dropPin(player.x+90,player.z+150);}
+ else if(n=="mapSnow"){base(0);snowfield();showMap=1;}
+ else if(n=="hudSnow"){base(0);snowfield();stats=1;announce("Passing fronts");beginHint();}
+ else if(n=="menuForest"){setup("forest");openMenu();turnTo(PageSettings);sel=RowColour;}
+ else if(n=="menuRain"){setup("rain");openMenu();turnTo(PageSettings);sel=RowWeather;}
+ else if(n=="mapNight"){setup("night");showMap=1;}
+ else if(n=="mapMid"){base(2);showMap=1;chartE=0;}
+ else if(n=="hud"){base(1);stats=1;announce("Passing fronts");beginHint();}
+ else if(n=="meters"){base(3);stats=2;health::wanted=true;health::start();for(int i=0;i<600;i++)pace_::add(i%97==5?.034f:.0167f);usleep(3200000);}
+ else if(n=="photo"||n=="photoBar"){base(3);p.hour=15.6f;weather(1,.12f,0,0,.03f);enterPhoto();focalAt=6;stopAt=0;applyDials();photoIdle=n=="photo"?99:0;photoDial=1;}
+ else if(n=="photoStill"){setup("photo");photoHold=photoSettle+1;}
+ else if(n=="ridgeMap"){base(4);showMap=1;zoomMap=true;}
+ else if(n=="dawn"){base(0);p.hour=6.84f;p.yaw=1.25f;p.pitch=-.05f;p.cloud=.17f;}
+ else if(n=="sunset"){base(1);p.hour=17.55f;p.yaw=-1.1f;p.pitch=.03f;weather(1,.2f,0,0,.02f);}
+ else if(n=="mist"){base(4);p.hour=7.4f;weather(4,.5f,0,0,.9f);}
+ else if(n=="overlook"||n=="inversion"||n=="lampRidge"||n=="darkRidge"||n=="spurMap"){
+  base(4);visitOverlook();ttl=0;p.hour=16.4f;weather(1,.22f,0,0,.04f);
+  if(n=="inversion"){p.hour=7.35f;weather(0,.36f,0,.47f,.32f);}
+  if(n=="lampRidge"||n=="darkRidge"){p.hour=23.6f;if(n=="lampRidge")lamp();}
+  if(n=="spurMap"){showMap=1;zoomMap=1;chartE=0;}
+ }
+ else if(n=="falls"||n=="mouth"||n=="well"||n=="grotto"||n=="grottoOff"||n=="fallsWide"||n=="raven"||n=="veilMap"||n=="curtain"||n=="ravenArch"||n=="pool"){
+  base(2);visitHollow(n=="raven"||n=="ravenArch");ttl=0;p.hour=14.2f;weather(1,.18f,0,.15f,.055f);
+  if(n=="veilMap"){showMap=zoomMap=true;chartE=0;}
+  if(n=="fallsWide"){p.x=-1442;p.z=-59;p.yaw=-.775f;p.pitch=.14f;}
+  if(n=="pool"){p.x=-1480;p.z=-126;p.yaw=3.10f;p.pitch=.02f;}
+  if(n=="curtain"){p.x=-1476;p.z=-104;p.yaw=-2.72f;p.pitch=.18f;}
+  if(n=="mouth"){p.x=-1482;p.z=-78;p.yaw=.07f;p.pitch=.34f;}
+  if(n=="well"){p.x=-1479;p.z=-158;p.yaw=.42f;p.pitch=.12f;}
+  if(n=="ravenArch"){p.x=-254;p.z=37;p.yaw=-.61f;p.pitch=.12f;}
+  if(n=="grotto"||n=="grottoOff"){
+   p.z=-137;p.x=-1480;p.yaw=-.15f;p.pitch=-.08f;
+   if(n=="grotto")lamp();
+  }
+  resetMotion();
+ }
+ else if(n=="lampWood"){base(3);p.hour=23.4f;weather(1,.1f,0,0,.03f);lamp();}
+ else if(n=="darkWood"){base(3);p.hour=23.4f;weather(1,.1f,0,0,.03f);}
+ else if(n=="lampBeach"){base(1);p.hour=23.4f;weather(1,.2f,0,0,.03f);p.pitch=-.12f;lamp();}
+ else if(n=="lampFog"){base(3);p.hour=23.8f;p.yaw+=.6f;weather(4,.6f,0,.2f,.93f);lamp();}
+ else if(n=="lampRain"){base(3);p.hour=23.4f;p.pitch=-.16f;weather(3,.95f,.97f,1,.36f);lamp();}
+ else if(n=="lampRock"){base(4);p.hour=22.9f;p.yaw=.9f;weather(1,.1f,0,0,.02f);lamp();}
+ else if(n=="vhs"){base(2);p.grade=7;p.hour=10.1f;}
+ else if(n=="vhsWood"){base(3);p.grade=7;p.hour=13.5f;}
+ else if(n=="vhsNight"){base(3);p.hour=23.4f;p.grade=7;weather(1,.1f,0,0,.03f);lamp();}
+ else if(n=="vhsBeach"){base(1);p.hour=17.2f;p.grade=7;}
+ else if(n.rfind("fuji",0)==0||n.rfind("wide",0)==0){int k=n[0]=='f'?8:9;std::string rest=n.substr(4);if(!setup(rest))return false;p.grade=k;}
+ else if(n=="suncliff"){base(0);p.hour=16.4f;float a=(p.hour-6)*PI/12;p.yaw=atan2(cos(a),-.62f*sin(a))+.22f;p.pitch=.22f;weather(1,.06f,0,0,.02f);}
+ else if(n=="sunface"){base(0);p.hour=17.1f;float a=(p.hour-6)*PI/12;p.yaw=atan2(cos(a),-.62f*sin(a));p.pitch=.10f;weather(1,.10f,0,0,.02f);}
+ else if(n=="lens"){base(0);p.grade=5;}
+ else if(n=="cinema"){base(0);p.grade=6;}
+ else if(n=="dry"){base(3);p.pitch=-.38f;weather(1,.07f,0,0,.01f);}
+ else if(n=="wet"){base(3);p.pitch=-.38f;weather(3,.928f,1,1,.28f);}
+ else if(n=="wetBeach"){base(1);p.pitch=-.45f;weather(3,.928f,1,1,.28f);}
+ else if(n=="wetLake"){base(2);p.pitch=-.34f;weather(3,.928f,1,1,.28f);}
+ // Water studies: swash is at the waterline, surf looks along the break.
+ else if(n=="surf"){base(1);p.hour=15;wade(.02f,PI*.5f);p.yaw=.62f;p.pitch=-.1f;}
+ else if(n=="surfLow"){base(1);p.hour=16.2f;wade(.35f,PI*.5f);p.yaw=1.5f;p.pitch=-.06f;}
+ else if(n=="swash"){base(1);p.hour=15;wade(-.7f,PI*.5f);p.yaw=1.45f;p.pitch=-.42f;}
+ else if(n=="shallows"){base(2);p.hour=12.5f;weather(1,.1f,0,0,.01f);wade(.3f,0);p.yaw=-.2f;p.pitch=-.5f;}
+ else if(n=="float"){base(1);p.hour=15;wade(4,PI*.5f);p.yaw=-1.5f;p.pitch=0;}
+ else if(n=="dive"){base(1);p.hour=13;weather(1,.1f,0,0,.01f);wade(5,PI*.5f);p.yaw=-1.3f;p.pitch=-.12f;under_(2.6f);}
+ else if(n=="diveUp"){base(1);p.hour=13;weather(1,.1f,0,0,.01f);wade(6,PI*.5f);p.yaw=.4f;p.pitch=.75f;under_(3.4f);}
+ else if(n=="diveLake"){base(2);p.hour=12.5f;weather(1,.1f,0,0,.01f);wade(5,0);p.yaw=2.9f;p.pitch=-.05f;under_(2.4f);}
+ else if(n=="line"){base(2);p.hour=12.5f;weather(1,.1f,0,0,.01f);wade(4,0);p.yaw=2.6f;p.pitch=0;under_(.37f);}
+ else return false;
+ return true;
+}
+static float heldEye=0; // a camera held at a height, for angles no walker has
+static void step(float dt=1.f/60){tick(dt);if(heldDive>0)under_(heldDive);if(heldEye>0)eyeHeight=heldEye;display();glFlush();}
+#ifdef VEYRA_RAKT
+#include "rakt/entries.h"
+#endif
+int main(int argc,char**argv){@autoreleasepool{
+ if(argc<2){puts("usage: shot OUTDIR [options]");return 2;}
+ outDir=argv[1];[[NSFileManager defaultManager]createDirectoryAtPath:[NSString stringWithUTF8String:argv[1]] withIntermediateDirectories:YES attributes:nil error:nil];
+ width=2560;height=1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
+ for(int i=2;i<argc;i++){std::string a=argv[i],b=i+1<argc?argv[i+1]:"";
+  if(a=="--bench")bench=true;
+  else if(a=="--contrast")contrast=true;
+  else if(a=="--selftest")selftest=true;
+  else if(a=="--stress")stress=true;
+  else{i++;
+   if(a=="--cuts"){std::stringstream s(b);std::string t;while(std::getline(s,t,','))cuts.push_back(atoi(t.c_str()));}
+   else if(a=="--time"){std::stringstream s(b);std::string t;while(std::getline(s,t,','))timed.push_back(t);}
+   else if(a=="--shots"){std::stringstream s(b);std::string t;while(std::getline(s,t,','))shots.push_back(t);}
+   else if(a=="--view")views.push_back(b);else if(a=="--walk")walks.push_back(b);else if(a=="--film")films.push_back(b);else if(a=="--scout")scouts.push_back(b);
+   else if(a=="--size")sscanf(b.c_str(),"%dx%d",&width,&height);
+   else if(a=="--seed")player.key=seed=U(strtoul(b.c_str(),nullptr,10));
+   else if(a=="--quality")quality=atoi(b.c_str());else if(a=="--settle")settle=atoi(b.c_str());
+   else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
+   else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
+ }
+#ifdef VEYRA_RAKT
+ gpu::open(nil);
+#else
+ CGLPixelFormatAttribute at[]={kCGLPFAOpenGLProfile,(CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,kCGLPFAAccelerated,kCGLPFAColorSize,(CGLPixelFormatAttribute)24,(CGLPixelFormatAttribute)0};
+ CGLPixelFormatObj pf;GLint n;CGLContextObj ctx;
+ if(CGLChoosePixelFormat(at,&pf,&n)||!pf||CGLCreateContext(pf,0,&ctx))fail("no GL context");
+ CGLSetCurrentContext(ctx);
+#endif
+ double t0=CACurrentMediaTime();
+ boot("");savePath=nullptr;surfaceMaps("assets/soil");armed::load("assets/armed");if(!armed::loaded)puts("no weapons");
+ U screenT;glGenTextures(1,&screenT);glGenFramebuffers(1,&screenF);
+ glActiveTexture(GL_TEXTURE0+70);glBindTexture(GL_TEXTURE_2D,screenT);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glActiveTexture(GL_TEXTURE0);
+ glBindFramebuffer(GL_FRAMEBUFFER,screenF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,screenT,0);
+ printf("load %.2f s\n",CACurrentMediaTime()-t0);for(int f=0;f<2;f++){auto&q=falls::fall[f];printf("fall %d drops %.1f m in %.2f s, %.1f wide\n",f,q.y-q.hitY,q.time,q.wide);}
+ auto shoot=[&](const std::string& name){step();iris();for(int i=1;i<settle;i++)step();save(name);
+  {std::vector<float> px(size_t(rw)*rh*4);glBindFramebuffer(GL_READ_FRAMEBUFFER,light::rawF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad++;glBindFramebuffer(GL_READ_FRAMEBUFFER,worldF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad2=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad2++;if(bad||bad2)printf("INVALID PIXELS %s: %d solid, %d after water\n",name.c_str(),bad,bad2);}
+#ifdef VEYRA_RAKT
+  if(getenv("CENSUS"))gpu::census();
+#endif
+  if(getenv("LOGS"))for(int m:{int(cover::Log),int(cover::Deadfall),int(cover::Wrack)})for(int k=0;k<cover::held[m]&&k<400;k++){auto&o=cover::bucket[m][k];float d=len(o.x-player.x,o.z-player.z);if(d<40)printf("  %s %.1f %.1f long %.1f turned %.2f, %.0f m\n",m==cover::Log?"log":m==cover::Deadfall?"fallen":"kelp",o.x,o.z,o.s,o.a,d);}
+  int e=glGetError();printf("%s  GL %d  at %.0f %.0f eye %.1f  grass %d near %d mid %d far %d stones %d\n",name.c_str(),e,player.x,player.z,eyeHeight,(cover::held[0]+cover::held[1]+cover::held[2]),timber::seen.n[0],timber::planted,0,cover::stones());};
+#ifdef VEYRA_RAKT
+ if(getenv("WINDOW")){ // which way up, and which colours, the window gets
+  setup("beach");for(int i=0;i<8;i++)step();save("window-want");auto b=gpu::windowPicture(screenT,width,height);long off=0;std::vector<unsigned char> a(b.size());glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,a.data());
+  for(int j=0;j<height;j++)for(int i=0;i<width;i++){auto*p=&a[(size_t(height-1-j)*width+i)*4],*q=&b[(size_t(j)*width+i)*4];off+=abs(p[0]-q[2])+abs(p[1]-q[1])+abs(p[2]-q[0]);}
+  printf("%s the window shows the picture upright in its own colours, average difference %.3f of 255\n",off<width*height*3?"PASS":"FAIL",double(off)/(width*height*3.));
+  printf("pipelines after loading %d in %.0f ms\n",gpu::built,gpu::buildMs);
+  for(const char*n:{"coast","lake","forest","pass","falls","grotto","mouth","raven","diveLake","rain","lampWood","night","menu","mapui","photoBar","vhs"}){int b0=gpu::built;double m0=gpu::buildMs,worst=0;setup(n);for(int i=0;i<12;i++){double t=CACurrentMediaTime();step();worst=fmax(worst,(CACurrentMediaTime()-t)*1000);}printf("first visit %-9s new pipelines %2d in %5.1f ms, longest frame %5.1f ms\n",n,gpu::built-b0,gpu::buildMs-m0,worst);}
+ }
+#endif
+#ifdef VEYRA_RAKT
+ if(getenv("CAVES"))for(int i=0;i<2;i++){ // walk in through both mouths and log what the eye sees
+  base(4);weather(1,.18f,0,.15f,.055f);player.hour=14.2f;for(int k=0;k<20;k++)step();CaveEntry way(i);for(int k=0;k<90;k++)step();
+  std::vector<float> y;std::vector<unsigned char> b(size_t(width)*height*4);int n=0;
+  while(way.steer()&&n<900){step();if(n%4==0){glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,b.data());double v=0;for(size_t k=0;k<b.size();k+=16)v+=.2126*b[k]+.7152*b[k+1]+.0722*b[k+2];y.push_back(v/(b.size()/16));}
+   if(n%40==0){save("in"+std::to_string(i)+"-"+std::to_string(100+n/40));printf("  cave %d %4.1f s daylight %.2f brightness %.0f at %.2f,%.2f,%.3f,%.3f\n",i,n/60.f,hollows::daylight(player.x,eyeHeight,player.z),y.back(),player.x,player.z,player.yaw,player.pitch);}n++;}
+  for(int k=0;k<240;k++){step();if(k%80==79)save("in"+std::to_string(i)+"-9"+std::to_string(k/80));}
+ }
+#endif
+#ifdef VEYRA_RAKT
+ // TOUR="name:seconds:turn:speed;..." records walks as video, one file each.
+ // A name is a shot, or @x,z,yaw,pitch,hour for any spot on the island.
+ if(getenv("TOUR")){std::stringstream all(getenv("TOUR"));std::string leg;int id=0;
+  while(std::getline(all,leg,';')){char nm[96];float secs=6,turn=0,go=1,tilt=0;if(sscanf(leg.c_str(),"%95[^:]:%f:%f:%f:%f",nm,&secs,&turn,&go,&tilt)<1)continue;
+   if(nm[0]=='@'){base(0);float x,z,yaw,pitch,hour=14,under=0;sscanf(nm+1,"%f,%f,%f,%f,%f,%f",&x,&z,&yaw,&pitch,&hour,&under);startBelow=under>0;player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.hour=hour;weather(1,.2f,0,0,.02f);resetMotion();}
+   else if(!strncmp(nm,"enter",5)){base(4);weather(1,.18f,0,.15f,.055f);player.hour=nm[6]==0?10.5f:14.2f;}
+   else if(!setup(nm)){printf("unknown leg %s\n",nm);continue;}
+   if(getenv("PLAYED"))elapsed=atof(getenv("PLAYED"));std::unique_ptr<CaveEntry> way;if(!strncmp(nm,"enter",5))way.reset(new CaveEntry(nm[5]-'0'));step();iris();for(int i=0;i<60;i++)step();char cmd[700];snprintf(cmd,sizeof cmd,"ffmpeg -v error -y -f rawvideo -pix_fmt rgba -s %dx%d -r 60 -i - -vf vflip -c:v h264_videotoolbox -b:v 24M -pix_fmt yuv420p '%s/%02d.mp4'",width,height,argv[1],id);
+   FILE* out=popen(cmd,"w");std::vector<unsigned char> b(size_t(width)*height*4);float x0=player.x,z0=player.z;
+   for(int i=0;i<int(secs*60);i++){player.yaw+=turn/60;player.pitch+=tilt/60;if(way){if(!way->steer())way.reset();}else keys['W']=go>0;step();glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,b.data());fwrite(b.data(),1,b.size(),out);}
+   keys['W']=false;pclose(out);printf("leg %02d %s from %.0f,%.0f to %.0f,%.0f yaw %.2f\n",id,nm,x0,z0,player.x,player.z,player.yaw);fflush(stdout);id++;}
+ }
+#endif
+ // LOOKAT="x,z,metres;..." stands downhill of a spot and faces it, for audits.
+ if(getenv("LOOKAT")){std::stringstream all(getenv("LOOKAT"));std::string q;int id=0;while(std::getline(all,q,';')){float x,z,d=6;if(sscanf(q.c_str(),"%f,%f,%f",&x,&z,&d)<2)continue;base(0);
+   float gx=relief(x+3,z)-relief(x-3,z),gz=relief(x,z+3)-relief(x,z-3),m=len(gx,gz);if(m<.05f){gx=0;gz=-1;m=1;}float best=1e9f,bx=x,bz=z;for(int k=-3;k<=3;k++){float a=atan2(-gz/m,-gx/m)+k*.35f,u=x+d*cos(a),v=z+d*sin(a);float c=absf(k)*.1f+slopeAt(u,v)+(nearTrunk(u,v,.8f)?5:0);if(c<best){best=c;bx=u;bz=v;}}
+   player.x=bx;player.z=bz;player.yaw=atan2(x-bx,bz-z);player.hour=13.2f;weather(1,.15f,0,0,.02f);resetMotion();player.pitch=atan2(ground(x,z)+.5f-(ground(bx,bz)+1.69f),d);shoot("look"+std::to_string(id++));}}
+ for(auto&s:shots){if(!setup(s)){printf("unknown shot %s\n",s.c_str());continue;}shoot(s);}
+ for(auto&v:views){size_t c=v.find(':');base(0);float x,z,yaw,pitch,hour=15,pre=1,cl=.2f,ra=0,under=0,torch=0,high=0;
+  int k=sscanf(v.c_str()+c+1,"%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f",&x,&z,&yaw,&pitch,&hour,&pre,&cl,&ra,&under,&torch,&high);if(k<4){puts("bad view");continue;}
+  player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.hour=hour;weather((int)pre,cl,ra,ra,pre==4?.9f:.02f);startBelow=under>0;resetMotion();if(torch>0)lamp();heldEye=high;shoot(v.substr(0,c));heldEye=0;}
+ for(auto&sc:scouts){int count=12,sd=1;float lo=3,hi=2000;sscanf(sc.c_str(),"%d:%d:%f:%f",&count,&sd,&lo,&hi);RNG r{hash1(sd*7919u+77)};
+  std::vector<std::vector<unsigned char>> tiles;int tw=640,th=tw*height/width;
+  for(int k=0;k<count;k++){base(0);float x,z;int tries=0;
+   do{x=(r.next()-.5f)*7400;z=(r.next()-.5f)*7400;}while(++tries<20000&&(relief(x,z)<waterAt(x,z)+2||relief(x,z)<lo||relief(x,z)>hi||slopeAt(x,z)>.85f||nearTrunk(x,z,1.2f)));
+   player.x=x;player.z=z;player.yaw=r.next()*TAU;player.pitch=-.12f-.10f*r.next();player.hour=9+8*r.next();weather(1,.12f+.25f*r.next(),0,0,.02f);resetMotion();
+   step();iris();for(int i=0;i<16;i++)step();tiles.push_back(grab(tw,th));
+   printf("  %d.%d  --view p:%.0f,%.0f,%.2f,%.2f,%.1f  height %.0f slope %.2f\n",k/3+1,k%3+1,x,z,player.yaw,player.pitch,player.hour,relief(x,z),slopeAt(x,z));}
+  sheet("scout"+std::to_string(sd),count,3,tiles,tw,th);}
+ for(auto&f:films){char nm[64];int count=9;float gap=.8f;if(sscanf(f.c_str(),"%63[^:]:%d:%f",nm,&count,&gap)<1||!setup(nm))continue;
+  step();iris();for(int i=0;i<30;i++)step();int cols=count>4?3:2,tw=cols==3?660:900,th=tw*(cropBox[2]>0?cropBox[3]*height/(cropBox[2]*width):float(height)/width);
+  std::vector<std::vector<unsigned char>> tiles;for(int k=0;k<count;k++){tiles.push_back(grab(tw,th));for(int i=0;i<int(gap*60);i++)step();}
+  sheet(std::string(nm)+"-film",count,cols,tiles,tw,th);printf("film %s\n",nm);}
+ // Consecutive frames while walking, for judging motion and stability.
+ for(auto&w:walks){size_t c=w.find(':');std::string s=w.substr(0,c);int frames=atoi(w.c_str()+c+1);if(!setup(s))continue;
+  step();iris();for(int i=0;i<settle;i++)step();keys['W']=true;
+  for(int i=0;i<frames;i++){player.yaw+=.004f;step();save(s+"-walk"+std::to_string(i));}keys['W']=false;}
+ // Clicks, keys, sliders, saves and photo mode, driven like the real shell.
+ if(const char*r=getenv("REEL")){ // REEL="keys:frames,keys:frames" films him from outside, frame after frame
+  setup("manDown");memset(keys,0,sizeof keys);armed::man::whole=getenv("OWN")==nullptr;if(const char*c=getenv("CAM"))sscanf(c,"%f,%f,%f",armed::man::watch,armed::man::watch+1,armed::man::watch+2);iris();for(int i=0;i<30;i++){tick(1/60.f);display();}
+  int n=0;std::stringstream ss(r);std::string t;while(std::getline(ss,t,',')){size_t c=t.find(':');int f=atoi(t.c_str()+c+1);memset(keys,0,sizeof keys);armed::wantAim=armed::wantFire=false;float turn=0;for(char k:t.substr(0,c)){if(k=='^')keys[16]=true;else if(k=='a')armed::wantAim=true;else if(k=='f')armed::trigger(true);else if(k=='j')leap=true;else if(k=='<')turn=-2.2f;else if(k=='>')turn=2.2f;else if(k=='r')armed::reload();else if(k=='2')armed::swap(1);else if(k=='1')armed::swap(0);else keys[(int)k]=true;}
+   for(int i=0;i<f;i++){player.yaw+=turn/60;tick(1/60.f);display();save("reel"+std::to_string(10000+n++));}}
+  armed::man::whole=false;return 0;}
+ if(selftest&&getenv("VERSUS")){ // what he costs, the choices taken in turn so that heat falls on all alike
+  for(int place:{3,1}){base(place);player.hour=10;player.pitch=-.12f;armed::bring(true);for(int i=0;i<100;i++)tick(1/60.f);std::vector<float> ms[5];static const char*nm[]={"empty hands","weapon only","soldier, shadow every second frame","soldier","soldier from outside"};
+   for(int round=0;round<14;round++)for(int c=0;c<5;c++){armed::on=c>0;armed::man::placed=c>1;armed::man::halfShade=c==2;armed::man::whole=c==4;for(int i=0;i<8;i++){if(c>1){tick(1/60.f);}display();glFinish();if(i>3)ms[c].push_back(gpu::gpuMs);}}
+   for(int c=0;c<5;c++){auto&v=ms[c];std::sort(v.begin(),v.end());printf("versus place %d %-36s median %.2f ms, p90 %.2f\n",place,nm[c],v[v.size()/2],v[v.size()*9/10]);}}
+  return 0;}
+ if(selftest&&getenv("MAN")){ // the soldier: feet that do not slide, joints that do not jump
+  using namespace armed::man;using armed::V3;using armed::size;auto&bind=armed::man::bind;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];
+  check(armed::loaded&&ready,"the soldier loads");
+  struct Way{const char*name;const char*keys;bool aim;float most;};for(Way w:{Way{"walking","W",0,.35f},{"aimed walking","W",1,.30f},{"sprinting","W^",0,1.2f},{"stepping sideways","D",0,.45f},{"walking backwards","S",0,.45f},{"walking slantwise","WA",0,.45f},{"standing","",0,.02f}}){
+   base(1);step();keyEvent('G',true);keyEvent('G',false);for(int i=0;i<90;i++)tick(1/60.f);for(const char*c=w.keys;*c;c++)keys[*c=='^'?16:(int)*c]=true;armed::wantAim=w.aim;for(int i=0;i<60;i++)tick(1/60.f);
+   V3 last[2]={footAt[0],footAt[1]};bool down[2]={footDown[0],footDown[1]};float slide=0,far_=0,under=0,short_=0;int n=0,touch=0;for(int i=0;i<150;i++){tick(1/60.f);for(int s=0;s<2;s++){V3 d=footAt[s]-last[s];if(footDown[s]&&down[s]){slide+=len(d.x,d.z)*60;n++;}touch+=footDown[s];last[s]=footAt[s];down[s]=footDown[s];float h=floorAt(footAt[s].x,footAt[s].z,feet);under=mx(under,h+bind[LegL+Foot_].y-.03f-footAt[s].y);}short_=mx(short_,farHand);far_=mx(far_,sink);}
+   sprintf(say,"%s at %.1f m/s: a standing foot slides %.2f m/s, on the ground %.0f%% of the time, hips drop %.2f, hands miss by %.0f mm",w.name,len(vx,vz),slide/mx(1,n),touch/3.f,far_,short_*1000);check(slide/mx(1,n)<w.most&&under<.05f&&short_<.02f,say);memset(keys,0,sizeof keys);armed::wantAim=false;}
+  base(1);step();keyEvent('G',true);keyEvent('G',false);RNG r{11};struct J{float v;int f,b;char s[90];};std::vector<J> js;int hush=3;V3 was[Bones],wasV[Bones];bool sane=true;int still_=0;float ms=0;
+  auto t0=std::chrono::steady_clock::now();for(int i=0;i<6000;i++){float k=r.next();if(k<.01f)keyEvent('R',true),keyEvent('R',false);else if(k<.02f)keyEvent('Q',true),keyEvent('Q',false);else if(k<.03f)leap=true;if(r.next()<.02f){keys['W']=r.next()<.6f;keys['S']=!keys['W']&&r.next()<.4f;keys['A']=r.next()<.3f;keys['D']=!keys['A']&&r.next()<.3f;keys[16]=r.next()<.4f;armed::wantAim=r.next()<.3f;}static float vyaw=0,vp=0;if(r.next()<.03f){vyaw=(r.next()-.5f)*8;vp=(r.next()-.5f)*2;}if(r.next()<.05f)vyaw=vp=0;player.yaw+=vyaw/60;player.pitch=clamp(player.pitch+vp/60,-1.45f,1.45f);
+   U a0=cameraArrival;tick(1/60.f);for(float v:mats)if(!(absf(v)<1e4f))sane=false;for(float v:viewMats)if(!(absf(v)<1e4f))sane=false;
+   for(int b:{(int)Hip,(int)Spine2,(int)Head,ArmL+Fore1,ArmL+Hand,ArmR+Fore1,ArmR+Hand,LegL+Calf1,LegL+Foot_,LegR+Calf1,LegR+Foot_}){V3 p=bone[b].p+anchor-V3{player.x,0,player.z},v=p-was[b];if(a0!=cameraArrival)hush=3;if(!hush){J q{size(v-wasV[b]),i,b,{}};if(q.v>.05f)snprintf(q.s,90,"speed %.1f moving %.2f air %d turn %.1f act %d phase %.2f sink %.2f back %.1f",len(vx,vz),moving,(int)airborne,vyaw,(int)armed::act,phaseNow,sink,back_);js.push_back(q);}was[b]=p;wasV[b]=v;}if(hush)hush--;if(waterAt(player.x,player.z)-feet>.5f){base(1);keyEvent('G',true);keyEvent('G',false);still_++;hush=3;}}
+  ms=std::chrono::duration<float,std::milli>(std::chrono::steady_clock::now()-t0).count()/6000;std::sort(js.begin(),js.end(),[](const J&p,const J&q){return p.v>q.v;});sprintf(say,"6000 frames of anything keep every bone sound; a frame of thinking takes %.3f ms in all",ms);check(sane,say);
+  sprintf(say,"sharpest change of pace: %.0f mm in one frame, one in a thousand %.0f, one in a hundred %.0f",js[0].v*1000,js[js.size()/1000].v*1000,js[js.size()/100].v*1000);check(js[js.size()/1000].v<.15f,say);int shown_=0,lastF=-99;for(auto&j:js){if(abs(j.f-lastF)<5)continue;if(shown_++>14)break;lastF=j.f;printf("  %.0f mm at frame %d, bone %d: %s\n",j.v*1000,j.f,j.b,j.s);}
+  memset(keys,0,sizeof keys);printf("soldier: %d failed\n",bad);return bad!=0;}
+ if(selftest&&getenv("ARMS")){ // the weapons, worked through the real keys
+  int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};auto key=[&](int k){keyEvent(k,true);keyEvent(k,false);};char say[160];
+  bool sane=true;auto run=[&](int n){for(int i=0;i<n;i++){tick(1/60.f);armed::place();for(float v:armed::bones)if(!(absf(v)<1e4f))sane=false;if(!(player.pitch<=1.49f&&player.pitch>=-1.49f))sane=false;}};
+  check(armed::loaded,"the weapons load");base(1);step();player.pitch=-.3f;run(20);check(!armed::on&&aimZoom==1,"a walk begins with empty hands");armed::trigger(true);run(30);check(armed::shots==0,"and cannot fire");armed::wantFire=false;
+  key('G');run(90);check(armed::on&&armed::act==armed::Rest,"G brings the rifle up");float p0=player.pitch;int s0=armed::shots;armed::trigger(true);run(60);armed::wantFire=false;int n=armed::shots-s0;sprintf(say,"one second on the trigger fires %d rounds, wanted 13 or 14",n);check(n==13||n==14,say);sprintf(say,"the view climbs %.1f degrees and stays in hand",(player.pitch-p0)*57.3f);check(player.pitch-p0>.01f&&player.pitch-p0<.16f,say);
+  run(60);sprintf(say,"and settles back to %.1f",(player.pitch-p0)*57.3f);check(player.pitch-p0<.02f,say);
+  key('R');check(armed::act==armed::Reloading,"R reloads");int t=0;while(armed::act==armed::Reloading&&t<400){run(1);t++;}sprintf(say,"a quick reload takes %.2f s and leaves one in the chamber (%d)",t/60.f,armed::rounds[0]);check(armed::rounds[0]==31&&t<140,say);
+  armed::trigger(true);for(t=0;t<400&&armed::rounds[0]>0;t++)run(1);check(armed::rounds[0]==0,"holding on empties it");armed::wantFire=false;for(t=0;t<400&&(armed::rounds[0]==0||armed::act!=armed::Rest);t++)run(1);sprintf(say,"an empty rifle reloads itself, ready in %.2f s",t/60.f);check(armed::rounds[0]==30&&t<170,say);
+  key('2');for(t=0;t<300&&!(armed::now==1&&armed::act==armed::Rest);t++)run(1);sprintf(say,"the pistol is drawn in %.2f s the first time",t/60.f);check(armed::now==1&&t<110,say);key('1');run(60);key('2');for(t=0;t<300&&!(armed::now==1&&armed::act==armed::Rest);t++)run(1);sprintf(say,"and %.2f s after that",t/60.f);check(t<50,say);
+  s0=armed::shots;armed::trigger(true);run(60);armed::wantFire=false;check(armed::shots-s0==1,"holding the pistol fires once");for(int i=0;i<6;i++){armed::trigger(true);run(4);armed::wantFire=false;run(5);}sprintf(say,"six quick clicks fire %d",armed::shots-s0-1);check(armed::shots-s0-1==6,say);s0=armed::shots;run(20);armed::trigger(true);armed::trigger(false);run(10);check(armed::shots-s0==1,"a tap shorter than a frame still fires");
+  armed::wantAim=true;run(40);check(armed::aim==1&&aimZoom<.95f,"aiming narrows the view");
+  {using namespace armed;auto m=(root*pose[0]).at(guns[now].sight);sprintf(say,"the sight sits %.1f mm off the middle of the eye",1000*len(m.x,m.y));check(len(m.x,m.y)<.004f,say);}armed::wantAim=false;
+  RNG r{7};for(int i=0;i<4000;i++){float k=r.next();if(k<.02f)key('R');else if(k<.04f)key('Q');else if(k<.05f)key('E');else if(k<.053f)key('G');else if(k<.06f)key(' ');if(r.next()<.06f)armed::trigger(!armed::wantFire);if(r.next()<.03f)armed::wantAim=!armed::wantAim;keys['W']=r.next()<.7f;keys[16]=r.next()<.4f;if(r.next()<.1f)look((r.next()-.5f)*900,(r.next()-.5f)*300);run(1);}
+  memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;sprintf(say,"4000 frames of anything at all keep every bone in place (%zu bits, %zu marks)",armed::bits.size(),armed::marks.size());check(sane&&armed::bits.size()<=430&&armed::marks.size()<=140,say);
+  if(armed::on)key('G');run(5);check(!armed::on&&aimZoom==1,"G puts them away");
+  if(!armed::on)key('G');run(90);int kinds[7]={};double worst=0;for(int i=0;i<3000;i++){float a=r.next()*TAU,e=(r.next()-.55f)*1.2f;double t0=CACurrentMediaTime();if(i%30==0)arrive(i/30%3);auto s=armed::trace(armed::eyeAt(),{(float)(cos(a)*cos(e)),(float)sin(e),(float)(sin(a)*cos(e))},420);worst=mx(worst,i%30?CACurrentMediaTime()-t0:0);kinds[s.stuff]++;bool c;if(s.stuff&&armed::inside(armed::eyeAt()+armed::V3{(float)(cos(a)*cos(e)),(float)sin(e),(float)(sin(a)*cos(e))}*(s.far*.98f),c)&&s.far>3)kinds[0]+=0;}
+  sprintf(say,"3000 shots strike soil %d stone %d wood %d water %d sand %d snow %d sky %d, slowest %.2f ms",kinds[1],kinds[2],kinds[3],kinds[4],kinds[5],kinds[6],kinds[0],worst*1000);check(kinds[1]&&kinds[2]&&kinds[3]&&kinds[4]&&worst<.004,say);
+  {// Smoothness: how sharply the gun and both hands change speed from one frame to the next, outside of the kick of a shot.
+   using namespace armed;base(1);on=false;next_=0;first[0]=first[1]=true;bring(true);V3 a[3]={},b[3]={};int f=0;struct J{float v;int f,act,gun;float head;int what;};std::vector<J> js;V3 g1{},g2{};int since=0;
+   auto go=[&](int n){for(int i=0;i<n;i++){int wasGun=now;::tick(1/60.f);armed::place();if(now!=wasGun)since=0;since++;int L=rigs[now].find("L_wrist"),R_=rigs[now].find("R_wrist");V3 c[3]={(root*pose[0]).p,(root*pose[L]).p,(root*pose[R_]).p};
+     if(since>3&&sinceShot>.25f)for(int q=0;q<3;q++){V3 acc=c[q]-b[q]*2+a[q];js.push_back({size(acc),f,act,now,head_,q});}for(int q=0;q<3;q++)a[q]=b[q],b[q]=c[q];f++;}};
+   (void)g1;(void)g2;go(120);go(240);key('R');go(1);reload();for(int k=0;k<2;k++){rounds[now]=12;key('R');go(180);rounds[now]=0;key('R');go(200);key('E');go(70);wantAim=true;go(40);wantAim=false;go(40);keys['W']=keys[16]=true;go(90);keys['W']=keys[16]=false;go(60);key(k?'1':'2');go(120);}
+   std::sort(js.begin(),js.end(),[](const J&p,const J&q){return p.v>q.v;});const char*an[]={"rest","fire","reload","hide","draw","strike"};int shown_=0;float lastF=-99;for(auto&j:js){if(absf(j.f-lastF)<4)continue;if(shown_++>9)break;lastF=j.f;printf("  jerk %.1f mm at frame %d %s %s clip %.1f %s\n",j.v*1000,j.f,guns[j.gun].name,an[j.act],j.head,j.what==0?"gun":j.what==1?"left":"right");}
+   check(js[0].v<.090f,"no hand or gun ever jumps");}
+  key('G');printf("%s\n",bad?"WEAPON TEST FAILED":"All weapon checks passed");return bad?1:0;}
+ if(selftest){
+  int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};
+  auto at=[&](float x,float y,int phase){uiPointer(x/ux,y/uy,phase);};
+  auto key=[&](int k){keyEvent(k,true);keyEvent(k,false);};
+  if(getenv("WORLDS")){base(0);step();
+  // A new game, another, back to the one before, and home to the very spot.
+  {char home[600];snprintf(home,600,"%s/self.bin",outDir.c_str());const char*was=savePath;savePath=home;player.key=seed;U first=seed;float hx=player.x,hz=player.z;menu=showMap=0;
+   auto sail=[&](int limit){int n=0;for(;islandAsked&&n<limit;n++){step();if(!worldInline)usleep(16000);}return n;};
+   recall(true);menu=1;turnTo(PageStart);sel=RowNew;key(13);check(page==PageName&&offered[0],"New game asks for a name and suggests one");
+   for(const char*c="Night 7";*c;c++){char q[2]={*c,0};uiText(q);}key('W');key('L');key('M');check(!strcmp(typed,"Night 7")&&!showMap&&!lampOn&&sel==RowCreate,"letters go into the name and nowhere else");uiText("012345678901234567890123456789");check(strlen(typed)==24,"a long name stops at the edge");typed[7]=0;save("naming");
+   key(13);step();check(seed==first&&!menu&&islandAsked,"the word shows before the land is made");
+   step();step();check(worldBusy==1,"the world is made on a thread of its own");{State w=player;key(27);key('M');at(ux*.5f,uy*.5f,PointDown);saveGame();step();check(!menu&&!showMap&&w.x==player.x,"keys, clicks and saves wait meanwhile");}save("making");
+   int drawn=sail(9000);printf("  %d pictures shown while it was made\n",drawn);U one=seed;check(shape.wild&&one!=first&&player.key==one&&drawn>60,"New game raises a new world and the window stays alive");
+   check(walkable(player.x,player.z)&&!hitsTrunk(player.x,player.z),"it starts on sound ground");float ox=player.x+=0,oz=player.z;save("newWorld");
+   worldInline=true;menu=1;turnTo(PageStart);sel=RowNew;key(13);uiText("Second one");key(13);sail(9);U two=seed;check(shape.wild&&two!=one,"a second new game raises another");
+   check(worlds.size()==3&&!strcmp(worlds[0].name,"Second one")&&!strcmp(worlds[1].name,"Night 7"),"both are listed by the names they were given");
+   openMenu();turnTo(PageWorlds);sel=RowWorld+1;key(13);sail(9);check(seed==one&&len(player.x-ox,player.z-oz)<.5f&&!strcmp(worlds[0].name,"Night 7"),"choosing a world by name leads back to the same spot");
+   openMenu();turnTo(PageWorlds);sel=RowRename;key(13);check(renaming&&!strcmp(typed,"Night 7"),"rename starts from the old name");for(int k=0;k<9;k++)uiErase();uiText("Kaveri");key(13);check(!strcmp(worlds[0].name,"Kaveri")&&page==PageWorlds,"and keeps the new one");
+   {recall(true);check(worlds.size()==3&&!strcmp(worlds[0].name,"Kaveri")&&worlds[0].s.key==one,"the list survives a restart");}
+   openMenu();turnTo(PageWorlds);sel=RowWorld+2;key(13);sail(9);check(seed==first&&!shape.wild&&len(player.x-hx,player.z-hz)<.5f,"the island at home still has its walker");
+   worldInline=false;savePath=was;worlds.clear();for(const char*t:{"",".home",".last",".music",".worlds",".worlds.new"})remove((std::string(home)+t).c_str());menu=showMap=0;}
+   printf("%s\n",bad?"SELF TEST FAILED":"All world checks passed");return bad!=0;}
+  auto onRow=[&](int r,int phase){auto q=rowAt_[r];at(q.x+40,q.y+q.h*.5f,phase);};
+  // The start screen, and every page behind it, by mouse and by key.
+  base(0);menu=1;turnTo(PageStart);step();
+  key('M');check(!showMap&&menu,"the map stays shut on the start screen");key('O');check(!photo,"and so does photo mode");key(27);check(menu&&page==PageStart,"Esc stays on the start screen");
+  for(int root:{PageStart,PagePause})for(int pg:{root,(int)PageSettings,(int)PageControls,(int)PageWorlds,(int)PageName}){turnTo(root);turnTo(pg);step();bool all=true,fits=menuYy>=0&&menuYy+menuH<=uy+.5f;float last=-1;
+   for(int r:rowsOf(pg)){onRow(r,PointMove);all&=sel==r&&rowAt_[r].y>last;last=rowAt_[r].y;}
+   for(size_t k=0;k<rowsOf(pg).size();k++)key(40);all&=sel==rowsOf(pg).back();char say[90];snprintf(say,sizeof say,"root %d page %d: mouse and arrows find every row, and it fits",root,pg);check(all&&fits,say);}
+  turnTo(PageStart);step();onRow(RowSettings,PointDown);check(page==PageSettings,"a click opens the settings");step();onRow(RowBack,PointDown);check(page==PageStart&&sel==RowSettings,"Back returns to the row it came from");
+  sel=RowControls;key(13);check(page==PageControls,"Return opens the controls");key(27);check(page==PageStart&&menu,"Esc leads back to the start screen");
+  step();onRow(RowWalk,PointDown);check(!menu,"the first row starts the walk");key(27);step();check(menu&&page==PagePause,"after that Esc pauses");
+  at(ux-20,uy*.5f,PointDown);check(!menu,"a click beside the card closes it");openMenu();turnTo(PageSettings);step();
+  auto rail=[&](int r,float t,int phase){auto q=rowAt_[r];at(menuX+menuPad+slideX+slideW*t,q.y+q.h*.5f,phase);};
+  rail(RowSound,.75f,PointDown);check(absf(player.volume-.75f)<.01f,"click sets the sound slider");
+  rail(RowSound,2,PointDrag);check(player.volume==1,"drag keeps hold beyond the slider end");at(0,0,PointUp);
+  rail(RowHour,0,PointDown);check(player.hour<.3f,"time slider starts at midnight");at(0,0,PointUp);
+  key('L');check(lampOn,"L enables the lamp in the menu");key('L');check(!lampOn,"L disables it");
+  int c0=player.preset;{auto q=rowAt_[RowWeather];at(q.x+q.w-6,q.y+15,PointDown);check(player.preset==(c0+1)%5,"weather steps forward on the right");
+   char v_[48];at(q.x+q.w-24-measure(valueOf(RowWeather,v_),14)-10,q.y+15,PointDown);check(player.preset==c0,"and back on the arrow before it");}
+  int q0=player.quality;sel=RowDetail;key(39);check(player.quality==(q0+1)%3,"right arrow cycles detail");key(37);
+  check(player.quality==q0,"left arrow restores detail");
+  key(27);check(menu&&page==PagePause,"Esc leaves a page first");
+  sel=RowMap;key(39);check(menu&&!showMap,"arrows do not open the map row");
+  key(13);check(showMap&&!menu,"Return opens the map");step();
+  at(sheetX+sheetS*.6f,sheetY+sheetS*.4f,PointMove);uiWheel(6);step();check(chartE<4000&&zoomMap,"scroll zooms the map");
+  float cx=wantX;at(sheetX+300,sheetY+300,PointDown);at(sheetX+200,sheetY+300,PointDrag);at(sheetX+200,sheetY+300,PointUp);check(wantX>cx+50&&showMap,"drag moves the map");
+  key('G');step();check(chartE==8196,"G returns to the whole island");
+  auto s4=landingSpot(3);float X=chartU(s4.x),Y=chartV(s4.z);at(X,Y,PointDown);at(X,Y,PointUp);step();check(showMap&&pin.on&&len(pin.x-s4.x,pin.z-s4.z)<12,"a click on the map drops a pin and stays on the map");
+  check(goPlate.w>0,"the pin has a button");check(pin.name&&!strcmp(pin.name,places[3].name),"a click on a place knows its name");{float gx=pin.x,gz=pin.z;at(goPlate.x+goPlate.w*.5f,goPlate.y+goPlate.h*.5f,PointDown);check(!showMap&&len(player.x-gx,player.z-gz)<.01f&&!pin.on,"the button teleports to the pin");}
+  {// Anywhere at all: five hundred clicks spread over the whole map.
+   RNG r{99};int bad_=0,wet_=0,far_=0;for(int k=0;k<500;k++){float x=(r.next()-.5f)*7800,z=(r.next()-.5f)*7800;if(!dropPin(x,z)){bad_++;continue;}if(len(pin.x-x,pin.z-z)>120)far_++;wet_+=pin.water;teleport();
+    float best=0;for(int q=0;q<8&&!pin.water;q++){float X_=player.x,Z_=player.z;for(int n=0;n<12;n++)if(!stepOn(player.x+.09f*cos(q*PI/4),player.z+.09f*sin(q*PI/4)))break;best=mx(best,len(player.x-X_,player.z-Z_));player.x=X_;player.z=Z_;}
+    if(ground(player.x,player.z)>waterAt(player.x,player.z)&&best<.8f)bad_++;if(eyeHeight<ground(player.x,player.z)+.3f)bad_++;}
+   char say[120];snprintf(say,sizeof say,"500 teleports all over the map leave room to move (%d in water, %d moved over 120 m)",wet_,far_);check(!bad_,say);}
+  base(2);for(int k='1';k<='9';k++){float x=player.x;key(k);if(player.x!=x)check(false,"number keys no longer move the walker");}
+  State before=player;float eyeB=eyeHeight;key('O');check(photo,"O opens photo mode");
+  keys['W']=true;for(int i=0;i<200;i++)step();keys['W']=false;check(len(player.x-before.x,player.z-before.z)<=photoReach+.01f&&len(player.x-before.x,player.z-before.z)>1,"camera moves and stays near the walker");
+  player.pitch=-1.2f;keys['W']=true;for(int i=0;i<200;i++)step();keys['W']=false;check(eyeHeight>ground(player.x,player.z)+.2f,"camera stays above the ground");
+  char path[600];sprintf(path,"%s/selftest.bin",outDir.c_str());savePath=path;saveGame();savePath=nullptr;
+  State back;FILE*f=fopen(path,"rb");bool read=f&&fread(&back,1,sizeof back,f)==sizeof back&&fgetc(f)==EOF;if(f)fclose(f);remove(path);
+  check(read&&sizeof(State)==72&&back.x==before.x&&back.z==before.z&&back.yaw==before.yaw,"a save made in photo mode keeps the walker, same file size");
+  photoDial=5;key(38);key(13);check(!photoHold&&!photoWriter,"tests cannot take a photo");
+  key('O');check(!photo&&player.x==before.x&&player.yaw==before.yaw&&player.grade==before.grade&&absf(eyeHeight-eyeB)<.001f&&photoLens==0,"leaving puts the walker back");
+  {// Saves under the rock, and saves from before there was any.
+   base(0);auto&h=hollows::site[0];player.x=h.x+10;player.z=h.z-50;startBelow=true;resetMotion();step();float was=eyeHeight;State mark=player;
+   savePath=path;saveGame();savePath=nullptr;State in;f=fopen(path,"rb");bool ok=f&&fread(&in,1,sizeof in,f)==sizeof in;if(f)fclose(f);remove(path);
+   check(ok&&(in.fixed&2)&&(in.fixed&1)==mark.fixed&&eyeHeight<h.base+12,"a save made in a cave says so");
+   base(0);startBelow=in.fixed&2;in.fixed&=1;player=in;resetMotion();settleIn();check(absf(eyeHeight-was)<.4f&&len(player.x-mark.x,player.z-mark.z)<.01f,"and wakes in the cave, not on the hill above");
+   RNG r{4711};int stuck=0,moved=0;for(int k=0;k<400;k++){int i=k&1;auto&e=hollows::extent[i];auto&t=hollows::site[i];base(0);player.x=t.x+mix(e.u0,e.u1,r.next());player.z=t.z-mix(e.t0,e.t1,r.next());float X=player.x,Z=player.z;startBelow=false;resetMotion();settleIn();moved+=len(player.x-X,player.z-Z)>.01f;
+    auto s=standing(player.x,player.z);float best=0;for(int q=0;q<8;q++){float x=player.x,z=player.z;for(int n=0;n<12;n++)if(!stepOn(player.x+.09f*cos(q*PI/4),player.z+.09f*sin(q*PI/4)))break;best=mx(best,len(player.x-x,player.z-z));player.x=x;player.z=z;}
+    if(s.wall||s.roof-s.floor<1.8f||best<.8f)stuck++;}
+   int shut=0;for(int k=0;k<400;k++){auto&t=grove[size_t(r.next()*(woods-1))];if(!blocks(t))continue;base(0);player.x=t.x+.3f*trunkRadius(t)*(r.next()-.5f);player.z=t.z+.3f*trunkRadius(t)*(r.next()-.5f);startBelow=false;resetMotion();settleIn();
+    float best=0;for(int q=0;q<8;q++){float x=player.x,z=player.z;for(int n=0;n<12;n++)if(!stepOn(player.x+.09f*cos(q*PI/4),player.z+.09f*sin(q*PI/4)))break;best=mx(best,len(player.x-x,player.z-z));player.x=x;player.z=z;}
+    if(hitsTrunk(player.x,player.z)||best<.8f)shut++;}
+   check(!shut,"400 old saves where a tree now stands all wake beside it");
+   char say[120];snprintf(say,sizeof say,"400 old saves over the caves all wake with room to walk (%d sent to the door)",moved);check(!stuck,say);base(0);step();}
+  key(27);check(menu,"Esc opens the menu");key(27);check(!menu,"Esc closes it");
+  unsigned glError=glGetError();
+  printf("%s, GL %d\n",bad?"SELF TEST FAILED":"All interface checks passed",glError);
+  if(bad||glError)return 1;
+ }
+ // Lettering against the brightest and darkest glass behind it.
+ if(contrast)for(auto&n:shots){
+  uiBare=true;setup(n);step();iris();for(int i=1;i<settle;i++)step();uiBare=false;
+  struct R{float x,y,w,h;};std::vector<R> zone;
+  if(menu)zone.push_back({menuX+menuPad-7,menuYy+20,menuW-2*menuPad+14,menuH-32});
+  if(stats){zone.push_back({ux-300,28,260,22});zone.push_back({ux*.5f-150,uy-68,300,28});zone.push_back({36,uy-62,90,26});}
+  auto lin=[](float v){v/=255;return v<=.04045f?v/12.92f:pow((v+.055f)/1.055f,2.4f);};
+  std::vector<float> l;std::vector<unsigned char> px;glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadBuffer(GL_COLOR_ATTACHMENT0);
+  for(auto&r:zone){int x=r.x*unitPx,y=height-(r.y+r.h)*unitPx,w=r.w*unitPx,h=r.h*unitPx;px.resize(size_t(w)*h*4);glReadPixels(x,y,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px.data());
+   for(size_t i=0;i<px.size();i+=4){if(px[i+1]>170)continue;l.push_back(.2126f*lin(px[i])+.7152f*lin(px[i+1])+.0722f*lin(px[i+2]));}}
+  if(l.empty())continue;std::sort(l.begin(),l.end());float hi=l[l.size()*998/1000];
+  auto ratio=[&](Color c){float t=.2126f*lin(c.r*255)+.7152f*lin(c.g*255)+.0722f*lin(c.b*255);return (t+.05f)/(hi+.05f);};
+  printf("contrast %-10s main %.1f:1  secondary %.1f:1\n",n.c_str(),ratio(cream),ratio(soft));
+ }
+ for(auto n:timed){
+  {float x,z,yaw,pitch,hour=15,under=0,torch=0;char nm[64];if(sscanf(n.c_str(),"%63[^@]@%f/%f/%f/%f/%f/%f/%f",nm,&x,&z,&yaw,&pitch,&hour,&under,&torch)>=5){base(0);player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.hour=hour;weather(1,.2f,0,0,.02f);startBelow=under>0;resetMotion();if(torch>0)lamp();n=nm;}else setup(n);}
+  if(getenv("GUN"))armed::bring(true);if(getenv("WHOLE")){armed::man::whole=true;}
+  for(int i=0;i<40;i++){step();glFinish();}
+#ifdef VEYRA_RAKT
+  if(gpu::others.size()){int n_=(int)gpu::others.size()+1;std::vector<std::vector<float>> f(n_);
+   for(int r=0;r<14;r++)for(int v=0;v<n_;v++){gpu::variant=v;for(int i=0;i<9;i++){step();glFinish();if(i>2)f[v].push_back(gpu::gpuMs);}}gpu::variant=0;
+   for(auto&x:f)std::sort(x.begin(),x.end());for(int v=0;v<n_;v++)printf("variant %-8s %-9s %.2f ms  %+.2f\n",n.c_str(),v?gpu::otherNames[v-1].c_str():"now",f[v][f[v].size()/2],f[v][f[v].size()/2]-f[0][f[0].size()/2]);continue;}
+#endif
+  // Shader variants side by side: short turns, so a warming machine slows all alike.
+  if(cuts.size()){ // work, not time: a warm chip runs slower but needs the same cycles
+   health::Reports meter;meter.open();const int C=(int)cuts.size(),R=getenv("ROUNDS")?atoi(getenv("ROUNDS")):5;std::vector<std::vector<float>> cyc(C),joule(C);
+   for(int r=0;r<R;r++)for(int c0=0;c0<C;c0++){int c=r&1?C-1-c0:c0;vault::fieldCut=cuts[c];for(int i=0;i<8;i++){step();glFinish();}
+    health::Reading h;meter.read(h);double a=CACurrentMediaTime();const int F=26;for(int i=0;i<F;i++){step();glFinish();}double dt=CACurrentMediaTime()-a;h=health::Reading();meter.read(h);
+    cyc[c].push_back(h.gpuBusy*h.gpuMHz*dt/F);joule[c].push_back(h.gpuW*dt/F*1000);}
+   auto mid=[](std::vector<float>&v){std::sort(v.begin(),v.end());return v[v.size()/2];};float z=mid(cyc[0]),e=mid(joule[0]);
+   for(int c=0;c<C;c++)printf("cut %-3d %-8.8s %5.2f Mcycles %+5.1f%%   %5.1f mJ %+5.1f%%\n",cuts[c],n.c_str(),mid(cyc[c]),100*(mid(cyc[c])/z-1),mid(joule[c]),100*(mid(joule[c])/e-1));fflush(stdout);vault::fieldCut=0;continue;}
+  std::vector<float> g,q,w;const char*gun_=getenv("GUN");for(int i=0;i<120;i++){if(gun_&&atoi(gun_)>1){if(armed::act!=armed::Reloading)armed::trigger(true);player.pitch=-.12f;player.yaw+=.01f;}double t_=CACurrentMediaTime();step();w.push_back((CACurrentMediaTime()-t_)*1000);glFinish();g.push_back(gpuMs);q.push_back(stageMs[6]);}
+  std::sort(g.begin(),g.end());std::sort(q.begin(),q.end());std::sort(w.begin(),w.end());printf("  processor %.2f ms, p95 %.2f, worst %.2f; worst frame on the GPU %.2f\n",w[60],w[114],w[119],g[119]);printf("time %-10s frame %.2f ms p95 %.2f, shadow %.2f reflect %.2f land %.2f plants %.2f sky %.2f water %.2f post %.2f\n",n.c_str(),g[60],g[114],stageMs[0],stageMs[1],stageMs[2],stageMs[3],stageMs[4],stageMs[5],stageMs[6]);
+ }
+ // Every frame after a jump or a change of weather, one by one: HITCH=1.
+ if(getenv("HITCH")){using C=std::chrono::steady_clock;auto one=[&]{auto a=C::now();step();auto b=C::now();glFinish();auto c=C::now();return std::array<float,3>{std::chrono::duration<float,std::milli>(b-a).count(),std::chrono::duration<float,std::milli>(c-a).count(),gpuMs};};
+  auto show=[&](const char*what,int frames){printf("hitch %-22s whole/cpu/gpu:",what);float worst=0,late=0;for(int i=0;i<frames;i++){auto v=one();worst=mx(worst,v[1]);late+=v[1]>20;if(i<5||i==frames-1)printf(" %.0f/%.0f/%.0f",v[1],v[0],v[2]);}printf("  worst %.0f, %.0f of %d over 20 ms\n",worst,late,frames);fflush(stdout);};
+  base(0);iris();show("standing",40);const float to[][2]={{-1969,2060},{2255,190},{-938,900},{1420,1840},{-1050,805},{300,-1289}};
+  for(auto&q:to){player.x=q[0];player.z=q[1];resetMotion();char w[40];snprintf(w,40,"teleport %.0f,%.0f",q[0],q[1]);show(w,40);}
+  const char*wn[]={"fronts","clear","low cloud","rain","sea mist"};for(int k:{1,2,3,4,1,3}){player.preset=k;char w[40];snprintf(w,40,"weather to %s",wn[k]);show(w,240);}
+ }
+ // A walk held to 60 frames a second, as in play, to see what heat does: SOAK=seconds.
+ if(getenv("SOAK")){health::start();base(3);iris();keys['W']=true;double t0=CACurrentMediaTime(),next=t0,mark=t0;std::vector<float> g;int late=0,n=0;const double span=atof(getenv("SOAK"));
+  while(CACurrentMediaTime()-t0<span){double a=CACurrentMediaTime();player.yaw+=.0022f;step();glFinish();double b=CACurrentMediaTime();g.push_back(gpuMs);n++;late+=(b-a)>1/60.;next=mx(next+1/60.,b);if(next-b>.0004)usleep(useconds_t((next-b)*1e6));
+   if(b-mark>5){std::sort(g.begin(),g.end());printf("soak %3.0f s  %4.1f fps  GPU median %.1f p95 %.1f ms  late %d of %d  drawn %dx%d  %.1f Mcycles ease %.2f\n",b-t0,n/(b-mark),g[g.size()/2],g[g.size()*95/100],late,n,rw,rh,frameWork,ease);fflush(stdout);g.clear();late=n=0;mark=b;}}
+  keys['W']=false;}
+ // Footprint while jumping about, changing quality and digging new islands.
+ if(stress){
+  auto mb=[]{task_vm_info_data_t i;mach_msg_type_number_t n=TASK_VM_INFO_COUNT;task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&i,&n);return i.phys_footprint/1048576.;};
+  auto lap=[&](const char* what,int loops,auto f){f(0);double was=mb();for(int k=1;k<=loops;k++)f(k);double now=mb();
+#ifdef VEYRA_RAKT
+  gpu::holdings(what);
+#endif
+  printf("stress %-22s %2d loops %7.1f -> %7.1f MB (%+.2f each)\n",what,loops,was,now,(now-was)/loops);};
+  base(0);for(int k=0;k<30;k++)step();
+  auto tour=[&](int k){for(int q=0;q<8;q++){int i=q;base(0);if(i<6)arrive(i);else toDoor(i-6);if(i>5&&(k&1)){player.x=hollows::site[i-6].x+(i==6?10:-2);player.z=hollows::site[i-6].z-(i==6?50:79);startBelow=true;resetMotion();lamp();}for(int s=0;s<5;s++)step();}};
+  if(!getenv("EACH")){lap("tour of eight places",12,tour);lap("the same tour again",12,tour);}
+  lap("quality and look",9,[&](int k){player.quality=quality=k%3;player.grade=k%8;for(int s=0;s<4;s++)step();});quality=1;
+  lap("new island",getenv("EACH")?14:6,[&](int k){const U s[]={7321,42,420};player.key=seed=s[k%3];makeWorld();uploadWorld();arrive(k%6);for(int s=0;s<6;s++)step();if(getenv("EACH"))printf("  island %d: %.0f MB\n",k,mb());});
+  printf("stress end %.0f MB, GL %d\n",mb(),glGetError());
+ }
+ if(bench){
+  const char* names[]={"headland","forest","rainy beach","lake"};int place[]={0,3,1,2};double all=0;
+  for(int a=0;a<4;a++){
+   base(place[a]);if(a==2){player.preset=3;player.cloud=.9f;player.rain=.96f;}if(a==3){player.preset=1;player.cloud=.18f;}
+   keys['W']=keys[16]=true;for(int i=0;i<40;i++){step();glFinish();}
+#ifdef VEYRA_RAKT
+   gpu::clockRead();gpu::passMs.clear();
+#endif
+   int mirrored=0;std::vector<float> g,cpu,pure;float sum[stages]={};const int N1=180;
+   for(int i=0;i<N1;i++){double b=CACurrentMediaTime();step();cpu.push_back(1000*(CACurrentMediaTime()-b));glFinish();g.push_back(1000*(CACurrentMediaTime()-b));
+#ifdef VEYRA_RAKT
+    gpu::clockRead();pure.push_back(gpu::gpuMs);
+#endif
+    mirrored+=surf::wantMirror();for(int k=0;k<stages;k++)sum[k]+=stageMs[k];}
+   keys['W']=keys[16]=false;std::sort(g.begin(),g.end());std::sort(cpu.begin(),cpu.end());all+=g[N1/2];
+   printf("bench %-12s whole frame median %.2f ms p95 %.2f  CPU median %.2f p95 %.2f  | shadow %.2f reflect %.2f land %.2f plants %.2f sky %.2f water %.2f post %.2f\n",names[a],g[N1/2],g[N1*95/100],cpu[N1/2],cpu[N1*95/100],sum[0]/N1,sum[1]/N1,sum[2]/N1,sum[3]/N1,sum[4]/N1,sum[5]/N1,sum[6]/N1);
+#ifdef VEYRA_RAKT
+   std::sort(pure.begin(),pure.end());{double m=0;for(float v:pure)m+=v;printf("bench %-12s GPU alone median %.2f ms, mean %.2f\n",names[a],pure[N1/2],m/N1);}gpu::clockTell(N1);
+#endif
+  }
+  printf("bench average whole frame %.2f ms, GL %d\n",all/4,glGetError());
+ }
+}return 0;}

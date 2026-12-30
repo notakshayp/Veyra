@@ -1,0 +1,12 @@
+Package {
+    name: "veyra"
+    version: "0.2.0"
+    deps: [Dep { name: "rakt", allow_ffi: true, source: .Path { path: "../rakt/kit" } }]
+    ffi: Ffi { symbols: [
+        "veyra_*", "objc_msgSend",
+        "setViewport:", "setScissorRect:", "setBlendColorRed:green:blue:alpha:", "setVertexTexture:atIndex:",
+        "setVertexSamplerState:atIndex:", "setFragmentSamplerState:atIndex:", "setVisibilityResultMode:offset:",
+        "drawPrimitives:vertexStart:vertexCount:instanceCount:", "generateMipmapsForTexture:",
+        "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:"
+    ] }
+}
