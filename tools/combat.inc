@@ -9,6 +9,7 @@ player.x=pocket.x;player.z=pocket.z;resetMotion();
 armed::V3 target=raid::pegPose(0).p-armed::V3{player.x,eyeHeight,player.z};
 player.yaw=atan2(target.x,-target.z);player.pitch=atan2(target.y,len(target.x,target.z));
 player.quality=1;raid::director.start(raid::Build,4);raid::director.big=true;
+bool contact=getenv("CONTACT")||(desktop&&![NSFileManager.defaultManager fileExistsAtPath:@"build/signal.flag"]);
 auto&dd=raid::director;std::vector<float> times;int peak=0,visible=0,runPeak=0;
 std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
@@ -17,6 +18,13 @@ for(int f=0;f<1620;f++)@autoreleasepool{
  if(f==2){raid::say(raid::Boat4,false);raid::say(raid::Boat5,false);dd.start(raid::Calm,35);}
  if(f==34&&!raid::use())fail("weapon out of reach");
  if(f==35){raid::phase=raid::Crossing;player.pitch=-.08f;player.yaw=atan2(raid::ruby.x-player.x,player.z-raid::ruby.z);}
+ if(contact){
+  if(f==360){
+   horde::clear();raid::hush();raid::phase=raid::Crossing;arrive(3);
+   player.hour=17.6f;dd.start(raid::Surge,42);dd.big=true;lampOn=true;
+  }
+  if(f>375)steady(f,7.5f,true);
+ }else{
  if(f==480){
   horde::clear();raid::hush();raid::phase=raid::Crossing;
   player.x=raid::ruby.x+9;player.z=raid::ruby.z+2;startBelow=true;resetMotion();
@@ -29,6 +37,7 @@ for(int f=0;f<1620;f++)@autoreleasepool{
   raid::hitSeam(k,p,{-1,0,0},2500);
  }
  if(f>1130)steady(f,6.8f,true);
+ }
  if(dd.grab>0)raid::use();
  horde::health=100;
  tick(1.f/60);short samples[1600]={};sound(samples,800);fieldMix(samples,800);bootsMix(samples,800);
@@ -49,6 +58,7 @@ for(int f=0;f<1620;f++)@autoreleasepool{
  if(f%180==0)printf("time %d, active %d, seen %d, shot %d\n",f/60,raid::hunting,seen,armed::shots);
 }
 fclose(pic);fclose(snd);std::sort(times.begin(),times.end());
+printf("headshots %d, rounds %d\n",horde::heads,armed::shots);
 printf("peak hunting %d, sight cone %d, running in cone %d, killed %d\n",peak,visible,runPeak,horde::killed);
 if(!times.empty())printf("GPU median %.2f p95 %.2f ms\n",times[times.size()/2],times[times.size()*95/100]);
 puts("CAPTURE COMPLETE");return 0;

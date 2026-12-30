@@ -28,7 +28,7 @@ void saveGame(){
  // Bit 1 of `fixed` remembers a walker who is under the rock. The file
  // keeps its size and older versions read it as before.
  State s=*savedWalk;s.fixed=(s.fixed&1)|(hollows::stand(s.x,s.z,feet).under?2:0);
- fwrite(&s,sizeof(State),1,f);fclose(f);music::keep(savePath,true);keepWorlds(s);
+ fwrite(&s,sizeof(State),1,f);fclose(f);keepWorlds(s);
 }
 // Outside each cave, where its mouth can first be made out.
 static void toDoor(int i){
@@ -52,7 +52,7 @@ static void settleIn(){
 }
 static void recall(bool resume);
 void boot(const char* path){
- savePath=path;music::keep(path,false);auto f=fopen(path,"rb");bool resume=false;
+ savePath=path;auto f=fopen(path,"rb");bool resume=false;
  if(f){
   State a;
   if(fread(&a,sizeof a,1,f)==1&&a.id==player.id&&a.quality>=0&&a.quality<=2&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1){
@@ -71,7 +71,7 @@ void announce(const char* s){sprintf(notification,"%s",s);ttl=2.2f;}
 // The menu: a start screen, a pause menu, and the short pages they share.
 constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
- RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
+ RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
 static bool hordeOn();
 enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix};
@@ -85,10 +85,10 @@ static bool typing(){return menu&&page==PageName;}
 static const std::vector<int>& rowsOf(int k){
  static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowHorde,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowBack},{RowBack}},
+  {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
- static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowMusic,RowGore,RowText,RowBack};
+ static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,RowBack};
  if(k==PageMix)return audioPage;
  if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);l.push_back(RowNew);l.push_back(RowBack);}return l;}
@@ -263,7 +263,6 @@ void cycle(int i,int d){
  case RowDetail:p.quality=(p.quality+3+d)%3;if(!menu)announce(budgets[p.quality]);break;
  case RowStats:stats=(stats+3+d)%3;if(!menu&&!stats)announce("Performance display off");break;
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
- case RowMusic:music::level.store(clamp(music::level.load()+.05f*d));break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
  case RowHorde:if(hordeOn()){raid::leave();closeMenu();}else{closeMenu();showMap=0;startRaid();}return;
  case RowAgain:closeMenu();raid::again();return;

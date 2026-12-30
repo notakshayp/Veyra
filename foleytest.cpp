@@ -1,5 +1,6 @@
 #include "src/fieldaudio.h"
 #include "src/boots.h"
+#include "src/music.h" // Offline score previews only
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -57,6 +58,7 @@ int main(int argc,char**argv){
   check(foley::gunDrops==0&&foley::bus.shots-old==100,"100 own shots survive 34,000 competing events");
   foley::mission=false;
  }
+ check(!music::player_.seeded,"walk and mission audio never started the score player");
  if(argc>1){for(int w=0;w<3;w++){std::vector<short>&v=w==0?calm:w==1?dark:quiet;char n[300];snprintf(n,300,"%s/%s.pcm",argv[1],w==0?"calm":w==1?"dark":"island");FILE*f=fopen(n,"wb");fwrite(v.data(),2,v.size(),f);fclose(f);}}
  printf(bad?"%d FAILED\n":"All sounds pass\n",bad);return bad!=0;
 }

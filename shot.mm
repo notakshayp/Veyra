@@ -23,6 +23,7 @@
 #include "src/game.h"
 #include "src/fieldaudio.h"
 #include "src/boots.h"
+#include "src/music.h" // Offline score previews only
 #include "src/raid/speech.h"
 #include <algorithm>
 #include <string>
@@ -247,6 +248,9 @@ int main(int argc,char**argv){@autoreleasepool{
    else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
    else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
  }
+ if(selftest&&getenv("CATALOG")){
+#include "tools/catalog.inc"
+ }
  if(selftest&&getenv("RADIO")){
 #include "tools/radio.inc"
  }
@@ -369,9 +373,9 @@ int main(int argc,char**argv){@autoreleasepool{
  if(selftest&&getenv("FALLS")){ // three hundred deaths: none may fly, fold up, sink or twitch for ever
   using namespace horde;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];check(ready,"the horde loads");
   int upside=0,n=0,late=0,under=0;float flew=0,stretch=0,went=0,lastT=0;RNG r{5};for(int round=0;round<16;round++){base(round%4==0?1:round%4==1?3:round%4==2?0:2);player.hour=10;begin();clock_=-1e6f;bite=nullptr;dice.v=round*991+3;int who[20],c=0;for(int i=0;i<20;i++){float a=r.next()*TAU,d=5+9*r.next();int k=add(player.x+d*cos(a),player.z+d*sin(a),2+3*r.next());if(k>=0)who[c++]=k;}for(int i=0;i<45;i++)::tick(1/60.f);
-   V3 at0[20];for(int i=0;i<c;i++){auto&z=zed[who[i]];V3 d=unit(z.p-V3{player.x,feet,player.z});d.y=0;at0[i]=z.p;int b=i%3==0?Head:i%3==1?Chest:LThigh;drop(who[i],z.b[b].p,unit(d),i%2?4.2f:3.4f);}
+   V3 at0[20];for(int i=0;i<c;i++){auto&z=zed[who[i]];V3 d=unit(z.p-V3{player.x,feet,player.z});d.y=0;at0[i]=z.p;int b=i%3==0?Head:i%3==1?Chest:LThigh;drop(who[i],z.b[b].p,unit(d),i%2?4.2f:3.4f,b==Head);}
    float highest[20]={};for(int f=0;f<400;f++){::tick(1/60.f);for(int i=0;i<c;i++){auto&z=zed[who[i]];if(z.s!=Falling)continue;highest[i]=mx(highest[i],z.b[Hips].p.y-floorOf(z.b[Hips].p.x,z.b[Hips].p.z,z.b[Hips].p.y));for(int k=1;k<bonesN;k++){if(lost(z,k))continue;float want=size(z.J[k]-z.J[parent[k]])*z.tall,have=size(z.b[k].p-z.b[parent[k]].p);if(z.b[Hips].q.w==z.b[Hips].q.w&&f>12)stretch=mx(stretch,absf(have-want));}if(f>60&&z.b[Head].p.y-floorOf(z.b[Head].p.x,z.b[Head].p.z,z.b[Head].p.y)<z.b[Hips].p.y-floorOf(z.b[Hips].p.x,z.b[Hips].p.z,z.b[Hips].p.y)-.25f)upside++;}}
-   for(int i=0;i<c;i++){auto&z=zed[who[i]];n++;if(z.s==Falling)late++;flew=mx(flew,highest[i]);went=mx(went,len(z.b[Hips].p.x-at0[i].x,z.b[Hips].p.z-at0[i].z));if(z.b[Hips].p.y<floorOf(z.b[Hips].p.x,z.b[Hips].p.z,z.b[Hips].p.y)-.06f)under++;}leave();}
+   for(int i=0;i<c;i++){auto&z=zed[who[i]];n++;if(highest[i]>2)printf("fall %d/%d from %.2f %.2f %.2f peak %.2f displacement %.2f %.2f %.2f\n",round,i,at0[i].x,at0[i].y,at0[i].z,highest[i],z.p.x-at0[i].x,z.p.y-at0[i].y,z.p.z-at0[i].z);if(z.s==Falling)late++;flew=mx(flew,highest[i]);went=mx(went,len(z.b[Hips].p.x-at0[i].x,z.b[Hips].p.z-at0[i].z));if(z.b[Hips].p.y<floorOf(z.b[Hips].p.x,z.b[Hips].p.z,z.b[Hips].p.y)-.06f)under++;}leave();}
   sprintf(say,"%d fell: hips never above %.2f m, slid at most %.1f m",n,flew,went);check(n>200&&flew<2.0f&&went<7,say);sprintf(say,"bones keep their length to %.0f mm",stretch*1000);check(stretch<.14f,say);sprintf(say,"%d frames upside down a second after, %d never came to rest, %d lie under the ground",upside,late,under);check(upside<n&&late<n/25&&under<=n/40,say);
   // The crowd: a minute of siege with nobody shooting must reach the player and stay sound.
   base(1);begin();bool sane=true;float far0=0;int most_=0,bites=0;static int hits;hits=0;float ms=0;for(int f=0;f<2400;f++){horde::health=100;keys['W']=f%500<200;player.yaw+=.004f;auto t=CACurrentMediaTime();horde::tick(1/60.f);{float q=(CACurrentMediaTime()-t)*1000;if(q>2)printf("  frame %d thought %.2f ms: survey %.2f chart %.2f arrivals %.2f\n",f,q,took[0],took[1],took[2]);ms=mx(ms,q);}::updateWalk(1/60.f);if(sinceHurt<.02f)hits++;most_=mx(most_,alive);for(auto&z:zed)if(z.s!=Gone)for(auto&b:z.b)if(!(absf(b.p.x)<5000&&absf(b.p.y)<2500&&b.q.w==b.q.w))sane=false;}memset(keys,0,sizeof keys);

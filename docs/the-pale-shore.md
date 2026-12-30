@@ -16,7 +16,7 @@ Stay within 28 m during the attack. Hold for 18 seconds with six kills or surviv
 
 Follow the still red beam to the cave. Break two seams, then stay within 36 m of the ruby underground for one minute. Leaving pauses the clock. The final seam opens when the minute ends.
 
-**Esc → Mission settings** adjusts gunfire, creatures, speech, ambience, music, gore and subtitles during this session. The radio loses signal near the cave. The Stone speaks through that silence. Of 90 cues, 59 have generated performances. Missing takes still show the speaker and words. Personal recordings take precedence from the next launch.
+**Esc → Mission settings** adjusts gunfire, creatures, speech, ambience, gore and subtitles during this session. Both modes play without a background score. The glowing metal on the gun shows belief. The radio loses signal near the cave. The Stone speaks through that silence. Of 90 cues, 59 have generated performances. Missing takes still show the speaker and words. Personal recordings take precedence from the next launch.
 
 **Scope of the design notes below** — These are the original story and design intentions. The current build is single player. Some narrative and art ideas below remain proposals.
 
@@ -35,7 +35,7 @@ You land on a beach. You have one landmark: a still line of red light standing o
 
 ## The people
 
-They were people. Seven modelled bodies walk with recorded human movement (`src/horde`), and each one that appears is made somebody else by its own numbers (`src/horde/vary.h`, `vary()` in `crowd.h`): height, legs, arms, neck, shoulders, belly, the cut of jaw, cheeks and brow, skin, rot, hair or none, colour and pattern of the clothes, blood on the mouth and hands, a missing arm, a limp, a lean, how fast it goes. The four in costume appear one at a time. In a test of three hundred, no more than two share a build.
+They were people. Three civilian bodies use recorded human movement (`src/horde`), and each one that appears is made somebody else by its own numbers (`src/horde/vary.h`, `vary()` in `crowd.h`): height, legs, arms, neck, shoulders, belly, the cut of jaw, cheeks and brow, skin, rot, hair or none, colour and pattern of the clothes, blood on the mouth and hands, a missing arm, a limp, a lean, how fast it goes. The four costume models stay out of the spawn pool. Shirts and trousers get independent dyes. Stride, arm swing and forward reach change with speed and distance. In a test of three hundred, no more than two share a build.
 
 They are blind. They know what they hear, and where it came from (`src/raid/mind.h`). There are about 330 groups, over the whole island.
 
@@ -43,7 +43,7 @@ They are blind. They know what they hear, and where it came from (`src/raid/mind
 - A few scream when they are woken, and others come, some out of the ground.
 - Without a leg they lie down and drag themselves on.
 
-Two rounds to the chest or one to the head end one of them. An arm or leg that keeps being hit comes off. The blood lands on whoever stands near, and the ground stays dark where one died.
+Two rounds to the chest or one to the head end one of them. An arm or leg that keeps being hit comes off. The blood lands on whoever stands near, and gun stains remain. Ground marks are smaller and fade.
 
 ## The mission
 

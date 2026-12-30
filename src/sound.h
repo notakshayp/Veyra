@@ -398,7 +398,6 @@ static Mixer engine;
 }
 #include "place.h"
 #include "foley.h"
-#include "music.h"
 void syncSound(float dt,bool paused){
  using namespace soundscape;
  float x=player.x,z=player.z,level=underfoot(x,z),onStone=mx(0,feet-level),y=level+onStone,above=y-waterAt(x,z);

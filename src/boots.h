@@ -124,12 +124,12 @@ static void bootsMix(short* stereoBuffer,int frames){
  if(frames>0)foley::bus.render(stereoBuffer,frames);
  // Last in the chain: the land's reply and the muffling of a dive.
  place::land.render(stereoBuffer,frames);
- music::mix_(stereoBuffer,frames);
+ // Ambient sound, physical effects and radio only, including during the ending.
  if(combat)for(int i=0;i<frames;i++){
   float peak=mx(absf(stereoBuffer[i*2]),absf(stereoBuffer[i*2+1]));
   if(peak>26800){
    float scale=(26800+5050*tanhf((peak-26800)/5050))/peak;
    stereoBuffer[i*2]*=scale;stereoBuffer[i*2+1]*=scale;
   }
- } // it belongs to no place, so nothing echoes it
+ }
 }

@@ -86,4 +86,4 @@ Retain the recording and material credits in assets/field/credits.txt, assets/fi
 
 ## Sound and music
 
-Every small sound (steps on moss, sand, stone, snow, mud, forest floor and cave rock, landings, splashes, creaking trees, falling pebbles, the headlight, the map) has twenty takes, made while the island loads and dealt from a shuffled bag. `src/foley.h` holds them. The music in `src/music.h` comes and goes by itself; its volume has its own row in the menu. A dark layer waits silently beside the calm one and is raised with `music::dread(0..1)`.
+Every small sound (steps on moss, sand, stone, snow, mud, forest floor and cave rock, landings, splashes, creaking trees, falling pebbles, the headlight, the map) has twenty takes, made while the island loads and dealt from a shuffled bag. `src/foley.h` holds them. Both modes leave the score out of the game mix. The test camera can still export it for review.
