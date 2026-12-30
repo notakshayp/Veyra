@@ -2,7 +2,7 @@
 // All of them in as few drawings as there are bodies; their bones lie a row each
 // in one small picture, now and a frame ago.
 namespace brood{
-constexpr int wideT=boneMax*2+4,unitBrood=67,unitBroodWas=68;static U prog,va_,vb_,ib_,rowV,rowsT[2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+constexpr int wideT=boneMax*2+20,unitBrood=67,unitBroodWas=68;static U prog,va_,vb_,ib_,rowV,rowsT[2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
 struct Batch{int first,n;};static Batch batch[4][bodiesN][lods];static std::vector<float> order;static int drawn=0;
 static void pair_(float*o,Q q,V3 t){o[0]=.5f*(t.x*q.w+t.y*q.z-t.z*q.y);o[1]=.5f*(t.y*q.w+t.z*q.x-t.x*q.z);o[2]=.5f*(t.z*q.w+t.x*q.y-t.y*q.x);o[3]=-.5f*(t.x*q.x+t.y*q.y+t.z*q.z);}
 static void upload_(){glBindVertexArray(va_);glBindBuffer(GL_ARRAY_BUFFER,vb_);glBufferData(GL_ARRAY_BUFFER,vtx.size()*sizeof(Vert),vtx.data(),GL_STATIC_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ib_);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*4,idx.data(),GL_STATIC_DRAW);std::vector<Vert>().swap(vtx);std::vector<unsigned>().swap(idx);}
@@ -15,8 +15,9 @@ static void write_(const Beast&z,V3 from,float*o){auto&B=bodies[z.body];for(int 
 static void prepare(){
  shown_=false;if(!ready||!alive)return;shown_=true;anchorWas=anchor;static bool first=true;auto&p=player;anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};if(first)anchorWas=anchor,first=false;memcpy(rowsWas,rowsNow,sizeof rowsNow);
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
- for(int i=0;i<most;i++){Beast&z=beast[i];if(!z.here)continue;auto&B=bodies[z.body];float R=B.high*z.tall*.8f+.4f;V3 c=z.p+V3{0,B.high*z.tall*.5f,0}-eye;float d=size(c),q=dot(c,fr);z.away=d;bool seen=q>-R&&absf(dot(c,sd))<mx(0,q)*hf+R&&absf(dot(c,up_))<mx(0,q)*vf+R;pick[m++]={d,i,seen};
-  float*o=rowsNow+size_t(i)*wideT*4;write_(z,anchor,o);float*x=o+boneMax*8;x[0]=B.skin.x;x[1]=B.skin.y;x[2]=B.skin.z;x[3]=z.tall;x[4]=B.vein;x[5]=B.blood;x[6]=z.glow;x[7]=float(i%23)/23;x[8]=B.kind;x[9]=B.grain;x[10]=z.gape;x[11]=0;if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);write_(z,anchorWas,w);z.fresh=false;}}
+ for(int i=0;i<most;i++){Beast&z=beast[i];if(!z.here)continue;auto&B=bodies[z.body];if(z.piece&&z.b[z.keepA].p.x!=z.b[z.keepA].p.x){z.here=false;continue;}float R=B.high*z.tall*.8f+.4f;V3 c=z.p+V3{0,B.high*z.tall*.5f,0}-eye;float d=size(c),q=dot(c,fr);z.away=d;bool seen=q>-R&&absf(dot(c,sd))<mx(0,q)*hf+R&&absf(dot(c,up_))<mx(0,q)*vf+R;pick[m++]={d,i,seen};
+  float*o=rowsNow+size_t(i)*wideT*4;write_(z,anchor,o);float*x=o+boneMax*8;x[0]=B.skin.x;x[1]=B.skin.y;x[2]=B.skin.z;x[3]=z.tall;x[4]=B.vein;x[5]=B.blood;x[6]=z.glow;x[7]=float(i%23)/23;x[8]=B.kind;x[9]=B.grain;x[10]=z.gape;x[11]=1;for(int k=0;k<5;k++){float*w=x+12+k*4;if(k<z.cuts){auto&c=z.cut[k];V3 J=B.J[c.from];w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=float(1+c.from+c.to*128+B.parent[c.from]*16384);}else w[0]=w[1]=w[2]=w[3]=0;}if(z.piece){V3 J=B.J[z.keepA];float*w=x+12;w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=-float(1+z.keepA+z.keepB*128+z.keepA*16384);}
+  for(int k=0;k<4;k++){float*w=x+32+k*4;bool on_=k<z.holes;w[0]=on_?z.hole[k].at.x:0;w[1]=on_?z.hole[k].at.y:0;w[2]=on_?z.hole[k].at.z:0;w[3]=on_?z.hole[k].r:0;}for(int k=0;k<6;k++){float*w=x+48+k*4;bool on_=k<z.stains;w[0]=on_?z.stain[k].at.x:0;w[1]=on_?z.stain[k].at.y:0;w[2]=on_?z.stain[k].at.z:0;w[3]=on_?z.stain[k].r:0;}if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);write_(z,anchorWas,w);z.fresh=false;}}
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
  for(int i=0;i<2;i++){glActiveTexture(GL_TEXTURE0+unitBrood+i);glBindTexture(GL_TEXTURE_2D,rowsT[i]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,i?rowsWas:rowsNow);}glActiveTexture(GL_TEXTURE0);
  static std::vector<float> sort_[4][bodiesN][lods];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();drawn=0;
@@ -30,5 +31,5 @@ static void draw(int list){
   glUniform4f(glGetUniformLocation(prog,"paleIs"),l>=2||list?1:0,0,0,0);glBindBuffer(GL_ARRAY_BUFFER,rowV);glVertexAttribPointer(6,1,GL_FLOAT,0,4,(void*)(size_t(b.first)*4));glDrawElementsInstanced(GL_TRIANGLES,L.n,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);}
  if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
 static U program_(){return ready?prog:~0u;}
-static void (*mind)(Beast&,float)=nullptr;static void tick(float dt){if(!alive)return;for(auto&z:beast)if(z.here){if(mind)mind(z,dt);pose(z,dt);}}
+static void (*mind)(Beast&,float)=nullptr;static void tick(float dt){if(!alive)return;bodiesFall(dt);landed();lastHit+=dt;for(auto&z:beast)if(z.here&&!z.dead&&!z.piece){if(z.stun>0)z.stun-=dt;if(mind)mind(z,dt);pose(z,dt);}}
 }

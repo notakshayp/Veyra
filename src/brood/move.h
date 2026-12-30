@@ -4,7 +4,8 @@
 // from where the feet are, how fast the body goes and how the ground lies.
 namespace brood{
 struct Step{V3 now,from,to,fold;float late=0;bool up=false,swings=false;};
-struct Beast{bool here=false;int body=0;float tall=1;V3 p,v;float yaw=0,phase=0,pace=0,age=0,away=99,hop=0,lean=0,roll=0,gape=0,gapeTo=0,crouch=0,reach=0;Step feet[8];bool set=false,fresh=true;unsigned luck=1;float jerkIn=1,jerkFor=0;V3 jerk,jerked,look;float eyeYaw=0,eyePitch=0;Pose b[boneMax];float glow=0;
+struct Beast{bool here=false;int body=0;float tall=1;V3 p,v;float yaw=0,phase=0,pace=0,age=0,away=99,hop=0,lean=0,roll=0,gape=0,gapeTo=0,crouch=0,reach=0;Step feet[10];bool set=false,fresh=true;unsigned luck=1;float jerkIn=1,jerkFor=0;V3 jerk,jerked,look;float eyeYaw=0,eyePitch=0;Pose b[boneMax];float glow=0,crook=0;
+ struct Hole{V3 at;float r;};struct Cut_{int from,to;};Hole hole[4],stain[6];Cut_ cut[5];int holes=0,stains=0,cuts=0,keepA=0,keepB=0,pumpAt=0,fall=-1;bool piece=false,dead=false,rests=false;float hp=100,pump=0,stun=0,worn[boneMax]={};V3 turning,root;
  float dice(){luck=luck*1664525u+1013904223u;return (luck>>8)*(1.f/16777216.f);}float in(float a,float c){return a+(c-a)*dice();}};
 constexpr int most=160;static Beast beast[most];static int alive=0;
 static float (*floorAt)(float,float,float)=nullptr;
@@ -55,15 +56,16 @@ static void pose(Beast&z,float dt){
   Q A=add[i];
   for(int k=0;k<2;k++)if(i==B.arm[k]){float side=k?1:-1,sw=(float)sin(beatNow+(k?0:PI))*(.10f+.42f*fast)*mn(1,v)+.02f*breath;Q hang=Y*spin({0,0,1},side*-.02f)*spin({1,0,0},sw-.10f*fast-z.reach*1.15f);z.b[i]={here,slerp(P.q*A,hang,.92f)};done[i]=true;int fa=i+1,ha=i+2;z.b[fa]={z.b[i].at((B.J[fa]-B.J[i])*S),z.b[i].q*spin({1,0,0},-.12f-.35f*fast-.25f*mx(0,-sw)-z.reach*.35f)};z.b[ha]={z.b[fa].at((B.J[ha]-B.J[fa])*S),z.b[fa].q*spin({1,0,0},.10f+.08f*breath+z.reach*.5f)};done[fa]=done[ha]=true;}
   if(done[i])continue;
-  if(i==B.head||(B.neckN&&(i==B.neck[0]||(B.neckN>1&&i==B.neck[1])))){V3 to=(pel.back()).turn(z.look-here);float yw=clamp(atan2(to.x,mx(to.z,.01f)),-1.1f,1.1f),pt=clamp(atan2(-to.y,mx(.2f,len(to.x,to.z))),-.8f,.9f);float share=i==B.head?.45f:.55f/B.neckN;A=spin({0,1,0},yw*share)*spin({1,0,0},pt*share);if(i==B.head)A=A*spin({1,0,0},z.jerked.x+shake)*spin({0,1,0},z.jerked.y)*spin({0,0,1},z.jerked.z);}
-  if(i==B.jaw)A=B.jaw2>=0?spin({0,1,0},.10f+z.gape*.75f):spin({1,0,0},.05f+z.gape*.72f+.02f*breath);if(i==B.jaw2)A=spin({0,1,0},-.10f-z.gape*.75f);
+  if(i==B.head||(B.neckN&&(i==B.neck[0]||(B.neckN>1&&i==B.neck[1])))){V3 to=(pel.back()).turn(z.look-here);float yw=clamp(atan2(to.x,mx(to.z,.01f)),-1.1f,1.1f),pt=clamp(atan2(-to.y,mx(.2f,len(to.x,to.z))),-.8f,.9f);float share=i==B.head?.45f:.55f/B.neckN;A=spin({0,1,0},yw*share)*spin({1,0,0},pt*share);if(i==B.head&&(B.kind==Walker||B.kind==Hound))A=A*spin({0,0,1},z.crook*(B.crafted?.75f:1));if(i==B.head)A=A*spin({1,0,0},z.jerked.x+shake)*spin({0,1,0},z.jerked.y)*spin({0,0,1},z.jerked.z);}
+  if(i==B.jaw)A=spin({1,0,0},(B.over?-1:1)*(z.gape*.30f+.012f*breath));if(i==B.jaw2)A=spin({0,1,0},-.10f-z.gape*.75f);
   if(B.finger[i]){float w=(float)sin(z.age*(1.1f+.23f*(i%5))+i*1.7f);bool right=B.J[i].x<0;A=spin({0,0,1},(right?-1:1)*-(B.finger[i]==1?.10f+.10f*w+z.reach*-.2f:.26f+.14f*w));}
   z.b[i]={here,P.q*A};}
  z.glow=B.ember*(.55f+.45f*(float)sin(z.age*2.1f)*(float)sin(z.age*.7f+1));
 }
-static int add(int body,float x,float z,float yaw){for(int i=0;i<most;i++)if(!beast[i].here){Beast&q=beast[i];q=Beast();q.here=true;q.body=body;q.luck=hash1(i*77u+body*13u+unsigned(x*31)+7);q.tall=q.in(.92f,1.08f);q.p={x,standOn(x,z,1e6f),z};q.yaw=yaw;q.phase=q.dice();q.jerkIn=q.in(0,2);alive++;return i;}return -1;}
-static void clear(){for(auto&b:beast)b.here=false;alive=0;}
+static int add(int body,float x,float z,float yaw){for(int i=0;i<most;i++)if(!beast[i].here){Beast&q=beast[i];q=Beast();q.here=true;q.body=body;q.luck=hash1(i*77u+body*13u+unsigned(x*31)+7);q.tall=q.in(.92f,1.08f);q.p={x,standOn(x,z,1e6f),z};q.yaw=yaw;q.phase=q.dice();q.jerkIn=q.in(0,2);{static const float hp_[]={34,95,150,280,460};q.hp=hp_[bodies[body].kind];}q.crook=(q.dice()<.5f?-1:1)*q.in(.15f,.75f);alive++;return i;}return -1;}
+static void still_();static void clear(){for(auto&b:beast)b.here=false;alive=0;still_();}
 // Straight on at a steady speed, turning no faster than such a body can.
 static void go(Beast&z,float speed,float yaw,float dt){float d=yaw-z.yaw;d-=TAU*fl(d/TAU+.5f);z.yaw+=clamp(d,-3.2f*dt,3.2f*dt);z.pace+=(speed-z.pace)*(1-exp(-dt*3));V3 to{(float)sin(z.yaw)*z.pace,0,-(float)cos(z.yaw)*z.pace};z.v=lerp(z.v,to,1-exp(-dt*8));z.p.x+=z.v.x*dt;z.p.z+=z.v.z*dt;float g=standOn(z.p.x,z.p.z,z.p.y+.6f);z.p.y+=(g-z.p.y)*(1-exp(-dt*14));}
 }
+#include "gore.h"
 #include "draw.h"
