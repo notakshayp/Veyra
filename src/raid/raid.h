@@ -33,7 +33,7 @@ static void begin(){
  seamsLeft=3;for(auto&h:seamHp)h=1500;rubyLeft=1;wave=-1;cine=lured=false;killedAt=brood::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.62f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  phase=Boat;clock_=0;black=1;stepped=foot;if(quick){phase=Camp;black=0;}else for(int i=Boat1;i<=Boat5;i++)say(i);}
-static void leave(){
+static void leave(){easeTop=1;
  if(!on)return;on=false;phase=Off;cine=false;brood::clear();dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;brood::mind=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;}
@@ -72,7 +72,7 @@ static void tick(float dt){
  armed::sparks=sparks;{float e=size(V3{player.x,eyeHeight,player.z}-ruby),c=len(player.x-camp.x,player.z-camp.z);if(e<60&&rubyLeft>0){armed::glowPlace=ruby+V3{0,rubyTall*.55f,0};armed::glowW=(4.2f+2.6f*flicker)*rubyLeft;thing[RubyT].glow=(.10f+.30f*flicker)*rubyLeft;}else armed::glowW=0;(void)c;}
  if(!cine)player.hour=mn(19.2f,player.hour+dt*.0017f);if(phase==Quiet_)player.hour=6.4f+clock_*.004f;
  if(cine)film(dt);sweep(dt);if(cine){for(auto&z:beast)if(z.here)z.mind.wake=0;return;}
- brood::feel(dt);horde::survey();horde::draftChart(dt);people_(dt);
+ easeTop=player.quality==2?.88f:.95f;brood::feel(dt);horde::survey();horde::draftChart(dt);people_(dt);
  // What he gives away by moving.
  if(foot!=stepped&&phase!=Dead){stepped=foot;float v=len(vx,vz);if(v>5.f)noise(me(),24,.34f);else if(v>2.05f)noise(me(),8,.20f);else if(v>.3f)noise(me(),2.6f,.12f);}{static bool air=false;if(airborne)air=true;else if(air){air=false;noise(me(),15,.40f);}static armed::Act last=armed::Rest;if(armed::act!=last&&armed::act==armed::Reloading)noise(me(),10,.30f);last=armed::act;}
  {static float told=9;if(brood::lastHit<told)foley::send(brood::lastKill?foley::Pick:foley::Tick,brood::lastKill?.30f:.22f,brood::lastKill?.72f:1.5f);told=brood::lastHit;}

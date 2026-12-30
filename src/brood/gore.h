@@ -53,15 +53,15 @@ static Fall falling[fallsN];
 static void fell(int who,V3 at,V3 d,float force){
  Beast&z=beast[who];auto&B=bodies[z.body];int f=-1;for(int i=0;i<fallsN;i++)if(!falling[i].on){f=i;break;}if(f<0){f=0;for(int i=1;i<fallsN;i++)if(falling[i].t>falling[f].t)f=i;beast[falling[f].who].fall=-1;beast[falling[f].who].rests=true;}
  Fall&F=falling[f];F.on=true;F.who=who;F.t=F.calm=0;F.n=F.pts=0;z.fall=f;z.dead=true;z.rests=false;const float S=z.tall;int at_[boneMax];for(int i=0;i<B.nb;i++){at_[i]=-1;F.in_[i]=!B.finger[i]&&i!=B.jaw;F.main_[i]=F.second[i]=-1;F.local[i]=i?z.b[B.parent[i]].q.back()*z.b[i].q:Q();}
- auto put=[&](int bone,V3 rest,V3 now_,float r){int k=F.pts++;F.of[k]=(unsigned char)bone;F.rest[k]=rest;F.p[k]=now_;V3 v=z.v*.8f;float n=exp(-sq(size(now_-at)/(.30f*B.leg+.15f)));v=v+d*(force*n)+V3{any(-.3f,.3f),any(-.1f,.2f),any(-.3f,.3f)};F.o[k]=now_-v*(1/60.f);F.r[k]=r*S;return k;};
+ auto put=[&](int bone,V3 rest,V3 now_,float r){int k=F.pts++;F.of[k]=(unsigned char)bone;F.rest[k]=rest;F.p[k]=now_;V3 v=z.v*.8f;float n=exp(-sq(size(now_-at)/(.30f*B.leg+.15f)));const float up_=clamp((now_.y-z.p.y)/(B.high*S));v=v+d*(force*n*.75f)+V3{d.x,0,d.z}*(force*.62f*up_*up_+.9f*up_)+V3{any(-.3f,.3f),any(-.1f,.2f),any(-.3f,.3f)};F.o[k]=now_-v*(1/60.f);F.r[k]=r*S;return k;};
  for(int i=0;i<B.nb;i++)if(F.in_[i]){float r=.012f;for(auto&q:B.flesh)if(!q.cut&&q.bone==i)r=mx(r,.80f*mx(q.r0,q.r1));at_[i]=put(i,B.J[i],z.b[i].p,r);}
  auto tie=[&](int a,int b,bool only,float k=1){if(a<0||b<0||F.n>=ptsN*4)return;F.tie[F.n++]={(unsigned char)a,(unsigned char)b,size(F.rest[a]-F.rest[b])*S*k,only};};
  for(int i=0;i<B.nb;i++)if(F.in_[i]){int kids[8],n=0;for(int j=i+1;j<B.nb&&n<8;j++)if(F.in_[j]&&B.parent[j]==i)kids[n++]=j;
    if(!n){V3 tip=B.J[i]+(i==B.head?V3{0,.13f,.02f}:unit(B.J[i]-B.J[B.parent[i]>0?B.parent[i]:0])*.07f);for(auto&l:B.limbs)if(l.b[2]==i)tip=l.tip;F.main_[i]=(short)put(i,tip,z.b[i].at((tip-B.J[i])*S),i==B.head?.07f:.012f);tie(at_[i],F.main_[i],false);}
    for(int a=0;a<n;a++){tie(at_[i],at_[kids[a]],false);for(int b=0;b<a;b++)tie(at_[kids[a]],at_[kids[b]],false);}
    if(n){int best=0;for(int a=1;a<n;a++)if(size(B.J[kids[a]]-B.J[i])>size(B.J[kids[best]]-B.J[i]))best=a;F.main_[i]=(short)at_[kids[best]];float w=0;for(int a=0;a<n;a++)if(a!=best){float c=size(cross(unit(B.J[kids[a]]-B.J[i]),unit(B.J[kids[best]]-B.J[i])));if(c>w)w=c,F.second[i]=(short)at_[kids[a]];}if(w<.35f)F.second[i]=-1;}
-   int g=i?B.parent[i]:-1;if(g>=0&&F.main_[i]>=0)tie(at_[g],F.main_[i],true,(i==B.neck[0]||i==B.neck[1]||i==B.head)?.80f:.52f);}
- for(int k=0;k<B.spineN;k++)if(k)tie(at_[B.spine[k-1]>0?B.parent[B.spine[k-1]]:0],at_[B.spine[k]],true,.90f);if(B.spineN)tie(at_[0],at_[B.spine[B.spineN-1]],true,.82f);}
+   int g=i?B.parent[i]:-1;if(g>=0&&F.main_[i]>=0)tie(at_[g],F.main_[i],true,(i==B.neck[0]||i==B.neck[1]||i==B.head)?.90f:[&]{for(auto&l:B.limbs)if(i==l.b[1])return .90f;return .62f;}());}
+ for(int k=0;k<B.spineN;k++)if(k)tie(at_[B.spine[k-1]>0?B.parent[B.spine[k-1]]:0],at_[B.spine[k]],true,.90f);if(B.spineN)tie(at_[0],at_[B.spine[B.spineN-1]],true,.92f);if(B.spineN)for(auto&l:B.limbs){tie(at_[B.spine[B.spineN-1]],at_[l.b[1]],true,.78f);tie(at_[0],at_[l.b[2]],true,.80f);}} // a body does not fold shut
 static void bodiesFall(float dt){
  for(auto&F:falling){if(!F.on)continue;Beast&z=beast[F.who];auto&B=bodies[z.body];const float S=z.tall;F.t+=dt;for(int i=0;i<F.pts;i++)F.h[i]=standOn(F.p[i].x,F.p[i].z,F.p[i].y);const int sub=3;float h=dt/sub;
   for(int s=0;s<sub;s++){V3 mean;for(int i=0;i<F.pts;i++)mean=mean+(F.p[i]-F.o[i])*(1.f/F.pts);for(int i=0;i<F.pts;i++){V3 v=lerp(F.p[i]-F.o[i],mean,F.t<.8f?.03f:.015f)*.9985f;F.o[i]=F.p[i];F.p[i]=F.p[i]+v+V3{0,-9.8f*h*h,0};}

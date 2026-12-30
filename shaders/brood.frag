@@ -40,7 +40,7 @@ void main(){
  else if(stuff<2.5){float look_=dot(N,V);if(along_>.5){float red=pow(ridge(sewn*vec3(420.)+2.*lump(sewn*160.)),7.)*smoothstep(.95,.6,look_);base=mix(vec3(.50,.47,.42),vec3(.30,.03,.025),red*.8);base=mix(base,vec3(.006),smoothstep(.972,.978,look_));}else base=mix(vec3(.010,.008,.008),vec3(.30,.29,.25),smoothstep(.985,.993,look_));rough=.06;coat=1.;thin=.2;}
  else if(stuff<3.5){base=vec3(.34,.33,.30);rough=.06;coat=1.;thin=1.;}
  else if(stuff>5.5&&stuff<6.5){ // old cloth, wet at the hem, worn through
-  float s=info.y,id=floor(info.z*127./20.+.5),luck=fract(two.w*(5.17+3.9*id)+.31*id),hole=lump(sewn*vec3(13.,9.,13.)+two.w*9.)+.26*lump(sewn*vec3(47.,33.,47.)+two.w*5.)+.10*lump(sewn*vec3(160.,120.,160.));if(hole>1.09-.17*s)discard;float edge=smoothstep(.10,0.,1.09-.17*s-hole),old=lump(sewn*vec3(5.,3.,5.)+two.w*7.),mot=lump(sewn*vec3(19.,13.,19.));
+  float s=info.y,id=floor(info.z*127./20.+.5),luck=fract(two.w*(5.17+3.9*id)+.31*id),hole=lump(sewn*vec3(13.,9.,13.)+two.w*9.)+.26*lump(sewn*vec3(47.,33.,47.)+two.w*5.)+.10*lump(sewn*vec3(160.,120.,160.));if(hole>(plain?1.24:1.15)-.15*s)discard;float edge=smoothstep(.10,0.,1.15-.15*s-hole),old=lump(sewn*vec3(5.,3.,5.)+two.w*7.),mot=lump(sewn*vec3(19.,13.,19.));
   vec3 dye;if(id>.5&&id<1.5)dye=luck<.35?vec3(.040,.047,.066):luck<.6?vec3(.070,.058,.043):luck<.8?vec3(.034,.034,.036):vec3(.066,.068,.050);
   else dye=luck<.24?vec3(.285,.268,.232):luck<.42?vec3(.120,.150,.185):luck<.56?vec3(.150,.052,.044):luck<.70?vec3(.105,.120,.080):luck<.84?vec3(.180,.140,.095):vec3(.070,.075,.090);
   if(id<.5&&fract(two.w*13.7)<.36&&!plain){vec3 c=abs(fract(sewn*vec3(17.,17.,17.))-.5);float line=smoothstep(.30,.34,c.y)+smoothstep(.30,.34,abs(nrm.z)>.5?c.x:c.z);dye*=mix(1.,.55,line*.5);} // a checked shirt

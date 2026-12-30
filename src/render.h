@@ -18,7 +18,7 @@ static U ldrTex,ldrF;
 static U screenF;
 static float ownShare=0; // how much of the time the graphics chip works on this game
 static float frameWork=0;static int thermal=0; // million GPU cycles a frame, and how hot macOS says it is, 0 to 3
-static float ease=1,patience=14; // share of the full picture size drawn now
+static float ease=1,patience=14,easeTop=1; // share of the full picture size drawn now
 static float prevCam[9],shutterOpen;
 static U tex[14],worldF,reflectF,shadowF,depth1,depth2;
 void fail(const char*);
@@ -357,6 +357,9 @@ auto&p=player;
   ownMs+=gpu::gpuMs;
 #endif
  
+  // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
+  const float least=p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  if(span>.45f&&shown>9&&late>.5f*shown&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__
    auto h=health::now();thermal=h.state;if(h.clock){frameWork=h.gpuBusy*h.gpuMHz*span/shown;
@@ -366,8 +369,8 @@ auto&p=player;
 #endif
    float most=thermal>=2?12.5f:14.6f; // million cycles: 60 frames a second at the clock a warm chip can hold
    float share=late/shown;bool heavy=frameWork>most*1.03f,behind=share>.12f;
-   if((heavy||(behind&&(frameWork<=0||frameWork>most*.8f)))&&ease>(behind?.70f:.80f)+.001f){ease=mx(behind?.70f:.80f,ease-(frameWork>most*1.15f||share>.4f?.07f:.035f));if(calm<20)patience=mn(60,patience*1.5f);calm=0;}
-   else if(calm>patience&&ease<.999f&&!behind&&frameWork<most*.92f){ease=mn(1.f,ease+.035f);calm=0;}
+   if((heavy||(behind&&(frameWork<=0||frameWork>most*.8f)))&&ease>(behind?least:mx(least,.74f))+.001f){ease=mx(behind?least:mx(least,.74f),ease-(frameWork>most*1.15f||share>.4f?.07f:.035f));if(calm<20)patience=mn(60,patience*1.5f);calm=0;}
+   else if(calm>patience&&ease<easeTop-.001f&&!behind&&frameWork<most*.92f){ease=mn(easeTop,ease+.035f);calm=0;}
    span=late=ownMs=0;shown=0;}
  }else span=late=ownMs=0,shown=0;
  // Tape resolves about 760 points across. Drawing much more under it is

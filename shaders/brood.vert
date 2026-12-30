@@ -2,7 +2,7 @@
 // of `rowsWas` where they were a frame ago. What drips from them hangs straight
 // down from the point it clings to, whichever way the body turns.
 layout(location=0)in vec3 at;layout(location=1)in vec4 normalIn;layout(location=2)in vec4 tangentIn;layout(location=3)in vec2 uvIn;layout(location=4)in vec4 boneIn;layout(location=5)in vec4 share;layout(location=6)in float row;
-uniform sampler2D rows,rowsWas;uniform vec4 stood,stoodWas;
+uniform sampler2D rows,rowsWas;uniform vec4 stood,stoodWas,paleIs;
 out vec3 world,nrm,gone,cast_,sewn,ax,ay;out vec4 info;out float row_,stuff,along_,raw_,bare_;
 #define CARRY(name,from) void name(int y,out vec4 r,out vec4 d){ r=vec4(0.);d=vec4(0.);vec4 lead=vec4(0.); for(int i=0;i<4;i++){float w=share[i];if(w<.004)continue;int b=int(boneIn[i]*255.+.5)*2;vec4 q=texelFetch(from,ivec2(b,y),0),e=texelFetch(from,ivec2(b+1,y),0);if(i==0)lead=q;if(dot(q,lead)<0.)w=-w;r+=w*q;d+=w*e;} float l=1./length(r);r*=l;d*=l;}
 CARRY(carryNow,rows)
@@ -15,6 +15,7 @@ void main(){
  if(pass<1.5&&uvIn.x<.5){vec4 j=texelFetch(rows,ivec2(146,y),0);if(abs(j.w)>.0004){float q=dot(at-j.xyz,at-j.xyz);at_+=normalIn.xyz*j.w*(exp(-q*70.)-.45*exp(-q*16.));}} // flesh gives, and swings back
  {vec4 m=texelFetch(rows,ivec2(149,y),0);if(m.w>0.){ // no two are the same: more or less flesh, a wider head, a longer jaw
   float h=at.y-m.w,k=smoothstep(-.13,-.07,h);if(stuffOf<.5||stuffOf>5.5)at_+=normalIn.xyz*m.x*(1.-k)*smoothstep(.06,.30,at.y);at_.x*=1.+m.y*k;at_.y+=m.z*min(0.,h+.012)*k;}}
+ if(paleIs.x>.5&&stuffOf>5.5)at_+=normalIn.xyz*.017; // far off the body is drawn a little thick, and its clothes go round it
  vec4 only=vec4(0.);vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);
  for(int k=0;k<5;k++){vec4 c=texelFetch(rows,ivec2(131+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%128,e=(code/128)%128,p=code/16384;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}
  vec3 v=at_*tall;vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(rows,ivec2(by*2,y),0);d=texelFetch(rows,ivec2(by*2+1,y),0);v=stump*tall;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normalIn.xyz);ax=turned(r,vec3(1.,0.,0.));ay=turned(r,vec3(0.,1.,0.));
