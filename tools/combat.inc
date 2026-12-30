@@ -2,14 +2,19 @@
 foley::voices("assets/horde/voices.bin");foley::gunfire("assets/armed/shots.bin");
 loadField("assets/field");loadBoots("assets/field");while(!foley::ready.load())std::this_thread::sleep_for(std::chrono::milliseconds(10));
 base(1);raid::quick=true;raid::begin();raid::quick=false;raid::hush();
-armed::take(0);raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;
+armed::V3 pocket=raid::atCamp({raid::lying[0].x,0,raid::lying[0].z+1.1f});
+player.x=pocket.x;player.z=pocket.z;resetMotion();
+armed::V3 target=raid::pegPose(0).p-armed::V3{player.x,eyeHeight,player.z};
+player.yaw=atan2(target.x,-target.z);player.pitch=atan2(target.y,len(target.x,target.z));
 player.quality=1;raid::director.start(raid::Build,4);raid::director.big=true;
 auto&dd=raid::director;std::vector<float> times;int peak=0,visible=0,runPeak=0;
 std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
 for(int f=0;f<1320;f++)@autoreleasepool{
- if(f>225)steady(f,6.8f,true);
+ if(f==34&&!raid::use())fail("weapon out of reach");
+ if(f==126){raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;dd.start(raid::Build,3);dd.big=true;lampOn=true;}
+ if(f>295)steady(f,6.8f,true);
  if(dd.grab>0)raid::use();
  horde::health=100;
  tick(1.f/60);short samples[1600]={};sound(samples,800);fieldMix(samples,800);bootsMix(samples,800);

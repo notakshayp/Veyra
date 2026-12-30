@@ -4,6 +4,7 @@
 // is a spring laid over it, so no two shots or steps look the same.
 #include "rig.h"
 namespace armed{
+static float pickup=0,exertion=0,reloadRate=1;static bool inspect=false;
 static float stained=0,belief=0,runePower=0;
 static bool on=false;           // weapons drawn; the peaceful walk never sees any of this
 static bool armed_have(int);static bool wantFire,wantAim;   // the two mouse buttons
@@ -83,7 +84,7 @@ static void tick(float dt){
  if(pull&&g.shells&&act==Reloading&&rounds[now]>0&&cool<=0)rest(.10f);
  if(pull&&cool<=0&&!busy()&&run<.5f&&submerged<.4f){if(rounds[now]>0||endless){early=0;shoot();}else if(sinceShot>.12f){if(early>-1&&!locked[now]){sound(7,.5f);locked[now]=true;}early=0;reload();}}
  if(rounds[now]<=0&&!endless&&act==Rest&&sinceShot>.22f)reload();
- advance(dt);
+ advance(act==Reloading?dt*reloadRate:dt);
  heat=mx(0,heat-dt*(sinceShot>.13f?5.5f:1.2f));
  // The view climbs with each shot, and settles most of the way back.
  {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*11.f));climbTo-=d;}}
@@ -95,7 +96,7 @@ static void tick(float dt){
  static bool air=false;static float fall=0;if(airborne){air=true;fall=mn(fall,lift_);}else if(air){air=false;dip.v-=clamp(-fall*.085f,.05f,.9f);fall=0;}dip.go(airborne?.012f:0,15,.55f,dt);
  // Steps: down and out with each foot, a figure of eight in the hands.
  float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0062f*amp*w,-absf((float)cos(gait))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
- elapsedIdle+=dt;float br=mix(1.f,.30f,aim);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
+ elapsedIdle+=dt*(1+exertion*.54f);float br=mix(1.f,.30f,aim)*(1+.60f*exertion);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
  V3 l=lag.at(),t=tilt.at(),k=kickAt.at(),kt=kickTurn.at(),st=step_.at();
  // Where the weapon should be: at the hip, across the chest at a run, or with
  // its sight exactly before the eye. The recording's own drift is taken out
@@ -110,6 +111,14 @@ static void tick(float dt){
  // Turn about the hands, not about the eye, except when the eye is on the sight.
  V3 hub=lerp(D.at({0,.03f,.02f}),D.at(g.sight),a*.85f);Pose about{hub,Q()};shake=about*shake*about.back();
  if(checks>0){checks-=dt;}
+ if(pickup>0){
+  float before=pickup;pickup=mx(0,pickup-dt);
+  float lower=sm(0,.48f,pickup),check=inspect?sinf(PI*clamp(pickup/.28f)):0;
+  D.p=D.p+V3{-.065f*lower,-.39f*lower+.018f*check,-.08f*lower};
+  D.q=angles(-.36f*lower,.13f*lower,-.27f*lower+.23f*check)*D.q;
+  if(inspect&&before>.17f&&pickup<=.17f)sound(2,.52f,.90f);
+  if(before>.093f&&pickup<=.093f)kickAt.hit({0,-.16f,.10f});
+ }
  if(grabT>=0)D=reachFor(D,G,dt);
  root=shake*D*G.back();
  punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-.016f*punch*punch);cross_=mix(g.spread*(1+1.2f*mn(1,speed/2.f)+(airborne?1.6f:0))+heat*.020f,0.f,a);hitLight=mx(0,hitLight-dt*5);

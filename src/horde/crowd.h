@@ -10,7 +10,7 @@ enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.
 enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
  bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
- V3 checkpoint,divert;float checkIn=.91f,avoid=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
+ V3 checkpoint,divert;float checkIn=.91f,avoid=0,previousYaw=0,turnStep=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
 struct Zed{Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
@@ -169,7 +169,14 @@ static void creep(Zed&z,float dt){
    z.b[b]={here,near_(z.b[b].q,L.upper,k_)};z.b[b+1]={z.b[b].at((z.J[b+1]-z.J[b])*s),near_(z.b[b+1].q,L.lower,k_)};z.b[b+2]={z.b[b+1].at((z.J[b+2]-z.J[b+1])*s),near_(z.b[b+2].q,L.lower,k_)};b+=2;continue;}
   z.b[b]={here,near_(z.b[b].q,q[b],k_)};}}
 static void pose(Zed&z,float dt){
- if(z.crawl>0){creep(z,dt);return;}auto&P=z;float v=z.going/z.tall;const float fit=v*z.bias;static Still_ A,B_;int g=Shuffle;while(g<Sprint-1&&fit>clips[g+1].speed())g++;auto&c0=clips[g];auto&c1=clips[g+1];float t=clamp((fit-c0.speed())/(c1.speed()-c0.speed())),pair=mix(size(c0.v)*c0.time,size(c1.v)*c1.time,t)*P.leg;
+ if(z.crawl>0){creep(z,dt);return;}auto&P=z;float v=z.going/z.tall;
+ if(z.mind.on){
+  float turn=dt>0&&z.age>.02f?absf(armed::man::round_(z.yaw-z.mind.previousYaw))/dt:0;
+  z.mind.previousYaw=z.yaw;
+  z.mind.turnStep=mix(z.mind.turnStep,clamp(turn*.24f,0,.78f),mn(1,dt*13));
+  v=mx(v,z.mind.turnStep*(1-sm(0,.9f,v)));
+ }
+ const float fit=v*z.bias;static Still_ A,B_;int g=Shuffle;while(g<Sprint-1&&fit>clips[g+1].speed())g++;auto&c0=clips[g];auto&c1=clips[g+1];float t=clamp((fit-c0.speed())/(c1.speed()-c0.speed())),pair=mix(size(c0.v)*c0.time,size(c1.v)*c1.time,t)*P.leg;
  float before=z.phase;z.phase+=dt*v/mx(.4f,pair);z.phase-=fl(z.phase);if(z.phase<before-.5f){z.kindWas=z.kind;z.kind=int(dice.next()*3.999f);}
  at(c0,z.kind,z.phase,A);at(c1,z.kind,z.phase,B_);mix_(A,B_,t);if(z.kindWas!=z.kind&&z.phase<.22f){static Still_ C;at(c0,z.kindWas,z.phase,C);at(c1,z.kindWas,z.phase,B_);mix_(C,B_,t);float w=z.phase/.22f;mix_(A,C,1-w*w*(3-2*w));} // one take of the step runs into the next
  float move=sm(.12f,.55f,v);if(move<1){at(clips[Sway],0,z.age*.14f+z.crook,B_);mix_(A,B_,1-move);}

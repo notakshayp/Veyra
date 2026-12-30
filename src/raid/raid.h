@@ -67,7 +67,7 @@ static void begin(){
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.62f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  phase=Boat;clock_=0;black=1;stepped=foot;if(quick){phase=Camp;black=0;}else for(int i=Boat1;i<=Boat5;i++)say(i);}
 static void leave(){easeTop=1;
- if(!on)return;on=false;lampOn=oldLamp;music::dread(0);music::landscape=0;music::gapBefore=false;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+ if(!on)return;on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;lampOn=oldLamp;music::dread(0);music::landscape=0;music::gapBefore=false;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;}
 // ---- The stone -------------------------------------------------------------------------
@@ -110,7 +110,13 @@ static bool use(){
   }
   return true;
  }
- int w=prompt();if(w<0)return false;armed::take(w);return true;} // it simply is in his hands
+ int w=prompt();if(w<0)return false;bool first=!holds();armed::take(w);
+ armed::wantFire=armed::pulled=armed::wantAim=false;
+ // Use the gun's recorded draw, bringing it up within half a second.
+ armed::now=armed::next_=w;auto cut=armed::guns[w].draw;
+ float seconds=first?.52f:.42f;cut.rate=(cut.b-cut.a)/seconds;
+ armed::rigs[w].sample(cut.a,armed::pose);armed::play({cut},armed::Drawing,.02f);
+ armed::man::placed=false;armed::inspect=first;armed::pickup=seconds;return true;}
 static void tick(float dt){
  if(!on)return;dt=mn(dt,.05f);clock_+=cine?0:dt;radio(dt);horde::fade=black;
  flicker=.65f+.13f*sinf(elapsed*1.8f);
@@ -127,6 +133,7 @@ static void tick(float dt){
    D.observe(dt,opticalDT*1000,player.quality);
    D.tick(dt,horde::health,horde::killed,under_,horde::sinceHurt<5||horde::lastHit<4,
     D.mouth||slopeAt(player.x,player.z)>.48f,forest(player.x,player.z)>.46f);
+   armed::exertion=mix(armed::exertion,mx(sm(60,10,horde::health),sm(3,7,len(vx,vz))),mn(1,dt*1.45f));
    ambience(dt,under_);if(D.stand>0)D.stand-=dt;
   }
   people_(dt);
