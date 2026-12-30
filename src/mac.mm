@@ -292,6 +292,9 @@ static CAMetalDisplayLink* glassLink;
  glTexSubImage2D(GL_TEXTURE_2D,0,0,0,1,1,GL_RGBA,GL_FLOAT,zero);}
 #endif
  display();
+#ifdef VEYRA_RAKT
+ double workSeconds=CACurrentMediaTime()-cpuStart;
+#endif
 #ifdef FIELD_TEST
 #ifndef VEYRA_RAKT
  glFlush();
@@ -303,6 +306,9 @@ static CAMetalDisplayLink* glassLink;
  }
 #endif
  SHOW;
+#ifdef VEYRA_RAKT
+ pressure.observe(dt,workSeconds,gpu::gpuMs,raid::on&&!raid::cine&&!photo&&!menu&&!showMap&&!worldBusy);
+#endif
 }
 @end
 @interface Delegate : NSObject<NSApplicationDelegate>

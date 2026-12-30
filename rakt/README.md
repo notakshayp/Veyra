@@ -2,11 +2,33 @@
 
 The whole game drawn by RAKT on Metal: island, water, caves, menus, map and photo mode. The app does not link OpenGL.
 
-- `shaders/` is the only source of the look. `metalize.py` translates all 57 programs to `build/veyra.metal`. Edit the GLSL, never the output.
+- `shaders/` is the only source of the look. `metalize.py` translates all 59 programs to `build/veyra.metal`. Edit the GLSL, never the output.
 - `gl.h` records the renderer's draw calls as a list of words. `src/render.h` and its neighbours are almost unchanged.
 - `veyra/stage.blood` runs the list: RAKT opens the device, queue and window surface, encodes, submits, presents and times each frame.
 - `kit/` is the unmodified RAKT consumer kit; `kit/REVISION` names the commit.
 - Movement and crowd spacing rules run in Blood. World generation, animation, collision and sound are still C++.
+
+## Mission frame cost
+
+Veyra 0.32.3 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
+[c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
+The earlier 494406a snapshot already had the quality controller. The only
+changed kit source was `engine/interface_draw.blood` for text fitting.
+
+The mission passes 12 completed frame samples at a time through
+`rakt.quality.observe`. CPU time ends before submission. The GPU timing comes
+from the retired command buffer. Six consecutive over-budget GPU samples
+request smaller shadow tiles. CPU overload moves the far crowd cutoff
+from 30 to 24 in the existing zoom-adjusted scale. Near faces and simulation
+are unchanged by these decisions. Unknown timings interrupt recovery.
+The existing thermal resolution controller and encounter director remain
+separate. HUNT exercises this policy with synthetic frame traces.
+
+Each occupied crowd slot now has a compact texture row. The previous pose
+texture is reused on the GPU. Instanced draws carry two row numbers so
+compaction never changes identity. A negative previous index gives new
+spawns zero motion. HUNT checks sparse, full and empty frames and reports
+staging byte counts. These counts do not measure presentation rate.
 
 ## Build and check
 

@@ -52,6 +52,57 @@ for(int i=0;i<total;i++)if(size(origin[i]-zed[i].p)<2){
 std::sort(costs.begin(),costs.end());
 printf("10s sprint: CPU median %.3f p95 %.3f ms, %.0f running, %d stuck, closest pair %.3f m, player %.3f m\n",costs[300],costs[570],fast,stuck,nearPair,nearMe);
 expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");
+#ifdef VEYRA_RAKT
+{
+ FramePressure control;
+ auto feed=[&](int n,double seconds,double cpu,double gpu){
+  for(int i=0;i<n;i++)control.observe(seconds,cpu,gpu,true);
+ };
+ feed(120,.033,.005,7);
+ expect(!control.shadows&&!control.detail,"late display with low work keeps visual quality");
+ feed(25,.022,.005,21);
+ expect(control.shadows&&!control.detail,"sustained GPU pressure requests cheaper shadows");
+ feed(240,.016,.006,0);
+ expect(control.shadows,"missing GPU samples cannot trigger recovery");
+ feed(205,.016,.006,7);
+ expect(!control.shadows&&!control.detail,"sustained spare capacity restores detail");
+ feed(24,.022,.019,9);
+ expect(control.detail&&!control.shadows,"CPU pressure biases only distant characters");
+ control.observe(.016,.005,8,false);
+ expect(!control.shadows&&!control.detail,"leaving the mission clears quality history");
+}
+#endif
+{
+ using namespace horde;
+ int first=stageRows();bool ok=first==total;
+ for(int i=0;i<total;i++)ok=ok&&rowFor[i].now==i&&rowFor[i].previous<0;
+ expect(ok,"new spawns have no borrowed motion");
+ int saved=total-1;auto old=zed[1].s;
+ zed[1].s=Gone;
+ int second=stageRows();
+ expect(second==first-1&&rowFor[saved].now==saved-1&&rowFor[saved].previous==saved,
+  "sparse crowd keeps correct prior rows when a slot disappears");
+ zed[1].s=old;zed[1].fresh=true;
+ int third=stageRows();
+ ok=third==first&&rowFor[saved].previous==saved-1&&rowFor[1].previous<0;
+ for(auto row:order)ok=ok&&row.now>=0&&row.now<third&&row.previous<second;
+ expect(ok,"reused slot has no ghost and all four render lists are in range");
+ size_t was=size_t(2)*most*wideT*16,now=size_t(third)*wideT*16;
+ printf("Crowd pose upload %d active: %zu -> %zu bytes/frame, %.1f%% lower. Instance list %zu -> %zu bytes.\n",
+        third,was,now,100.-100.*now/was,order.size()*4,order.size()*sizeof(Rows));
+ expect(now<was/4,"pose transfers fall by at least 75% at 110 hunters");
+ // Exercise all row offsets, including the last slot and an empty frame.
+ static Zed oldZed[most];std::copy(zed,zed+most,oldZed);
+ for(int i=0;i<most;i++){zed[i]=oldZed[i%total];zed[i].fresh=true;}
+ ok=stageRows()==most;
+ for(int i=0;i<most-1;i++)zed[i].s=Gone;
+ ok=ok&&stageRows()==1&&rowFor[most-1].now==0&&rowFor[most-1].previous==most-1;
+ zed[most-1].s=Gone;
+ ok=ok&&stageRows()==0&&order.empty();
+ std::copy(oldZed,oldZed+most,zed);
+ ok=ok&&stageRows()==total&&rowFor[0].previous<0;
+ expect(ok,"full, last-slot, empty, then repopulated frames keep valid pose history");
+}
 int styles[5]={},caught=0,down=0;float low=9,drift=0;
 for(int i=0;i<total;i++){
  auto&z=zed[i];styles[horde::gaitOf(z)]++;

@@ -8,6 +8,7 @@
 #include <malloc/malloc.h>
 #endif
 #include "cover.h"
+#include "pressure.h"
 #include "../build/packed.h"
 #include "../assets/widths.h"
 static int width=1260,height=760,rw,rh,sw,mw,mh,oldQ=-1;
@@ -383,6 +384,17 @@ auto&p=player;
  // Reduce only the mission's shadow atlas under sustained GPU pressure.
  int shadowSize=p.quality==2?2048:p.quality==1?1536:1024;
  if(easeTop<1&&!photoHold&&p.quality==1)shadowSize=ease<=.68f?1024:ease<=.78f?1280:1536;
+ if(pressure.shadows&&!photoHold&&easeTop<1){
+  int cap=p.quality==2?1536:p.quality==1?1280:1024;
+  if(shadowSize>cap)shadowSize=cap;
+ }
+ // Only the depth atlas depends on its tile size. Avoid recreating the
+ // colour, reflection and temporal targets for a shadow-only change.
+ if(sw!=shadowSize&&rw==w&&rh==h&&oldQ==p.quality&&!retune){
+  sw=light::sm=shadowSize;
+  frame(shadowF,6,sw*4,sw,0);light::remap=true;
+  glActiveTexture(GL_TEXTURE0);
+ }
  if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
   oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
   float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?1840.f:2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);

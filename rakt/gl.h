@@ -190,7 +190,13 @@ static void image(GLenum target,int level,int internal,int w,int h,int d,GLenum 
  if(data){if((int)t.raw.size()<=level)t.raw.resize(level+1);t.raw[level]=pixels(t,fmt,type,data,size_t(w)*h*d,internal==GL_RGB8);}
 }}
 static void part(GLenum target,int level,int x,int y,int z,int w,int h,int d,GLenum fmt,GLenum type,const void*data){@autoreleasepool{
- Tex&t=at(target);bool rgb=fmt==GL_RGB;upload(t);auto p=pixels(t,fmt,type,data,size_t(w)*h*d,rgb);put(t,level,x,y,z,w,h,d,p.data());
+ Tex&t=at(target);bool rgb=fmt==GL_RGB;upload(t);
+ // Matching float rows already have Metal's layout. put copies into the
+ // frame's own staging buffer before this call returns.
+ if(t.f==MTLPixelFormatRGBA32Float&&fmt==GL_RGBA&&type==GL_FLOAT){
+  put(t,level,x,y,z,w,h,d,data);return;
+ }
+ auto p=pixels(t,fmt,type,data,size_t(w)*h*d,rgb);put(t,level,x,y,z,w,h,d,p.data());
 }}
 // A picture that stays packed on the chip, sixteen bytes for four by four points, with all its smaller sizes.
 static bool packed(GLenum target,int w,int h,int levels,const unsigned char*data,size_t n){@autoreleasepool{

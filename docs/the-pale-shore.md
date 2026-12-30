@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.32.2
+## Playing 0.32.3
 
 You are Four. Reach the red beam, find the stone beneath it, and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 

@@ -1,0 +1,47 @@
+namespace veyra
+
+// Classify a window of completed frames at once, not a display-link stall.
+// Veyra owns the authored shadow and crowd meshes. A one-step recommendation
+// from the accelerated controller applies only to the corresponding pass.
+@export("veyra_pressure")
+pub fn pressure(samples:[u64]) -> u32 {
+    if samples.len() != 36 { return 0 }
+    let b = rakt.quality.Budget {
+        output:.{width:1240,height:720},hz:60,memory_bytes:1,
+        drop_after:6,restore_after:12,cooldown:0,
+        shading:[.{pixel_limit:892800,shadow_side:1536,effects_permille:1000},
+                 .{pixel_limit:892800,shadow_side:1280,effects_permille:1000}],
+        geometry:[.{lod_percent:100,foliage_permille:1000},
+                  .{lod_percent:125,foliage_permille:1000}]
+    }
+    let .Some(c) = rakt.quality.controller(move b) else { return 0 }
+    let spare = true
+    for j in 0u64..12 {
+        let i = j*3
+        let frame = samples[i]
+        let cpu = samples[i+1]
+        let gpu = samples[i+2]
+        if frame == 0 || cpu == 0 || gpu == 0 { return 0 }
+        let s = rakt.quality.Load {frame_us:frame,cpu_us:cpu,gpu_us:.Some(gpu),bytes:0}
+        let .Some(d) = rakt.quality.observe(mut c,s) else { return 0 }
+        if frame > 17200 || cpu > 13333 || gpu > 13333 { spare = false }
+    }
+    let tier = rakt.quality.settings(c)
+    if spare { return 4 }
+    tier.render_level.to_u32() | (tier.detail_level.to_u32()<<1)
+}
+
+test "a slow display alone cannot lower detail and absent timings never restore it" {
+    let data:Vec<u64> = []
+    for _ in 0u64..12 { data.push(33333); data.push(5000); data.push(9000) }
+    assert pressure(data) == 0
+    for i in 0u64..12 { data[i*3+2] = 19000 }
+    assert pressure(data) == 1
+    for i in 0u64..12 { data[i*3+2] = 9000; data[i*3+1] = 19000 }
+    assert pressure(data) == 2
+    for i in 0u64..12 { data[i*3] = 16667; data[i*3+1] = 5500 }
+    assert pressure(data) == 4
+    data[2] = 0
+    assert pressure(data) == 0
+    assert pressure([]) == 0
+}
