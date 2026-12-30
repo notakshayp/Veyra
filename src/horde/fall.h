@@ -88,7 +88,7 @@ static void bodies(float dt){
 // Near a target the view turns a little slower, so a small hand movement is enough.
 static float clinging=1;static float cling(){return on?clinging:1;}
 static void feel(float dt){float a=cos(player.yaw),b=sin(player.yaw),e=cos(player.pitch),f=sin(player.pitch),best=9;V3 d{b*e,f,-a*e},o{player.x,eyeHeight,player.z};for(auto&z:zed){if(z.s<Chase||z.s>Swipe||z.away>45)continue;for(int k:{(int)Head,(int)Chest}){V3 t=z.b[k].p+V3{0,k==Head?.07f:.12f,0}-o;float l=mx(.5f,size(t)),c=clamp(dot(t,d)/l,-1,1);best=mn(best,__builtin_sqrtf(mx(0,1-c*c))*l*(c>0?1:9));}}
- float want=best<.55f?mix(.55f,1.f,sm(.12f,.55f,best)):1;clinging+=(want-clinging)*(1-exp(-dt*18));}
+ float want=best<.55f?mix(.81f,1.f,sm(.12f,.55f,best)):1;clinging+=(want-clinging)*(1-exp(-dt*18));}
 // ---- Rounds through bodies ------------------------------------------------------------
 struct Hit{int who,bone;float far;V3 at,n;float worth;bool head;};
 static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a rounded rod
@@ -99,10 +99,18 @@ static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
  rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f,1,false);rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f,.9f,false);
  for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
  if(got){h.at=o+d*h.far;h.n=d*-1;}return got;}
-static int heads=0;static float lastHit=9;// Aggregate pellets and penetrations until the sound pass. A subsequent
+static int heads=0;static float lastHit=9;
+// Aggregate pellets and penetrations until the sound pass. A subsequent
 // body hit from the same shot must not erase a headshot.
 struct Response{
+ enum Result{None,Body,Kill,Headshot};
+ Result marker=None;
+ float life=0,duration=0;
  int count=0,kills=0,heads=0,chain=0,best=0;float window=0;
+ void confirm(Result result){
+  marker=result;
+  duration=life=result==Headshot?.265f:result==Kill?.205f:.145f;
+ }
  void hit(bool dead,bool head){
   ++count;if(!dead)return;
   ++kills;heads+=head;chain=window>0?chain+1:1;
@@ -110,7 +118,10 @@ struct Response{
  }
  void finish(float dt){
   window=mx(0,window-dt);
+  life=mx(0,life-dt);
+  if(life==0)marker=None;
   if(!count)return;
+  confirm(heads?Headshot:kills?Kill:Body);
   if(foley::mission.load()){
    if(kills){
     int old=armed::charge;
@@ -122,7 +133,7 @@ struct Response{
    }
    // One tactile close layer behind the shot, never a UI beep.
    foley::send(heads?foley::HitBone:kills?foley::Thud:foley::Flesh,
-    heads?.61f:kills?.41f:.22f,heads?1.43f:kills?.83f:1.15f,0,.15f,foley::Guns,3,.033f);
+    heads?.71f:kills?.53f:.39f,heads?1.43f:kills?.83f:1.15f,0,.15f,foley::Guns,4,.044f);
   }
   count=kills=heads=0;
  }

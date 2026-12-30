@@ -4,6 +4,8 @@ struct Stop{V3 pos;bool present=false,won=false;int reward=-1;};
 struct CrossingState{
  Stop posts[3];int stand=-1,choice=-1,targets=0,heads=0;
  float belief=.66f,held=0,limit=0;
+ float rankTime=0,rewardTime=0,guideTime=0,readyTime=0,nextGuide=1e6f,remind=0;
+ int reward=-1;bool waveReady=false,wasInside=false;
  bool has(int which)const{for(auto&p:posts)if(p.reward==which)return true;return false;}
 };
 static CrossingState route;
@@ -95,7 +97,7 @@ static void landmark(int k,V3 center){
  t.n=int(ti.size())-t.first;dirty=true;
 }
 static void outposts(RNG rng){
- route=CrossingState();
+ route=CrossingState();armed::mastery=0;armed::reloadRate=1;
  V3 line=ruby-camp;float trip=mx(1,len(line.x,line.z));V3 side={-line.z/trip,0,line.x/trip};
  for(int i=0;i<3;i++){
   auto&post=route.posts[i];float best=1.e8f;
@@ -114,17 +116,46 @@ static void outposts(RNG rng){
  for(int i=0;i<3;i++)if(route.posts[i].present)landmark(i,route.posts[i].pos);
  lastPost=trunkCount;
 }
+static constexpr int milestones[]={5,15,30};
+static float power(){return armed::mastery>=3?1.35f:1.f;}
+static void updateReload(){
+ armed::reloadRate=(route.has(3)?1.3f:1.f)*(armed::mastery>=2?1.24f:1.f);
+}
+static void progress(float dt){
+ auto&r=route;
+ r.rewardTime=mx(0,r.rewardTime-dt);r.rankTime=mx(0,r.rankTime-dt);
+ r.guideTime=mx(0,r.guideTime-dt);r.readyTime=mx(0,r.readyTime-dt);
+ bool ready=armed::charge>=armed::fullCharge&&!armed::waveBlocked;
+ if(ready&&!r.waveReady)r.readyTime=3;
+ r.waveReady=ready;
+ int level=0;
+ while(level<3&&horde::killed>=milestones[level])++level;
+ if(level>armed::mastery){
+  armed::mastery=level;updateReload();r.rankTime=3.4f;
+  armed::runeFlash=1;foley::send(foley::Bolt,.49f,1.04f+.14f*level);
+ }
+ if(phase==Crossing){
+  auto&mouth=hollows::site[1];float distance=len(player.x-mouth.x,player.z-mouth.z);
+  if(director.hall!=r.wasInside){r.wasInside=director.hall;r.guideTime=5;}
+  r.remind+=dt;
+  if(r.remind>46&&r.stand<0&&r.choice<0&&director.beat!=Surge){r.guideTime=3.5f;r.remind=0;}
+  if(!director.hall&&distance<=r.nextGuide){
+   r.nextGuide=distance>125?distance-100:distance>45?45:-1;
+   r.guideTime=4.5f;r.remind=0;
+  }
+ }
+}
 static bool chooseRune(int key){
  int i=route.choice;
  if(i<0||key<'1'||key>'2'||!raidLives())return false;
  auto&post=route.posts[i];post.reward=2*i+key-'1';route.choice=-1;
  if(post.reward==5)horde::health=100;
- armed::reloadRate=route.has(3)?1.3f:1;
+ updateReload();route.reward=post.reward;route.rewardTime=3;
  armed::runePower+=.33f;armed::inscribed|=1u<<post.reward;
  announce(runes[post.reward]);foley::send(foley::RubyHit,.44f,1.5f);return true;
 }
 static void crossing(float dt){
- auto&r=route;auto&D=director;
+ auto&r=route;auto&D=director;progress(dt);
  if(horde::heads>r.heads)r.belief=mn(1,r.belief+.07f*(horde::heads-r.heads));
  r.heads=horde::heads;
  if((D.beat==Surge||r.stand>=0)&&hunting>4&&len(vx,vz)<2.5f)r.belief=mn(1,r.belief+.014f*dt);

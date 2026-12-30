@@ -116,7 +116,43 @@ static void load(){if(ready.load())return;static std::atomic<bool> once{false};i
 static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"VOX1",4)&&fread(&n,4,1,f)==1&&n==3;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)bank[Groan+s][i]=a[i%c];}fclose(f);return ok;}
 // Real gunfire, when the game has it, in place of the shots made above.
 static Take real[5][takes];static int realOf(int kind){return kind==ShotRifle?0:kind==ShotPistol?1:kind>=ShotAk&&kind<=ShotSmg?kind-ShotAk+2:-1;}static std::atomic<bool> armedReal{false};
-static bool gunfire(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==5;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];}fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;}
+// Bake the outdoor crack into each unique take before publishing the bank.
+// The audio callback still plays one voice, even for full-auto bursts.
+static bool attackLoaded=false;
+static bool attacks(const std::string& file,Take (&pair)[2]){
+ std::string path=file.substr(0,file.find_last_of('/')+1)+"report.bin";
+ FILE* f=fopen(path.c_str(),"rb");if(!f)return false;
+ char magic[4];unsigned n=0;
+ bool ok=fread(magic,4,1,f)==1&&!memcmp(magic,"CRK1",4)&&fread(&n,4,1,f)==1&&n==21600;
+ for(auto&t:pair)if(ok){t.resize(n);ok=fread(t.data(),2,n,f)==n;}
+ fclose(f);return ok;
+}
+static void layerAttack(Take&t,const Take&dry,unsigned gun,unsigned index){
+ const float rates[]={1.06f,1.31f,.89f,.76f,1.19f},gains[]={.96f,.77f,1.03f,1.07f,.80f};
+ float rate=rates[gun]*(.975f+.0125f*((index*3)%5));
+ for(size_t i=0;i<t.size();++i){
+  float p=i*rate;size_t j=size_t(p);if(j+1>=dry.size())break;
+  float x=t[i]*(1-.09f*mn(1,(dry.size()-p)/4320.f))+gains[gun]*mix(dry[j],dry[j+1],p-j);
+  if(absf(x)>25000)x=copysignf(25000+6400*tanhf((absf(x)-25000)/6400),x);
+  t[i]=short(x);
+ }
+}
+static bool gunfire(const std::string&file){
+ FILE*f=fopen(file.c_str(),"rb");if(!f)return false;
+ Take pair[2];attackLoaded=attacks(file,pair);
+ char m[4];unsigned n=0;
+ bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==5;
+ for(unsigned s=0;s<n&&ok;s++){
+  unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);
+  for(unsigned j=0;j<a.size();++j){
+   unsigned l=0;ok=fread(&l,4,1,f)==1&&l>0&&l<480000;if(!ok)break;
+   Take&t=a[j];t.resize(l);ok=fread(t.data(),2,l,f)==l;
+   if(ok&&attackLoaded)layerAttack(t,pair[j%2],s,j);
+  }
+  for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];
+ }
+ fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;
+}
 // ---- From the game thread to the audio thread ----------------------------------
 enum Channel { Guns, Dead, Speech, Ambience };
 static std::atomic<float> volume[4]={{1},{1},{1},{1}};

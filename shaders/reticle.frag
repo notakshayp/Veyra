@@ -7,5 +7,5 @@ void main(){
  vec3 f=normalize(glassAt[3].xyz),r=normalize(cross(f,vec3(0.,1.,0.))),u=cross(r,f);vec3 e=normalize(d);vec2 a=vec2(dot(e,r),dot(e,u))/max(dot(e,f),.01);
  float px=2.*armLens.y*pixelY*.75,R=length(a),ring=smoothstep(px*1.1,px*.2,abs(R-.0098)-.00035),dot_=smoothstep(px*1.2,0.,R-.00075),tick=0.;
  for(int i=0;i<4;i++){vec2 k=i<2?a:a.yx;float s=(i&1)==0?1.:-1.;tick=max(tick,smoothstep(px*1.1,px*.2,abs(k.x)-.00035)*step(.0098,k.y*s)*step(k.y*s,.0128));}
- float edge=smoothstep(1.,.86,max(abs(w.x),abs(w.y))),m=max(max(ring*.85,dot_),tick*.85)*edge;vec3 c=vec3(1.,.030,.012)*m*markIs.x;float tintA=.035*edge;float a_=max(tintA,min(1.,m)*.85);color=vec4(c+vec3(.02,.05,.05)*tintA,a_);
+ float edge=smoothstep(1.,.86,max(abs(w.x),abs(w.y))),m=max(max(ring*.33,dot_),tick*.65)*edge;vec3 c=vec3(1.,.030,.012)*m*markIs.x;m*=smoothstep(0.,.68,markIs.x);float tintA=.035*edge;float a_=max(tintA,min(1.,m)*.85);color=vec4(c+vec3(.02,.05,.05)*tintA,a_);
 }

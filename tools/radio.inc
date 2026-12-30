@@ -23,14 +23,18 @@ for(int id:{raid::Boat3,raid::Boat4,raid::Boat5,raid::Shot1,raid::Mouth1,raid::M
  fwrite(pause.data(),2,pause.size(),file);
 }
 if(fclose(file))fail("cannot close recording");
+if(!foley::gunfire("assets/armed/shots.bin")||!foley::armedReal.load()||!foley::attackLoaded)fail("missing gunfire");
+for(auto&gun:foley::real)for(auto&take:gun){
+ int peak=0;for(unsigned i=0;i<4800&&i<take.size();++i)peak=mx(peak,abs(int(take[i])));
+ if(peak<9000||peak>=32767)fail("gun attack silent or clipped");
+}
 if(getenv("MIXTEST")){
- if(!foley::gunfire("assets/armed/shots.bin")||!foley::armedReal.load())fail("missing gunfire");
  foley::ready=true;foley::mission=true;soundscape::engine.c[soundscape::Gain]=.65f;
  FILE* mix=fopen((outDir+"/action.pcm").c_str(),"wb");if(!mix)fail("cannot open mix");
  for(int f=0;f<600;f++){
   if(f%69==0)foley::send(foley::PaleHunt,.62f,1,(f/69)%2?.5f:-.5f,2,foley::Dead,1,0,1,(f/69)%8);
   if(f==210||f==254||f==260||f==266||f==429||f==441||f==453||f==465)
-   foley::report(foley::ShotRifle,1.18f,1,foley::Woodland);
+   foley::report(f<429?foley::ShotRifle:f==429?foley::ShotPump:f==441?foley::ShotAk:f==453?foley::ShotPistol:foley::ShotSmg,1.18f,1,foley::Woodland);
   short data[1600]={};foley::bus.render(data,800);
   if(fwrite(data,2,1600,mix)!=1600)fail("short mix");
  }

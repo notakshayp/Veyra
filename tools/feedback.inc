@@ -1,0 +1,42 @@
+  {
+   using Result=horde::Response;
+   auto oldRoute=route;auto oldDice=armed::dice;
+   int kills=horde::killed,heads=horde::heads,charge=armed::charge;
+   bool settled=true;
+   for(int w=0;w<armed::gunsN;w++)
+    settled&=armed::dispersion(w,0,false,1,0)==0&&armed::dispersion(w,3,false,0,1)>0;
+   say_(settled,"settled sights put the first ray on centre for all weapons");
+   say_(combatCue(),"the combat overlay is active after pickup");
+   countM=0;drawSight();int idleMarks=countM;
+   say_(idleMarks>=8,"open crosshair at hip");
+   auto*target=place_(7);
+   auto&hit=horde::response;
+   V3 d{0,0,-1},origin=horde::headTop(*target)-d*100;
+   horde::shot(origin,d,90,true);hit.finish(.016f);
+   say_(hit.marker==Result::None&&lives(*target),"cover stops the shot before the target at 100 m");
+   horde::shot(origin+V3{2,0,0},d,120,true);hit.finish(.016f);
+   say_(hit.marker==Result::None&&lives(*target),"no marker on a distant miss");
+   horde::shot(origin,d,120,true);hit.finish(.016f);
+   say_(hit.marker==Result::Headshot&&!lives(*target),"confirmed headshot at 100 m");
+   countM=0;drawSight();say_(countM==idleMarks+16,"gold split hit marker drawn");
+   hit.finish(.30f);horde::shot(origin,d,120,true);hit.finish(.016f);
+   say_(hit.marker==Result::None,"a corpse cannot issue another marker");
+   target=place_(7);V3 chest=target->b[horde::Chest].p;
+   target->hp=250;
+   horde::shot(chest-d*80,d,90,true);hit.finish(.016f);
+   say_(hit.marker==Result::Body&&target->hp<250&&lives(*target),"body hit at 80 m");
+   target->hp=1;horde::shot(chest-d*80,d,90,true);hit.finish(.016f);
+   say_(hit.marker==Result::Kill&&!lives(*target),"fatal body hit has its own marker");
+   horde::clear();countM=0;
+   float cone=armed::dispersion(0,0,false,0,0);
+   horde::killed=4;progress(.016f);say_(!armed::mastery,"no early upgrade");
+   horde::killed=5;progress(.016f);
+   say_(armed::mastery==1&&armed::dispersion(0,0,false,0,0)<cone,"five kills tighten grouping");
+   horde::killed=15;progress(.016f);say_(armed::reloadRate==1.24f,"fifteen kills speed the reload");
+   route.posts[1].reward=3;updateReload();
+   say_(absf(armed::reloadRate-1.612f)<.001f,"reload rune stacks with the earned bonus");
+   horde::killed=31;progress(.016f);progress(.016f);
+   say_(armed::mastery==3&&power()==1.35f&&route.rankTime<3.4f,"passing thirty adds damage only once");
+   horde::killed=kills;horde::heads=heads;armed::charge=charge;armed::mastery=0;
+   route=oldRoute;updateReload();armed::dice=oldDice;
+  }

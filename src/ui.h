@@ -468,6 +468,7 @@ static void engraveChart(){
  glUniform4f(glGetUniformLocation(ui,"sheet"),0,0,sheetS,sheetS);flush();
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
 }
+#include "sight.h"
 void drawUI(){
  if(photoHold){if(--photoHold==0)developStill();return;}
  float dt=opticalDT;
@@ -476,14 +477,15 @@ void drawUI(){
  if(hintLife>0&&!menu&&!showMap&&!photo){hintLife-=dt;if(foot-hintFoot>7)hintLife=mn(hintLife,1);}
  bool bar=photo&&photoIdle<4&&ttl<=0;
  if(ttl>0)memcpy(toastText,notification,sizeof toastText);
- // No text, toast blur or prompts over play. The pause menu remains available.
- if(raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
+ bool combat=combatCue()&&arriving<=0&&photoBlink<=0&&menuE.v<=0&&mapE.v<=0;
+ if(!combat&&raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
     (subtitleSize<0||raid::saying<0)){wasMap=false;return;}
  menuE.run(menu,dt);mapE.run(showMap,dt);toastE.run(!raid::on&&ttl>0&&!menu&&!showMap,dt);hintE.run(!raid::on&&hintLife>.5f&&!menu&&!showMap&&!photo,dt);barE.run(bar,dt);statE.run(!raid::on&&stats&&!photo,dt);
- if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
+ if(!combat&&menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
  if(mapE.v>0){moveChart(dt);engraveChart();}
  countM=0;
  if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
+ if(combat)drawCombat();
  if(raid::on&&subtitleSize>=0&&!photo&&!menu&&!showMap)drawCaptions();
  if(!raid::on&&statE.v>0)drawStats();
  if(barE.v>0)drawPhotoBar();

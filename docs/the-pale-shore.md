@@ -1,10 +1,10 @@
 # Veyra · The Pale Shore
 
-## Playing 0.32.3
+## Playing 0.32.4
 
 You are Four. Reach the red beam, find the stone beneath it, and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
-Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. Pick up more than one if you like. The briefing, pickups and fights play without a HUD. The M4 aiming mark lives in the optic. Radio captions are optional and start off.
+Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. Pick up more than one if you like. A small crosshair opens with movement and sustained fire. Raise the M4 and its illuminated sight takes over. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
 ### The crossing
 
@@ -12,9 +12,21 @@ Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach
 
 The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
 
+### Getting stronger
+
+Follow the red beam to the cave. A brief cue shows how far you have to go as you close in. Heading straight there is enough to finish the mission. If you want more power, earn kills along the way or defend a landmark.
+
+| Kills this run | New benefit across all five weapons |
+| ---: | --- |
+| 5 | 23% less recoil and tighter groups |
+| 15 | 24% faster reload speed, stacking with Quick reload |
+| 30 | 35% more damage against attackers and the crystal |
+
+Each benefit adds a small cut to the receiver. You keep earlier benefits when you earn the next one. Starting over on the beach resets all three.
+
 ### Five weapons, one inexhaustible supply
 
-Click to fire. Hold right click for the sights. **R** reloads early. An empty weapon reloads automatically. **1–5** select weapons you have picked up and **Q** swaps back. **E** also strikes or throws off a grab.
+Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. **1–5** select weapons you have picked up and **Q** swaps back. **E** also strikes or throws off a grab.
 
 | Weapon | How to use it | Wakes nearby groups | Can turn heads out to |
 | --- | --- | ---: | ---: |
@@ -28,7 +40,7 @@ Those are the base hearing ranges. The Quiet blessing reduces the reach of the r
 
 **Read the steel.** The small bronze rune on the receiver shapes belief into fresh ammunition. Its glow warms toward red as the magazine runs low. A pulse runs along the engraving as each reload finishes. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
 
-**Read the impact.** Look for the flinch, the head snapping back or the leg folding. Listen for a distinct close impact under the gun report. Rapid kills earn a bolt accent every third kill, with the chain dropping after 2.45 seconds. There is no visible chain counter. Blood can stay on the gun while ground traces fade. When you are hurt, use breathing, pain and the direction of the blow to decide when to back off. After 3.2 seconds without a hit, health recovers.
+**Read the impact.** A white X confirms a hit, a longer red X confirms a kill and a split gold X confirms a headshot kill. Misses and hits on bodies already down leave the sight clear. Watch for a flinch, a head snapping back or a leg folding. Listen for a distinct close impact under the gun report. Rapid kills earn a bolt accent every third kill, with the chain dropping after 2.45 seconds. There is no visible chain counter. Blood can stay on the gun while ground traces fade. When you are hurt, use breathing, pain and the direction of the blow to decide when to back off. After 3.2 seconds without a hit, health recovers.
 
 **Breakwater.** Three headshot kills, six ordinary kills or a mix of both charge a small cut behind the rune. Charge survives a pause between kills. When the cut glows amber, press **X** to break a grab or shove and stun exposed attackers within nine metres, even mid-reload. Look for dirt and spray at their feet as they tumble back. Wounded enemies may die. The wave cannot recharge itself. It makes noise out to 88 metres and needs a fresh charge and nine seconds before the next release. Save it for the point when you need a gap.
 

@@ -104,7 +104,7 @@ static void draw(){ // after the world is resolved, before it is developed
   // Project ink from the receiver bind frame, never from the screen.
   glUniform4fv(glGetUniformLocation(armP,"receiver[0]"),3,rigs[now].inv.data());
   glUniform4f(glGetUniformLocation(armP,"runeState"),clamp(float(rounds[now])/guns[now].mag),refill,runeFlash,waveBlocked?0.f:float(charge)/fullCharge);
-  glUniform4f(glGetUniformLocation(armP,"runeTime"),waveGlow,sinf(elapsed*5),float(inscribed),sinceShot);
+  glUniform4f(glGetUniformLocation(armP,"runeTime"),waveGlow,sinf(elapsed*5),float(mastery),sinceShot);
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);const char*nm[]={"sunX","sunY","sunZ"};for(int i=0;i<3;i++)glUniform4fv(glGetUniformLocation(armP,nm[i]),1,rows[i]);
   glUniform1i(glGetUniformLocation(armP,"skinA"),unitA);glUniform1i(glGetUniformLocation(armP,"skinN"),unitN);glUniform1i(glGetUniformLocation(armP,"skinM"),unitM);glUniform1i(glGetUniformLocation(armP,"armSun"),unitSun);V3 m=(root*pose[0]).at(guns[now].muzzle+V3{0,0,.03f});glUniform4f(glGetUniformLocation(armP,"flashHeld"),m.x,m.y,m.z,flashNow*(side()?9:now==3?18:13));};
  glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
@@ -121,7 +121,7 @@ static void draw(){ // after the world is resolved, before it is developed
   if(shown())pieces();}
  if(now==0&&shown()&&!gunHidden_){ // the lit ring in the window of the sight
   Pose g=root*pose[0];V3 m=g.at({.0008f,.1525f,.200f}),r=g.q.turn({-.0148f,0,0}),up_=g.q.turn({0,.0118f,0}),w=unit(lerp(g.q.turn({0,0,1}),V3{0,0,-1},sm(.5f,.94f,aim)));float v[16]={m.x,m.y,m.z,0,r.x,r.y,r.z,0,up_.x,up_.y,up_.z,0,w.x,w.y,w.z,0};
-  float day=mx(0,(float)sin(h));glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(markP);glUniform4fv(glGetUniformLocation(markP,"glassAt[0]"),4,v);glUniform4f(glGetUniformLocation(markP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform4f(glGetUniformLocation(markP,"markIs"),mix(.8f,3.f,day),0,0,0);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);glDisable(GL_BLEND);}
+  float day=mx(0,(float)sin(h));glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(markP);glUniform4fv(glGetUniformLocation(markP,"glassAt[0]"),4,v);glUniform4f(glGetUniformLocation(markP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform4f(glGetUniformLocation(markP,"markIs"),mix(.8f,2.4f,day)*sm(.68f,.97f,aim),0,0,0);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);glDisable(GL_BLEND);}
  passId=keepPass;glDisable(GL_DEPTH_TEST);glActiveTexture(GL_TEXTURE0+unitLayer);glBindTexture(GL_TEXTURE_2D,layerT);glActiveTexture(GL_TEXTURE0);}
 }
 static void armedUniforms(U id){armed::uniforms(id);}

@@ -43,6 +43,25 @@ void main(){
   float pistol=step(.5,marksOn.w)*(1.-step(1.5,marksOn.w));
   float ak=step(1.5,marksOn.w)*(1.-step(2.5,marksOn.w));
   float pump=step(2.5,marksOn.w)*(1.-step(3.5,marksOn.w));
+  // Axial profile in mm, measured at the crown of each mesh. Keep the
+  // handguard, slide and magazine tube out of the barrel finish.
+  float smg=step(3.5,marksOn.w);
+  float inset=544.3-312.1*pistol+72.6*ak+126.*pump-213.9*smg-pos.z;
+  float axisY=84.4-30.9*pistol-18.*ak-4.4*pump-19.9*smg;
+  float radius=length(vec2(pos.x,pos.y-axisY));
+  float rim=10.-2.6*pistol+1.9*pump-2.7*smg;
+  float bore=3.1+1.5*pistol+1.1*ak+6.*pump+1.4*smg;
+  float barrel=(1.-smoothstep(rim,rim+.85,radius))*(1.-smoothstep(71.,86.,inset+69.*pistol+41.*smg));
+  float lathe=max(.34,.65*fwidth(inset));
+  float crown=1.-smoothstep(.5,1.4,inset);
+  float polish=1.-smoothstep(.68,.68+lathe,min(abs(inset-1.5),abs(inset-9.)));
+  float steel=barrel*(1.-.82*crown*(1.-smoothstep(bore,bore+.75,radius)));
+  vec3 blue=mix(vec3(.061,.073,.091),vec3(.138,.149,.161),smoothstep(3.,33.,inset));
+  base=mix(base,blue+.21*base+.093*polish,steel);
+  metal=mix(metal,.88,steel);
+  rough=mix(rough,.38-.12*polish+.07*crown,steel);
+  float aperture=barrel*crown*(1.-smoothstep(bore-.7,bore+.35,radius));
+  base=mix(base,vec3(.0025),aperture);metal*=1.-aperture;rough=mix(rough,.92,aperture);
   float center=68.-13.*pistol-7.*ak-14.*pump;
   vec2 p=vec2(pos.z-(41.+30.*pistol),pos.y-center);
   p*=1.+.40*pistol;
@@ -61,6 +80,14 @@ void main(){
   float scant=1.-smoothstep(.06,.28,runeState.x);
   float heat=.12*marksOn.y+.055*marksOn.z+1.7*sweep*runeState.y+.51*runeState.z;
   engraving=mix(vec3(1.,.42,.11),vec3(1.,.09,.02),scant)*line*(heat+.20*scant);
+  // One small permanent cut per milestone for this crossing.
+  for(int i=0;i<3;i++){
+   vec2 mark=p-vec2(-4.+4.*float(i),-5.);
+   float cut=cutStroke(mark,vec2(-.64,-1.4),vec2(.64,1.4));
+   float fill=step(float(i)+.5,runeTime.z)*cheek*(1.-smoothstep(.46-aa,.65+aa,cut));
+   base=mix(base,vec3(.45,.26,.082),fill);metal=mix(metal,.85,fill);
+   engraving+=vec3(1.,.53,.17)*fill*(.16+.85*runeState.z);
+  }
   // A nick on the rear left edge catches warm light at full charge.
   vec2 notch=vec2(pos.z+22.,pos.y-center-7.);
   float ready=step(.999,runeState.w)*(.72+.13*runeTime.y);

@@ -418,14 +418,16 @@ int main(int argc,char**argv){@autoreleasepool{
   }
   // Alone with one of each, quiet and loud.
   auto place_=[&](float d,bool caller=false){horde::clear();for(auto&q:dens)q.n=0;V3 p=atCamp({0,0,3.f+d});if(waterAt(p.x,p.z)-ground(p.x,p.z)>.3f)p=camp*2.f-p;player.x=p.x+d*(float)cos(campYaw);player.z=p.z+d*(float)sin(campYaw);resetMotion();player.yaw=atan2(p.x-player.x,player.z-p.z);player.pitch=0;Zed*k=spawn(p.x,p.z,caller);k->pace=3;k->limp=0;k->mind.t=99;return k;};
-  armed::swap(0);run(1);Zed*k=place_(7);run(6);sprintf(t,"standing still seven metres away, it does not know (mood %d)",(int)k->mind.mood);say_(lives(*k)&&k->mind.mood==horde::Rest,t);
+  armed::swap(0);run(1);
+#include "tools/feedback.inc"
+  Zed*k=place_(7);run(6);sprintf(t,"standing still seven metres away, it does not know (mood %d)",(int)k->mind.mood);say_(lives(*k)&&k->mind.mood==horde::Rest,t);
   player.pitch=.9f;armed::trigger(true);run(.1f);armed::trigger(false);run(.2f);say_(k->mind.mood==horde::Hunt,"one shot and it comes");float hp=horde::health,low_=100;for(int i=0;i<420;i++){::tick(1/60.f);low_=mn(low_,horde::health);}sprintf(t,"and reaches you: health %.0f, at the lowest %.0f",hp,low_);say_(low_<hp||phase==raid::Dead,t);
   if(phase==raid::Dead){raid::again();run(.5f);}horde::health=100;k=place_(30,true);rouse(*k,me(),2);run(4.f);sprintf(t,"the one that screams brings %d out of the ground",alive_()-1);say_(alive_()>=3,t);horde::health=1000;
   {horde::health=100;k=place_(7);rouse(*k,me(),2);float got=armed::harmNow;for(int i=0;i<8&&k->crawl<=0;i++){horde::hurt_(*k,horde::LCalf,k->b[horde::LCalf].p,{0,0,1},1,true);}(void)got;V3 was=k->p;float d0=size(was-me());run(3.f);sprintf(t,"without a leg it still comes, %.1f m in 3 s",d0-size(k->p-me()));say_(k->crawl>0&&d0-size(k->p-me())>.8f,t);say_((int)horde::pools.size()>4,"and leaves a road of blood");int n0=horde::killed;k->mind.sees=true;V3 e{player.x,eyeHeight,player.z};horde::shot(e,unit(k->b[horde::Head].p+k->b[horde::Head].q.turn({0,.06f,0})-e),60,true);say_(horde::killed==n0+1,"and one round to its head ends it");}
   {
    horde::Response mix;mix.hit(true,true);mix.hit(false,false);
    say_(mix.heads==1&&mix.kills==1&&mix.count==2,"a pellet cannot erase a preceding headshot");
-   mix.finish(.02f);say_(mix.count==0,"one response per volley");
+   mix.finish(.02f);say_(mix.count==0&&mix.marker==horde::Response::Headshot,"one headshot response per penetrating volley");
    // A death in the preceding encounter restarts at the empty beach.
    armed::take(0);k=place_(3);phase=Crossing;armed::charge=0;
    say_(armed::on&&holds(),"wave test has a weapon equipped");
@@ -455,7 +457,7 @@ int main(int argc,char**argv){@autoreleasepool{
     }
     while(seamHp[s]>0&&shots<400){horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
   float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(!simulate&&(i==60*9||i==60*5))save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
-  raid::leave();say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
+  raid::leave();say_(!combatCue()&&!armed::mastery&&armed::reloadRate==1,"leaving clears combat cues and run upgrades");say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
 #ifdef VEYRA_RAKT
  if(selftest&&getenv("WEATHERS")){ // does playing with the time and the weather leave anything behind?
   base(getenv("AT")?atoi(getenv("AT")):3);quality=getenv("Q")?atoi(getenv("Q")):1;player.quality=quality;player.fixed=0;auto mb=[]{task_vm_info_data_t v;mach_msg_type_number_t c=TASK_VM_INFO_COUNT;task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&v,&c);return v.phys_footprint/1048576.;};
@@ -472,9 +474,11 @@ int main(int argc,char**argv){@autoreleasepool{
 #endif
  if(selftest&&getenv("MANY")){ // three hundred made at random: every shape holds together at every pace, standing, walking, running and crawling
   using namespace horde;int bad=0;auto say=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[240];base(1);clear();on=true;phase=Off;dice.v=77;bool sane=true;float torn=0,sink_=0,jump=0,tall0=9,tall1=0,ms=0;int n=0,worst=0;std::vector<unsigned> seen;
-  for(int i=0;i<300;i++){for(auto&z:zed)z.s=Gone;int k=add(places[3].x,places[3].z,3);Zed&z=zed[k];z.away=5;z.mind.on=true;z.mind.sees=false;z.yaw=1;for(float v:{0.f,.7f,2.f,3.4f,4.7f,-1.f}){z.crawl=v<0;z.crawlFor=0;V3 was[bonesN],v0[bonesN];for(int f=0;f<70;f++){z.going=v<0?.9f:v;z.age+=1/60.f;auto T=CACurrentMediaTime();pose(z,1/60.f);ms+=(CACurrentMediaTime()-T)*1000;n++;float low=9;
+  for(int i=0;i<300;i++){for(auto&z:zed)z.s=Gone;int k=add(places[3].x,places[3].z,3);Zed&z=zed[k];
+   if(z.cuts||z.who>=3||absf(z.sh.legs-1)>.046f||absf(z.sh.arms-1)>.051f||absf(z.sh.limb-1)>.121f||z.sh.belly>.041f)sane=false;
+   z.away=5;z.mind.on=true;z.mind.sees=false;z.yaw=1;for(float v:{0.f,.7f,2.f,3.4f,4.7f,-1.f}){z.crawl=v<0;z.crawlFor=0;V3 was[bonesN],v0[bonesN];for(int f=0;f<70;f++){z.going=v<0?.9f:v;z.age+=1/60.f;auto T=CACurrentMediaTime();pose(z,1/60.f);ms+=(CACurrentMediaTime()-T)*1000;n++;float low=9;
      for(int b=0;b<bonesN;b++){V3 p=z.b[b].p;float q=p.x+p.y+p.z+z.b[b].q.w;if(!(q==q)||size(p-z.p)>4)sane=false;if(b){float want=size(z.J[b]-z.J[parent[b]])*z.tall;torn=mx(torn,absf(size(z.b[b].p-z.b[parent[b]].p)-want));}low=mn(low,p.y-floorOf(p.x,p.z,p.y));if(f>30){float m=size((p-was[b])-v0[b]);if(m>jump)jump=m,worst=b;}if(f>28)v0[b]=p-was[b];was[b]=p;}if(f>40)sink_=mn(sink_,low);}}
-   float h=(z.J[Head].y+.2f*z.sh.head)*z.tall;tall0=mn(tall0,h);tall1=mx(tall1,h);seen.push_back(unsigned(h*200)*31u+unsigned(z.sh.arms*200)*977u+z.who*7u+unsigned(z.sh.deep*200)*131u);}
+   float h=(z.J[Head].y+.2f*z.sh.head)*z.tall;tall0=mn(tall0,h);tall1=mx(tall1,h);seen.push_back(unsigned(h*200)*31u+unsigned(z.sh.arms*200)*977u+z.who*7u+unsigned(z.sh.deep*200)*131u+unsigned(z.sh.shoulders*200)*65537u);}
   std::sort(seen.begin(),seen.end());int alike=0;for(size_t i=1;i<seen.size();i++)alike+=seen[i]==seen[i-1];sprintf(t,"300 bodies from %.2f to %.2f m tall, all numbers sound",tall0,tall1);say(sane,t);sprintf(t,"%d of them share a build with another",alike);say(alike<3,t);sprintf(t,"bones stay joined to %.1f mm",torn*1000);say(torn<.012f,t);sprintf(t,"nothing sinks deeper than %.0f mm",-sink_*1000);say(sink_>-.09f,t);sprintf(t,"no joint jumps more than %.0f mm in a frame (bone %d)",jump*1000,worst);say(jump<.16f,t);sprintf(t,"each costs %.4f ms to move",ms/n);say(ms/n<.02f,t);clear();on=false;printf("many: %d failed\n",bad);return bad;}
  if(selftest&&getenv("MAN")){ // the soldier: feet that do not slide, joints that do not jump
   using namespace armed::man;using armed::V3;using armed::size;auto&bind=armed::man::bind;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];

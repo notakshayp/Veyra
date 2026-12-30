@@ -77,7 +77,7 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
    if(!s&&cl>0&&!side())sh=sh+chest.turn({-.015f,.004f,.038f+aim*.012f})*cl;
    if(s&&!side()&&bone_==near__)sh=sh+chest.turn({-.016f,0,-.036f});
    float tuck=sm(.1f,.9f,aim);
-   V3 pole=chest.turn({s?-.44f+.16f*tuck:.16f,-1.f,(s?-.22f:-.08f)-.86f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
+   V3 pole=chest.turn({s?-.39f+.18f*tuck:.29f-.13f*tuck,-1.f,(s?-.22f:-.08f)-.86f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
    // The shoulder glides on the ribs as the forearm extends. Resolve
    // short reaches here so that the palm stays registered to the moving rail.
    if(cl>.01f&&size(wrist-A.end)>.0001f){
