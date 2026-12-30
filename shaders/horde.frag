@@ -10,16 +10,30 @@ void main(){
  if(herdIs.y<.5){vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
  bool cloth=herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12;float l=dot(base,vec3(.2126,.7152,.0722));
- if(cloth){float bloody=clamp((base.r-1.6*max(base.g,base.b))*14.,0.,1.);float h=fract(about.x*7.31+floor(uv.x*4.)*.37); // shirt and trousers are dyed apart
-  float w=texelFetch(herd,ivec2(55,y),0).z;if(herdIs.z<2.5&&herdIs.y<.5){float s=sewn.y>.95?1.:0.,band=w<.16?smoothstep(.40,.50,abs(fract(sewn.y*13.)-.5)*1.9):w<.34?.5*(smoothstep(.62,.70,abs(fract(sewn.y*11.)-.5)*2.)+smoothstep(.62,.70,abs(fract(sewn.x*11.)-.5)*2.)):w<.42?smoothstep(.70,.80,abs(fract(sewn.x*26.)-.5)*2.):0.;base*=mix(1.,.38,band*s);l=dot(base,vec3(.2126,.7152,.0722));} // striped, checked, pinned
-  vec3 dye;float k=fract(h*3.7+texelFetch(herd,ivec2(47,y),0).w*5.3),deep=.55+.75*fract(about.x*13.7); // what they wore the day it happened
-  dye=k<.09?vec3(1.9,.52,.44):k<.17?vec3(1.75,1.22,.42):k<.27?vec3(.42,.62,1.35):k<.35?vec3(.46,1.02,.92):k<.44?vec3(.86,1.02,.52):k<.52?vec3(1.05,.62,1.12):k<.60?vec3(1.62,.92,.52):k<.70?vec3(1.75,1.68,1.52):k<.80?vec3(.42,.42,.46):k<.90?vec3(1.10,1.02,.88):vec3(.70,.86,1.12);if(herdIs.z>2.5)dye=mix(vec3(1.),dye,.45);
-  base=mix(mix(base,min(l,.42)*dye,.62+.33*fract(about.x*3.7))*deep,base*.8,bloody);rough=mix(rough,.92,.6*(1.-bloody));}
+ if(cloth){
+  // The two clothing islands have independent dyes. Keep folds and old stains.
+  bool shirt=uv.x<.75;
+  vec4 wear=texelFetch(herd,ivec2(55,y),0);
+  float h=shirt?about.x:about.y,w=wear.z;
+  vec3 dye=shirt?(h<.14?vec3(.35,.57,.72):h<.28?vec3(.57,.63,.35):h<.42?vec3(1.15,.47,.29):h<.54?vec3(.47,.32,.25):h<.69?vec3(1.18,1.08,.84):h<.81?vec3(.64,.23,.21):h<.91?vec3(.27,.51,.49):vec3(.31,.32,.34)):
+    (h<.27?vec3(.24,.35,.52):h<.50?vec3(.34,.36,.25):h<.72?vec3(.64,.53,.39):h<.89?vec3(.25,.23,.21):vec3(.29,.44,.50));
+  float dark=.66+.48*fract(about.z*4.3+h);
+  float red=smoothstep(.025,.12,base.r-1.55*max(base.g,base.b));
+  float fabric=1.;
+  if(shirt&&herdIs.y<.5&&w<.48){
+   vec2 p=sewn.xy*(9.+floor(about.z*6.))+about.xy;
+   vec2 grid=smoothstep(vec2(.26),vec2(.34),abs(fract(p)-.5));
+   float weave=w<.23?grid.y:w<.39?(grid.x+grid.y)*.55:1.-smoothstep(.025,.067,abs(fract(p.y*1.7)-.5));
+   fabric-=weave*.35*(1.-smoothstep(.18,.68,max(fwidth(p.x),fwidth(p.y))));
+  }
+  base=mix(mix(base,clamp(l,.008,.43)*dye*dark*fabric,.89),base*.76,red);
+  rough=mix(rough,.91,.69*(1.-red));
+ }
  else if(herdIs.x<.5){vec4 tone=texelFetch(herd,ivec2(54,y),0),mess=texelFetch(herd,ivec2(55,y),0);float red=clamp((base.r-1.7*max(base.g,base.b))*12.,0.,1.);base=mix(base,l*tone.rgb*1.06,mess.w*(1.-red*.7));
-  float n=lump(sewn*8.+about.w*61.)*.65+lump(sewn*23.+about.x*37.)*.35,gone_=smoothstep(.74-.26*tone.a,.84-.26*tone.a,n)*step(.01,tone.a);base=mix(base,mix(vec3(.030,.020,.014),vec3(.075,.018,.012),smoothstep(.45,.7,lump(sewn*51.))),gone_*.85);rough=mix(rough,.42,gone_); // where it has begun to rot
-  float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z,dripping=lump(vec3(sewn.x*70.,sewn.y*9.,3.+about.w*20.)),mouth=smoothstep(.10,.02,hy)*smoothstep(-.16,-.02,hy)*smoothstep(.0,.05,sewn.z)*smoothstep(.10,.04,abs(sewn.x))*smoothstep(.62,.40,dripping),hands=smoothstep(.52,.74,abs(sewn.x)+.16*(n-.5));float bl=sat(max(mouth*mess.x,hands*mess.y*smoothstep(.34,.52,n)));base=mix(base,vec3(.060,.0045,.0035),bl*.92);rough=mix(rough,.40,bl);}
+  if(herdIs.y<.5){float n=lump(sewn*8.+about.w*61.)*.65+lump(sewn*23.+about.x*37.)*.35,gone_=smoothstep(.74-.26*tone.a,.84-.26*tone.a,n)*step(.01,tone.a);base=mix(base,mix(vec3(.030,.020,.014),vec3(.075,.018,.012),smoothstep(.45,.7,lump(sewn*51.))),gone_*.85);rough=mix(rough,.42,gone_); // where it has begun to rot
+  float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z,dripping=lump(vec3(sewn.x*70.,sewn.y*9.,3.+about.w*20.)),mouth=smoothstep(.10,.02,hy)*smoothstep(-.16,-.02,hy)*smoothstep(.0,.05,sewn.z)*smoothstep(.10,.04,abs(sewn.x))*smoothstep(.62,.40,dripping),hands=smoothstep(.52,.74,abs(sewn.x)+.16*(n-.5));float bl=sat(max(mouth*mess.x,hands*mess.y*smoothstep(.34,.52,n)));base=mix(base,vec3(.060,.0045,.0035),bl*.92);rough=mix(rough,.40,bl);}}
  else{float h=texelFetch(herd,ivec2(47,y),0).z;vec3 tint=h<.42?vec3(.55):h<.62?vec3(1.5,1.05,.72):h<.74?vec3(1.5,1.12,.62):h<.86?vec3(4.6,3.6,2.1):vec3(4.2,4.1,4.);base=min(vec3(.30),l*tint+vec3(.003));}
- base*=mix(.45,1.,shade_);float dirt=smoothstep(.42,.75,lump(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*about.z);
+ base*=mix(.45,1.,shade_);if(herdIs.y<.5){float dirt=smoothstep(.42,.75,lump(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*about.z);}
  if(herdIs.y<.5&&dot(world-eye,world-eye)<25.){
   float nearSkin=1.-smoothstep(1.5,5.,length(world-eye));
   float grain_=lump(sewn*vec3(225.,295.,222.));

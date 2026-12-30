@@ -50,7 +50,7 @@ void main(){
   vec2 a=abs(fract(uv*8.+vec2(.013*marksOn.w,.19))-.5);
   float line=min(abs(a.x+.6*a.y-.12),a.x+max(0.,a.y-.24));
   float mark=(1.-smoothstep(.004,.014+min(.03,fwidth(line)),line))*(1.-smoothstep(.18,.25,a.y));
-  c+=vec3(1.,.29,.055)*mark*(.04+marksOn.y*marksOn.y)*(.08+marksOn.z)*(.2+.8*metal);
+  c+=vec3(1.,.29,.055)*mark*(.009+.44*marksOn.y*marksOn.y)*(.32+.54*marksOn.z)*(.2+.8*metal);
  }
  color=vec4(min(c,vec3(40.)),1.);
 }

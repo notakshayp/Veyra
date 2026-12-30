@@ -106,6 +106,13 @@ static void tick(float dt){
  float a=aim*aim*(3-2*aim),r=run*run*(3-2*run);Pose G=pose[0];
  // Reloading lifts the work into view.
  lift.go(act==Reloading||(checks>0&&checks<1.25f)?1:0,checks>0?6.f:9.5f,.85f,dt);V3 hipAt=g.hip+g.show*lift.x,turnBy=g.hipTurn+g.showTurn*lift.x;
+ // A lightly tucked stock keeps the optic below the eye at low ready.
+ // Leave the sight transform, recoil, climb and sway untouched.
+ if(belief>0&&!side()){
+  float low=(1-sm(0,.9f,lift.x))*(1-sm(.08f,.68f,run));
+  hipAt=hipAt+V3{.012f,-.021f,.015f}*low;
+  turnBy=turnBy+V3{-.014f,.028f,-.038f}*low;
+ }
  Pose hip=Pose{hipAt,angles(turnBy.x,turnBy.y,turnBy.z)}*G;Pose runP=side()?Pose{g.hip+runAt[1],angles(runTurn[1].x,runTurn[1].y,runTurn[1].z)}*G:Pose{g.hip+runAt[0],angles(runTurn[0].x,runTurn[0].y,runTurn[0].z)}*G;hip=blend(hip,runP,r);
  Q face{0,1,0,0};Pose eyes;eyes.q=face;eyes.p=V3{0,0,-g.sightBack}-face.turn(g.sight);Pose D=blend(hip,eyes,a);D.p.y-=.028f*(float)sin(PI*a)*.6f;D=Pose{{0,0,0},angles(0,0,(float)sin(PI*a)*-.05f)}*D;
  sunk.go(submerged>.4f?1:0,7,.9f,dt);D.p.y-=.45f*sunk.x; // swimming takes both hands

@@ -66,19 +66,33 @@ static Q nod(float up){return spin({1,0,0},-up);}
 static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.x,player.z)-feet)<.55f;}
 static float dtNow=.016f;static Pose near__[Bones];static float viewMats[Bones*12]; // the same arms again, in the player's own view
 static void arms(Pose W,int first,Pose*bone_){Q chest=bone_[Spine2].q;
-for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0]];Q hq=kw.q*h.c[0];V3 palm=kw.at(h.palm),wrist;float cl=s?0:claspIs;
+for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0]];Q hq=kw.q*h.c[0];V3 palm=kw.at(h.palm),wrist;float cl=s||bars[now].hx<=0?0:claspIs;
  if(!s&&pickup>0){
   float opening=sm(.17f,.48f,pickup);
   palm=palm+W.q.turn({.07f*opening,-.065f*opening,.045f*opening});cl*=1-opening;
  }
  Pose gun=W*pose[bars[now].bone];const Clasp&clasp=clasps[now];if(cl>0)hq=slerp(hq,gun.q*clasp.hand,cl);if(bone_==bone)hq=hands_[s].go(hq,dtNow,.45f,12,fresh_);wrist=palm-hq.turn(h.his*handSize);if(cl>0)wrist=lerp(wrist,gun.at(clasp.wrist),cl);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_);}
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
-   V3 pole=chest.turn({s?-.55f:.42f,-1.f,(s?-.28f:-.05f)-1.6f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
+   V3 pole=chest.turn({s?-.42f:.23f,-1.f,(s?-.28f:-.05f)-1.6f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
+   // The shoulder glides on the ribs as the forearm extends. Resolve
+   // short reaches here so that the palm stays registered to the moving rail.
+   if(cl>.01f&&size(wrist-A.end)>.0001f){
+    V3 missing=wrist-A.end;
+    sh=sh+missing*mn(cl,.066f/size(missing));
+    cq=arc(cq.turn(bind[b+Up1]-bind[b+Clav]),sh-c)*cq;
+    A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
+   }
    Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;
    bone_[b+Clav]={c,cq};bone_[b+Up1]={sh,slerp(sw,A.upper,.35f)};bone_[b+Up2]={lerp(sh,A.mid,size(bind[b+Up2]-bind[b+Up1])/size(bind[b+Fore1]-bind[b+Up1])),slerp(sw,A.upper,.80f)};bone_[b+Fore1]={A.mid,slerp(A.lower,hf,.12f)};bone_[b+Fore2]={lerp(A.mid,A.end,size(bind[b+Fore2]-bind[b+Fore1])/size(bind[b+Hand]-bind[b+Fore1])),slerp(A.lower,hf,.60f)};bone_[b+Hand]={A.end,hq};
    for(int f=0;f<5;f++)for(int j=0;j<3;j++){int q=b+Finger+f*3+j,o=j?q-1:b+Hand;bone_[q].p=bone_[o].at((bind[q]-bind[o])*handSize);bone_[q].q=(W*pose[first+h.k[1+f*3+j]]).q*h.c[1+f*3+j];if(cl>0)bone_[q].q=slerp(bone_[q].q,gun.q*clasp.finger[f*3+j],cl);}}}
 static void step(float dt){
- if(!ready||!on)return;dtNow=dt;auto&p=player;if(!clasps[now].ready)fit(now);{bool hold_=bars[now].hx>0&&(act==Rest||act==Firing||act==Striking||(pickup>0&&pickup<.26f));claspIs+=((hold_?1.f:0.f)-claspIs)*(1-exp(-dt*(hold_?11:17)));if(claspIs<.004f)claspIs=0;if(claspIs>.997f)claspIs=1;}
+ if(!ready||!on)return;dtNow=dt;auto&p=player;if(!clasps[now].ready)fit(now);{bool hold_=bars[now].hx>0&&(act==Rest||act==Firing||act==Striking||(pickup>0&&pickup<.31f));
+ float target=hold_?1.f:0.f;
+ if(act==Reloading&&now!=3&&bars[now].hx>0&&!queue_.empty()){
+  auto&cut=queue_.front();float remaining=(cut.b-head_)/mx(1,cut.rate);
+  if(queue_.size()==1)target=1-sm(.015f,.17f,remaining);
+ }
+ claspIs+=(target-claspIs)*(1-exp(-dt*(hold_?19:23)));if(claspIs<.004f)claspIs=0;if(claspIs>.997f)claspIs=1;}
  const float own=whole||photo?0:sm(.55f,1.25f,-p.pitch);static float lx=0,lz=0;V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
  if(arrival!=cameraArrival||!placed||size(mv)>40){arrival=cameraArrival;placed=true;vel=mv={0,0,0};hipYaw=p.yaw;moving=back_=sink=0;ground_=feet;for(auto&f:plant)f.t=2;fresh_=true;lead={0,0,-.10f};eyeLow=0;backward=turning=false;}
  V3 was=anchor;anchor={fl(p.x*4)*.25f,0,fl(p.z*4)*.25f};V3 shift=was-anchor;for(auto&f:plant){f.p=f.p+shift;f.from=f.from+shift;f.to=f.to+shift;} // the feet stay where they are in the world
@@ -147,7 +161,7 @@ static void step(float dt){
  {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(side()?V3{0,-.03f,-.02f}:V3{.01f,-.085f,.105f},side()?V3{0,0,.02f}:V3{0,-.022f,-.075f},a),Q()}; // seen from outside, the stock belongs in the shoulder
   Pose W=eye*hold*root;int first=rigs[now].find("L_arm");farHand=0;
   for(int g=0;g<8;g++){Pose q=W*pose[g];put(gunMats+g*12,q.q,q.p,{0,0,0});}
-  arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,0,.05f});near__[Spine2].p=near__[Spine2].p+back_way;arms(view*root,first,near__);
+  arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,-.014f,.008f});near__[Spine2].p=near__[Spine2].p+back_way;arms(view*root,first,near__);
   Pose in=view.back();for(int b=0;b<Bones;b++){Pose q=in*near__[b];put(viewMats+b*12,q.q,q.p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);}}
 
  // Loose pouches lag a little behind the hips.

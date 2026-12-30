@@ -28,8 +28,8 @@ static void prepare(){
  static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();trianglesDrawn=0;
  // Keep close faces sharp. Reduce the cost of distant silhouettes, reflections
  // and shadows before losing attackers, especially as the GPU warms up.
- bool busy=easeTop<1&&ease<.75f&&!photoHold&&m>45;
- for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<5.5f&&i<10?0:d<(busy?12:17)&&i<(busy?32:60)?1:d<(busy?30:44)?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<100)sort_[3][who][3].push_back(k.k);}
+ bool busy=!photoHold&&m>18;
+ for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<(busy?4.f:5.5f)&&i<(busy?6:10)?0:d<(busy?11:17)&&i<(busy?18:60)?1:d<(busy?30:44)?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<(busy?62:100))sort_[3][who][3].push_back(k.k);}
  order.clear();for(int q=0;q<4;q++)for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};order.insert(order.end(),v.begin(),v.end());}
  glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,mx(4,order.size()*4),order.data(),GL_STREAM_DRAW);}
 static void draw(int list){
@@ -38,7 +38,7 @@ static void draw(int list){
   if(!begun){begun=true;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),armed::unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),armed::unitN);glUniform1i(glGetUniformLocation(prog,"herd"),unitHerd);glUniform1i(glGetUniformLocation(prog,"herdWas"),unitWas);glUniform4f(glGetUniformLocation(prog,"stood"),anchor.x,0,anchor.z,armed::man::shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),anchorWas.x,0,anchorWas.z,0);
    glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glBindVertexArray(va_);if(list==1)glEnable(GL_CLIP_DISTANCE0);}
   glBindBuffer(GL_ARRAY_BUFFER,rowV);glVertexAttribPointer(6,1,GL_FLOAT,0,4,(void*)(size_t(b.first)*4));for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+armed::unitA+j);glBindTexture(GL_TEXTURE_2D,own[w][j]);}
-  glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=3||list?1:0,w,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=3||list?1:0,w,0);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
+  glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=2||list?1:0,w,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=2||list?1:0,w,0);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
  if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
 static U program_(){return ready?prog:~0u;}
 }

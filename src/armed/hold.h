@@ -7,12 +7,12 @@ namespace armed{namespace man{
 struct Clasp{V3 wrist;Q hand,finger[15];bool ready=false;};static Clasp clasps[gunsN];
 // What the front hand closes on, as a rounded bar: half its width and height, the
 // height of its middle, where along it the palm goes, and the piece it moves with.
-struct Bar{float hx,hy,cy,where;int bone;};static const Bar bars[gunsN]={{.0265f,.0270f,.0870f,.280f,0},{},{.0165f,.0290f,.0760f,.300f,0},{.0245f,.0300f,.0520f,.310f,1},{}};static const Bar*bar=bars;
+struct Bar{float hx,hy,cy,where;int bone;};static const Bar bars[gunsN]={{.0265f,.0270f,.0870f,.256f,0},{},{.0165f,.0290f,.0760f,.270f,0},{.0245f,.0300f,.0520f,.294f,1},{}};static const Bar*bar=bars;
 static float claspIs=0; // 1 while this hold is used, 0 while the recorded hand works
 static float guard(V3 p){const float hx=bar->hx,hy=bar->hy,r=.009f;float x=absf(p.x)-(hx-r),y=absf(p.y-bar->cy)-(hy-r);return len(mx(x,0),mx(y,0))+mn(mx(x,y),0)-r;} // how far a point is from the handguard, a rounded bar
 static void fit(int w){bar=&bars[w];Clasp&clasp=clasps[w];if(bar->hx<=0){clasp.ready=true;return;}
  const int H=ArmL+Hand,F=ArmL+Finger;V3 f=unit(bind[F+6]-bind[H]),t=bind[F+3]-bind[F+12];t=unit(t-f*dot(t,f));V3 n=cross(f,t); // along the fingers, towards the thumb, out of the palm
- float where=bar->where,tilt=.42f,ahead=.78f,thick=.0165f;if(const char*e=getenv("CLASP"))sscanf(e,"%f,%f,%f,%f",&where,&tilt,&ahead,&thick);
+ float where=bar->where,tilt=.27f,ahead=.52f,thick=.0140f;if(const char*e=getenv("CLASP"))sscanf(e,"%f,%f,%f,%f",&where,&tilt,&ahead,&thick);
  V3 N{-(float)sin(tilt),(float)cos(tilt),0},side{-(float)cos(tilt),-(float)sin(tilt),0},D=unit(side*(float)cos(ahead)+V3{0,0,1}*(float)sin(ahead)),T=cross(N,D);
  Q q=fromAxes(T,N,D)*fromAxes(t,n,f).back();V3 middle{0,bar->cy,where},palm=middle;for(int i=0;i<60;i++){float d=guard(palm)-thick;palm=palm+N*d*.9f;}
  clasp.hand=q;clasp.wrist=palm-q.turn((bind[F+6]-bind[H])*(.80f*handSize)); // the heel of the fingers lies under the bar
@@ -24,7 +24,7 @@ static void fit(int w){bar=&bars[w];Clasp&clasp=clasps[w];if(bar->hx<=0){clasp.r
    for(;a<most;a+=.02f){V3 v=(spin(curl,a)*have).turn(bone_);float near_=9;for(int s=3;s<=6;s++)near_=mn(near_,guard(at_+v*(s/6.f)));if(near_>fat+.001f)free_=true;else if(free_&&near_<fat)break;}if(!free_)a=j==0?.25f:.55f; // it began against the metal: a relaxed bend
    if(j==2)a=mn(a,.95f);have=spin(curl,a)*have;clasp.finger[k*3+j]=have;at_=at_+have.turn(bone_);}}
  // The thumb goes up the near side and over the top: a hand that means to keep it.
- {Q have=q;V3 at_=clasp.wrist+q.turn((bind[F]-bind[H])*handSize);const float top=bar->cy+bar->hy;const V3 aims[3]={{bar->hx+.0120f,bar->cy+bar->hy*.10f,0},{bar->hx+.0040f,top+.0030f,0},{-bar->hx*.10f,top+.0100f,0}};
+ {Q have=q;V3 at_=clasp.wrist+q.turn((bind[F]-bind[H])*handSize);const float top=bar->cy+bar->hy;const V3 aims[3]={{bar->hx+.0120f,bar->cy+bar->hy*.03f,0},{bar->hx+.0055f,top-.0060f,0},{bar->hx*.30f,top+.0060f,0}};
   for(int j=0;j<3;j++){V3 b=(j<2?bind[F+j+1]-bind[F+j]:(bind[F+2]-bind[F+1])*.8f)*handSize;float l=size(b);V3 to{aims[j].x,aims[j].y,at_.z};float side_=len(to.x-at_.x,to.y-at_.y);to.z+=j==0?__builtin_sqrtf(mx(l*l-side_*side_,.10f*l*l)):.30f*l;have=arc(have.turn(b),to-at_)*have;clasp.finger[j]=have;at_=at_+have.turn(b);}}
  if(getenv("CLASPSAY")){auto pt=[&](const char*n,V3 p){printf("clasp %d %-8s x %.3f y %.3f z %.3f off %.3f\n",w,n,p.x,p.y,p.z,guard(p));};pt("wrist",clasp.wrist);for(int k=0;k<5;k++){V3 a=clasp.wrist+q.turn((bind[F+k*3]-bind[H])*handSize);pt("root",a);for(int j=0;j<3;j++){V3 b=(j<2?bind[F+k*3+j+1]-bind[F+k*3+j]:(bind[F+k*3+2]-bind[F+k*3+1])*.85f)*handSize;a=a+clasp.finger[k*3+j].turn(b);pt("  joint",a);}}}
  clasp.ready=true;}

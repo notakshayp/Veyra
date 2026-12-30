@@ -10,13 +10,23 @@ void main(){
  else if(k>5.5){float w=1.-abs(local.x);a=w*w*(3.-2.*w)*smoothstep(-1.,-.97,local.y)*smoothstep(1.,.2,local.y);if(behind<-.5)a=0.;}
  else if(k>4.5){ // blood soaked into the ground, laid over whatever is really there: stones, sand, grass
   vec3 n=normalize(lies),at=eye+(seen-eye)*((behind+z)/max(z,.01))-core;float s_=kind_.w,off=dot(at,n);vec2 u=vec2(at.x,at.z)/s_;u-=.35*dot(u,n.xz)*n.xz;r=length(u);if(abs(off)>.10+.10*s_||r>1.)discard;
-  float t=atan(u.y,u.x),w=textureLod(grain,vec2(cos(t),sin(t))*.050+vec2(kind_.y*.7,kind_.y*.3),0.).r,m=textureLod(grain,at.xz*.55+kind_.y,0.).b,f=textureLod(grain,at.xz*1.9,0.).r,edge=.30+.66*w+.16*(f-.5)+.14*(textureLod(grain,at.xz*(.9/max(s_,.08))+kind_.y,0.).r-.5);
-  float soak=smoothstep(edge+.10,edge-.10,r),wet_=smoothstep(edge-.02,edge-.34,r),far=smoothstep(.66,.74,textureLod(grain,at.xz*3.1+kind_.y,0.).r+.10*(1.-r))*smoothstep(1.,.6,r);
-  a=max(soak*mix(.72,.96,wet_),far*.85);c*=mix(1.35,.62,wet_)*mix(.8,1.2,m);vec3 R=reflect(normalize(seen-eye),normalize(n+vec3(f-.5,0.,m-.5)*.25));float fresh=1.-dryFilm;
-  float rim=1.-smoothstep(.0,.064,abs(r-edge+.044));
-  c*=1.-.33*rim;
-  c+=solar()*pow(sat(dot(R,sun)),112.)*.31*wet_*fresh*(1.-shelterAt(core));
-  c+=mix(horizon(R),ambient(),.5)*.065*wet_*fresh*smoothstep(.0,.4,s_)*(1.-shelterAt(core));
+  // A shallow, broken stain. Preserve the terrain grain through it.
+  vec2 axis=vec2(cos(kind_.y),sin(kind_.y));
+  vec2 q=vec2(dot(axis,u),dot(vec2(-axis.y,axis.x),u));
+  q.y*=1.18+.68*fract(kind_.y*.73);
+  vec2 seed_=vec2(kind_.y*.38,kind_.y*.72);
+  vec3 rag=textureLod(grain,q*.022+seed_,0.).rgb;
+  float pore=textureLod(grain,at.xz*1.23+seed_,0.).r;
+  q+=(rag.rg-.5)*.22;
+  float radius=length(q),edge=.56+.29*(rag.b-.5)+.17*(pore-.5);
+  float soak=1.-smoothstep(edge-.12,edge+.07,radius);
+  float wet_=1.-smoothstep(.14,.49,radius+.12*(pore-.5));
+  float drops=smoothstep(.78,.91,pore+.13*rag.g)*(1.-smoothstep(.62,.89,r));
+  float fresh=1.-dryFilm;
+  a=max(soak*(.58+.24*wet_+.15*pore),.58*drops)*(.57+.43*fresh)*(1.-smoothstep(.021,.058,abs(off)));
+  c*=mix(.71,1.21,pore)*mix(1.,.76,wet_);
+  vec3 R=reflect(normalize(seen-eye),normalize(n+vec3(rag.x-.5,0.,pore-.5)*.16));
+  c+=solar()*pow(sat(dot(R,sun)),92.)*.068*wet_*fresh*(1.-shelterAt(core));
  }
  else{ // the flash: a hot heart, and tongues that differ every shot
   float t=atan(local.y,local.x),s=0.;for(int i=0;i<5;i++){float f=fract(sin(kind_.y*12.9+float(i)*78.2)*437.5),b=f*6.283,l=.45+.55*fract(f*91.7);float d=abs(mod(t-b+3.14159,6.28318)-3.14159);s=max(s,smoothstep(.36,0.,d)*smoothstep(l,l*.1,r));}
