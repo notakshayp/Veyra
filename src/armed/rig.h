@@ -2,6 +2,7 @@
 // The weapons' models and animations, read once from armed/kit.bin, and a small
 // player for them. Rigid turns are quaternions; space is x right, y up, z back.
 #include <vector>
+#include <unordered_map>
 #include <string>
 #include <cstring>
 #include <cstdio>

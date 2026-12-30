@@ -41,7 +41,8 @@ static void shoot(){
  for(int i=0;i<2;i++){Bit&m=bit(0,mz+d*any(.02f,.12f),d*any(.8f,2.4f)+V3{any(-.2f,.2f),any(.05f,.35f),any(-.2f,.2f)}+V3{vx,0,vz}*.8f,any(.45f,1.1f),any(.018f,.035f));m.grow=any(.22f,.42f);m.drag=5;m.fall=-.25f;m.r=m.g=m.b=.42f;m.a=any(.07f,.15f)*(1-.5f*aim);m.spin=any(-1,1);}
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
- float steady=mix(1.f,.58f,aim),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(now?1.6f:1),g.push*1.35f}*steady);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(now?1.4f:1),any(-1,1)*.95f*steady});
+ float steady=mix(1.f,.58f,aim),side_=any(-1,1);float opening=heat<.12f?1.22f:1; // the first round finds the shoulder loose
+ steady*=opening;kickAt.hit(V3{side_*.07f,.12f*(now?1.6f:1),g.push*1.35f}*steady);shoved.v+=(now?.30f:.24f)*mix(1.f,.8f,aim)*opening*any(.85f,1.15f);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(now?1.4f:1),any(-1,1)*.95f*steady});
  heat=mn(1,heat+(now?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
  punch=1;sound(now?1:0,now?.82f:.84f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
 }
