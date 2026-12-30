@@ -91,6 +91,12 @@ static void loadStudio(NSString*base){
  for(int i=0;i<8;i++)for(int j=0;j<8;j++){
   char key[32];snprintf(key,sizeof key,"%s%d",actions[i],j+1);get(key,cast[i][j]);
  }
+ for(int j=0;j<8;j++){
+  char key[32];snprintf(key,sizeof key,"pursuit%d",j+1);get(key,pursuit[j]);
+  auto&t=pursuit[j];int peak=1;
+  for(short x:t)peak=std::max(peak,abs(int(x)));
+  float gain=mn(6,24300.f/peak);for(short&x:t)x=short(x*gain);
+ }
  castReady.store(true,std::memory_order_release);
 }
 static void loadCast(NSString*base,NSString*voices){

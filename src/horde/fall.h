@@ -117,8 +117,8 @@ struct Response{
     armed::charge=std::min(armed::fullCharge,old+kills+heads);
     armed::runeFlash=heads?1.f:.49f;
     if(!armed::waveBlocked&&old<armed::fullCharge&&armed::charge==armed::fullCharge)
-     foley::send(foley::RubyHit,.33f,1.44f,0,.4f,foley::Guns,3,.095f);
-    if(chain>=3&&chain%3==0)foley::send(foley::Bolt,.4f,1.27f,0,.3f,foley::Guns,3,.065f);
+     foley::send(foley::Bolt,.29f,.93f,0,.4f,foley::Guns,3,.095f);
+    if(chain>=3&&chain%3==0&&armed::charge<armed::fullCharge)foley::send(foley::Bolt,.22f,1.13f,0,.3f,foley::Guns,3,.065f);
    }
    // One tactile close layer behind the shot, never a UI beep.
    foley::send(heads?foley::HitBone:kills?foley::Thud:foley::Flesh,

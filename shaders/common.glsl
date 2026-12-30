@@ -435,6 +435,19 @@ vec3 blackCamo(vec3 base,vec3 at){
  float a=lump(p*8.5),b=lump(p*12.+17.),c=lump(p*19.+41.),w=.018;
  vec3 t=vec3(.0235,.0238,.0255);t=mix(t,vec3(.052,.052,.054),smoothstep(-w,w,a-.55));t=mix(t,vec3(.0095,.0097,.0105),smoothstep(-w,w,b-.57));t=mix(t,vec3(.047,.043,.038),smoothstep(-w,w,c-.70));
  return 1.85*t*mix(1.,clamp(dot(base,vec3(.2126,.7152,.0722))/.040,.25,2.4),.75);} // the cloth's own folds and wear stay
+// Material numbers here are the soldier texture slots plus one.
+vec3 uniformDye(vec3 base,vec3 at,float id){
+ if(id>7.5)return base;
+ float l=dot(base,vec3(.2126,.7152,.0722));
+ if(id>6.5){
+  float skin=smoothstep(1.10,1.31,base.r/max(base.g,.001));
+  return mix(vec3(.024,.026,.024)*clamp(l*21.,.35,1.65),base,skin);
+ }
+ if(id>4.5)return max(vec3(.006),vec3(1.,.88,.74)*l*.68);
+ if(abs(id-1.)<.5||abs(id-3.)<.5)
+  return mix(vec3(.031,.035,.026)*clamp(l*19.,.21,2.9),base,.21);
+ return max(blackCamo(base,at)*vec3(.89,.96,.78),vec3(.006));
+}
 vec3 illuminate(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss){return shade(a,N,p,occ,vis,gloss,0.,0.);}
 // Sparse expanding capillary waves in local world coordinates. At grazing
 // angles the subpixel oscillations fade, so ripples never alias at distance.

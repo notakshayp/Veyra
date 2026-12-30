@@ -52,4 +52,29 @@ for(int i=0;i<total;i++)if(size(origin[i]-zed[i].p)<2){
 std::sort(costs.begin(),costs.end());
 printf("10s sprint: CPU median %.3f p95 %.3f ms, %.0f running, %d stuck, closest pair %.3f m, player %.3f m\n",costs[300],costs[570],fast,stuck,nearPair,nearMe);
 expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");
+int styles[5]={},caught=0,down=0;float low=9,drift=0;
+for(int i=0;i<total;i++){
+ auto&z=zed[i];styles[horde::gaitOf(z)]++;
+ if(z.slip.times)(z.slip.down?down:caught)++;
+}
+printf("gaits %d/%d/%d/%d/%d, %d recovered steps, %d falls\n",styles[0],styles[1],styles[2],styles[3],styles[4],caught,down);
+expect(*std::min_element(styles,styles+5)>0,"all five running styles");
+horde::clear();
+auto*runner=spawn(player.x+5,player.z);runner->away=5;runner->mind.mood=horde::Hunt;
+runner->mind.prone=runner->mind.rise=0;runner->s=horde::Chase;runner->going=4;
+for(bool full:{false,true}){
+ horde::trip(*runner,full);expect(runner->slip.time==0,"trip accepted");
+ low=9;
+ for(int f=0;f<108;f++){
+  horde::footing(*runner,1/60.f,0,0);horde::pose(*runner,1/60.f);
+  low=mn(low,runner->b[horde::Head].p.y-runner->p.y);
+  for(int i=1;i<horde::bonesN;i++){
+   int a=horde::parent[i];float dist=size(runner->b[i].p-runner->b[a].p);
+   drift=mx(drift,absf(dist-size(runner->J[i]-runner->J[a])*runner->tall));
+  }
+ }
+ expect(low<(full?1.05f:1.65f)&&runner->slip.time<0&&runner->b[horde::Head].p.y-runner->p.y>1.2f,
+   full?"runner falls and regains feet":"toe catch and recovery");
+}
+expect(drift<.012f,"fall preserves joint lengths");
 leave();printf("hunt: %d failed\n",bad);return bad!=0;

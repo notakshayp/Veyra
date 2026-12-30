@@ -479,6 +479,7 @@ int main(int argc,char**argv){@autoreleasepool{
  if(selftest&&getenv("MAN")){ // the soldier: feet that do not slide, joints that do not jump
   using namespace armed::man;using armed::V3;using armed::size;auto&bind=armed::man::bind;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];
   check(armed::loaded&&ready,"the soldier loads");
+#include "tools/fit.inc"
   struct Way{const char*name;const char*keys;bool aim;float most;};for(Way w:{Way{"walking","W",0,.35f},{"aimed walking","W",1,.30f},{"sprinting","W^",0,1.2f},{"stepping sideways","D",0,.45f},{"walking backwards","S",0,.45f},{"walking slantwise","WA",0,.45f},{"standing","",0,.02f}}){
    base(1);step();keyEvent('G',true);keyEvent('G',false);for(int i=0;i<90;i++)tick(1/60.f);for(const char*c=w.keys;*c;c++)keys[*c=='^'?16:(int)*c]=true;armed::wantAim=w.aim;for(int i=0;i<60;i++)tick(1/60.f);
    V3 last[2]={footAt[0],footAt[1]};bool down[2]={footDown[0],footDown[1]};float slide=0,far_=0,under=0,short_=0;int n=0,touch=0;for(int i=0;i<150;i++){tick(1/60.f);for(int s=0;s<2;s++){V3 d=footAt[s]-last[s];if(footDown[s]&&down[s]){slide+=len(d.x,d.z)*60;n++;}touch+=footDown[s];last[s]=footAt[s];down[s]=footDown[s];float h=floorAt(footAt[s].x,footAt[s].z,feet);under=mx(under,h+bind[LegL+Foot_].y-.03f-footAt[s].y);}short_=mx(short_,farHand);far_=mx(far_,sink);}

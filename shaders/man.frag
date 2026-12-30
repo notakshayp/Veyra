@@ -1,6 +1,6 @@
 // Cloth, webbing, leather and skin in the light of the island.
 in vec3 world,nrm,tng,gone,cast_,sewn;in vec2 uv;in float flip_,shelter;out vec4 color;
-uniform sampler2D skinA,skinN,skinM;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: 1 for what is dyed; round the eyes the skin is left alone
+uniform sampler2D skinA,skinN,skinM;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: material slot + 1 for what is dyed; round the eyes the skin is left alone
 vec3 sheen(vec3 R,float rough,vec3 dir,float open){
  float e=.06+rough*.9;vec3 zenith=ambient()*1.25,sky=mix(horizon(R),zenith,smoothstep(0.,.55,R.y)),ground=(dir*max(sun.y,0.)*.55*open+ambient())*vec3(.115,.110,.075);
  return mix(ground,mix(sky,ambient()*1.05,rough*.75),smoothstep(-e,e,R.y+.04));}
@@ -16,7 +16,15 @@ void main(){
  if(manIs.x>1.5){base=vec3(.012);rough=.09;}
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);
-  base=pow(a4.rgb,vec3(2.2));if(manIs.x<.5){metal=a4.a*smoothstep(.012,.05,max(base.r,max(base.g,base.b)));if(manIs.z>.5)base=max(manIs.y>.5?mix(blackCamo(base*.62,sewn)*.8,base*1.25,smoothstep(1.12,1.3,base.r/max(base.g,.001))):blackCamo(base,sewn),vec3(.007));else base*=1.25;rough=n4.z;occ=n4.w;}else{vec3 m=texture(skinM,uv).rgb;rough=m.r;metal=m.g;occ=sat(shelter*1.02);}
+  base=pow(a4.rgb,vec3(2.2));if(manIs.x<.5){
+   float id=manIs.z;
+   float hardware=(abs(id-1.)<.5||abs(id-3.)<.5)?smoothstep(.58,.94,a4.a):0.;
+   if(id>.5)base=uniformDye(base,sewn,id);else base*=1.25;
+   metal=hardware*smoothstep(.018,.12,max(base.r,max(base.g,base.b)));
+   rough=id>7.5?clamp(n4.z,.21,.32):id>6.5?clamp(n4.z,.44,.86):
+         id>4.5?clamp(n4.z,.46,.79):mix(clamp(n4.z,.72,.98),clamp(n4.z,.28,.55),metal);
+   occ=n4.w;
+  }else{vec3 m=texture(skinM,uv).rgb;rough=m.r;metal=m.g;occ=sat(shelter*1.02);}
   rough=clamp(rough,.16,1.);
  }
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
@@ -30,8 +38,8 @@ void main(){
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(v,N);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 soft=(base*(1.-metal)*amb*occ+sheen(R,rough,dir,open)*F*(1.-rough*.45)*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;
- if(manIs.x<.5)soft+=base*ambient()*pow(1.-nv,3.)*.5*occ*inside; // cloth keeps a pale edge
- if(manIs.y>.5){float nl=dot(N,L);soft+=base*vec3(.30,.09,.045)*dir*vis*sat(.35-abs(nl-.05));} // blood under skin at the edge of the light
+ if(manIs.x<.5&&manIs.z<4.5)soft+=base*ambient()*pow(1.-nv,3.)*.5*occ*inside; // cloth keeps a pale edge
+ if(manIs.y>.5&&manIs.z<7.5){float nl=dot(N,L);soft+=base*vec3(.30,.09,.045)*dir*vis*sat(.35-abs(nl-.05));} // blood under skin at the edge of the light
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ);}
  if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ)*.5;}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);

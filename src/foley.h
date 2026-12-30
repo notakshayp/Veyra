@@ -30,6 +30,7 @@ static const char*const mine[Kinds-PaleBreath]={"breath","hear","hunt","hurt","d
 typedef std::vector<short> Take;static Take spoken[128];static bool direct[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 // Published together after loading and never modified by the audio thread.
 static Take studio[Kinds],cast[8][8];
+static Take pursuit[8];
 static std::atomic<bool> castReady{false};
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
@@ -161,9 +162,12 @@ static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the gro
 struct Bag{unsigned char left[takes];int n,last;
  int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
 static Bag bags[Kinds];
-struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
+struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1,body=0;bool shot=false;place::Spatial ear;float side,front;};
 struct Player{
  Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0;unsigned shots=0;
+ // Give the closest vocalisations room to finish. A large simultaneous wake
+ // should not cut off the last syllable on every adjacent frame.
+ int lastPursuit=-1;
  Voice* slot(const Event&e){
   Voice *empty=nullptr,*low=nullptr,*same=nullptr;int count=0;
   int limit=e.priority==5?8:e.bus==Speech?1:e.bus==Guns?7:e.bus==Dead?6:4;
@@ -174,6 +178,7 @@ struct Player{
    if(q.kind==e.kind&&q.priority==e.priority){count++;if(cheaper(q,same))same=&q;}
    if(q.priority<=e.priority&&cheaper(q,low))low=&q;
   }
+  if(e.bus==Dead&&throatFor(e.kind)>=0&&count>=(e.kind==Attack?3:2))return nullptr;
   return count>=limit?same:empty?empty:low;
  }
  void render(short*dst,int n){
@@ -192,6 +197,12 @@ struct Player{
    int own=e.kind>=PaleBreath&&e.kind<Kinds?ownN[e.kind-PaleBreath].load():0;
    if(e.kind>=Spoken){int i=e.kind-Spoken;if(spokenReady[i].load())b->t=&spoken[i];}
    else if(own)b->t=&own_[e.kind-PaleBreath][take%own];
+   else if(active&&castReady.load(std::memory_order_acquire)&&e.kind==PaleHunt&&!pursuit[0].empty()){
+    int pick=(e.throat>=0?e.throat:take)%8;
+    if(pick==lastPursuit)pick=(pick+1+int(r.next()*6))%8;
+    lastPursuit=pick;
+    b->t=pursuit[pick].empty()?&cast[2][pick]:&pursuit[pick];
+   }
    else if(active&&castReady.load(std::memory_order_acquire)&&throatFor(e.kind)>=0&&
            !cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8].empty())
     b->t=&cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8];
@@ -206,12 +217,16 @@ struct Player{
    b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;
    if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}
    else if(gun){b->k=e.filter;b->room=b->shot?.18f:.30f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());
-    if(e.kind==ShotPump&&e.delay>0&&e.delay<1300)ring=1;
+    if(active&&b->shot)b->gain*=1.18f;
+    if(e.kind==ShotPump&&e.delay>0&&e.delay<1300)ring=.55f;
    }else if(e.kind>=PaleBreath&&e.kind<ShotAk){
     b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);
    }
   }
   pressure=active?mx(0,pressure-n/(sr*.40f)):0;duck.store(1-.53f*pressure);
+  // Attenuate beds briefly under the dry shot. Keep attacks and dialogue
+  // legible while preserving the terrain reflections.
+  if(active)levels[Dead]*=1-.17f*pressure;
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t){
    if(q.bus==Speech){
@@ -222,7 +237,13 @@ struct Player{
   }
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
   for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
-   for(auto&q:v){if(!q.t)continue;if(q.delay>0){--q.delay;continue;}size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck*levels[q.bus]/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
+   for(auto&q:v){if(!q.t)continue;if(q.delay>0){--q.delay;continue;}size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck*levels[q.bus]/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;
+    if(active&&q.shot){
+     // A short high shelf on the attack of the real sample only.
+     q.body+=.17f*(x-q.body);
+     x+=(x-q.body)*(.22f+.40f*mx(0,1.f-float(k)/1056.f));
+    }
+    q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
    if(ring>0&&active){angle+=.39f;if(angle>TAU)angle-=TAU;L+=.018f*ring*sinf(angle)*levels[Guns];R+=.015f*ring*sinf(angle)*levels[Guns];ring=mx(0,ring-1/(sr*1.5f));}
    if(i<4096)place::send[i]+=s_;
    if(L!=0||R!=0){auto knee=[](float x){float a=absf(x);return a<.6f?x:(x<0?-1:1)*(.6f+.38f*tanhf((a-.6f)/.38f));};L=knee(L);R=knee(R); // a burst leans on the ceiling, it does not hit it

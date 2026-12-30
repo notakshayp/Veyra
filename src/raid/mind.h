@@ -12,7 +12,7 @@ static V3 me(){return{player.x,feet,player.z};}
 static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
  if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(4,z,.8f);}
- if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller){voice(foley::PaleCall,z.p,.95f);voice(foley::Cry,z.p,.88f);}else horde::voice(1,z,1);}}
+ if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller){voice(foley::PaleCall,z.p,1.04f);}else horde::voice(0,z,.81f);}}
 static void noise(V3 at,float reach,float loud){for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach)rouse(z,at,loud*(1-d/reach));}
  for(auto&d:dens)if(!d.out&&d.n>0){float r=len(d.x-at.x,d.z-at.z);if(r<reach)d.wake=mn(2,d.wake+loud*(1-r/reach));}}
 static void reportAt(V3 at,int gun,float scale=1){
@@ -108,7 +108,7 @@ static void think(Zed&z,float dt){
     rouse(o,m.heard,1.04f);o.mind.relay=false;
    }
   }
-  if(there&&flat<19&&m.warning<0){horde::voice(1,z,1.35f);m.warning=0;}
+  if(there&&flat<19&&m.warning<0){horde::voice(6,z,1.08f);m.warning=0;}
   if(flat>26)m.warning=-1;
   bool contact=there&&flat<9&&absf(to.y)<4;
   m.sees=contact||(there&&m.since<2.3f&&flat<26);
@@ -158,7 +158,7 @@ static void people_(float dt){
  }
  if(!raidLives())return;
  if(D.wallBed<=0&&hunting>22){
-  D.wallBed=D.draw(4.2f,6.3f);
+  D.wallBed=D.draw(3.3f,6.1f);
   int k=int(std::max_element(sectors,sectors+4)-sectors);
   if(sectors[k]>4){
    float a=k*PI*.5f;
@@ -166,10 +166,16 @@ static void people_(float dt){
   }
  }
  if(D.wall<=0){
-  D.wall=.59f;
-  for(int k=0;k<4;k++)if(sectors[k]>1){
-   float a=k*PI*.5f+any(-.4f,.4f);
-   foley::send(foley::PaleHunt,mn(.63f,.085f*__builtin_sqrtf(sectors[k])),any(.59f,.88f),8*sin(a),8*cos(a),foley::Dead,1);
+  // One distant voice at a time. Weight by the approaching group, and
+  // choose a new direction and gap independently from the encounter RNG.
+  static RNG voices{43651u};
+  D.wall=1.65f+2.60f*voices.next();
+  float total=0;for(float n:sectors)if(n>2)total+=n;
+  float at=voices.next()*total;
+  for(int k=0;k<4;k++)if(sectors[k]>2&&(at-=sectors[k])<0){
+   float a=k*PI*.5f+.68f*(voices.next()-.5f);
+   foley::send(foley::PaleHunt,mn(.41f,.066f*__builtin_sqrtf(sectors[k])),.94f+.13f*voices.next(),9*sin(a),9*cos(a),foley::Dead,1);
+   break;
   }
  }
  int room=int(D.cap)-hunting;

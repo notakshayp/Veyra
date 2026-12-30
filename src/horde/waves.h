@@ -11,11 +11,16 @@ static void voice(int kind,const Zed&z,float gain){ // where it is, seen from th
  float x=z.p.x-player.x,y=z.p.z-player.z,c=cos(player.yaw),s=sin(player.yaw),side_=c*x+s*y,front=s*x-c*y,d=len(x,y);static float last=0;
  if(z.mind.on){
   if(d>30)return;
-  int which=kind==3?foley::Tumble:kind==4?foley::PaleHear:kind==5?foley::PaleHurt:kind==2?foley::PaleDie:kind==1?foley::Attack:z.mind.mood==Hunt?foley::PaleHunt:foley::PaleBreath;
-  if(!kind&&elapsed-last<.12f&&elapsed>=last)return;
-  if(!kind)last=elapsed;
-  float rate=clamp((.90f+(z.tint%8)*.035f)/z.tall,.72f,1.28f);
-  foley::send(which,gain*(kind==1?.6f:kind==3?.32f:.42f),rate,side_,front,foley::Dead,kind==1?4:1,0,1,int(z.tint%8));
+  int which=kind==6?((z.tint&3)==0?foley::PaleHear:foley::PaleHunt):kind==3?foley::Tumble:kind==4?foley::PaleHear:kind==5?foley::PaleHurt:kind==2?foley::PaleDie:kind==1?foley::Attack:z.mind.mood==Hunt?foley::PaleHunt:foley::PaleBreath;
+  static float alert=-1,cry=-1;
+  if(kind==6){if(elapsed>=alert&&elapsed-alert<.76f)return;alert=elapsed;}
+  if(kind==1){if(elapsed>=cry&&elapsed-cry<.27f)return;cry=elapsed;}
+  if(kind==0||kind==4){
+   if(elapsed>=last&&elapsed-last<(d>10?.83f:.46f))return;
+   last=elapsed;
+  }
+  float rate=clamp((.94f+((z.tint>>12)%8)*.018f)/z.tall,.89f,1.14f);
+  foley::send(which,gain*(kind==1?.52f:kind==6?.48f:kind==3?.32f:.36f),rate,side_,front,foley::Dead,kind==1?4:kind==6?2:1,0,1,int(((z.tint>>3)+(kind==0?unsigned(z.age*.34f):0))%8));
   if(kind==3&&d<10&&z.tint%4==0)foley::send(foley::Choke,.23f,rate,side_,front,foley::Dead,1,.19f,1,int(z.tint%8));
   return;
  }

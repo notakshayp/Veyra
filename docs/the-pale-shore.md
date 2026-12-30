@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.32.1
+## Playing 0.32.2
 
 You are Four. Reach the red beam, find the stone beneath it, and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
@@ -10,7 +10,7 @@ Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefin
 
 Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. Follow the red beam and listen for the voice of the stone as the weather and light change. You can cross straight to the cave or fight at the three landmarks along the way.
 
-The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
+The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
 
 ### Five weapons, one inexhaustible supply
 
@@ -26,11 +26,11 @@ Click to fire. Hold right click for the sights. **R** reloads early. An empty we
 
 Those are the base hearing ranges. The Quiet blessing reduces the reach of the report.
 
-**Read the steel.** The engravings shape belief into fresh ammunition. As the magazine drains the cuts go dark and the remaining light turns red. The light sweeps through the metal on reload. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
+**Read the steel.** The small bronze rune on the receiver shapes belief into fresh ammunition. Its glow warms toward red as the magazine runs low. A pulse runs along the engraving as each reload finishes. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
 
 **Read the impact.** Look for the flinch, the head snapping back or the leg folding. Listen for a distinct close impact under the gun report. Rapid kills earn a bolt accent every third kill, with the chain dropping after 2.45 seconds. There is no visible chain counter. Blood can stay on the gun while ground traces fade. When you are hurt, use breathing, pain and the direction of the blow to decide when to back off. After 3.2 seconds without a hit, health recovers.
 
-**Breakwater.** Three headshot kills, six ordinary kills or a mix of both charge the rear knot. Charge survives a pause between kills. When the knot pulses blue, press **X** to break a grab or shove and stun exposed attackers within nine metres, even mid-reload. Wounded enemies may die. The wave cannot recharge itself. It makes noise out to 88 metres and needs a fresh charge and nine seconds before the next release. Save it for the point when you need a gap.
+**Breakwater.** Three headshot kills, six ordinary kills or a mix of both charge a small cut behind the rune. Charge survives a pause between kills. When the cut glows amber, press **X** to break a grab or shove and stun exposed attackers within nine metres, even mid-reload. Look for dirt and spray at their feet as they tumble back. Wounded enemies may die. The wave cannot recharge itself. It makes noise out to 88 metres and needs a fresh charge and nine seconds before the next release. Save it for the point when you need a gap.
 
 ### Three optional stands
 

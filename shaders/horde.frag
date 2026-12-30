@@ -11,7 +11,7 @@ void main(){
  vec3 N=face,base=pow(a4.rgb,vec3(2.2));float rough=n4.z,gloss_=0.;
  if(herdIs.y<.5){vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
- bool cloth=herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12;float l=dot(base,vec3(.2126,.7152,.0722));
+ bool cloth=herdIs.x<.5&&(herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12);float l=dot(base,vec3(.2126,.7152,.0722));
  if(cloth){
   // The two clothing islands have independent dyes. Keep folds and old stains.
   bool shirt=uv.x<.75;
@@ -41,7 +41,8 @@ void main(){
   float grain_=lump(sewn*vec3(225.,295.,222.));
   float fold=lump(sewn*vec3(67.,181.,61.)+grain_*.6);
   float pores=(grain_-.5)*nearSkin;
-  rough=herdIs.x>.5?.66:cloth?mix(.79,.97,fold):clamp(.52+.31*pores+.21*fold,.39,.89);
+  float finish=herdIs.x>.5?.66:cloth?mix(.77,.95,fold):clamp(.48+.24*pores+.15*fold,.39,.83);
+  rough=mix(rough,finish,nearSkin*.78);
   base*=1.+pores*.19-(1.-fold)*.12*(1.-shade_);
   N=normalize(N+(tng*pores+cross(N,tng)*(fold-.5)*nearSkin)*(cloth?.16:.10));
  }
@@ -57,11 +58,11 @@ void main(){
  if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(lump(fit*68.)-.5));
   base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.24,.64,bone),m);}
  base=min(base,vec3(.46));rough=clamp(rough,.19,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
- if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));base*=mix(1.,.62,w);rough=mix(rough,rough*.55+.05,w);}
+ if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.2?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);vis*=clamp(shade_*1.02,0.,1.);
  vec3 H=normalize(V+L);float nv=max(dot(N,V),.03),nh=sat(dot(N,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,k=(rough+1.);k=k*k*.125;float n1=sat(nl),G=n1*nv/((n1*(1.-k)+k)*(nv*(1.-k)+k)),F=.04+.96*pow(1.-sat(dot(V,H)),5.);
- vec3 direct=(base*n1+vec3(q/(3.14159*d*d)*3.14159*G*F/max(4.*n1*nv,.02))*n1)*dir*vis;if(!cloth)direct+=base*vec3(.24,.07,.04)*dir*vis*sat(.32-abs(nl-.04));
+ vec3 direct=(base*n1+vec3(q/(3.14159*d*d)*3.14159*G*F/max(4.*n1*nv,.02))*n1)*dir*vis;if(!cloth&&herdIs.x<.5)direct+=base*vec3(.24,.07,.04)*dir*vis*sat(.32-abs(nl-.04));
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open),low=mix(.45,1.,smoothstep(.0,.9,sewn.y))*clamp(shade_*1.02,0.,1.); // legs stand among grass and other legs
  vec3 R=reflect(v,N),soft=(base*amb*low+mix(ambient()*.35,mix(horizon(R),ambient()*1.2,.5),smoothstep(-.3,.3,R.y))*(.04+.35*pow(1.-nv,5.)*(1.-rough))*(1.-rough*.6)*low)*inside;
  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),mix(60.,8.,rough))*.10*(1.-rough));}

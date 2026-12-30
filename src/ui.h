@@ -87,7 +87,7 @@ static bool stepper(int i){return i==RowText||i==RowGore||i==RowDay||i==RowWeath
 static const char* sectionOf(int i){return i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
 constexpr float slideX=104,slideW=112;
 static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","X","Camp","Wreck","Circle","Cmd F","Esc"},
- *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Breakwater when blue","1 Pierce    2 Quiet","1 Shove    2 Quick reload","1 Fire         2 Vitality","Full screen","Menu"};
+ *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Shove when seal glows","1 Pierce    2 Quiet","1 Shove    2 Quick reload","1 Fire         2 Vitality","Full screen","Menu"};
 constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}

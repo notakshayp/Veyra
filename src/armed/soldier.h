@@ -66,14 +66,18 @@ static Q nod(float up){return spin({1,0,0},-up);}
 static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.x,player.z)-feet)<.55f;}
 static float dtNow=.016f;static Pose near__[Bones];static float viewMats[Bones*12]; // the same arms again, in the player's own view
 static void arms(Pose W,int first,Pose*bone_){Q chest=bone_[Spine2].q;
-for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0]];Q hq=kw.q*h.c[0];V3 palm=kw.at(h.palm),wrist;float cl=s||bars[now].hx<=0?0:claspIs;
+for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0]];Q hq=kw.q*h.c[0];V3 palm=kw.at(h.palm),wrist;float cl=s?0:claspIs;
  if(!s&&pickup>0){
   float opening=sm(.17f,.48f,pickup);
   palm=palm+W.q.turn({.07f*opening,-.065f*opening,.045f*opening});cl*=1-opening;
  }
  Pose gun=W*pose[bars[now].bone];const Clasp&clasp=clasps[now];if(cl>0)hq=slerp(hq,gun.q*clasp.hand,cl);if(bone_==bone)hq=hands_[s].go(hq,dtNow,.45f,12,fresh_);wrist=palm-hq.turn(h.his*handSize);if(cl>0)wrist=lerp(wrist,gun.at(clasp.wrist),cl);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_);}
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
-   V3 pole=chest.turn({s?-.42f:.23f,-1.f,(s?-.28f:-.05f)-1.6f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
+   // The support shoulder protracts as the stock comes into the pocket.
+   if(!s&&cl>0&&!side())sh=sh+chest.turn({-.015f,.004f,.038f+aim*.012f})*cl;
+   if(s&&!side()&&bone_==near__)sh=sh+chest.turn({-.016f,0,-.036f});
+   float tuck=sm(.1f,.9f,aim);
+   V3 pole=chest.turn({s?-.44f+.16f*tuck:.16f,-1.f,(s?-.22f:-.08f)-.86f*mx(0,.25f-unit(wrist-sh).y)});if(bone_==bone){static V3 was_[2];V3 n=unit(wrist-sh),q=unit(pole-n*dot(pole,n)),l=chest.back().turn(q);was_[s]=fresh_?l:lerp(was_[s],l,1-exp(-dtNow*15));pole=chest.turn(was_[s]);}V3 bp=bind[b+Fore1]-lerp(bind[b+Up1],bind[b+Hand],.5f);auto A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
    // The shoulder glides on the ribs as the forearm extends. Resolve
    // short reaches here so that the palm stays registered to the moving rail.
    if(cl>.01f&&size(wrist-A.end)>.0001f){
@@ -82,13 +86,14 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     cq=arc(cq.turn(bind[b+Up1]-bind[b+Clav]),sh-c)*cq;
     A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
    }
+   if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
    Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;
    bone_[b+Clav]={c,cq};bone_[b+Up1]={sh,slerp(sw,A.upper,.35f)};bone_[b+Up2]={lerp(sh,A.mid,size(bind[b+Up2]-bind[b+Up1])/size(bind[b+Fore1]-bind[b+Up1])),slerp(sw,A.upper,.80f)};bone_[b+Fore1]={A.mid,slerp(A.lower,hf,.12f)};bone_[b+Fore2]={lerp(A.mid,A.end,size(bind[b+Fore2]-bind[b+Fore1])/size(bind[b+Hand]-bind[b+Fore1])),slerp(A.lower,hf,.60f)};bone_[b+Hand]={A.end,hq};
    for(int f=0;f<5;f++)for(int j=0;j<3;j++){int q=b+Finger+f*3+j,o=j?q-1:b+Hand;bone_[q].p=bone_[o].at((bind[q]-bind[o])*handSize);bone_[q].q=(W*pose[first+h.k[1+f*3+j]]).q*h.c[1+f*3+j];if(cl>0)bone_[q].q=slerp(bone_[q].q,gun.q*clasp.finger[f*3+j],cl);}}}
 static void step(float dt){
- if(!ready||!on)return;dtNow=dt;auto&p=player;if(!clasps[now].ready)fit(now);{bool hold_=bars[now].hx>0&&(act==Rest||act==Firing||act==Striking||(pickup>0&&pickup<.31f));
+ if(!ready||!on)return;dtNow=dt;auto&p=player;if(!clasps[now].ready)fit(now);{bool hold_=(act==Rest||act==Firing||act==Striking||(pickup>0&&pickup<.31f));
  float target=hold_?1.f:0.f;
- if(act==Reloading&&now!=3&&bars[now].hx>0&&!queue_.empty()){
+ if(act==Reloading&&now!=3&&!queue_.empty()){
   auto&cut=queue_.front();float remaining=(cut.b-head_)/mx(1,cut.rate);
   if(queue_.size()==1)target=1-sm(.015f,.17f,remaining);
  }
@@ -123,8 +128,8 @@ static void step(float dt){
  // ---- Trunk, first as if he stood at the anchor -----------------------------------
  Q aimQ=yawQ(p.yaw),hipQ=yawQ(hipYaw);float footH=bind[LegL+Foot_].y,a=aim*aim*(3-2*aim),r=run*run*(3-2*run);
  float rush=sm(3.4f,7.4f,v)*(1-back_)*(1-airborne_); // a sprint leans into itself
- bone[Hip].q=aimQ*nod(-.13f*rush*(1-own))*aimQ.back()*hipQ*F.q[0];float held=side()?.10f:mix(.42f,.20f,r); // the off shoulder leads
- Q chest=aimQ*nod(p.pitch*(p.pitch<0?mix(.30f,.03f,own):.55f)+.02f*r-.27f*rush*(1-own))*spin({0,1,0},-held)*slerp(mean[2],F.q[2],mix(.55f,.18f,a));Q head=aimQ*nod(p.pitch*.90f)*slerp(Q(),F.q[3]*mean[3].back(),.35f)*spin({0,0,1},side()?0:.16f*a);
+ bone[Hip].q=aimQ*nod(-.13f*rush*(1-own))*aimQ.back()*hipQ*F.q[0];float held=side()?.075f:mix(.34f-.095f*a,.17f,r); // the off shoulder leads
+ Q chest=aimQ*nod(p.pitch*(p.pitch<0?mix(.30f,.03f,own):.55f)-(.078f+.046f*a)*(1-r)-.25f*rush*(1-own))*spin({0,1,0},-held)*slerp(mean[2],F.q[2],mix(.55f,.18f,a));Q head=aimQ*nod(p.pitch*.90f-.045f-(side()?0:.062f*a))*slerp(Q(),F.q[3]*mean[3].back(),.35f)*spin({0,0,1},side()?0:.09f*a);
  bone[Waist].q=slerp(bone[Hip].q,chest,.28f);bone[Spine1].q=slerp(bone[Hip].q,chest,.62f);bone[Spine2].q=chest;bone[Neck1].q=slerp(chest,head,.40f);bone[Neck2].q=slerp(chest,head,.75f);bone[Head].q=head;
  // Follow the ground under the boots, and let a landing press him down.
  ground_=airborne?feet:ground_+(feet-ground_)*(1-exp(-dt*15));V3 sway=hipQ.turn({F.v[0].x,0,F.v[0].z})*legLong;float tall=F.v[0].y*legLong+footH+bind[Hip].y-bind[LegL+Thigh1].y+.035f*(1-moving)+mn(0,dip.x)*.8f;
@@ -158,10 +163,23 @@ static void step(float dt){
   V3 t=bone[b+Foot_].at(bind[b+Toe_]-bind[b+Foot_]);float down=mx(0,-(slant(footQ[s]))),near_=clamp(1-(t.y-bind[b+Toe_].y-floorAt(t.x+anchor.x,t.z+anchor.z,ground_))/.06f)*(1-airborne_);bone[b+Toe_]={t,footQ[s]*spin({1,0,0},-mn(.75f,down)*near_)};}
  // ---- Arms, reaching for the weapon -------------------------------------------------
  e=bone[Head].at(eyeBind-bind[Head]);eyeLow=e.y;
- {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(side()?V3{0,-.03f,-.02f}:V3{.01f,-.085f,.105f},side()?V3{0,0,.02f}:V3{0,-.022f,-.075f},a),Q()}; // seen from outside, the stock belongs in the shoulder
-  Pose W=eye*hold*root;int first=rigs[now].find("L_arm");farHand=0;
+ {float ca=cos(p.yaw),sa=sin(p.yaw),ce=cos(p.pitch),se=sin(p.pitch);V3 fr{sa*ce,se,-ca*ce},sd{ca,0,sa},u{-sa*se,ce,ca*se};Pose eye{{p.x-anchor.x,e.y,p.z-anchor.z},fromAxes(sd,u,fr*-1)};Pose hold{lerp(side()?V3{0,-.03f,-.02f}:V3{.0f,-.049f,.074f},side()?V3{0,0,.02f}:V3{0,-.012f,.004f},a),Q()}; // seen from outside, the stock belongs in the shoulder
+  Pose W=eye*hold*root;
+  // Pin a long gun to the pocket inside the deltoid. Shotgun has a pistol
+  // grip. Let both hands carry it through the pump stroke.
+  if(now==0||now==2||now==4){
+   V3 butt=now==0?V3{0,.050f,-.255f}:now==2?V3{0,.022f,-.277f}:V3{0,.042f,-.274f};
+   V3 joint=bone[Spine2].at(bind[ArmR+Up1]-bind[Spine2]);
+   V3 pocket=joint+chest.turn({.055f,.024f,.066f});
+   V3 gap=pocket-(W*pose[0]).at(butt);
+   float weight=(1-sm(.03f,.72f,run))*(1-sm(.01f,.52f,armed::lift.x))*(1-sm(.0f,.22f,pickup));
+   weight*=1-sm(.10f,.47f,size(gap));
+   W.p=W.p+gap*(weight*mn(1,.165f/mx(.001f,size(gap))));
+  }
+  int first=rigs[now].find("L_arm");farHand=0;
   for(int g=0;g<8;g++){Pose q=W*pose[g];put(gunMats+g*12,q.q,q.p,{0,0,0});}
-  arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,-.014f,.008f});near__[Spine2].p=near__[Spine2].p+back_way;arms(view*root,first,near__);
+  arms(W,first,bone);for(int b=0;b<Bones;b++)near__[b]=bone[b];Pose view{{p.x-anchor.x,eyeHeight,p.z-anchor.z},eye.q};float up_=eyeHeight-e.y;for(int b:{(int)Spine2,(int)Spine1})near__[b].p.y+=up_;V3 back_way=view.q.turn({0,-.014f,-.021f});near__[Spine2].p=near__[Spine2].p+back_way;
+  arms(view*root,first,near__);
   Pose in=view.back();for(int b=0;b<Bones;b++){Pose q=in*near__[b];put(viewMats+b*12,q.q,q.p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);}}
 
  // Loose pouches lag a little behind the hips.

@@ -30,6 +30,14 @@ void main(){
  }
  else{ // the flash: a hot heart, and tongues that differ every shot
   float t=atan(local.y,local.x),s=0.;for(int i=0;i<5;i++){float f=fract(sin(kind_.y*12.9+float(i)*78.2)*437.5),b=f*6.283,l=.45+.55*fract(f*91.7);float d=abs(mod(t-b+3.14159,6.28318)-3.14159);s=max(s,smoothstep(.36,0.,d)*smoothstep(l,l*.1,r));}
-  float heart=exp(-r*r*26.)*1.4,halo=exp(-r*r*5.5)*.16*smoothstep(1.,.7,r);c*=heart*vec3(1.,.93,.80)+s*s*vec3(1.,.62,.28)+halo*vec3(1.,.50,.18);color=vec4(c*paint.a,0.);return;}
+  vec2 seed=vec2(kind_.y*.33,kind_.y*.57);
+  float grainA=textureLod(grain,local*.024+seed,0.).g;
+  float grainB=textureLod(grain,local*.056+seed,0.).b;
+  float gas=max(.0,r+.22*(grainA-.5)+.11*(grainB-.5));
+  float heart=exp(-gas*gas*32.)*1.16;
+  float halo=exp(-r*r*6.7)*.09*(1.-smoothstep(.55,1.,r));
+  float jets=pow(s,1.6)*(.12+.66*grainA)*(.6+.4*grainB);
+  c*=heart*vec3(1.,.98,.90)+jets*vec3(1.,.53,.19)+halo*vec3(1.,.40,.11);
+  color=vec4(c*paint.a,0.);return;}
  a*=paint.a;if(a<.003)discard;color=vec4(c*a,a*(1.-add));
 }
