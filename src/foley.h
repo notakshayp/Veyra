@@ -20,10 +20,17 @@ enum Kind{ // ground under a boot
  ShotRifle,ShotPistol,Action,Sling,MagOut,MagIn,Brass,Dry,Swing,Thud,Rack,
  // the horde: three sets of recorded voices, then what is struck here
  Groan,Snarl,Cry,Flesh,Tumble,
- // the pale ones, the stone and the sky over it: stand-ins until recordings take their place
- PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,ShotAk,ShotPump,ShotSmg,Kinds,Spoken=Kinds};
-static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom","shot-ak","shot-shotgun","shot-smg"}; // the names their recordings go by
-typedef std::vector<short> Take;static Take spoken[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
+ // Mission performances, stone impacts and the remaining firearm families
+ PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Boom,ShotAk,ShotPump,ShotSmg,
+ KeyDown,Carrier,KeyUp,Bolt,PumpGrip,Shell,HitSand,HitWood,HitRock,HitWater,HitBone,Island,
+ BreatheSlow,BreatheHard,BreatheFast,BreatheFear,Effort,Pain,Ache,Recover,
+ BootSand,BareSand,BootRock,BareRock,BootGrass,BareGrass,BootWater,
+ FlyRight,Rush,Distant,Attack,Choke,Kinds,Spoken=Kinds};
+static const char*const mine[Kinds-PaleBreath]={"breath","hear","hunt","hurt","die","call","rip","ruby","boom","shot-ak","shot-shotgun","shot-smg"}; // the names their recordings go by
+typedef std::vector<short> Take;static Take spoken[128];static bool direct[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
+// Published together after loading and never modified by the audio thread.
+static Take studio[Kinds],cast[8][8];
+static std::atomic<bool> castReady{false};
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
 struct Maker{
@@ -42,11 +49,6 @@ struct Maker{
  // Loose grains: many tiny strikes, thick where the weight is.
  void grains(float at,float len,int count,float lo,float hi,float fall,float gain,float lean=1){
   for(int k=0;k<count;k++){float q=powf(u(),lean),e=sinf(PI*mn(1,q*1.25f+.05f));ring(at+len*q,lo*powf(hi/lo,u()),fall*in(.5f,1.7f),gain*e*u()*u());}}
- // A throat that is not quite one: pulses that cannot hold their pitch, driven
- // through three hollows whose size slides from one vowel to another.
- void throat(float at,float len,float hz0,float hz1,float rough,float wet,float gain,const float*a,const float*b,float rise,float fall){
-  int s=int(at*sr),n=int(len*sr);float ph=0,y1[3]={},y2[3]={},jit=0,hold=0;for(int i=0;i<n&&s+i<(int)o.size();i++){float t=i/float(n),e=mn(1,t/rise)*mn(1,(1-t)/fall);if(i%240==0){hold=w();}jit+=.004f*(hold-jit);float hz=hz0*powf(hz1/hz0,t)*(1+rough*3.2f*jit+.03f*sinf(TAU*5.3f*i/sr));ph+=hz/sr;if(ph>=1)ph-=1;float pulse=powf(1-ph,5)*2-.33f,sub=(ph<.5f?1:-1)*.25f*rough,x=(pulse+sub)*(1-wet)+w()*wet*(.4f+.6f*powf(1-ph,2)),sum=0;
-   for(int k=0;k<3;k++){float f=mix(a[k],b[k],t),r=expf(-PI*(70+45*k)/sr),c=2*r*cosf(TAU*f/sr),y=(1-r)*x*3+c*y1[k]-r*r*y2[k];y2[k]=y1[k];y1[k]=y;sum+=y*(k==0?1.f:k==1?.75f:.5f);}o[s+i]+=gain*e*sum;}}
  void clicks(float at,float len,int count,float lo,float hi,float gain){for(int i=0;i<count;i++){float t=at+len*powf(i/float(count),.8f+.4f*u());ring(t,in(lo,hi),in(.0015f,.004f),gain*in(.4f,1));hiss(t,.004f,gain*.7f,1200,6000,.0002f,.0012f);}}
  // Push the peaks together, as air and ears do beside something this loud.
  void crush(float k){float m=1e-6f;for(float v:o)m=mx(m,absf(v));for(float&v:o)v=tanhf(v/m*k);}
@@ -61,7 +63,7 @@ struct Maker{
 };
 static void make(){
  if(ready.load())return;Maker m;
- for(int k=0;k<takes;k++)for(int g=0;g<Kinds;g++){
+ for(int k=0;k<takes;k++)for(int g=0;g<KeyDown;g++){
   m.x=0x9e3779b9u^(unsigned(k+1)*2654435761u)^(unsigned(g+3)*40503u);for(int i=0;i<6;i++)m.u();
   Take&t=bank[g][k];float heel=m.in(.003f,.034f),toe=heel+m.in(.10f,.19f),press=m.in(.7f,1.2f);
   switch(g){
@@ -99,15 +101,8 @@ static void make(){
   case ShotAk:m.shot(m.in(.86f,.96f),m.in(.9f,1.1f),m.in(1.f,1.2f));m.done(t,.95f);break;
   case ShotPump:m.shot(m.in(.62f,.72f),m.in(.7f,.9f),m.in(1.2f,1.5f));m.done(t,.96f);break;
   case ShotSmg:m.shot(m.in(1.15f,1.3f),m.in(.8f,1.f),m.in(.7f,.9f));m.done(t,.88f);break;
-  case PaleBreath:{m.open(1.5f);const float a[]={480,1050,2300},b[]={330,820,2100};m.throat(.02f,m.in(.9f,1.4f),m.in(46,62),m.in(34,48),1.4f,.86f,1,a,b,.35f,.5f);m.clicks(m.in(.1f,.5f),m.in(.3f,.7f),int(m.in(4,12)),500,1700,.10f);m.done(t,m.in(.30f,.42f));break;}
-  case PaleHear:{m.open(.75f);const float a[]={700,1500,2900},b[]={1050,2200,3400};m.throat(.01f,m.in(.22f,.36f),m.in(120,170),m.in(210,300),.8f,.93f,1,a,b,.75f,.10f);m.clicks(m.in(.28f,.36f),m.in(.18f,.30f),int(m.in(5,11)),900,2600,.42f);m.done(t,m.in(.42f,.55f));break;}
-  case PaleHunt:{m.open(1.45f);const float a[]={620,1350,2700},b[]={980,1900,3300};float h=m.in(210,330);m.throat(0,m.in(.75f,1.2f),h,h*m.in(1.5f,2.3f),1.7f,.34f,1,a,b,.10f,.35f);m.throat(.01f,m.in(.7f,1.1f),h*.507f,h*.9f,2.4f,.30f,.8f,b,a,.12f,.30f);m.throat(.03f,.9f,h*1.49f,h*2.6f,1.2f,.5f,.35f,b,b,.2f,.5f);m.crush(1.8f);m.done(t,m.in(.70f,.85f));break;}
-  case PaleHurt:{m.open(.62f);const float a[]={900,1500,2800},b[]={520,1100,2500};float h=m.in(240,380);m.throat(0,m.in(.26f,.46f),h*1.3f,h*.62f,1.9f,.40f,1,a,b,.04f,.5f);m.crush(1.5f);m.done(t,m.in(.55f,.7f));break;}
-  case PaleDie:{m.open(2.1f);const float a[]={760,1300,2600},b[]={300,760,2000};float h=m.in(170,250);m.throat(0,m.in(1.1f,1.8f),h,h*.22f,2.2f,.50f,1,a,b,.04f,.7f);m.clicks(m.in(.7f,1.f),m.in(.5f,.9f),int(m.in(8,20)),300,1100,.16f);m.done(t,m.in(.55f,.7f));break;}
-  case PaleCall:{m.open(3.6f);const float a[]={420,900,2300},b[]={860,1500,3000};float h=m.in(92,118);for(int v=0;v<4;v++){static const float iv[]={1,1.498f,2.03f,2.98f};m.throat(v*.05f,3.3f,h*iv[v]*m.in(.98f,1.02f),h*iv[v]*m.in(1.22f,1.42f),1.f+.4f*v,.22f+.07f*v,v?.55f:1.f,a,b,.30f,.35f);}m.hiss(.1f,3.2f,.25f,400,3800,1.0f,1.2f);m.crush(1.7f);m.done(t,.92f);break;}
   case Rip:m.open(.60f);m.ring(.001f,m.in(70,120),.030f,1.2f,-40);m.grains(.004f,m.in(.16f,.30f),int(m.in(60,110)),240,1900,.0035f,.55f,.8f);m.hiss(.002f,.30f,1.2f,300,m.in(2200,3600),.02f,.07f);m.clicks(.01f,.12f,int(m.in(2,5)),700,1500,.9f);m.done(t,m.in(.65f,.8f));break;
   case RubyHit:m.open(2.2f);for(int b=0;b<9;b++)m.ring(.001f,m.in(420,640)*(1+b*m.in(.55f,.78f)),m.in(.18f,.85f)/(1+.25f*b),m.in(.4f,1)/(1+.4f*b));m.hiss(.001f,.05f,.8f,2500,12000,.0003f,.006f);m.done(t,m.in(.5f,.65f));break;
-  case Thunder:{m.open(4.8f);int bursts=int(m.in(4,8));for(int b=0;b<bursts;b++){float s=b?m.in(.05f,1.7f):0;m.hiss(s,3.4f,(b?.55f:1.f),24,m.in(130,420),m.in(.004f,.10f),m.in(.35f,.95f));m.hiss(s,.25f,.35f,200,m.in(900,2600),.002f,m.in(.02f,.06f));}m.crush(1.6f);m.done(t,m.in(.7f,.85f));break;}
   case Boom:m.open(5.5f);m.ring(.002f,m.in(30,38),1.5f,2.6f,-10);m.ring(.002f,m.in(58,70),.7f,1.4f,-24);m.hiss(.001f,.4f,2.6f,40,1800,.0006f,.06f);m.hiss(.05f,5,1.2f,22,260,.25f,1.3f);m.hiss(.3f,4.5f,.25f,300,2600,1.1f,1.1f);m.crush(2.f);m.done(t,.96f);break;
   case Flesh:m.open(.26f);m.ring(.001f,m.in(90,150),.020f,1.f,-40);m.hiss(.001f,.05f,1.7f,250,m.in(1600,2800),.0008f,.011f);m.hiss(.012f,.16f,.7f,500,m.in(2600,4200),.010f,.026f);for(int b=0;b<5;b++)m.ring(m.in(.01f,.10f),m.in(260,900),m.in(.004f,.010f),m.in(.10f,.35f),m.in(-300,200));m.done(t,.62f);break;
   case Tumble:m.open(.60f);m.ring(.003f,m.in(48,82),.050f,1.f,-16);m.ring(m.in(.04f,.10f),m.in(60,110),.035f,.7f,-20);m.hiss(.002f,.30f,1.1f,90,m.in(700,1300),.006f,.060f);m.hiss(.05f,.30f,.35f,500,2800,.03f,.07f);m.grains(.02f,.34f,int(m.in(10,30)),800,3200,.002f,.12f,1.5f);m.done(t,.66f);break;
@@ -127,20 +122,27 @@ static std::atomic<float> volume[4]={{1},{1},{1},{1}};
 static std::atomic<bool> mission{false};
 static std::atomic<float> duck{1};
 enum Room{Shore,Woodland,Valley,Hollow};
+static int throatFor(int k){
+ switch(k){
+ case PaleBreath:return 0;case PaleHear:return 1;case PaleHunt:return 2;case Attack:return 3;
+ case PaleHurt:return 4;case PaleDie:return 5;case Choke:return 6;case PaleCall:return 7;
+ default:return -1;
+ }
+}
 static std::atomic<unsigned> radioEpoch{0};
 static std::atomic<float> radioLoss{0};
-struct Event{unsigned epoch;int kind;float gain,rate,side,front,far;int bus,priority,delay;float filter;};
+struct Event{unsigned epoch;int kind;float gain,rate,side,front,far;int bus,priority,delay;float filter;int throat;};
 constexpr unsigned Q=256;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
 static unsigned gunDrops=0;
 // Single producer. The last sixteen slots are reserved for foreground cues.
-static void send(int kind,float gain,float rate=1,float side=0,float front=0,int channel=-1,int priority=-1,float delay=0,float filter=1){
+static void send(int kind,float gain,float rate=1,float side=0,float front=0,int channel=-1,int priority=-1,float delay=0,float filter=1,int throat=-1){
  if(kind<0||kind>=Kinds+128||gain<=0)return;
  bool gun=realOf(kind)>=0;
- if(channel<0)channel=kind>=Spoken?Speech:gun||(kind>=ShotRifle&&kind<=Rack)?Guns:kind>=Groan&&kind<ShotAk?Dead:Ambience;
+ if(channel<0)channel=kind>=Spoken?Speech:gun||((kind>=ShotRifle&&kind<=Rack)||(kind>=Bolt&&kind<=HitWater))?Guns:(kind>=Groan&&kind<ShotAk)||kind>=BreatheSlow?Dead:Ambience;
  if(priority<0)priority=gun?5:channel==Speech?3:channel==Guns?2:channel==Dead?1:0;
  unsigned h=head.load(std::memory_order_relaxed);
  if(h-tail.load(std::memory_order_acquire)>=(priority>=5?Q:priority>=3?Q-8:Q-16)){if(gun&&priority==5)++gunDrops;return;}
- line[h%Q]={radioEpoch.load(),kind,gain,rate,side,front,len(side,front),channel,priority,int(delay*sr),filter};head.store(h+1,std::memory_order_release);}
+ line[h%Q]={radioEpoch.load(),kind,gain,rate,side,front,len(side,front),channel,priority,int(delay*sr),filter,throat};head.store(h+1,std::memory_order_release);}
 static void report(int kind,float gain,float rate,Room room){
  send(kind,gain,rate,.12f,.4f);
  if(!mission.load())return;
@@ -190,6 +192,11 @@ struct Player{
    int own=e.kind>=PaleBreath&&e.kind<Kinds?ownN[e.kind-PaleBreath].load():0;
    if(e.kind>=Spoken){int i=e.kind-Spoken;if(spokenReady[i].load())b->t=&spoken[i];}
    else if(own)b->t=&own_[e.kind-PaleBreath][take%own];
+   else if(active&&castReady.load(std::memory_order_acquire)&&throatFor(e.kind)>=0&&
+           !cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8].empty())
+    b->t=&cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8];
+   else if(active&&castReady.load(std::memory_order_acquire)&&!studio[e.kind].empty())b->t=&studio[e.kind];
+   else if(e.kind>=KeyDown)b->t=nullptr;
    else if(gun&&armedReal.load())b->t=&real[realOf(e.kind)][take];
    else if(e.kind>=PaleBreath&&e.kind<=PaleCall){
     static const int sources[]={Groan,Snarl,Groan,Cry,Cry,Snarl};
@@ -209,7 +216,7 @@ struct Player{
   for(auto&q:v)if(q.t){
    if(q.bus==Speech){
     if(q.epoch!=radioEpoch.load()){q.t=nullptr;continue;}
-    q.duckTo=r.next()<radioLoss.load()*.21f?.035f:1;
+    q.duckTo=q.kind>=Spoken&&!direct[q.kind-Spoken]&&r.next()<radioLoss.load()*.21f?.035f:1;
    }
    q.ear.aim(q.side,q.front,1,n);
   }

@@ -11,11 +11,13 @@ static void voice(int kind,const Zed&z,float gain){ // where it is, seen from th
  float x=z.p.x-player.x,y=z.p.z-player.z,c=cos(player.yaw),s=sin(player.yaw),side_=c*x+s*y,front=s*x-c*y,d=len(x,y);static float last=0;
  if(z.mind.on){
   if(d>30)return;
-  int which=kind==3?foley::Tumble:kind==4?foley::PaleHear:kind==5?foley::PaleHurt:kind==2?foley::PaleDie:kind==1?foley::Snarl:z.mind.mood==Hunt?foley::PaleHunt:foley::PaleBreath;
+  int which=kind==3?foley::Tumble:kind==4?foley::PaleHear:kind==5?foley::PaleHurt:kind==2?foley::PaleDie:kind==1?foley::Attack:z.mind.mood==Hunt?foley::PaleHunt:foley::PaleBreath;
   if(!kind&&elapsed-last<.12f&&elapsed>=last)return;
   if(!kind)last=elapsed;
   float rate=clamp((.90f+(z.tint%8)*.035f)/z.tall,.72f,1.28f);
-  foley::send(which,gain*(kind==1?.6f:kind==3?.32f:.42f),rate,side_,front,foley::Dead,kind==1?4:1);return;
+  foley::send(which,gain*(kind==1?.6f:kind==3?.32f:.42f),rate,side_,front,foley::Dead,kind==1?4:1,0,1,int(z.tint%8));
+  if(kind==3&&d<10&&z.tint%4==0)foley::send(foley::Choke,.23f,rate,side_,front,foley::Dead,1,.19f,1,int(z.tint%8));
+  return;
  }
  if(kind>3)return;
  if(kind==0){if(elapsed-last<.16f+.004f*alive&&elapsed>=last)return;last=elapsed;}if(d>70)return;
@@ -41,6 +43,9 @@ static void tick(float dt){
    float x=z.p.x,y=z.p.z;
    k=waterAt(x,y)>z.p.y+.02f?foley::Splash:inRock(x,y)?foley::Cave:z.p.y<3?foley::Sand:slopeAt(x,y)>.45f?foley::Stone:foley::Moss;
    float s=cos(player.yaw)*(x-player.x)+sin(player.yaw)*(y-player.z),f=sin(player.yaw)*(x-player.x)-cos(player.yaw)*(y-player.z);
+   int shoe=k==foley::Splash?foley::BootWater:k==foley::Sand?foley::BootSand:k==foley::Moss?foley::BootGrass:foley::BootRock;
+   if(!(z.tint&1)&&k!=foley::Splash)++shoe;
+   if(foley::castReady.load())k=shoe;
    foley::send(k,z.tint&1?.19f:.12f,z.tint&1?.94f:1.14f,s,f,foley::Dead,1);
    if(z.going>4&&z.away<8)foley::send(foley::Cloth,.21f,1,s,f,foley::Dead,0);
   }else if(k>=0)foley::send(k,.17f,any(.8f,1.1f),cos(player.yaw)*(z.p.x-player.x)+sin(player.yaw)*(z.p.z-player.z),sin(player.yaw)*(z.p.x-player.x)-cos(player.yaw)*(z.p.z-player.z));}}

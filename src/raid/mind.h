@@ -12,7 +12,7 @@ static V3 me(){return{player.x,feet,player.z};}
 static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
  if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(4,z,.8f);}
- if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller)voice(foley::PaleCall,z.p,.95f);else horde::voice(1,z,1);}}
+ if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller){voice(foley::PaleCall,z.p,.95f);voice(foley::Cry,z.p,.88f);}else horde::voice(1,z,1);}}
 static void noise(V3 at,float reach,float loud){for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach)rouse(z,at,loud*(1-d/reach));}
  for(auto&d:dens)if(!d.out&&d.n>0){float r=len(d.x-at.x,d.z-at.z);if(r<reach)d.wake=mn(2,d.wake+loud*(1-r/reach));}}
 static void reportAt(V3 at,int gun,float scale=1){
@@ -146,7 +146,7 @@ static void think(Zed&z,float dt){
  }}
 static void people_(float dt){
  hunting=0;auto&D=director;
- float sectors[4]={};D.wall-=dt;
+ float sectors[4]={};D.wall-=dt;D.wallBed-=dt;
  for(auto&z:zed)if(lives(z)&&z.mind.on){
   if(len(z.p.x-player.x,z.p.z-player.z)>255&&z.mind.den<0){z.s=horde::Gone;continue;}
   think(z,dt);
@@ -157,6 +157,14 @@ static void people_(float dt){
   }
  }
  if(!raidLives())return;
+ if(D.wallBed<=0&&hunting>22){
+  D.wallBed=D.draw(4.2f,6.3f);
+  int k=int(std::max_element(sectors,sectors+4)-sectors);
+  if(sectors[k]>4){
+   float a=k*PI*.5f;
+   foley::send(foley::Rush,mn(.72f,.013f*hunting),.94f,7*sin(a),7*cos(a),foley::Dead,1);
+  }
+ }
  if(D.wall<=0){
   D.wall=.59f;
   for(int k=0;k<4;k++)if(sectors[k]>1){
@@ -176,6 +184,7 @@ static void people_(float dt){
  }
  if(D.beat==Build&&D.answer<=0&&D.left>2){
   D.answer=D.draw(2.5f,5);float a=player.yaw+D.side;
+  if(D.age<4&&D.big)voice(foley::Distant,me()+V3{float(sin(a)),0,-float(cos(a))}*30,.43f,.84f);
   voice(foley::Cry,me()+V3{float(sin(a)),0,-float(cos(a))}*46,2.f,D.draw(.74f,1.1f));D.side+=2.4f;
  }
  if(D.hall)return;

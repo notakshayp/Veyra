@@ -29,7 +29,8 @@ static void heartOf(){ // the great hall of the dry cave
  const auto&h=hollows::halls[1][0];auto&s=hollows::site[1];float x=s.x+h.u,z=s.z-h.t;auto st=hollows::stand(x,z,s.base+h.y+2);ruby={x,st.floor,z};float top=relief(x,z);above={x,top+26,z};for(int i=0;i<8;i++){float a=TAU*i/8;above.y=mx(above.y,relief(x+30*(float)cos(a),z+30*(float)sin(a))+18);}}
 // ---- Beginning and end ----------------------------------------------------------------
 static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==Dead||photo)return;if(armed::rune(5))much*=.76f;
- route.belief=mx(.08f,route.belief-much*.008f);horde::health-=much;sinceHurt=0;hurt=mn(1,hurt+.45f);sting=1;foley::send(foley::Thud,.5f,.8f);float a=atan2(from.x-player.x,player.z-from.z)-player.yaw;armed::kickTurn.hit({armed::any(-1,1)*1.2f,(float)sin(a)*-1.6f,(float)sin(a)*1.4f});player.pitch=clamp(player.pitch+armed::any(-.03f,.02f),-1.45f,1.45f);if(horde::health<38)say(Hurt1);
+ route.belief=mx(.08f,route.belief-much*.008f);horde::health-=much;sinceHurt=0;hurt=mn(1,hurt+.45f);sting=1;foley::send(foley::Thud,.5f,.8f);
+ if(director.breath<1){foley::send(much>20?foley::Pain:foley::Ache,.63f,1,0,.14f,foley::Dead,3);director.breath=2.4f;}float a=atan2(from.x-player.x,player.z-from.z)-player.yaw;armed::kickTurn.hit({armed::any(-1,1)*1.2f,(float)sin(a)*-1.6f,(float)sin(a)*1.4f});player.pitch=clamp(player.pitch+armed::any(-.03f,.02f),-1.45f,1.45f);if(horde::health<38)say(Hurt1);
  if(horde::health<=0){horde::health=0;raid::phase=Dead;clock_=0;armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);walkMode=0;hush();said[Dead1]=false;}}
 static bool raidLives(){return on&&phase!=Dead&&!cine&&!photo;}
 static float shot(V3 o,V3 d,float reach,bool rifle);
@@ -61,7 +62,7 @@ static void ambience(float dt,float distance){
  if((D.lamp-=dt)<=0&&lampOn){D.lamp=.72f;noise(me(),34,.46f);}
  if((D.groan-=dt)<=0&&near>.05f){
   D.groan=10-6*near-.95f*(3-seamsLeft);
-  voice(foley::RubyHit,me()+unit(ruby-me())*7,(.36f+.12f*(3-seamsLeft))*near,.21f+.02f*seamsLeft);
+  voice(foley::Island,me()+unit(ruby-me())*7,(.43f+.12f*(3-seamsLeft))*near,.72f+.06f*seamsLeft);
  }
 }
 static void begin(){
@@ -70,8 +71,8 @@ static void begin(){
  seamsLeft=3;for(auto&h:seamHp)h=1500;rubyLeft=1;wave=-1;cine=lured=false;killedAt=horde::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.62f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  phase=Boat;clock_=0;black=1;stepped=foot;if(quick){phase=Camp;black=0;}else for(int i=Boat1;i<=Boat5;i++)say(i);}
-static void leave(){easeTop=1;
- if(!on)return;on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::inscribed=0;clearPosts();route=CrossingState();lampOn=oldLamp;music::dread(0);music::landscape=0;music::gapBefore=false;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+static void leave(){
+ if(!on)return;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::inscribed=0;clearPosts();route=CrossingState();lampOn=oldLamp;music::dread(0);music::landscape=0;music::gapBefore=false;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;}
 // ---- The stone -------------------------------------------------------------------------
@@ -113,7 +114,7 @@ static int prompt(){ // what is within reach and looked at
  if(!on||cine)return -1;V3 e{player.x,eyeHeight,player.z},d{(float)(sin(player.yaw)*cos(player.pitch)),(float)sin(player.pitch),-(float)(cos(player.yaw)*cos(player.pitch))};int best=-1;float b=.93f;for(int w=0;w<armed::gunsN;w++)if(armed::there(w)&&!armed::have[w]){V3 t=pegPose(w).p-e;float l=size(t);if(l>3.0f)continue;float c=armed::dot(unit(t),d);if(c>b){b=c;best=w;}}return best;}
 static bool use(){
  if(director.grab>0){
-  director.grab=0;ttl=0;armed::strike();
+  director.grab=0;ttl=0;armed::strike();foley::send(foley::Effort,.50f,1,0,.1f,foley::Dead,3);
   for(auto&z:zed)if(lives(z)&&z.away<2.3f){
    z.v=unit(z.p-me())*5;z.stun=.8f;z.s=horde::Chase;z.t=-.45f;z.flinch.hit({-6,2,1});
   }
@@ -134,7 +135,7 @@ static void tick(float dt){
  if(!cine&&phase!=Boat)player.hour=mn(19.2f,player.hour+dt*.0017f);if(phase==Quiet_)player.hour=6.4f+clock_*.004f;
  if(phase==Boat||phase==Quiet_||phase==Dead){foley::radioLoss=0;radio(dt);}
  if(cine)film(dt);sweep(dt);if(cine){for(auto&z:zed)z.mind.wake=0;return;}
- easeTop=player.quality==2?.88f:.95f;
+ easeTop=player.quality==2?.88f:player.quality==1?.87f:.95f;
  if(phase==Camp||phase==Crossing||phase==Heart){
   auto&D=director;auto&mouth=hollows::site[1];
   D.mouth=len(player.x-mouth.x,player.z-mouth.z)<85;
@@ -144,6 +145,14 @@ static void tick(float dt){
    D.tick(dt,horde::health,horde::killed,under_,horde::sinceHurt<5||horde::lastHit<4,
     D.mouth||slopeAt(player.x,player.z)>.48f,forest(player.x,player.z)>.46f);
    armed::exertion=mix(armed::exertion,mx(sm(60,10,horde::health),sm(3,7,len(vx,vz))),mn(1,dt*1.45f));
+   if((D.breath-=dt)<0){
+    D.breath=D.draw(2.5f,4.4f);
+    if(armed::exertion>.27f||D.fear>.55f){
+     int cue=armed::exertion>.78f?foley::BreatheFast:armed::exertion>.36f?foley::BreatheHard:foley::BreatheFear;
+     foley::send(cue,.17f+.23f*armed::exertion,1,.09f,.2f,foley::Dead,2);
+    }else if(D.beat==Relief&&D.age<4)foley::send(foley::Recover,.19f,1,0,.2f,foley::Dead,2);
+    else if(!talking()&&D.beat==Calm&&D.draw(0,1)<.22f)foley::send(foley::BreatheSlow,.09f,1,0,.2f,foley::Dead,1);
+   }
    crossing(dt);ambience(dt,under_);
    if(route.limit>0){
     if(D.hall&&size(me()-ruby)<36)route.limit=mx(0,route.limit-dt);

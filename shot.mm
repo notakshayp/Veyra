@@ -23,6 +23,7 @@
 #include "src/game.h"
 #include "src/fieldaudio.h"
 #include "src/boots.h"
+#include "src/raid/speech.h"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -221,13 +222,15 @@ int main(int argc,char**argv){@autoreleasepool{
  if(desktop){
   NSString*build=[NSBundle.mainBundle.bundlePath stringByDeletingLastPathComponent];
   if(chdir(build.stringByDeletingLastPathComponent.fileSystemRepresentation))return 2;
-  if(!freopen("build/capture.log","w",stdout))return 2;dup2(1,2);setbuf(stdout,nullptr);
+  bool cost=[NSFileManager.defaultManager fileExistsAtPath:@"build/crowd.flag"];
+  if(cost)setenv("CROWD","1",1);
+  if(!freopen(cost?"build/crowd-run.log":"build/capture.log","w",stdout))return 2;dup2(1,2);setbuf(stdout,nullptr);
   static char folder[]="build/look",name[]="shot-rakt";static char* args[]={name,folder,nullptr};
   argc=2;argv=args;puts("Desktop camera");
  }
  if(argc<2){puts("usage: shot OUTDIR [options]");return 2;}
  outDir=argv[1];[[NSFileManager defaultManager]createDirectoryAtPath:[NSString stringWithUTF8String:argv[1]] withIntermediateDirectories:YES attributes:nil error:nil];
- width=desktop?960:2560;height=desktop?540:1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
+ width=desktop?(getenv("CROWD")?1240:960):2560;height=desktop?(getenv("CROWD")?744:540):1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
  for(int i=2;i<argc;i++){std::string a=argv[i],b=i+1<argc?argv[i+1]:"";
   if(a=="--bench")bench=true;
   else if(a=="--contrast")contrast=true;
@@ -243,6 +246,9 @@ int main(int argc,char**argv){@autoreleasepool{
    else if(a=="--quality")quality=atoi(b.c_str());else if(a=="--settle")settle=atoi(b.c_str());
    else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
    else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
+ }
+ if(selftest&&getenv("RADIO")){
+#include "tools/radio.inc"
  }
  U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT"));
  if(simulate){simOnly=true;ware::ready=true;
@@ -348,7 +354,7 @@ int main(int argc,char**argv){@autoreleasepool{
    for(int round=0;round<14;round++)for(int c=0;c<5;c++){armed::on=c>0;armed::man::placed=c>1;armed::man::halfShade=c==2;armed::man::whole=c==4;for(int i=0;i<8;i++){if(c>1){tick(1/60.f);}display();glFinish();if(i>3)ms[c].push_back(gpu::gpuMs);}}
    for(int c=0;c<5;c++){auto&v=ms[c];std::sort(v.begin(),v.end());printf("versus place %d %-36s median %.2f ms, p90 %.2f\n",place,nm[c],v[v.size()/2],v[v.size()*9/10]);}}
   return 0;}
- if(selftest&&getenv("CROWD")){ // what a crowd costs: the same frame with and without it, turn about
+ if((selftest||desktop)&&getenv("CROWD")){ // what a crowd costs: the same frame with and without it, turn about
   for(int place:{1,3}){setenv("AT",place==1?"1":"3",1);setup("horde");armed::still=false;horde::bite=nullptr;for(int i=0;i<40;i++)tick(1/60.f);std::vector<float> ms[3],cpu[3];int tris=0,near_=0;static const char*nm[]={"nobody","the crowd","the crowd, a third"};
    for(int round=0;round<16;round++)for(int c=0;c<3;c++){horde::on=c>0;static horde::Mood keep[horde::most];for(int k=0;k<horde::most;k++){keep[k]=horde::zed[k].s;if(c==2&&k%3)horde::zed[k].s=horde::Gone;}
     for(int i=0;i<7;i++){horde::on=true;double t=CACurrentMediaTime();if(c==1)horde::tick(1/600.f);double t2=CACurrentMediaTime();horde::on=c>0;if(c==1){cpu[1].push_back((t2-t)*1000);}if(c)horde::shown_=true;display();glFinish();if(i>3)ms[c].push_back(gpu::gpuMs);if(c==1){tris=horde::trianglesDrawn;}}

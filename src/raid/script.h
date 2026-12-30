@@ -101,7 +101,13 @@ static void say(int id,bool once=true){if(id<0||id>=linesN||(once&&said[id])||qu
 static int variant[60]={};
 static void react(int base,int count=3){
  if(saying>=0||queued||gap>0)return;
- int&v=variant[base];say(Reactions+base+(v++%count),false);
+ int&v=variant[base];int id=Reactions+base+(v++%count);
+ // Prefer a voiced response for incidental chatter. Story lines keep their order.
+ if(lengthOf&&lengthOf(id)==0){
+  if(base<10){int alt=Reactions+(base+5)%10;if(lengthOf(alt)>0)id=alt;}
+  else for(int i=1;i<count;i++){int alt=Reactions+base+(v-1+i)%count;if(lengthOf(alt)>0){id=alt;v+=i;break;}}
+ }
+ say(id,false);
 }
 static void hush(){foley::radioEpoch.fetch_add(1);queued=0;saying=-1;left_=0;gap=0;}
 static float reading(int id){float s=lengthOf?lengthOf(id):0;return s>.3f?s:1.1f+.062f*strlen(lines[id].text);}

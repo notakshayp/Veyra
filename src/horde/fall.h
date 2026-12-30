@@ -87,7 +87,7 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
    z.v=z.v+d*(force*left*mass);
    z.flinch.hit({-l.z*force,(q.at.x-z.p.x)*force*5,-l.x*force});
    if(z.hp>0&&speak)speak(5,z,1);
-   foley::send(q.head?foley::Stone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
+   foley::send(q.head?foley::HitBone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
    if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);
   }
   if(z.hp<=0){if(q.head)heads++,burst(z,d);lastKill=true;drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=armed::rune(0)?.86f:.62f;}

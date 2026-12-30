@@ -1,7 +1,12 @@
 #pragma once
 // The weapons' voices. They are struck with everything else in foley.h.
 namespace armed{
-static void sound(int kind,float gain,float rate){foley::send(foley::ShotRifle+kind,gain,rate,kind==9?0:kind==6?.5f:.12f,kind==9?mn(lastFar,40):.4f);}
+static void sound(int kind,float gain,float rate){int which=foley::ShotRifle+kind;
+ if(foley::mission.load()){
+  if(kind==10)which=now==3?foley::PumpGrip:foley::Bolt;
+  if(kind==5&&now==3)which=foley::Shell;
+ }
+ foley::send(which,gain,rate,kind==9?0:kind==6?.5f:.12f,kind==9?mn(lastFar,40):.4f);}
 static void report(float gain,float rate){
  float x=player.x,z=player.z;foley::Room room=foley::Shore;
  if(foley::mission.load()){
@@ -17,7 +22,10 @@ static void caseSound(){if(foley::mission.load()){
      foley::send(k==foley::Sand||k==foley::Moss?k:foley::Brass,.17f,k==foley::Cave?.83f:1.1f,.85f,.2f,foley::Guns);
     }else sound(6,.10f,any(.9f,1.2f));}
 static void impactSound(const Strike&s){if(foley::mission.load()&&s.stuff!=Air&&s.far<70){
-  const int material[]={0,foley::Mud,foley::Stone,foley::Twig,foley::Splash,foley::Sand,foley::Snow};
+  const int material[]={0,foley::Mud,foley::HitRock,foley::HitWood,foley::HitWater,foley::HitSand,foley::Snow};
+  // A close ricochet passes the right or left ear before the reflection.
+  if(s.stuff==Stone&&s.far>1.8f&&s.far<7&&((shots*13u)%5u)==1)
+   foley::send(foley::FlyRight,.22f,1,shots%2?1.2f:-1.2f,-.1f,foley::Guns,2,s.far/343+.026f);
   foley::send(material[s.stuff],.52f,1.23f,0,s.far,foley::Guns,2,s.far/343);
  }else if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);}
 struct Moment{int gun;float at;int kind;float gain;};

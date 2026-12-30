@@ -1,6 +1,8 @@
 // The camera plays the game at a fixed 60 Hz. Exactly 800 stereo frames per tick.
 foley::voices("assets/horde/voices.bin");foley::gunfire("assets/armed/shots.bin");
 loadField("assets/field");loadBoots("assets/field");while(!foley::ready.load())std::this_thread::sleep_for(std::chrono::milliseconds(10));
+raid::loadStudio(@"assets/horde");raid::loadCast(@"assets/horde",nil);
+raid::lengthOf=[](int id){return foley::spokenReady[id].load()?foley::spoken[id].size()/48000.f:0.f;};
 base(1);raid::quick=true;raid::begin();raid::quick=false;raid::hush();
 armed::V3 pocket=raid::atCamp({raid::lying[0].x,0,raid::lying[0].z+1.1f});
 player.x=pocket.x;player.z=pocket.z;resetMotion();
@@ -11,22 +13,22 @@ auto&dd=raid::director;std::vector<float> times;int peak=0,visible=0,runPeak=0;
 std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
-for(int f=0;f<1320;f++)@autoreleasepool{
- if(f==2)raid::say(raid::Boat4,false);
+for(int f=0;f<1620;f++)@autoreleasepool{
+ if(f==2){raid::say(raid::Boat4,false);raid::say(raid::Boat5,false);dd.start(raid::Calm,35);}
  if(f==34&&!raid::use())fail("weapon out of reach");
- if(f==144||f==308||f==472){
-  int index=(f-144)/164;auto&p=raid::route.posts[index];
-  if(!p.present)fail("missing stop in film");
-  horde::clear();raid::phase=raid::Crossing;
-  player.x=p.pos.x+6;player.z=p.pos.z+8;resetMotion();player.yaw=atan2(-6.f,8.f);
-  player.pitch=atan2(p.pos.y+.9f-eyeHeight,10.f);lampOn=true;
-  dd.start(raid::Calm,40);raid::route.stand=-1;
+ if(f==35){raid::phase=raid::Crossing;player.pitch=-.08f;player.yaw=atan2(raid::ruby.x-player.x,player.z-raid::ruby.z);}
+ if(f==480){
+  horde::clear();raid::hush();raid::phase=raid::Crossing;
+  player.x=raid::ruby.x+9;player.z=raid::ruby.z+2;startBelow=true;resetMotion();
+  player.yaw=atan2(-9.f,2.f);player.pitch=atan2(raid::ruby.y+2.3f-eyeHeight,9.22f);
+  lampOn=true;dd.start(raid::Calm,31);raid::said[raid::Near1]=raid::said[raid::Mouth1]=raid::said[raid::Mouth2]=true;
  }
- // Jump in time for the film only. The mission test separately holds each stand.
- if(f==558){dd.start(raid::Surge,42);raid::route.held=18;raid::route.targets=horde::killed-6;}
- if(f==664)raid::chooseRune('1');
- if(f==720){raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;dd.start(raid::Surge,42);dd.big=true;lampOn=true;}
- if(f>735)steady(f,6.8f,true);
+ if(f==481&&raid::phase!=raid::Heart)fail("did not enter hall");
+ if(f==940||f==1060){
+  int k=f==940?0:1;auto p=raid::ruby+raid::seams[k];
+  raid::hitSeam(k,p,{-1,0,0},2500);
+ }
+ if(f>1130)steady(f,6.8f,true);
  if(dd.grab>0)raid::use();
  horde::health=100;
  tick(1.f/60);short samples[1600]={};sound(samples,800);fieldMix(samples,800);bootsMix(samples,800);
