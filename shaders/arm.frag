@@ -20,7 +20,7 @@ float cutStroke(vec2 p,vec2 a,vec2 b){
  return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
 }
 void main(){
- vec3 base,N=normalize(nrm);float rough,metal,packed_=1.;
+ vec3 base,N=normalize(nrm);float rough,metal,packed_=1.,blood=0.;
  if(cloth==2){base=vec3(.78,.50,.20);rough=.24;metal=1.;}
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.),n=n4.xyz*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));N=normalize(T*n.x+B*n.y+N*n.z);
@@ -98,17 +98,17 @@ void main(){
   float spatter=lump(sewn*115.+2.7)*.64+lump(sewn*vec3(59.,11.,59.))*.36;
   float film=smoothstep(.82,.89,spatter+marksOn.x*.19);
   base=mix(base,vec3(.034+.043*marksOn.x,.003,.002),film);
-  rough=mix(rough,.61-.43*marksOn.x,film);metal*=1.-film;engraving*=1.-film;
+  blood=film;rough=mix(rough,.83-.20*marksOn.x,film);metal*=1.-film;engraving*=1.-film;
  }
  vec3 V=normalize(-held);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  // Normal maps that change faster than the pixels sparkle; spend that as roughness.
  vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
- if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(toWorld(N).y+.5));base*=mix(1.,.62,w*(1.-metal));rough=mix(rough,rough*.55+.05,w);}
+ if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(toWorld(N).y+.5));w*=1.-blood;base*=mix(1.,.62,w*(1.-metal));rough=mix(rough,rough*.55+.05,w);}
  vec3 p=eye+toWorld(held),W=toWorld(N),v=toWorld(V),L=lightVec(),Ls=vec3(dot(L,side),dot(L,up),-dot(L,front));
  vec4 roofed=hollowLight(p);float open=smoothstep(.30,.54,roofed.x),occ=cloth==2?1.:sat(sky_*1.02)*packed_;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
  float vis=dot(N,Ls)>0.?ownShade(held,N)*skyShade(p)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(p+W*.03);
- vec3 f0=mix(vec3(.04),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
+ vec3 f0=mix(vec3(.04-.018*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
  float up_=.5+.5*W.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,W)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(-v,W);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);vec2 ab=vec2(-1.04,1.04)*(min(sq(1.-rough),exp2(-9.28*nv))*(1.-rough)+.0425-.0275*rough)+vec2(1.-rough*.0275-.572*rough,rough*.022);ab.x=1.-rough*.45;
  c+=(base*(1.-metal)*amb*occ+around(R,rough,dir,open)*F*ab.x*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;

@@ -1,0 +1,173 @@
+namespace veyra.squad
+
+// A local transport exercise, separate from the game loop. Each player has
+// their own ephemeral IPv4 loopback socket, RAKT link and client mirror.
+priv struct Guest {
+    port:rakt.netlink.Port
+    link:rakt.netlink.Client
+    mirror:rakt.replica.Mirror
+    view:rakt.replica.View
+    seat:u64 = 0
+    received:u64 = 0
+}
+
+priv fn block(seed:[u8],n:u64) -> [u8;32] {
+    let a:[u8;32] = [0;32]
+    for i in 0u64..32 { a[i] = seed[n*32+i] }
+    a
+}
+
+// Voice frames are length-prefixed Opus packets. The test speaker is the
+// first guest. Two listeners compare every packet, one returns audio to C++.
+priv fn exchange(port:rakt.netlink.Port,mut peers:Vec<Guest>,seed:[u8],voice:[u8],mut reply:[u8]) -> i32 needs { std.sys.Net, std.sys.Clock } {
+    let number = rakt.netlink.port_number(port) ?? return -3
+    let home = rakt.netlink.Address {b:0x7f000001,port:number}
+    let limits = rakt.netlink.Limits {links:3}
+    let h = rakt.netlink.host(block(seed,0),block(seed,1),limits,1000) ?? return -4
+    let pubkey = rakt.netlink.public_key(block(seed,0))
+    for id in 0u64..3 {
+        let ticket = block(seed,5+id)
+        let c = rakt.netlink.join(pubkey,ticket,block(seed,id+2),limits,1000) ?? return -5
+        let mirror = rakt.replica.mirror(layout()) ?? return -6
+        let sock = rakt.netlink.open_port(0,false) ?? return -7
+        peers.push(.{port:move sock,link:move c,mirror:move mirror,view:rakt.replica.view(id+2)})
+    }
+    let kinds = layout()
+    let focus = rakt.spatial.v(10.0,2.0,5.0)
+    let rot = rakt.motion.Q {x:0.0,y:0.0,z:0.0,w:1.0}
+    let scene:Vec<rakt.replica.Thing> = []
+    for id in 1u64..5 {
+        let a = actor(kinds.view_of(),id,focus,rot,100,id,true,12+id) ?? return -8
+        scene.push(move a)
+    }
+    for id in 1u64..111 {
+        let z = infected(kinds.view_of(),id,rakt.spatial.v(id.to_f64(),1.4,7.0),rot,
+                         95,id%3,id%8,id*65537,2,0.25) ?? return -9
+        scene.push(move z)
+    }
+    let sent = 0u64
+    let heard = 0u64
+    let frames = 0u64
+    let admitted = 0u64
+    // Give the kernel time to deliver queued datagrams between ticks.
+    for tick in 1u64..1025 {
+        std.sys.Clock.sleep(.{ns:20000000})
+        let now = 1000+tick*20
+        let out:Vec<rakt.netlink.Parcel> = []
+        if admitted == 3 && sent < voice.len() {
+            if sent+2 > voice.len() { return -10 }
+            let n = std.bytes.load_u16_le(voice,sent).to_u64()+2
+            if n <= 2 || n > 1002 || sent+n > voice.len() { return -11 }
+            let msg = std.bytes.Bytes.new()
+            msg.push_byte(1)
+            msg.push_u32_le(frames.to_u32())
+            msg.push_bytes(voice[sent..sent+n])
+            if !rakt.netlink.client_send(mut peers[0].link,msg.view_of()) { return -12 }
+            sent += n
+            frames += 1
+        }
+        for i in 0u64..3 {
+            for p in rakt.netlink.client_flush(mut peers[i].link,now) {
+                if !rakt.netlink.post(peers[i].port,home,p.view_of()) { return -13 }
+            }
+        }
+        std.sys.Clock.sleep(.{ns:500000})
+        while rakt.netlink.receive(port) is .Some((from,data)) {
+            if rakt.netlink.host_take(mut h,from,data.view_of(),now,mut out) is .Some(.Knock {link,ticket}) {
+                let found = false
+                for i in 0u64..3 {
+                    let code = block(seed,5+i)
+                    let bytes:[u8] = code
+                    if peers[i].seat == 0 && ticket == bytes.to_vec() {
+                        if !rakt.netlink.admit(mut h,link) { return -14 }
+                        peers[i].seat = link
+                        admitted += 1
+                        found = true
+                        break
+                    }
+                }
+                if !found { return -15 }
+            }
+        }
+        for i in 0u64..3 {
+            let seat = peers[i].seat
+            if seat == 0 { continue }
+            while rakt.netlink.host_caught(mut h,seat) is .Some(msg) {
+                let raw = msg.view_of()
+                if raw.len() == 17 && raw[0] == 2 {
+                    rakt.replica.confirm(mut peers[i].view,std.bytes.load_u64_le(raw,1),std.bytes.load_u64_le(raw,9))
+                } else if i == 0 && raw.len() >= 8 && raw[0] == 1 {
+                    if std.bytes.load_u32_le(raw,1).to_u64() != heard { return -16 }
+                    heard += 1
+                    for j in 1u64..3 {
+                        if !rakt.netlink.host_send(mut h,peers[j].seat,raw) { return -17 }
+                    }
+                } else { return -18 }
+            }
+            if admitted == 3 && tick%2 == 0 {
+                // Walk and switch weapons during the conversation.
+                scene[0].values[0] = rakt.replica.pack(kinds[0].fields[0],10.0+tick.to_f64()*0.02)
+                if frames > 1 { scene[0].values[5] = 5 }
+                let (data,_) = rakt.replica.publish(mut peers[i].view,kinds.view_of(),scene.view_of(),tick,0,
+                    .{focus:focus,reach:130.0,bytes:900}) ?? return -19
+                let msg = std.bytes.Bytes.new()
+                msg.push_byte(3)
+                msg.push_bytes(data.view_of())
+                if !rakt.netlink.host_send(mut h,seat,msg.view_of()) { return -20 }
+            }
+        }
+        let _ = rakt.netlink.host_flush(mut h,now,mut out)
+        for p in out { if !rakt.netlink.post(port,p.to,p.bytes.view_of()) { return -21 } }
+        std.sys.Clock.sleep(.{ns:500000})
+        for i in 0u64..3 {
+            while rakt.netlink.receive(peers[i].port) is .Some((from,data)) {
+                if from != home { return -22 }
+                let _ = rakt.netlink.client_take(mut peers[i].link,data.view_of(),now)
+            }
+            while rakt.netlink.client_caught(mut peers[i].link) is .Some(msg) {
+                let raw = msg.view_of()
+                if raw.len() > 1 && raw[0] == 3 {
+                    if !rakt.replica.apply(mut peers[i].mirror,raw[1..]) { return -23 }
+                    let ack = rakt.replica.receipt(peers[i].mirror)
+                    let b = std.bytes.Bytes.new()
+                    b.push_byte(2)
+                    b.push_u64_le(ack.0)
+                    b.push_u64_le(ack.1)
+                    if !rakt.netlink.client_send(mut peers[i].link,b.view_of()) { return -24 }
+                } else if i > 0 && raw.len() >= 8 && raw[0] == 1 {
+                    let pos = peers[i].received
+                    let n = raw.len()-5
+                    if pos+n > voice.len() { return -25 }
+                    for j in 0u64..n {
+                        if raw[5+j] != voice[pos+j] { return -26 }
+                        if i == 1 { reply[pos+j] = raw[5+j] }
+                    }
+                    peers[i].received += n
+                } else { return -27 }
+            }
+        }
+        if tick >= 40 && tick%2 == 0 && peers[1].received == voice.len() && peers[2].received == voice.len() {
+            if heard != frames || peers[0].received != 0 { return -28 }
+            for i in 0u64..3 {
+                if rakt.replica.everyone(peers[i].mirror).len() != 114 { return -29 }
+                let a = rakt.replica.read(peers[i].mirror,1) ?? return -30
+                if a[0] != scene[0].values[0] || a[5] != 5 || a[7] != 0 { return -31 }
+            }
+            return frames.to_i32()
+        }
+    }
+    -32
+}
+
+@export("veyra_squad_local")
+pub fn local_trial(seed:[u8],voice:[u8],mut reply:[u8]) -> i32 {
+    if seed.len() != 256 || voice.is_empty() || reply.len() != voice.len() { return -1 }
+    provide { std.sys.Host } {
+        let host = rakt.netlink.open_port(0,false) ?? return -2
+        let peers:Vec<Guest> = []
+        let result = exchange(host,mut peers,seed,voice,mut reply)
+        for g in move peers { rakt.netlink.close_port(move g.port) }
+        rakt.netlink.close_port(move host)
+        result
+    }
+}

@@ -5,13 +5,13 @@ enum Beat { Calm, Build, Surge, Relief };
 struct Director {
  Beat beat=Calm;
  float age=0, left=42, span=42, quiet=0, time=0, budget=1, frame=16, adapt=0, fear=0;
- int lastGun=-1,heardCalls=0,good=0;unsigned visited=0;float wallBed=0,breath=0,chatter=12,lamp=0,groan=0,storm=0,wall=0,pack=0, answer=0, side=0, alert=0, grab=0, immunity=0, stand=0;
+ int heardCalls=0,good=0;float wallBed=0,breath=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
  bool hall=false, big=false, mouth=false, stress=false, armed=false;
  RNG random{177};
  float draw(float a,float b){return mix(a,b,random.next());}
  void start(Beat b,float seconds){
-  beat=b;span=left=seconds;age=pack=answer=0;
+  beat=b;span=left=seconds;age=pack=0;
   if(b==Surge)++bursts;
  }
  void observe(float dt,float ms,int quality){
@@ -25,7 +25,7 @@ struct Director {
   cap=int((quality==0?72:quality==1?110:120)*budget);
  }
  void tick(float dt,float hp,int down,float distance,bool pressure,bool pinch,bool woods){
-  time+=dt;age+=dt;left-=dt;pack-=dt;answer-=dt;alert-=dt;grab-=dt;immunity-=dt;
+  time+=dt;age+=dt;left-=dt;pack-=dt;alert-=dt;grab-=dt;immunity-=dt;
   quiet=pressure?0:quiet+dt;
   bool hard=hp<40, easy=hp>78&&(quiet>24||(fired>8&&landed>.53f*fired&&down-kills>5));
   stress|=hard;

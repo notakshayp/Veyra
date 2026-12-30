@@ -98,20 +98,24 @@ static const Line lines[linesN]={
 // One voice at a time, in order, with a breath between.
 static int queue_[16],queued=0,saying=-1;static float left_=0,gap=0;static bool said[linesN];static float (*lengthOf)(int)=nullptr;
 static void say(int id,bool once=true){if(id<0||id>=linesN||(once&&said[id])||queued>=16)return;said[id]=true;queue_[queued++]=id;}
-static int variant[60]={};
-static void react(int base,int count=3){
- if(saying>=0||queued||gap>0)return;
- int&v=variant[base];int id=Reactions+base+(v++%count);
- // Prefer a voiced response for incidental chatter. Story lines keep their order.
- if(lengthOf&&lengthOf(id)==0){
-  if(base<10){int alt=Reactions+(base+5)%10;if(lengthOf(alt)>0)id=alt;}
-  else for(int i=1;i<count;i++){int alt=Reactions+base+(v-1+i)%count;if(lengthOf(alt)>0){id=alt;v+=i;break;}}
- }
- say(id,false);
+// A reaction belongs to the event that caused it. Never hold a remark
+// behind a conversation, or cycle to a second reading of the same topic.
+static float radioRest=0;
+static bool remark(int id){
+ if(saying>=0||queued||gap>0||radioRest>0||id<0||id>=linesN||said[id])return false;
+ if(lengthOf&&lengthOf(id)<=0)return false;
+ say(id);radioRest=24;return true;
+}
+static bool react(int base,int count=3){
+ if(base<0||count<1||Reactions+base+count>linesN)return false;
+ for(int k=0;k<count;k++)if(said[Reactions+base+k])return false;
+ for(int k=0;k<count;k++)if(remark(Reactions+base+k))return true;
+ return false;
 }
 static void hush(){foley::radioEpoch.fetch_add(1);queued=0;saying=-1;left_=0;gap=0;}
 static float reading(int id){float s=lengthOf?lengthOf(id):0;return s>.3f?s:1.1f+.062f*strlen(lines[id].text);}
 static void radio(float dt,bool busy=false){
+ radioRest=mx(0,radioRest-dt);
  if(busy){
   if(saying>=0&&lines[saying].who!='X'){saying=-1;left_=0;foley::radioEpoch.fetch_add(1);}
   int keep=0;for(int i=0;i<queued;i++)if(lines[queue_[i]].who=='X')queue_[keep++]=queue_[i];queued=keep;

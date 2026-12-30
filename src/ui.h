@@ -93,9 +93,9 @@ static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){r
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
 static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
-static float headOf(){return page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
+static float headOf(){return page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
- bool band=rootPage==PageStart;menuX=band?0:34;menuW=band?404:326;menuPad=band?54:27;
+ bool band=rootPage==PageStart;menuX=band?0:34;menuW=page==PageSquad?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
  bool small=page==PageSettings||page==PageMix;float y=headOf();
  if(page==PageControls)y+=keyLines*keyStep()+12;
@@ -116,6 +116,14 @@ static const char* valueOf(int i,char*a){
  case RowStats:return meters[stats];
  case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
  case RowText:return subtitleSize<0?"Off":subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
+#ifdef VEYRA_SQUAD
+ case RowPaste:if(squad::typedInvite.empty())return "Cmd + V";
+  snprintf(a,48,"...%s",squad::typedInvite.substr(squad::typedInvite.size()>8?squad::typedInvite.size()-8:0).c_str());return a;
+ case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
+ case RowListen:return squad::radio.listening?"On":"Off";
+ case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"Unavailable";
+ case RowCopy:return squad::inviteCode().empty()?"Unavailable":"Ready";
+#endif
  case RowGore:return horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
@@ -127,6 +135,11 @@ static const char* valueOf(int i,char*a){
 }
 static const char* labelOf(int i,bool band){
  static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Look speed","The Pale Shore","Again","Mission settings","Guns","Horde","Radio","Ambience","Gore","Subtitles"};
+#ifdef VEYRA_SQUAD
+ if(i>=RowSquad)return squad::label(i);
+ if(i==RowHorde&&squad::inMission)return squad::guest()?"Disconnect":"End co-op";
+ if(i==RowAgain&&squad::inMission)return "Restart together";
+#endif
  if(i==RowHorde&&hordeOn())return "Leave the island";
  if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
  if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
@@ -138,6 +151,17 @@ static void drawMenu(float dt){
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
  if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,"From the sea to the summit",15.5f,soft,serif());}
+#ifdef VEYRA_SQUAD
+ else if(page==PageSquad){
+  char line[110];
+  type(L-1,Y+51,squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
+  type(L,Y+83,squad::status(line,sizeof line),15,cream);
+  const char* text=squad::detail();float size=mn(13.5f,13.5f*(menuW-2*menuPad)/mx(1,measure(text,13.5f)));
+  type(L,Y+107,text,size,soft);
+  rule(L,Y+126,X+menuW-menuPad,Y+126,1,fade(soft,.35f));
+ }
+ else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",31,cream,serif());
+#endif
  else type(L-1,Y+53,page==PageMix?"Mission settings":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
@@ -370,7 +394,7 @@ static void uiPointer(float fx,float fy,int phase){
   if(phase==PointUp){dragRow=-1;return;}
   float s=(x-menuX-menuPad-slideX)/slideW;
   if(phase==PointDrag){if(dragRow>=0)slideTo(dragRow,s);return;}
-  if(rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
+  if(page!=PageSquad&&rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
   if(r<0)return;
   sel=r;char a[48];
   if(slider(r)){if(s>-.08f&&s<1.08f){dragRow=r;slideTo(r,s);}}
@@ -396,7 +420,7 @@ static void uiPointer(float fx,float fy,int phase){
   bool twice=elapsed-lastClick<.45f&&len(x-lastX,y-lastY)<7&&pin.on;lastClick=elapsed;lastX=x;lastY=y;if(twice){lastClick=-9;teleport();return;}
   // A named place is found by its name; the caves and the overlook by their door.
   Known k;if(nearest(x,y,k)){
-   if(k.kind==1||k.kind==2){State keep=player;toDoor(k.kind-1);Pin q{true,false,player.x,player.z,underfoot(player.x,player.z),k.name,player.yaw,player.pitch};player=keep;resetMotion();pin=q;return;}
+   if(k.kind==1||k.kind==2){pin=caveDoor(k.kind-1);return;}
    if(k.kind==3){auto&o=outlook::spot;pin={true,false,o.x,o.z,ground(o.x,o.z),o.name,o.yaw,o.pitch};return;}
    if(dropPin(k.x,k.z)){pin.name=k.name;return;}
   }

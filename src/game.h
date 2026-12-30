@@ -14,6 +14,13 @@ static bool quitGame=false;
 static const char* savePath;
 static const State* savedWalk=&player; // photo mode moves the camera, never the saved walk
 static bool firstWalk;
+#ifdef VEYRA_SQUAD
+namespace squad {
+ static bool connected(),guest();
+ static bool online=false,inMission=false,pending=false,returningHome=false;
+ static bool temporary(){return pending||inMission||returningHome;}
+}
+#endif
 static const char* climates[]={"Passing fronts","Clear","Low cloud","Rain","Sea mist"};
 static const char* grades[]={"Natural","Nordic","Amber film","Silver","Vivid","Field camera","Cinema","Camcorder","Fujifilm","Anamorphic"};
 constexpr int looks=10;static bool lampKnown;
@@ -23,6 +30,9 @@ static char notification[140];
 static float ttl,autosave;
 static void keepWorlds(const State&);
 void saveGame(){
+#ifdef VEYRA_SQUAD
+ if(squad::temporary())return;
+#endif
  if(!savePath||worldBusy||firstWalk)return; // nor a world nobody has entered, nor half of one
  auto f=fopen(savePath,"wb");if(!f)return;
  // Bit 1 of `fixed` remembers a walker who is under the rock. The file
@@ -30,10 +40,42 @@ void saveGame(){
  State s=*savedWalk;s.fixed=(s.fixed&1)|(hollows::stand(s.x,s.z,feet).under?2:0);
  fwrite(&s,sizeof(State),1,f);fclose(f);keepWorlds(s);
 }
-// Outside each cave, where its mouth can first be made out.
-static void toDoor(int i){
- auto a=hollows::site[i];float m=hollows::mir[i];player.x=a.x+m*(i?6:25);player.z=a.z+(i?17:17.5f);
- player.pitch=i?.10f:.17f;player.yaw=m*(i?-.27f:-.88f);resetMotion();
+struct Pin{bool on,water;float x,z,y;const char*name;float yaw,pitch;bool below=false;};
+static Pin pin;
+static bool landingClear(float x,float z,bool below,float&floor){
+ auto q=hollows::stand(x,z,below?-1e9f:1e9f);
+ if(q.wall||q.under!=below||q.roof-q.floor<1.92f)return false;
+ floor=q.floor;
+ if(!below&&(nearTrunk(x,z,.42f)||waterAt(x,z)>floor+1.f))return false;
+ for(int j=0;j<8;j++){
+  float u=x+.28f*cos(j*PI/4),v=z+.28f*sin(j*PI/4);
+  auto t=hollows::stand(u,v,floor);
+  if(t.wall||absf(t.floor-floor)>.42f||t.roof-mx(floor,t.floor)<1.87f)return false;
+  if(solidTop&&solidTop(u,v)>floor+.35f)return false;
+ }
+ return true;
+}
+// Look along the tested, bent route. Previewing a destination must never
+// reset the player's vertical layer, velocity or jump.
+static Pin caveDoor(int i){
+ auto site=hollows::site[i];
+ for(auto&w:worthy::ways())if(w.site==i&&w.at.front().z<-7&&worthy::open(w)){
+  for(int j=0;j<3;j++)for(float f:{0.f,.25f,.50f,.75f}){
+   auto a=w.at[j],b=w.at[j+1];
+   float u=mix(a.x,b.x,f),t=mix(a.z,b.z,f);
+   hollows::bend(i,u,t);hollows::bend(i,b.x,b.z);
+   float x=site.x+u,z=site.z-t,y;
+   bool below=j>0&&hollows::stand(x,z,-1e9f).under;
+   if(landingClear(x,z,below,y))
+    return {true,false,x,z,y,site.name,atan2f(b.x-u,b.z-t),.02f,below};
+  }
+ }
+ return {};
+}
+static bool toDoor(int i){
+ Pin q=caveDoor(i);if(!q.on)return false;
+ player.x=q.x;player.z=q.z;player.pitch=q.pitch;player.yaw=q.yaw;
+ startBelow=q.below;resetMotion();return true;
 }
 // After a save has been read back. The island may have changed since.
 static void settleIn(){
@@ -72,9 +114,10 @@ void announce(const char* s){sprintf(notification,"%s",s);ttl=2.2f;}
 constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
- RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
+ RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
+ RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,rowCount};
 static bool hordeOn();
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad};
 static int subtitleSize=-1;
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
@@ -83,6 +126,29 @@ static std::vector<World> worlds;static int worldTop=0;
 static char typed[25]="",offered[28]="";static bool renaming=false; // the name being typed, and the one suggested
 static bool typing(){return menu&&page==PageName;}
 static const std::vector<int>& rowsOf(int k){
+#ifdef VEYRA_SQUAD
+ static const std::vector<int> solo={RowNew,RowSquad,RowSettings,RowControls,RowQuit},
+  home={RowWalk,RowNew,RowHorde,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
+  pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
+  host={RowCopy,RowAlternate,RowStart,RowVoice,RowListen,RowLeave},
+  lan={RowCopy,RowStart,RowVoice,RowListen,RowLeave},
+  crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
+  ready={RowOnline,RowLan,RowPaste,RowJoin,RowBack},
+  end={RowAgain,RowSquad,RowHorde},visitor={RowSquad,RowHorde},
+  waiting={RowVoice,RowListen,RowLeave},talk={RowVoice,RowListen,RowLeave,RowBack},
+  server={RowCopy,RowAlternate,RowVoice,RowListen,RowLeave,RowBack},
+  serverLan={RowCopy,RowVoice,RowListen,RowLeave,RowBack};
+ if(k==PageSquad){
+  if(!squad::connected())return ready;
+  if(squad::guest())return squad::inMission?talk:waiting;
+  if(squad::inMission)return squad::online?server:serverLan;
+  return squad::online?host:lan;
+ }
+ if(k==PageStart)return firstWalk?solo:home;
+ if(k==PagePause&&!hordeOn())return pause;
+ if(k==PagePause&&squad::inMission)return crew;
+ if(k==PageFallen&&squad::inMission)return squad::guest()?visitor:end;
+#endif
  static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowHorde,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowBack},{RowBack}},
@@ -114,7 +180,7 @@ namespace pace_{
 // ---- Going anywhere -------------------------------------------------------
 // The map takes a click anywhere. The pin settles on the nearest spot with room
 // to stand, or on open water, where the walker arrives swimming.
-struct Pin{bool on,water;float x,z,y;const char*name;float yaw,pitch;};static Pin pin;
+
 static bool roomToStand(float x,float z){
  if(absf(x)>3980||absf(z)>3980||inRock(x,z))return false;
  float h=ground(x,z)-waterAt(x,z);if(h<.25f||slopeAt(x,z)>.62f)return false;
@@ -139,6 +205,17 @@ static void openGrandly(){
 }
 static bool dropPin(float x,float z){
  x=clamp(x,-3960,3960);z=clamp(z,-3960,3960);Pin p{true,false,x,z,0,nullptr,0,0};
+ float u,t;int cave=hollows::at(x,z,u,t);
+ if(cave>=0){
+  if(landingClear(x,z,true,p.y)){
+   p.below=true;p.yaw=player.yaw;pin=p;
+  }else{
+   p=caveDoor(cave);
+   if(!p.on||len(x-p.x,z-p.z)>32)return false;
+   pin=p;
+  }
+  foley::send(foley::Pin,.40f);return true;
+ }
  float deep=waterAt(x,z)-ground(x,z);
  if(!inRock(x,z)&&deep>1.5f)p.water=true;
  else{bool ok=false;for(float r=0;r<=260&&!ok;r+=r<24?1.5f:5){int n=r==0?1:int(mx(8,TAU*r/(r<24?1.8f:6)));for(int k=0;k<n&&!ok;k++){float u=x+r*cos(k*TAU/n),v=z+r*sin(k*TAU/n);if(roomToStand(u,v)){p.x=u;p.z=v;ok=true;}}}
@@ -148,7 +225,7 @@ static bool dropPin(float x,float z){
 static float arriving=0; // a short dark breath while the new place is made ready
 static void teleport(){
  if(!pin.on)return;
- arriving=1;foley::send(foley::Whoosh,.40f);player.x=pin.x;player.z=pin.z;player.yaw=pin.yaw;player.pitch=pin.pitch;startBelow=false;
+ arriving=1;foley::send(foley::Whoosh,.40f);player.x=pin.x;player.z=pin.z;player.yaw=pin.yaw;player.pitch=pin.pitch;startBelow=pin.below;
  resetMotion();closeMenu();showMap=0;char a[96];
  if(pin.name){sprintf(a,"%s",pin.name);announce(a);}pin.on=false;
 }
@@ -231,7 +308,11 @@ static void landfall(){
  if(returning){player.x=returnTo.x;player.z=returnTo.z;player.yaw=returnTo.yaw;player.pitch=returnTo.pitch;startBelow=returnTo.fixed&2;resetMotion();settleIn();}
  else if(freshWorld&&raidAsked){player.hour=17.35f;player.preset=0;}
  else if(freshWorld){openGrandly();player.hour=8.6f;player.preset=0;}
- returning=false;arriving=1;enterWorld(comingName);saveGame();announce(comingName);ttl=3.4f;
+ returning=false;arriving=1;
+#ifdef VEYRA_SQUAD
+ if(squad::temporary())return;
+#endif
+ enterWorld(comingName);saveGame();announce(comingName);ttl=3.4f;
 }
 static void visitOverlook(){
  ascent::surveyRidge();if(!outlook::count)return;
@@ -239,7 +320,7 @@ static void visitOverlook(){
  resetMotion();closeMenu();showMap=0;announce(a.name);
 }
 static void visitHollow(int i){
- toDoor(i);closeMenu();showMap=0;announce(hollows::site[i].name);
+ if(!toDoor(i)){announce("No clear entrance");return;}closeMenu();showMap=0;announce(hollows::site[i].name);
 }
 #include "horde/waves.h"
 #include "raid/raid.h"
@@ -249,7 +330,19 @@ static bool hordeOn(){return raid::on;}
 static bool middling(U k){if(!(k>>31))return false;RNG q{hash1(k*11+77)};q.next();float x=8*fl(-20+345*q.next()),z=8*fl(-52+172*q.next());return x>40&&x<560&&z>-300&&z<260;}
 static void startRaid(){if(!armed::loaded){announce("The weapons are missing from this copy");return;}raidAsked=true;if(middling(seed)&&!raidUsed){return;}centred=true;snprintf(comingName,28,"The Pale Shore");sailTo(0);}
 static const State* hordeKept(){return raid::on?&raid::before:nullptr;}
+#ifdef VEYRA_SQUAD
+#include "squad/game.h"
+#include "squad/menu.h"
+#endif
 void cycle(int i,int d){
+#ifdef VEYRA_SQUAD
+ if(i==RowSquad||page==PageSquad){squad::selectRow(i,d);return;}
+ if(squad::inMission){
+  if(i==RowHorde||i==RowQuit){squad::leave();if(i==RowQuit)quitGame=true;return;}
+  if(i==RowAgain){squad::beginHost();return;}
+  if(i==RowPhoto||i==RowHour||i==RowDay||i==RowWeather)return;
+ }
+#endif
  auto&p=player;
  switch(i){
  case RowWalk:showMap=0;closeMenu();return;
@@ -288,6 +381,12 @@ void zoomChart(float amount,float fx,float fy);static void panChart(float dx,flo
 static int armedHint=2;
 void keyEvent(int k,bool down){
  if(k<0||k>255)return;
+#ifdef VEYRA_SQUAD
+ if(k=='V'&&squad::connected()){squad::radio.pressed=down&&!menu;return;}
+ if(down&&menu&&page==PageSquad&&k==27){squad::selectRow(RowBack);return;}
+ if(down&&squad::connected()&&k=='O')return;
+ if(down&&!menu&&squad::action(k))return;
+#endif
  if(islandAsked){keys[k]=false;return;} // nobody is anywhere yet
  if(!down){keys[k]=false;return;}
  if(keys[k])return;
@@ -320,6 +419,8 @@ void keyEvent(int k,bool down){
  }
  if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}
+ if(raid::on&&k=='F'){raid::signalPost();return;}
+ if(raid::on&&k=='C')return;
  if(raid::on&&k=='X'){raid::releaseWave();return;}
  if(raid::on&&raid::chooseRune(k))return;
  if(raid::on&&k=='E'&&raid::use())return;
@@ -356,6 +457,12 @@ void climate(float dt){
  p.wet=mix(p.wet,p.rain,1-exp(-dt*(p.rain>p.wet?.16f:.022f)));
 }
 void tick(float dt){
+#ifdef VEYRA_SQUAD
+ squad::pollSession();
+ squad::restore();
+ if(squad::panelRequested){squad::panelRequested=false;menu=1;showMap=0;turnTo(PageSquad);}
+ if(squad::pending&&!islandAsked&&!worldBusy)squad::enter();
+#endif
  landfall();if(worldBusy){opticalDT=mn(dt,.05f);worldSince+=opticalDT;return;}
  if(hintLater&&!menu&&!islandAsked){hintLater=false;beginHint();}
  static int n;static float seconds;
@@ -377,9 +484,20 @@ void tick(float dt){
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
   if(raidAsked&&!islandAsked&&!worldBusy){raid::begin();raidUsed=true;}
-  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);horde::tick(dt);
+  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f));armed::tick(dt);armed::man::step(dt);armed::fly(dt);
+#ifdef VEYRA_SQUAD
+  if(!squad::inMission)
+#endif
+  {raid::tick(dt);horde::tick(dt);}
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
+#ifdef VEYRA_SQUAD
+ if(squad::inMission){
+  if(menu)squad::radio.pressed=false;
+  if(squad::guest())squad::animateCrowd(dt);
+  raid::tick(dt,squad::guest());horde::tick(dt,squad::guest());squad::publish(dt);
+ }
+#endif
  syncSound(dt,menu||showMap);
 }
 #include "ui.h"

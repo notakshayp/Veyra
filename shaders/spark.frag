@@ -7,6 +7,24 @@ void main(){
  }else if(k<1.5){float w=1.-abs(local.x);a=w*w*smoothstep(-1.,-.2,local.y)*(1.-.35*smoothstep(.8,1.,local.y));if(behind<-.02)a=0.;}
  else if(k<2.5){float n=textureLod(grain,local*.02+vec2(kind_.y),0.).r;a=smoothstep(.95,.75,max(abs(local.x)*(.7+.9*n),abs(local.y)));if(behind<-.02)a=0.;}
  else if(k<3.5){float n=textureLod(grain,local*.05+vec2(kind_.y*.7),0.).r;float hole=smoothstep(.30,.20,r),ring=smoothstep(1.,.25,r+(n-.5)*.9);a=max(hole,ring*.55);c*=mix(.9,.12,hole);if(abs(behind)>.10+.02*z)a=0.;}
+ else if(k>6.5){
+  if(behind<-.45)discard;
+  float y=.5+.5*local.y,t=dryFilm*.62;
+  float spread=.23+.71*sqrt(y);
+  float bend=.14*sin(8.*y+t*.44)*sqrt(y);
+  float x=(local.x-bend)/spread;
+  float mist=exp(-x*x*4.);
+  float folds=0.;
+  for(int i=0;i<3;i++){
+   float offset=float(i)*2.094;
+   float wave=sin(y*12.-t+offset)+.27*sin(y*21.+offset+t*.6);
+   float d=abs(x-wave*(.13+.39*y));
+   folds+=exp(-d*(15.-8.*y))*(.76+.24*sin(t+offset+21.*y));
+  }
+  c=mix(paint.rgb,vec3(2.6,.84,.32),exp(-y*22.)*.76);
+  float fade=1.-smoothstep(.17,1.,y);
+  a=(.48*folds+.23*mist+.85*exp(-y*40.)*mist)*fade*(1.-smoothstep(.74,1.,abs(local.x)));
+ }
  else if(k>5.5){float w=1.-abs(local.x);a=w*w*(3.-2.*w)*smoothstep(-1.,-.97,local.y)*smoothstep(1.,.2,local.y);if(behind<-.5)a=0.;}
  else if(k>4.5){ // blood soaked into the ground, laid over whatever is really there: stones, sand, grass
   vec3 n=normalize(lies),at=eye+(seen-eye)*((behind+z)/max(z,.01))-core;float s_=kind_.w,off=dot(at,n);vec2 u=vec2(at.x,at.z)/s_;u-=.35*dot(u,n.xz)*n.xz;r=length(u);if(abs(off)>.10+.10*s_||r>1.)discard;
@@ -25,19 +43,19 @@ void main(){
   float fresh=1.-dryFilm;
   a=max(soak*(.58+.24*wet_+.15*pore),.58*drops)*(.57+.43*fresh)*(1.-smoothstep(.021,.058,abs(off)));
   c*=mix(.71,1.21,pore)*mix(1.,.76,wet_);
-  vec3 R=reflect(normalize(seen-eye),normalize(n+vec3(rag.x-.5,0.,pore-.5)*.16));
-  c+=solar()*pow(sat(dot(R,sun)),92.)*.068*wet_*fresh*(1.-shelterAt(core));
+  // The stain darkens the underlying material without a second specular lobe.
+  c*=.82;
  }
- else{ // the flash: a hot heart, and tongues that differ every shot
-  float t=atan(local.y,local.x),s=0.;for(int i=0;i<5;i++){float f=fract(sin(kind_.y*12.9+float(i)*78.2)*437.5),b=f*6.283,l=.45+.55*fract(f*91.7);float d=abs(mod(t-b+3.14159,6.28318)-3.14159);s=max(s,smoothstep(.36,0.,d)*smoothstep(l,l*.1,r));}
-  vec2 seed=vec2(kind_.y*.33,kind_.y*.57);
-  float grainA=textureLod(grain,local*.024+seed,0.).g;
-  float grainB=textureLod(grain,local*.056+seed,0.).b;
-  float gas=max(.0,r+.22*(grainA-.5)+.11*(grainB-.5));
-  float heart=exp(-gas*gas*32.)*1.16;
-  float halo=exp(-r*r*6.7)*.09*(1.-smoothstep(.55,1.,r));
-  float jets=pow(s,1.6)*(.12+.66*grainA)*(.6+.4*grainB);
-  c*=heart*vec3(1.,.98,.90)+jets*vec3(1.,.53,.19)+halo*vec3(1.,.40,.11);
+ else{ // Incandescent gas follows the bore, with short lateral port flares.
+  if(behind<-.035)discard;
+  float seed=fract(kind_.y*.317),ax=local.y,across=abs(local.x);
+  float along=smoothstep(-.18,.08,ax)*(1.-smoothstep(.48+.26*seed,1.,ax));
+  float narrow=abs(local.x+(.5-seed)*.16*ax)/max(.06,.18-.10*ax);
+  float jet=along*exp(-narrow*narrow*1.35);
+  float vents=exp(-pow(abs(ax-.21*across)/.055,2.))*(1.-smoothstep(.09,.40+.17*seed,across));
+  float heart=exp(-r*r*47.);
+  float halo=exp(-r*r*6.5)*.09*(1.-smoothstep(.6,1.,r));
+  c*=heart*vec3(1.,.94,.82)+jet*vec3(.75,.34,.073)+vents*vec3(.4,.14,.029)+halo*vec3(1.,.32,.06);
   color=vec4(c*paint.a,0.);return;}
  a*=paint.a;if(a<.003)discard;color=vec4(c*a,a*(1.-add));
 }

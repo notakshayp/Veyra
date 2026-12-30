@@ -1,0 +1,89 @@
+namespace veyra.squad
+
+// Wire layout for the island host. Four player slots, then stable creature
+// spawn IDs. Interest filtering is per recipient, never per rendered camera.
+// Identical appearance seeds let each client animate its own skinned meshes.
+pub const CAPACITY:u64 = 4
+pub const LAST_HUNTER:u64 = 460
+pub fn layout() -> Vec<rakt.replica.Kind> {
+    let xz = rakt.replica.Field {sort:.Real,low:-4096.0,high:4096.0,step:0.01}
+    let height = rakt.replica.Field {sort:.Real,low:-512.0,high:2048.0,step:0.01}
+    let facing = rakt.replica.Field {sort:.Turn}
+    let health = rakt.replica.Field {sort:.Whole,low:0.0,high:255.0}
+    [
+        .{weight:8.0,fields:[xz,height,xz,facing,health,
+            .{sort:.Whole,low:0.0,high:5.0}, // holstered or one of five weapons
+            .{sort:.Flag}, // aiming
+            .{sort:.Whole,low:0.0,high:63.0,secret:true}]}, // magazine
+        .{weight:1.0,fields:[xz,height,xz,facing,health,
+            .{sort:.Whole,low:0.0,high:2.0}, // civilian mesh
+            .{sort:.Whole,low:0.0,high:7.0}, // shirt
+            .{sort:.Whole,low:0.0,high:16777215.0}, // style seed
+            .{sort:.Whole,low:0.0,high:15.0}, // motion
+            .{sort:.Real,low:0.0,high:1.0,step:0.004}]} // stride
+    ]
+}
+
+pub fn actor(kinds:[rakt.replica.Kind],id:u64,pos:rakt.spatial.Point,rotation:rakt.motion.Q,
+        hp:u64,weapon:u64,aim:bool,rounds:u64) -> Option<rakt.replica.Thing> {
+    if id == 0 || id > CAPACITY || weapon > 5 || hp > 255 || rounds > 63 || kinds.len() != 2 { return .None }
+    let f = kinds[0].fields.view_of()
+    .Some(.{id:id,owner:id,kind:0,place:pos,values:[
+        rakt.replica.pack(f[0],pos.x),rakt.replica.pack(f[1],pos.y),rakt.replica.pack(f[2],pos.z),
+        rakt.replica.pack_turn(rotation),hp.to_i64(),weapon.to_i64(),if aim { 1 } else { 0 },rounds.to_i64()]})
+}
+
+pub fn infected(kinds:[rakt.replica.Kind],spawn:u64,pos:rakt.spatial.Point,rotation:rakt.motion.Q,
+        hp:u64,model:u64,shirt:u64,style:u64,motion:u64,phase:f64) -> Option<rakt.replica.Thing> {
+    if spawn == 0 || spawn > LAST_HUNTER || hp > 255 || model > 2 || shirt > 7 ||
+        style > 16777215 || motion > 15 || kinds.len() != 2 { return .None }
+    let f = kinds[1].fields.view_of()
+    .Some(.{id:CAPACITY+spawn,kind:1,place:pos,values:[
+        rakt.replica.pack(f[0],pos.x),rakt.replica.pack(f[1],pos.y),rakt.replica.pack(f[2],pos.z),
+        rakt.replica.pack_turn(rotation),hp.to_i64(),model.to_i64(),shirt.to_i64(),style.to_i64(),
+        motion.to_i64(),rakt.replica.pack(f[9],phase)]})
+}
+
+test "squad: three clients receive the same host, four players and 110 hunters after loss" {
+    let k = layout()
+    let view = k.view_of()
+    let rotation = rakt.motion.Q {x:0.0,y:0.0,z:0.0,w:1.0}
+    let focus = rakt.spatial.v(10.0,2.0,5.0)
+    let scene:Vec<rakt.replica.Thing> = []
+    assert actor(view,5,focus,rotation,100,1,false,30).is_none()
+    for id in 1u64..5 {
+        let t = actor(view,id,focus,rotation,100,id,true,12+id) ?? { assert false; return }
+        scene.push(move t)
+    }
+    for i in 1u64..112 {
+        let x = if i == 111 { 810.0 } else { i.to_f64() }
+        let p = rakt.spatial.v(x,1.4,7.0)
+        let t = infected(view,i,p,rotation,95,i%3,i%8,i*65537,2,0.25) ?? { assert false; return }
+        scene.push(move t)
+    }
+    for peer in 2u64..5 {
+        let v = rakt.replica.view(peer)
+        let m = rakt.replica.mirror(layout()) ?? { assert false; return }
+        for tick in 1u64..25 {
+            if tick == 7 { scene[0].values[4] = 71; scene[0].values[5] = 5 }
+            let (data,_) = rakt.replica.publish(mut v,view,scene.view_of(),tick,0,
+                .{focus:focus,reach:130.0,bytes:1080}) ?? { assert false; return }
+            assert data.len() <= 1080
+            if (tick+peer)%4 == 0 { continue }
+            assert rakt.replica.apply(mut m,data.view_of())
+            let ack = rakt.replica.receipt(m)
+            rakt.replica.confirm(mut v,ack.0,ack.1)
+        }
+        assert rakt.replica.everyone(m).len() == 114
+        for t in scene {
+            if t.id == 115 { continue }
+            let got = rakt.replica.read(m,t.id) ?? { assert false; return }
+            for j in 0..got.len() {
+                if t.kind == 0 && j == 7 && t.id != peer { assert got[j] == 0 }
+                else { assert got[j] == t.values[j] }
+            }
+        }
+        scene[0].values[4] = 100
+        scene[0].values[5] = 1
+    }
+}

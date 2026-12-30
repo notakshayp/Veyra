@@ -1,20 +1,20 @@
 # Veyra · The Pale Shore
 
-## Playing 0.32.4
+## Playing 0.34.0
 
-You are Four. Reach the red beam, find the stone beneath it, and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
+You are Four. Follow the drifting red light to the cave. Find the stone inside and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
 Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. Pick up more than one if you like. A small crosshair opens with movement and sustained fire. Raise the M4 and its illuminated sight takes over. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
 ### The crossing
 
-Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. Follow the red beam and listen for the voice of the stone as the weather and light change. You can cross straight to the cave or fight at the three landmarks along the way.
+Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. Follow the moving red light and listen for the voice of the stone as the weather and light change. You can cross straight to the cave or fight at the three landmarks along the way.
 
-The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
+Hold **C** while walking to take quiet steps. Sprinting overrides it. The lamp and the passage of time cannot summon a pack on their own. The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
 
 ### Getting stronger
 
-Follow the red beam to the cave. A brief cue shows how far you have to go as you close in. Heading straight there is enough to finish the mission. If you want more power, earn kills along the way or defend a landmark.
+Follow the moving red light to the cave. A brief cue shows how far you have to go as you close in. Heading straight there is enough to finish the mission. If you want more power, earn kills along the way or defend a landmark.
 
 | Kills this run | New benefit across all five weapons |
 | ---: | --- |
@@ -46,7 +46,7 @@ Those are the base hearing ranges. The Quiet blessing reduces the reach of the r
 
 ### Three optional stands
 
-Enter within 22 metres of a site to draw a rush. Stay within 28 metres during the surge for 18 seconds and kill six enemies, or survive 32 seconds. Going beyond 48 metres abandons the attempt. Winning restores up to 35 health and strengthens belief. The landmark brightens and chimes. Go within 16 metres of the cleared site and choose one inscription. An unclaimed choice waits for you if you leave. The choice keys temporarily take priority over weapon selection. Each blessing lasts for this run across all weapons.
+Press **F** within 22 metres of a site to signal the stand. Walking past it in silence leaves it dormant. Stay within 28 metres during the surge for 18 seconds and kill six enemies, or survive 32 seconds. Going beyond 48 metres abandons the attempt. Winning restores up to 35 health and strengthens belief. The landmark brightens and chimes. Go within 16 metres of the cleared site and choose one inscription. An unclaimed choice waits for you if you leave. The choice keys temporarily take priority over weapon selection. Each blessing lasts for this run across all weapons.
 
 | Site | Press 1 | Press 2 |
 | --- | --- | --- |
@@ -60,11 +60,17 @@ Enter the cave and find the crystal. Aim at its hot fractures. Each break calls 
 
 ### Audio and access
 
-**Esc → Mission settings** adjusts guns, creatures, speech, ambience, gore and subtitles. Both modes play without a background score. Interference increases near the cave. The Stone speaks through it. The cast performs 59 of 90 cues. The remaining 31 are available with captions enabled and skipped with captions off. A personal recording can take precedence on the next launch.
+**Esc → Mission settings** adjusts guns, creatures, speech, ambience, gore and subtitles. Both modes play without a background score. Optional reactions play once per situation and stay at least 24 seconds apart. A reaction that would interrupt another voice is dropped. Interference increases near the cave. The Stone speaks through it. The cast performs 59 of 90 cues. The remaining 31 are available with captions enabled and skipped with captions off. A personal recording can take precedence on the next launch.
 
-### Future co-op
+### Private co-op
 
-The current build is single-player. The proposed first multiplayer version lets one person host a private LAN game. The host would own the island seed, packs, hits, rune rewards, revives and the shared ruby. Each player would get immediate recoil, audio and hand motion locally. A friend could draw a pack away with gunfire while someone else reloads or reaches a downed teammate. Internet discovery and relay support would come after testing those interactions on LAN.
+Use the same version on every Mac. Choose **Play co-op → Host online → Copy internet code** and send the code privately. Each friend chooses **Play co-op**, presses **Command + V** and selects **Join game**. Choose **Start the mission** to play. On a shared home network, use **Host on Wi-Fi** and the Wi-Fi code instead.
+
+The code contains a network address and a private invitation. Anyone with it can join while a slot is open. End the session to invalidate it. Online hosting asks the router for a temporary UDP mapping. Direct IPv6 also works on compatible networks. If neither route accepts incoming traffic, try another host. There is no public directory or relay.
+
+One host and up to three guests share health, enemies, objectives and upgrades. Everyone starts equipped. The host controls restarts and the game keeps running in menus.
+
+Under **Microphone**, choose **Hold V** or **Automatic** and grant access when prompted. The microphone starts off. Transmission pauses in menus and when the game loses focus. Squad audio has a radio effect and does not alert the infected.
 
 The following story notes preserve the earlier concepts and draft dialogue. Some of the story and art still differ from the playable build. The audio archive contains the current script.
 
@@ -192,15 +198,7 @@ All of them carry runes; each has its own mark and its own cost in noise.
 
 ## Playing together
 
-The newest RAKT already has what this needs. One player's Mac is the host and decides what happens. The others see their own steps at once and are corrected when the host disagrees. Messages are encrypted, and shots are judged by what the shooter saw.
-
-How it maps onto this game:
-
-- **The island is never sent.** It grows from one number, so the host sends the number and every Mac builds the same island, the same creatures and the same ruby.
-- **Creatures:** the host sends place, heading, pace and mood. Legs are worked out from those, so each Mac animates them itself.
-- **More people, more creatures:** the host knows the count.
-
-Still missing in RAKT: finding each other over the internet. On the same Wi-Fi it can work directly. Across homes it needs a relay server or an existing service. Veyra now carries RAKT 0.0.1-prealpha.3, which includes the networking parts; the game does not use them yet.
+See [Private co-op](#private-co-op) for the current gameplay and voice controls.
 
 ## Order of work
 

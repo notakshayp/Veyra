@@ -8,7 +8,9 @@ Mountains, rivers, caves, forests, weather, waves and the sound under your boots
 
 ![The soldier](docs/soldier.jpg)
 
-## Play
+## Play · 0.34.0
+
+Choose **Play co-op** for a private game of The Pale Shore with up to three friends. The host runs the game. See the [co-op guide](docs/the-pale-shore.md#private-co-op) for invite codes, voice controls and connection limits.
 
 You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made download here yet: build it as below.
 
@@ -31,14 +33,15 @@ You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made
 
 1. Install Apple's command line tools: `xcode-select --install`
 2. Get the [Blood](https://github.com/anomalyco/blood) compiler, version 0.0.19, and put it in your PATH or in `build/blood`.
-3. Build the engine library once, then the game:
+3. Build the engine, the pinned Opus and libsodium dependencies, then the game.
 
 ```sh
 sh rakt/build.sh
+sh rakt/squad-deps.sh
 sh rakt/app.sh "build/Veyra RAKT.app"
 ```
 
-It takes about a minute. The app is signed only for your own Mac.
+The app uses an ad hoc signature for local testing.
 
 ## How it is put together
 

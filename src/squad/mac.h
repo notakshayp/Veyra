@@ -1,0 +1,82 @@
+#pragma once
+#import <AVFoundation/AVFoundation.h>
+namespace squad {
+static AudioQueueRef microphone=nullptr;
+static unsigned request=0;
+static int collected=0;
+static float mono[samples];
+static void stopMic(){
+ ++request;radio.mode=Mode::Muted;radio.pressed=false;micIssue=nullptr;
+ if(microphone){AudioQueueStop(microphone,true);AudioQueueDispose(microphone,true);microphone=nullptr;}
+ collected=0;radio.outbox.discard();radio.gate=Gate();radio.meter=0;
+ if(radio.encoder)opus_encoder_ctl(radio.encoder,OPUS_RESET_STATE);
+}
+static void captureAudio(void*,AudioQueueRef q,AudioQueueBufferRef b,const AudioTimeStamp*,UInt32,const AudioStreamPacketDescription*){
+ const auto* pcm=static_cast<const int16_t*>(b->mAudioData);
+ if(!radio.focused||radio.mode==Mode::Muted||(radio.mode==Mode::Hold&&!radio.pressed)){
+  collected=0;radio.meter=0;
+ }else{
+  for(UInt32 i=0;i<b->mAudioDataByteSize/2;i++){
+   mono[collected++]=float(pcm[i])/32768.f;
+   if(collected==samples){radio.capture(mono);collected=0;}
+  }
+ }
+ AudioQueueEnqueueBuffer(q,b,0,nullptr);
+}
+static bool microphoneMode(Mode mode){
+ stopMic();if(mode==Mode::Muted)return true;
+ if(!radio.ready||!connected()){micIssue="Voice is unavailable on this device.";return false;}
+ auto permission=[AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
+ if(permission==AVAuthorizationStatusNotDetermined){
+  unsigned id=request;micIssue="Waiting for microphone permission...";
+  [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL ok){
+   dispatch_async(dispatch_get_main_queue(),^{
+    if(id==request&&connected()){
+     if(ok)microphoneMode(mode);
+     else micIssue="Allow Veyra in Privacy & Security > Microphone.";
+    }
+   });
+  }];
+  return false;
+ }
+ if(permission!=AVAuthorizationStatusAuthorized){
+  micIssue="Allow Veyra in Privacy & Security > Microphone.";return false;
+ }
+ AudioStreamBasicDescription fmt={48000,kAudioFormatLinearPCM,kAudioFormatFlagIsSignedInteger|kAudioFormatFlagIsPacked,2,1,2,1,16,0};
+ auto unavailable=[](){stopMic();micIssue="Microphone unavailable. Check your input device.";return false;};
+ if(AudioQueueNewInput(&fmt,captureAudio,nullptr,nullptr,nullptr,0,&microphone))return unavailable();
+ for(int j=0;j<3;j++){
+  AudioQueueBufferRef b=nullptr;
+  if(AudioQueueAllocateBuffer(microphone,samples*2,&b)||AudioQueueEnqueueBuffer(microphone,b,0,nullptr))return unavailable();
+ }
+ radio.mode=mode;
+ if(AudioQueueStart(microphone,nullptr))return unavailable();
+ return true;
+}
+static void setupMac(){
+ setMode=microphoneMode;
+ copyText=[](const std::string& s){
+  NSPasteboard* board=NSPasteboard.generalPasteboard;
+  [board clearContents];[board setString:@(s.c_str()) forType:NSPasteboardTypeString];
+ };
+ pasteText=[](){
+  NSString* text=[NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+  return text.length&&text.length<128?std::string(text.UTF8String):std::string();
+ };
+}
+static bool keyDown(NSEvent* e){
+ if(!menu||page!=PageSquad||connected())return false;
+ if(e.modifierFlags&NSEventModifierFlagCommand){
+  if(e.keyCode==9){pasteCode();sel=RowJoin;return true;}
+  return false;
+ }
+ if(!editing())return false;
+ if(e.keyCode==51){if(!typedInvite.empty())typedInvite.pop_back();return true;}
+ NSString* text=e.characters;
+ if(text.length==1){
+  auto c=[text characterAtIndex:0];
+  if(c>32&&c<127){typeCode(text.UTF8String);return true;}
+ }
+ return false;
+}
+}

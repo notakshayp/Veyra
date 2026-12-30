@@ -1,4 +1,7 @@
   // Geometry only. Compare the stock, support hand and eye on the same tick.
+  bool plate=false,bulk=false;
+  for(auto&p:pieces_){plate|=p.mat==0&&p.group==1;bulk|=webbing(p);}
+  check(plate&&!bulk,"chest armor present, external webbing omitted");
   for(int gun=0;gun<armed::gunsN;gun++){
    base(1);armed::next_=gun;armed::bring(true);
    for(int ads=0;ads<2;ads++){
@@ -9,6 +12,16 @@
      // Project the actual skinned triangles, including the support thumb.
      // A correctly aligned sight transform alone can still hide a target.
      armed::place();
+     {
+      const float*m=gunMats;
+      V3 t=armed::guns[gun].sight;
+      auto coord=[&](int i){return t.x*m[i]+t.y*m[i+1]+t.z*m[i+2]+m[i+3];};
+      V3 axis=armed::unit({m[2],m[6],m[10]});
+      V3 delta=bone[Head].at(rightEyeBind-bind[Head])-V3{coord(0),coord(4),coord(8)};
+      float err=size(armed::cross(delta,axis));
+      sprintf(say,"weapon %d exterior right eye to sight axis %.2f mm",gun,err*1000);
+      check(err<.003f&&armed::dot(delta,axis)<0,say);
+     }
      auto clear=[&](auto&mesh,auto&indices,auto&piece,const float*mat){
       std::vector<V3> pos(piece.nv);
       for(int i=0;i<piece.nv;i++){
@@ -44,6 +57,13 @@
     snprintf(say,sizeof say,"%s %s: support %.2f mm off target, elbow angles %.1f/%.1f, external reach error %.2f mm",
       armed::guns[gun].name,ads?"aim":"ready",error*1000,elbow(ArmL),elbow(ArmR),farHand*1000);
     check(error<.003f&&farHand<.012f&&elbow(ArmL)>72&&elbow(ArmL)<165&&elbow(ArmR)>45&&elbow(ArmR)<165,say);
+    if(gun==3){
+     V3 d=bone[ArmR+Hand].q.turn(bind[ArmR+Finger+6]-bind[ArmR+Hand]);
+     V3 u=bone[ArmR+Hand].p-bone[ArmR+Fore1].p;
+     float bend=acosf(clamp(armed::dot(armed::unit(d),armed::unit(u)),-1,1))*57.29578f;
+     snprintf(say,sizeof say,"shotgun %s firing wrist %.1f degrees",ads?"aim":"ready",bend);
+     check(bend<35,say);
+    }
     if(ads)check(sight.x*sight.x+sight.y*sight.y<.003f*.003f,"sights align within 3 mm of view axis");
    }
    armed::trigger(true);::tick(.040f);armed::trigger(false);
@@ -55,6 +75,26 @@
       "tracer starts at the flashed muzzle and ends by the impact");
    }
    ::tick(.04f);check(armed::flashNow<=.001f,"muzzle light decays after the shot");
+   if(gun==3){
+    // Sample every frame of the stroke, including the fast return.
+    float worst=0,slide=0,offset=0;
+    for(int frame=0;frame<52;++frame){
+     ::tick(1.f/60);
+     auto receiver=armed::pose[0],fore=armed::pose[bars[gun].bone];
+     V3 relative=receiver.back().at(fore.p);
+     if(!frame)offset=relative.z;
+     slide=mx(slide,absf(relative.z-offset));
+     V3 target=(armed::root*fore).at(clasps[gun].wrist);
+     V3 hand=near__[ArmL+Hand].p+anchor-V3{player.x,eyeHeight,player.z};
+     worst=mx(worst,size(armed::toWorld(target)-hand));
+     auto*m=gunMats+12*bars[gun].bone;
+     V3 w=clasps[gun].wrist;
+     auto point=[&](int k){return m[k]*w.x+m[k+1]*w.y+m[k+2]*w.z+m[k+3];};
+     worst=mx(worst,size(bone[ArmL+Hand].p-V3{point(0),point(4),point(8)}));
+    }
+    snprintf(say,sizeof say,"shotgun slide %.1f mm, worst wrist separation in both views %.2f mm",slide*1000,worst*1000);
+    check(slide>.07f&&worst<.006f,say);
+   }
    armed::wantAim=false;
    for(int i=0;i<80;i++)::tick(1.f/60);
    armed::reload();

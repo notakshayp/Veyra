@@ -154,6 +154,20 @@ static bool chooseRune(int key){
  armed::runePower+=.33f;armed::inscribed|=1u<<post.reward;
  announce(runes[post.reward]);foley::send(foley::RubyHit,.44f,1.5f);return true;
 }
+static bool signalPostAt(V3 origin){
+ if(phase!=Crossing||!director.armed||director.hall||route.stand>=0||route.choice>=0)return false;
+ for(int i=0;i<3;i++){
+  auto&p=route.posts[i];
+  if(!p.present||p.won||size(p.pos-origin)>=22)continue;
+  route.stand=i;route.held=0;route.targets=horde::killed;director.big=true;
+  director.start(Build,15);
+  announce(stopNames[i]);react(40+3*i);
+  foley::send(foley::RubyHit,.92f,.78f);noise(p.pos,110,2.2f);
+  return true;
+ }
+ return false;
+}
+static bool signalPost(){return signalPostAt(me());}
 static void crossing(float dt){
  auto&r=route;auto&D=director;progress(dt);
  if(horde::heads>r.heads)r.belief=mn(1,r.belief+.07f*(horde::heads-r.heads));
@@ -165,14 +179,10 @@ static void crossing(float dt){
   auto&p=r.posts[i];if(!p.present)continue;
   float range=size(p.pos-me());
   if(p.won&&p.reward<0&&range<16){r.choice=i;break;}
-  if(!p.won&&r.stand==-1&&range<22){
-   r.choice=-1;r.stand=i;r.held=0;r.targets=horde::killed;D.big=true;
-   if(D.beat!=Surge)D.start(Build,15);announce(stopNames[i]);react(40+3*i);
-  }
  }
  if(r.choice>=0&&size(r.posts[r.choice].pos-me())>=16)r.choice=-1;
  if(r.stand<0)return;
- auto&p=r.posts[r.stand];float range=size(p.pos-me());
+ auto&p=r.posts[r.stand];float range=size(p.pos-horde::targetAt(p.pos));
  if(range>48){r.stand=-1;return;}
  if(D.beat==Surge&&range<28)r.held+=dt;
  if(r.held>=18&&(horde::killed>=r.targets+6||r.held>=32)){

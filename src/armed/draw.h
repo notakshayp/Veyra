@@ -25,6 +25,19 @@ static bool packed(const std::string&file,U&t,int unit){
  FILE*f=fopen(file.c_str(),"rb");if(!f)return false;unsigned h[4];std::vector<unsigned char> d;bool ok=fread(h,16,1,f)==1&&!memcmp(h,"PIC1",4)&&h[1]<=4096&&h[2]<=4096&&h[3]<=12;if(ok){fseek(f,0,SEEK_END);long n=ftell(f)-16;fseek(f,16,SEEK_SET);d.resize(n>0?n:0);ok=fread(d.data(),1,d.size(),f)==d.size();}fclose(f);if(!ok)return false;
  glGenTextures(1,&t);glActiveTexture(GL_TEXTURE0+unit);glBindTexture(GL_TEXTURE_2D,t);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameterf(GL_TEXTURE_2D,0x84FE,4.f);
  ok=gpu::packed(GL_TEXTURE_2D,h[1],h[2],h[3],d.data(),d.size());glActiveTexture(GL_TEXTURE0);return ok;
+#elif defined(FIELD_TEST)
+ // macOS OpenGL does not expose the ASTC format used by Metal.
+ std::string path="build/gl-preview/"+file.substr(file.find_last_of('/')+1)+".bgra";
+ FILE*f=fopen(path.c_str(),"rb");if(!f)return false;
+ U dim[2];bool ok=fread(dim,4,2,f)==2&&dim[0]&&dim[1]&&dim[0]<=4096&&dim[1]<=4096;
+ std::vector<unsigned char> raw(ok?size_t(dim[0])*dim[1]*4:0);
+ ok=ok&&fread(raw.data(),1,raw.size(),f)==raw.size();fclose(f);if(!ok)return false;
+ glGenTextures(1,&t);glActiveTexture(GL_TEXTURE0+unit);glBindTexture(GL_TEXTURE_2D,t);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,dim[0],dim[1],0,GL_BGRA,GL_UNSIGNED_BYTE,raw.data());
+ glGenerateMipmap(GL_TEXTURE_2D);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glActiveTexture(GL_TEXTURE0);return true;
 #else
  (void)file;(void)t;(void)unit;return false;
 #endif
@@ -36,15 +49,22 @@ static void load(const std::string&dir){
  std::vector<Vert>().swap(vtx);std::vector<unsigned>().swap(idx);ready=true;}
 // pass 0 is the world, 1 its mirror, 2 a shadow. In the player's own view only
 // the trunk and legs are drawn here: the arms and the weapon have their layer.
-static void draw(int pass){
- if(pass==2)shadeLate=false;if(!on||!ready||!loaded||!placed||(!photo&&!wanted()))return;bool all=pass>0||whole||photo;
- use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);glUniform4f(glGetUniformLocation(prog,"stood"),anchor.x,anchor.y,anchor.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),anchorWas.x,anchorWas.y,anchorWas.z,0);
+static void drawActor(const Actor& actor,int now,int pass,bool all){
+ use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);glUniform4f(glGetUniformLocation(prog,"stood"),actor.anchor.x,actor.anchor.y,actor.anchor.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),actor.anchorWas.x,actor.anchorWas.y,actor.anchorWas.z,0);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);
- glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,matsWas);glBindVertexArray(va_);
+ glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,actor.mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,actor.matsWas);glBindVertexArray(va_);
  for(auto&p:pieces_){if(p.group>2?all||p.group!=3:p.group!=1&&!all)continue;glUniform4f(glGetUniformLocation(prog,"manIs"),p.mat==8?2:0,p.mat>=6&&p.mat<8,p.mat+1,all?0:1);if(pass!=2&&p.mat<8)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
- if(all){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
+ if(all){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,actor.gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,actor.gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
   for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[now].parts,strlen(guns[now].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
  glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
+}
+static void draw(int pass){
+ if(pass==2)shadeLate=false;
+ if(!ready||!loaded)return;
+#ifdef VEYRA_SQUAD
+ for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true);
+#endif
+ if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||photo);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
 // rest of the time every second frame will do, as for everything else.
@@ -55,7 +75,12 @@ static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUn
  static float m[8*12];Pose rest_[52];rigs[w].sample(guns[w].idle.a,rest_);P.p=P.p-a;for(int g=0;g<8;g++){Pose q=P*rest_[0].back()*rest_[g];put(m+g*12,q.q,q.p,{0,0,0});}glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,m);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,m);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[w].parts,strlen(guns[w].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
 static U program_(){return ready?prog:~0u;}
-static void after(){shadeLate=true;memcpy(matsWas,mats,sizeof mats);memcpy(gunWas,gunMats,sizeof gunMats);anchorWas=anchor;} // this frame becomes the last one
+static void after(){
+ shadeLate=true;local.remember();
+#ifdef VEYRA_SQUAD
+ for(auto& c:squadmates)if(c.visible)c.actor.remember();
+#endif
+} // this frame becomes the last one
 }
 static void shell(){ // a spent case, turned on a lathe, sixteen times over
  const float prof[][2]={{-.0225f,0},{-.0225f,.0046f},{-.0213f,.0048f},{-.0208f,.0041f},{-.0198f,.0041f},{-.0192f,.0048f},{.0120f,.0045f},{.0165f,.0032f},{.0225f,.0031f},{.0225f,.0025f},{.0060f,.0025f}};const int S=14,R=11;caseFirst=(int)index_.size();
@@ -111,7 +136,7 @@ static void draw(){ // after the world is resolved, before it is developed
  glBindFramebuffer(GL_FRAMEBUFFER,sunF);glViewport(0,0,sunSide,sunSide);glClear(GL_DEPTH_BUFFER_BIT);passId=2;common();glBindVertexArray(va);pieces();passId=0;
  glBindFramebuffer(GL_FRAMEBUFFER,layerF);glViewport(0,0,layerW,layerH);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  // What the shots left in the world.
- static std::vector<float> fx;fx.clear();auto put=[&](const Bit&q){float life=q.age/mx(.001f,q.life),fadeA=q.kind==0?mn(1,q.age*18)*(1-life)*(1-life*.3f):q.kind==3?1:q.kind==4?(1-life)*(1-life):mn(1,(1-life)*3);V3 w=q.kind==3?q.n:q.v;for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.kind,q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,0.f,q.glow})fx.push_back(v);};
+ static std::vector<float> fx;fx.clear();auto put=[&](const Bit&q){float life=q.age/mx(.001f,q.life),fadeA=q.kind==0?mn(1,q.age*18)*(1-life)*(1-life*.3f):q.kind==3?1:q.kind==4?(1-life)*(1-life):mn(1,(1-life)*3);V3 w=q.kind==3||q.kind==4?q.n:q.v;for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.kind,q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,0.f,q.glow})fx.push_back(v);};
  if(stains)stains(fx);for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);for(int pass=0;pass<2;pass++)for(auto&q:bits)if((q.glow>.5f)==(pass==1))put(q);if(sparks)sparks(fx);
  glActiveTexture(GL_TEXTURE0+16);glBindTexture(GL_TEXTURE_2D,light::depthT);glActiveTexture(GL_TEXTURE0);
  if(!fx.empty()){glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(sparkP);glUniform2f(glGetUniformLocation(sparkP,"sparkSize"),layerW,layerH);glBindVertexArray(fxVA);glBindBuffer(GL_ARRAY_BUFFER,fxVB);glBufferData(GL_ARRAY_BUFFER,fx.size()*4,fx.data(),GL_STREAM_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,6,(int)fx.size()/16);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);}

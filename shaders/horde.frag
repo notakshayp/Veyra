@@ -8,7 +8,7 @@ void main(){
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
  vec4 n4=texture(skinN,uv);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own
- vec3 N=face,base=pow(a4.rgb,vec3(2.2));float rough=n4.z,gloss_=0.;
+ vec3 N=face,base=pow(a4.rgb,vec3(2.2));float rough=n4.z,gloss_=0.,stain=0.;
  if(herdIs.y<.5){vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
  bool cloth=herdIs.x<.5&&(herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12);float l=dot(base,vec3(.2126,.7152,.0722));
@@ -17,18 +17,30 @@ void main(){
   bool shirt=uv.x<.75;
   vec4 wear=texelFetch(herd,ivec2(55,y),0);
   float h=shirt?about.x:about.y,w=wear.z;
-  vec3 dye=shirt?(h<.14?vec3(.35,.57,.72):h<.28?vec3(.57,.63,.35):h<.42?vec3(1.15,.47,.29):h<.54?vec3(.47,.32,.25):h<.69?vec3(1.18,1.08,.84):h<.81?vec3(.64,.23,.21):h<.91?vec3(.27,.51,.49):vec3(.31,.32,.34)):
-    (h<.27?vec3(.24,.35,.52):h<.50?vec3(.34,.36,.25):h<.72?vec3(.64,.53,.39):h<.89?vec3(.25,.23,.21):vec3(.29,.44,.50));
-  float dark=.66+.48*fract(about.z*4.3+h);
+  vec3 dye=shirt?(h<.125?vec3(.29,.61,1.):h<.25?vec3(.57,.72,.31):h<.375?vec3(1.28,.51,.18):h<.50?vec3(.39,.28,.23):h<.625?vec3(1.36,1.28,1.14):h<.75?vec3(.90,.21,.17):h<.875?vec3(.18,.64,.59):vec3(.22,.26,.32)):
+    (h<.27?vec3(.23,.36,.58):h<.5?vec3(.38,.38,.23):h<.72?vec3(.74,.61,.42):h<.89?vec3(.19,.19,.22):vec3(.33,.51,.62));
+  float dark=.77+.40*fract(about.z*4.3+h);
   float red=smoothstep(.025,.12,base.r-1.55*max(base.g,base.b));
-  float fabric=1.;
-  if(shirt&&herdIs.y<.5&&w<.48){
-   vec2 p=sewn.xy*(9.+floor(about.z*6.))+about.xy;
-   vec2 grid=smoothstep(vec2(.26),vec2(.34),abs(fract(p)-.5));
-   float weave=w<.23?grid.y:w<.39?(grid.x+grid.y)*.55:1.-smoothstep(.025,.067,abs(fract(p.y*1.7)-.5));
-   fabric-=weave*.35*(1.-smoothstep(.18,.68,max(fwidth(p.x),fwidth(p.y))));
+  // Cut patterns in bind space. Large panels survive every LOD. Fade
+  // fine checks with pixel footprint to prevent shimmer while running.
+  if(shirt){
+   vec2 p=sewn.xy*(6.+floor(about.z*4.))+about.xy;
+   float details=1.-smoothstep(.14,.58,max(fwidth(p.x),fwidth(p.y)));
+   float yoke=smoothstep(1.365,1.39,sewn.y-.27*abs(sewn.x));
+   float sleeve=smoothstep(.19,.21,abs(sewn.x)+.33*max(0.,sewn.y-1.26));
+   float stripe=1.-smoothstep(.036,.043,abs(sewn.y-1.295));
+   if(w<.16)dye=mix(dye,dye*.24,sleeve);
+   else if(w<.32)dye=mix(dye,vec3(1.10,1.04,.87),stripe*.79);
+   else if(w<.50)dye=mix(dye,vec3(.15,.19,.235),yoke*.79);
+   else if(w<.68){
+    vec2 grid=smoothstep(vec2(.21),vec2(.25),abs(fract(p)-.5));
+    dye*=1.-.40*(grid.x+grid.y)*details;
+   }else if(w<.84){
+    float band=smoothstep(.20,.27,abs(fract(p.y)-.5));
+    dye=mix(dye,vec3(.16,.14,.12),.59*band*details);
+   }
   }
-  base=mix(mix(base,clamp(l,.008,.43)*dye*dark*fabric,.89),base*.76,red);
+  base=mix(mix(base,clamp(l,.012,.47)*dye*dark,.925),base*.76,red);
   rough=mix(rough,.91,.69*(1.-red));
  }
  else if(herdIs.x<.5){vec4 tone=texelFetch(herd,ivec2(54,y),0),mess=texelFetch(herd,ivec2(55,y),0);float red=clamp((base.r-1.7*max(base.g,base.b))*12.,0.,1.);base=mix(base,mix(l*vec3(1.1,.98,.92),base,.46)*tone.rgb,mess.w*(1.-red*.78));
@@ -52,13 +64,13 @@ void main(){
    float torn=1.-smoothstep(.36,.50,r+.32*(fibers-.5)),lip=torn*(1.-in_);
    base=mix(base,vec3(.125,.010,.007)*(.32+fibers),torn);
    base=mix(base,vec3(.007,.0006,.0004),in_*.96);
-   N=normalize(N+(d/max(length(d),.001))*(lip*.48-in_*.37));rough=mix(rough,.20+.15*fibers,wet_);}
+   N=normalize(N+(d/max(length(d),.001))*(lip*.48-in_*.37));stain=max(stain,wet_);rough=mix(rough,.57+.22*fibers,wet_);}
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(59+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w,run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.22,spot=lump(fit*vec3(88.,70.,88.)+float(i)*13.),drip=lump(fit*vec3(74.,7.,74.)+float(i)*3.);
-   float a=sat(smoothstep(.30,.42,spot-.42*r+.24)+smoothstep(.52,.62,drip-.30*run+.16)*step(run,1.6)*step(d.y,.02))*(1.-smoothstep(1.2,1.9,min(r,run)));base=mix(base,vec3(.062,.0042,.0036),a*.93);rough=mix(rough,.36,a);} // what came from others
+   float a=sat(smoothstep(.30,.42,spot-.42*r+.24)+smoothstep(.52,.62,drip-.30*run+.16)*step(run,1.6)*step(d.y,.02))*(1.-smoothstep(1.2,1.9,min(r,run)));base=mix(base,vec3(.062,.0042,.0036),a*.93);stain=max(stain,a);rough=mix(rough,.73,a);} // what came from others
  if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(lump(fit*68.)-.5));
-  base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.24,.64,bone),m);}
+  base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.58,.74,bone),m);}
  base=min(base,vec3(.46));rough=clamp(rough,.19,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
- if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
+ if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));w*=1.-stain;base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.2?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);vis*=clamp(shade_*1.02,0.,1.);
  vec3 H=normalize(V+L);float nv=max(dot(N,V),.03),nh=sat(dot(N,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,k=(rough+1.);k=k*k*.125;float n1=sat(nl),G=n1*nv/((n1*(1.-k)+k)*(nv*(1.-k)+k)),F=.04+.96*pow(1.-sat(dot(V,H)),5.);

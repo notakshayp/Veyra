@@ -16,6 +16,13 @@ Play
   ten to twenty seconds. Worlds lists the ones you have made.
   Continue takes you back to where you stopped.
 
+Play co-op
+  Choose Host online, copy the internet code and share it privately.
+  Friends press Command + V in Play co-op and choose Join game.
+  The host selects Start the mission. Use the same version on every Mac.
+  Choose Microphone to enable Hold V or Automatic. It starts off.
+  A direct connection needs a compatible router or reachable IPv6.
+
 Walk
   W A S D      walk              Mouse        look around
   Shift        run               Space        jump

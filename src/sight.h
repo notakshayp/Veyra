@@ -88,7 +88,7 @@ static void drawCombat(){
   auto&p=r.posts[i];if(!p.present||p.reward>=0||i==r.choice)continue;
   int d=int(armed::size(p.pos-raid::me()));
   if(d<65){
-   snprintf(msg,sizeof msg,"%s     /     %d m     /     %s",raid::stopNames[i],d,p.won?"Collect your rune":"Optional defense");
+   snprintf(msg,sizeof msg,"%s     /     %d m     /     %s",raid::stopNames[i],d,p.won?"Collect your rune":d<22?"F   Sound the alarm":"Optional defense");
    cue(50,msg);return;
   }
  }

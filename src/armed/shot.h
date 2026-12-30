@@ -44,11 +44,12 @@ static float dispersion(int w,float speed,bool air,float scope,float bloom){
  float unsteady=clamp(bloom*2+speed*.41f+(air?1.f:0.f));
  return spread*mix(1,unsteady,focus)*(mastery>=1?.76f:1.f);
 }
+static void (*notifyShot)(V3,V3,int)=nullptr;
 static void shoot(){
  auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/g.rpm;sinceShot=0;shots++;if(!endless)rounds[now]--;
  memcpy(from,pose,sizeof pose);queue_.assign({g.fire});head_=g.fire.a;act=Firing;fade=0;fadeFor=.018f;
  // Down the middle of the view, a little off when moving or firing long.
- float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
+ float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;if(notifyShot)notifyShot(eyeAt(),d,now);Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
  for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.024f+open*.38f)*__builtin_sqrtf(dice.next());V3 e=unit(toWorld({b*(float)cos(a),b*(float)sin(a),-1}));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
  V3 mz=onWeapon(g.muzzle);if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
  // Keep the first streak visible even at 25 fps. Its tail starts at the
@@ -63,11 +64,11 @@ static void shoot(){
  // Flash, smoke, brass.
  // Spawn at the muzzle after recoil is evaluated. A slow frame previously
  // consumed the entire flash before the first draw.
- static const float plume[]={.145f,.088f,.168f,.203f,.107f};
+ static const float plume[]={.135f,.078f,.15f,.18f,.097f};
  float dim=any(.82f,1.14f);flashNow=dim;flashPlace=mz;newFlash=true;
  {Bit&f=bit(4,mz+d*.018f,{0,0,0},.030f,plume[now]*dim*(1-.63f*aim));
-  f.glow=1;f.r=side()?15:21;f.g=f.r*.82f;f.b=f.r*.51f;}
- for(int i=0;i<2;i++){Bit&m=bit(0,mz+d*any(.02f,.12f),d*any(.8f,2.4f)+V3{any(-.2f,.2f),any(.05f,.35f),any(-.2f,.2f)}+V3{vx,0,vz}*.8f,any(.45f,1.1f),any(.018f,.035f));m.grow=any(.22f,.42f);m.drag=5;m.fall=-.25f;m.r=m.g=m.b=.42f;m.a=any(.07f,.15f)*(1-.5f*aim);m.spin=any(-1,1);}
+  f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
+ for(int i=0;i<2;i++){Bit&m=bit(0,mz+d*any(.02f,.12f),d*any(.8f,2.4f)+V3{any(-.2f,.2f),any(.05f,.35f),any(-.2f,.2f)}+V3{vx,0,vz}*.8f,any(.45f,1.1f),any(.018f,.035f));m.grow=any(.22f,.42f);m.drag=5;m.fall=-.25f;m.r=m.g=m.b=.42f;m.a=any(.045f,.095f)*(1-.5f*aim)*(1-.82f*player.rain);m.spin=any(-1,1);}
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
  float steady=mix(1.f,.48f,aim)*(mastery>=1?.77f:1.f),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*1.63f}*steady);kickTurn.hit({g.flip*1.14f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
@@ -86,7 +87,11 @@ static void fly(float dt){
  else flashNow=mx(0,flashNow-dt*45);
 
  for(size_t i=0;i<bits.size();){Bit&b=bits[i];if(fresh&&b.age==0){
-   if(b.kind==4){b.p=flashPlace;i++;continue;}
+   if(b.kind==4){
+    b.p=flashPlace;
+    b.n=unit(onWeapon(guns[now].muzzle+V3{0,0,.25f})-flashPlace);
+    i++;continue;
+   }
    if(b.kind==1&&b.length>1){
     V3 path=b.n-flashPlace;
     float travel=mx(.01f,size(path)-b.length);

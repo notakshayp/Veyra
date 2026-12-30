@@ -125,7 +125,10 @@ static bool setup(const std::string& n){
   horde::hooks();horde::bite=nullptr;armed::struck=horde::shot;}
  else if(n.substr(0,3)=="man"){ // the soldier: KEYS held for some frames (^ is Shift, a aims, f fires), then seen from CAM=angle,distance,height, or from his own eyes
   base(getenv("AT")?atoi(getenv("AT")):0);if(const char*h=getenv("HOUR"))p.hour=atof(h);if(getenv("LAMP"))lamp();if(const char*h=getenv("SPOT"))sscanf(h,"%f,%f,%f",&p.x,&p.z,&p.yaw),resetMotion();p.pitch=getenv("PITCH")?atof(getenv("PITCH")):0;
-  armed::still=false;armed::luck_();armed::next_=getenv("WEAPON")?atoi(getenv("WEAPON")):n.find("Pistol")!=std::string::npos;armed::bring(true);armed::rest(.001f);armed::fade=1;armed::man::placed=false;int more=n.find("@")!=std::string::npos?atoi(n.c_str()+n.find("@")+1):0;const char*k=getenv("KEYS");
+  armed::still=false;armed::luck_();armed::next_=getenv("WEAPON")?atoi(getenv("WEAPON")):n.find("Pistol")!=std::string::npos;
+  if(n.back()>='0'&&n.back()<'0'+armed::gunsN&&n.find("@")==std::string::npos)armed::next_=n.back()-'0';
+  armed::bring(true);armed::rest(.001f);armed::fade=1;armed::man::placed=false;int more=n.find("@")!=std::string::npos?atoi(n.c_str()+n.find("@")+1):0;const char*k=getenv("KEYS");
+  if(n.find("Aim")!=std::string::npos)k="a";
   int N=getenv("FRAMES")?atoi(getenv("FRAMES")):150;float spin_=getenv("SPIN")?atof(getenv("SPIN")):0;for(int i=0;i<N+more;i++){if(i>20&&k)for(const char*c=k;*c;c++){if(*c=='^')keys[16]=true;else if(*c=='a')armed::wantAim=true;else if(*c=='f')armed::wantFire=true;else if(*c=='j'){if(i==N-14)leap=true;}else if(*c=='r'){if(i==N-30)armed::reload();}else if(*c==' '){if(i==N-14)leap=true;}else keys[(int)*c]=true;}if(i>N-40)p.yaw+=spin_/60;tick(1/60.f);}
   if(n.find("Down")==std::string::npos){memset(keys,0,sizeof keys);armed::wantAim=armed::wantFire=false;}{auto&m=armed::man::footAt;printf("%s speed %.2f step %.2f moving %.2f sink %.3f hand short %.3f eye %.2f his %.2f feet %.3f %.3f kick %d\n",n.c_str(),len(vx,vz),stepLong,armed::man::moving,armed::man::sink,armed::man::farHand,eyeHeight-feet,armed::man::eyeLow-feet,m[0].y-feet,m[1].y-feet,(int)armed::act);}
   if(n.find("Down")==std::string::npos){float g=.6f,d=3.0f,h=1.35f;if(const char*c=getenv("CAM"))sscanf(c,"%f,%f,%f",&g,&d,&h);enterPhoto();float y=walker.yaw+g;player.x=walker.x+d*sin(y);player.z=walker.z-d*cos(y);float up=feet+h;player.yaw=y+PI;{float to_=getenv("AIMAT")?atof(getenv("AIMAT")):.95f;player.pitch=atan2(feet+to_-up,d);}eyeHeight=up;photoIdle=99;}}
@@ -218,6 +221,9 @@ static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under
 #include "rakt/entries.h"
 #endif
 int main(int argc,char**argv){@autoreleasepool{
+#ifdef FIELD_TEST_SOFTWARE
+ setenv("OFFLINE_GL","1",1);
+#endif
  // Double-clickable, save-free Metal capture on a Mac desktop.
  bool desktop=argc<2&&[NSBundle.mainBundle.bundlePath.pathExtension isEqualToString:@"app"];
  if(desktop){
@@ -254,7 +260,7 @@ int main(int argc,char**argv){@autoreleasepool{
  if(selftest&&getenv("RADIO")){
 #include "tools/radio.inc"
  }
- U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT"));
+ U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("SQUAD_TEST")||getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT"));
  if(simulate){simOnly=true;ware::ready=true;
   puts("Simulation only. No renderer or GPU timing.");
   savePath=nullptr;seed=player.key;hollows::behind=true;makeWorld();hollows::await();grow();clearTrunks();cover::newSeason();
@@ -266,19 +272,30 @@ int main(int argc,char**argv){@autoreleasepool{
 #ifdef VEYRA_RAKT
  gpu::open(nil);
 #else
- CGLPixelFormatAttribute at[]={kCGLPFAOpenGLProfile,(CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,kCGLPFAAccelerated,kCGLPFAColorSize,(CGLPixelFormatAttribute)24,(CGLPixelFormatAttribute)0};
+ // A still can also be rendered on a headless Mac. Never use this
+ // fallback for performance measurements or the shipping game.
+ bool offline=getenv("OFFLINE_GL")!=nullptr;
+ if(offline&&bench)fail("GPU benchmarks require an accelerated renderer");
+ CGLPixelFormatAttribute at[]={kCGLPFAOpenGLProfile,(CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,offline?kCGLPFAAllowOfflineRenderers:kCGLPFAAccelerated,kCGLPFAColorSize,(CGLPixelFormatAttribute)24,(CGLPixelFormatAttribute)0};
  CGLPixelFormatObj pf;GLint n;CGLContextObj ctx;
  if(CGLChoosePixelFormat(at,&pf,&n)||!pf||CGLCreateContext(pf,0,&ctx))fail("no GL context");
  CGLSetCurrentContext(ctx);
+ if(offline){setbuf(stdout,nullptr);printf("Offscreen stills on %s\n",glGetString(GL_RENDERER));}
 #endif
  double t0=CACurrentMediaTime();
  boot("");savePath=nullptr;surfaceMaps("assets/soil");armed::load("assets/armed");horde::load("assets/horde");
+#ifndef VEYRA_RAKT
+ if(offline&&(!armed::man::ready||!armed::loaded))fail("missing camera textures, run tools/decode-preview.py first");
+#endif
  glGenTextures(1,&screenT);glGenFramebuffers(1,&screenF);
  glActiveTexture(GL_TEXTURE0+70);glBindTexture(GL_TEXTURE_2D,screenT);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glActiveTexture(GL_TEXTURE0);
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,screenT,0);
  printf("load %.2f s\n",CACurrentMediaTime()-t0);for(int f=0;f<2;f++){auto&q=falls::fall[f];printf("fall %d drops %.1f m in %.2f s, %.1f wide\n",f,q.y-q.hitY,q.time,q.wide);}
  }
+#ifdef VEYRA_SQUAD
+#include "tools/squad-play.inc"
+#endif
  auto shoot=[&](const std::string& name){step();iris();for(int i=1;i<settle;i++)step();save(name);
   {std::vector<float> px(size_t(rw)*rh*4);glBindFramebuffer(GL_READ_FRAMEBUFFER,light::rawF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad++;glBindFramebuffer(GL_READ_FRAMEBUFFER,worldF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad2=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad2++;if(bad||bad2)printf("INVALID PIXELS %s: %d solid, %d after water\n",name.c_str(),bad,bad2);}
 #ifdef VEYRA_RAKT
@@ -401,7 +418,9 @@ int main(int argc,char**argv){@autoreleasepool{
    for(int i=0;i<3;i++){
     auto&p=route.posts[i];say_(p.present,"dry reachable stop");
     stand(p.pos,p.pos+V3{0,1,-5});director.start(Calm,42);crossing(.01f);
-    say_(route.stand==i&&director.beat==Build,"walking into a stop calls a stand");
+    say_(route.stand<0&&director.beat==Calm,"walking past a post stays quiet");
+    keyEvent('F',true);keyEvent('F',false);
+    say_(route.stand==i&&director.beat==Build,"signalling explicitly starts the defence");
     director.start(Surge,40);route.held=17.95f;route.targets=horde::killed-6;crossing(.1f);
     say_(p.won&&route.choice==i,"held the line, choice available");
     for(int key='1';key<='2';key++){
@@ -480,6 +499,7 @@ int main(int argc,char**argv){@autoreleasepool{
      for(int b=0;b<bonesN;b++){V3 p=z.b[b].p;float q=p.x+p.y+p.z+z.b[b].q.w;if(!(q==q)||size(p-z.p)>4)sane=false;if(b){float want=size(z.J[b]-z.J[parent[b]])*z.tall;torn=mx(torn,absf(size(z.b[b].p-z.b[parent[b]].p)-want));}low=mn(low,p.y-floorOf(p.x,p.z,p.y));if(f>30){float m=size((p-was[b])-v0[b]);if(m>jump)jump=m,worst=b;}if(f>28)v0[b]=p-was[b];was[b]=p;}if(f>40)sink_=mn(sink_,low);}}
    float h=(z.J[Head].y+.2f*z.sh.head)*z.tall;tall0=mn(tall0,h);tall1=mx(tall1,h);seen.push_back(unsigned(h*200)*31u+unsigned(z.sh.arms*200)*977u+z.who*7u+unsigned(z.sh.deep*200)*131u+unsigned(z.sh.shoulders*200)*65537u);}
   std::sort(seen.begin(),seen.end());int alike=0;for(size_t i=1;i<seen.size();i++)alike+=seen[i]==seen[i-1];sprintf(t,"300 bodies from %.2f to %.2f m tall, all numbers sound",tall0,tall1);say(sane,t);sprintf(t,"%d of them share a build with another",alike);say(alike<3,t);sprintf(t,"bones stay joined to %.1f mm",torn*1000);say(torn<.012f,t);sprintf(t,"nothing sinks deeper than %.0f mm",-sink_*1000);say(sink_>-.09f,t);sprintf(t,"no joint jumps more than %.0f mm in a frame (bone %d)",jump*1000,worst);say(jump<.16f,t);sprintf(t,"each costs %.4f ms to move",ms/n);say(ms/n<.02f,t);clear();on=false;printf("many: %d failed\n",bad);return bad;}
+#include "tools/pose-review.inc"
  if(selftest&&getenv("MAN")){ // the soldier: feet that do not slide, joints that do not jump
   using namespace armed::man;using armed::V3;using armed::size;auto&bind=armed::man::bind;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];
   check(armed::loaded&&ready,"the soldier loads");

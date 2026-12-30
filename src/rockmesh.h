@@ -212,7 +212,11 @@ inline Stand stand(float x,float z,float feet,float reach=.46f){
  int m=0;float shut=0;for(int k=1;k<4;k++)if((h[k]<999)==(h[m]<999)?w[k]>w[m]:h[k]<999)m=k;for(int k=0;k<4;k++)if(h[k]>999)shut+=w[k];
  float s=0,y=0;Stand o{h[m],r[m],rock[m],under[m],shut>.5f};
  for(int k=0;k<4;k++)if(absf(h[k]-h[m])<.34f){s+=w[k];y+=w[k]*h[k];o.roof=mn(o.roof,r[k]);}
- o.floor=y/s;(void)reach;return o;
+ // At an exact cell edge all open corners can have zero weight.
+ // Keep a finite wall instead of passing a NaN into the mover.
+ if(s>1e-6f)o.floor=y/s;
+ else{o.floor=land;o.wall=true;}
+ (void)reach;return o;
 }
 // The opening and the bare rock round it, for anything that wants turf.
 static bool (*takenBy)(float,float)=nullptr; // ground taken by a building

@@ -12,7 +12,35 @@ for(int f=0;f<1800*60;f++){
 }
 printf("%d surges, first %.2fs, longest quiet %.2fs\n",bursts,first,maxQuiet);
 expect(first>0&&first<=240&&bursts>=8&&maxQuiet<=75,"pace, rest and first contact");
+base(1);
+{
+ auto x=player.x,z=player.z,y=feet;
+ for(int i=0;i<2;i++){
+  Pin door=caveDoor(i);
+  float floor;
+  expect(door.on&&landingClear(door.x,door.z,door.below,floor),"cave destination is clear");
+ }
+ expect(player.x==x&&player.z==z&&feet==y,"previewing a cave leaves the player in place");
+ const auto&room=hollows::halls[1][0];auto site=hollows::site[1];
+ expect(dropPin(site.x+room.u,site.z-room.t)&&pin.below,"a pin in a chamber selects its floor");
+ teleport();expect(underground(),"chamber arrival is below the surface");
+}
 base(1);quick=true;begin();quick=false;hush();armed::take(0);
+{
+ auto saved=director;bool light=lampOn;
+ horde::clear();dens.clear();director.armed=true;director.start(Surge,45);lampOn=true;
+ auto*b=spawn(player.x+6,player.z);b->p.y=feet;
+ for(int i=0;i<80;i++){ambience(.5f,800);people_(.5f);}
+ expect(!hunting&&director.arrivals==saved.arrivals&&b->mind.wake==0,"lamp and surge cannot create an alert");
+ V3 last=me();reportAt(last,0);player.z+=8;think(*b,.1f);
+ expect(!b->mind.sees&&size(b->mind.heard-last)<1,"a hunter remembers the sound instead of tracking silent movement");
+ think(*b,20);expect(b->mind.mood==horde::Listen,"the hunt expires without further contact");
+ player.z=last.z;director=saved;lampOn=light;trail={};horde::clear();
+ hush();radioRest=0;bool firstLine=react(25);
+ hush();expect(!react(30),"leave space between reactions");
+ radioRest=0;expect(firstLine&&!react(25),"a repeated event cannot replay a line or its variants");
+}
+
 const int heard[5][3]={{2,2,1},{2,1,0},{2,2,1},{2,2,1},{2,1,0}};
 for(int gun=0;gun<5;gun++){
  horde::clear();int j=0;
@@ -24,14 +52,14 @@ horde::clear();dens.clear();
 int at=0;
 for(int i=0;i<12;i++){
  player.yaw=i*PI/6;
- horde::clear();pack(10);
+ horde::clear();pack(10,me(),100);
  for(auto&z:zed)if(lives(z)){
   at++;if(z.away<35||horde::canSee(z.p.x,z.p.y+2.3f,z.p.z))bad++;
  }
 }
 printf("checked %d arrivals over twelve bearings\n",at);expect(at>72,"packs arrive beyond the near zone and out of view");
 arrive(3);horde::clear();director=Director();director.start(Surge,55);director.cap=110;
-int total=0;for(int i=0;i<16&&total<110;i++)total+=pack(int(mn(10,110-total)));
+int total=0;for(int i=0;i<16&&total<110;i++)total+=pack(int(mn(10,110-total)),me(),100);
 expect(total==110,"110 active hunters");
 float nearMe=99,nearPair=99,fast=0;int stuck=0;std::vector<float> costs;
 V3 origin[horde::most];for(int i=0;i<horde::most;i++)origin[i]=zed[i].p;
@@ -103,6 +131,12 @@ expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");
  ok=ok&&stageRows()==total&&rowFor[0].previous<0;
  expect(ok,"full, last-slot, empty, then repopulated frames keep valid pose history");
 }
+int outfits[8]={};bool unique=true;
+for(int i=0;i<total;i++){
+ auto&z=zed[i];unique&=z.who<3&&z.who>=0&&z.shirt>=0&&z.shirt<8;
+ if(unique)outfits[z.shirt]++;
+}
+expect(unique&&*std::min_element(outfits,outfits+8)>0,"civilian rigs only and all eight shirt colors represented");
 int styles[5]={},caught=0,down=0;float low=9,drift=0;
 for(int i=0;i<total;i++){
  auto&z=zed[i];styles[horde::gaitOf(z)]++;

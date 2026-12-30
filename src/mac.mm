@@ -10,6 +10,9 @@
 #import <QuartzCore/QuartzCore.h>
 #import <ImageIO/ImageIO.h>
 #include "game.h"
+#ifdef VEYRA_SQUAD
+#include "squad/mac.h"
+#endif
 #include "raid/speech.h"
 #include <sstream>
 #include "fieldaudio.h"
@@ -35,6 +38,9 @@ void fail(const char*m){
 }
 static void queueAudio(void*, AudioQueueRef q,AudioQueueBufferRef b){
  sound((short*)b->mAudioData,1024);fieldMix((short*)b->mAudioData,1024);bootsMix((short*)b->mAudioData,1024);b->mAudioDataByteSize=4096;
+#ifdef VEYRA_SQUAD
+ squad::radio.mix((int16_t*)b->mAudioData,1024);
+#endif
 #ifdef FIGHT_TEST
  // Keep the unattended benchmark inaudible, after it has done all the mixing.
  memset(b->mAudioData,0,4096);
@@ -121,6 +127,9 @@ static CAMetalDisplayLink* glassLink;
 #endif
 - (BOOL)acceptsFirstResponder{return YES;}
 - (void)keyDown:(NSEvent*)e{
+#ifdef VEYRA_SQUAD
+ if(squad::keyDown(e))return;
+#endif
  if(typing()&&!(e.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl))){ // writing a name
   if(e.keyCode==51){uiErase();return;}
   NSString*t=[[e.characters stringByApplyingTransform:NSStringTransformToLatin reverse:NO]stringByApplyingTransform:NSStringTransformStripDiacritics reverse:NO];
@@ -146,7 +155,11 @@ static CAMetalDisplayLink* glassLink;
 - (void)rightMouseUp:(NSEvent*)e{armed::wantAim=false;}
 - (void)rightMouseDragged:(NSEvent*)e{if(grabbed)look(e.deltaX,e.deltaY);}
 - (void)scrollWheel:(NSEvent*)e{if(ready&&grabbed&&armed::on){static double last=0;if(e.momentumPhase==NSEventPhaseNone&&fabs(e.scrollingDeltaY)>(e.hasPreciseScrollingDeltas?6:.2)&&e.timestamp-last>.35){last=e.timestamp;armed::swap(1-armed::next_);}return;}if(ready)uiWheel(e.hasPreciseScrollingDeltas?e.scrollingDeltaY*.045f:e.scrollingDeltaY);}
-- (void)windowDidResignKey:(NSNotification*)n{cursor(false);memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(raid::on&&!menu&&!photo&&!raid::cine&&raid::phase!=raid::Dead)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
+- (void)windowDidResignKey:(NSNotification*)n{cursor(false);
+#ifdef VEYRA_SQUAD
+ squad::radio.focused=false;squad::radio.pressed=false;
+#endif
+ memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(raid::on&&!menu&&!photo&&!raid::cine&&raid::phase!=raid::Dead)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
 - (void)windowWillClose:(NSNotification*)n{cursor(false);if(ready){saveGame();}[NSApp terminate:nil];}
 #ifdef VEYRA_RAKT
 -(void)metalDisplayLink:(CAMetalDisplayLink*)l needsUpdate:(CAMetalDisplayLinkUpdate*)u{gpu::given=u.drawable;gpu::dueAt=u.targetPresentationTimestamp;[self updateFrame:l];gpu::given=nil;}
@@ -164,7 +177,13 @@ static CAMetalDisplayLink* glassLink;
 #endif
  if(quitGame){[mainWin close];return;}
 #ifndef FIELD_TEST
- if(!mainWin.keyWindow||mainWin.isMiniaturized||!(mainWin.occlusionState&NSWindowOcclusionStateVisible)){cursor(false);last=CACurrentMediaTime();return;}
+ bool background=!mainWin.keyWindow||mainWin.isMiniaturized||!(mainWin.occlusionState&NSWindowOcclusionStateVisible);
+#ifdef VEYRA_SQUAD
+ squad::radio.focused=!background&&!menu&&squad::inMission;
+ if(!squad::connected()&&squad::microphone)squad::stopMic();
+ if(background&&squad::connected()){cursor(false);return;}
+#endif
+ if(background){cursor(false);last=CACurrentMediaTime();return;}
  cursor(!menu&&!showMap);fullScreen=mainWin.styleMask&NSWindowStyleMaskFullScreen;
 #endif
 #ifdef VEYRA_RAKT
@@ -316,6 +335,9 @@ static CAMetalDisplayLink* glassLink;
 @end
 @implementation Delegate
 -(void)applicationDidFinishLaunching:(NSNotification*)n{
+#ifdef VEYRA_SQUAD
+ squad::setupMac();
+#endif
 #ifdef FIELD_TEST
  dataFolder=[[[NSBundle mainBundle] bundlePath]stringByDeletingLastPathComponent];
 #else
@@ -336,6 +358,17 @@ static CAMetalDisplayLink* glassLink;
  mainWin.title=@"Veyra";
 #ifdef VEYRA_RAKT
  mainWin.title=@"Veyra on RAKT";
+#ifdef VEYRA_SQUAD
+ mainWin.title=@"Veyra 0.34.0  ·  The Pale Shore";
+ // Keep the session alive when a display link stops while the host copies a code.
+ [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){
+  if(ready&&squad::connected()&&(!mainWin.keyWindow||mainWin.isMiniaturized||
+     !(mainWin.occlusionState&NSWindowOcclusionStateVisible))){
+   if(squad::inMission&&!worldBusy&&!islandAsked&&!squad::pending)tick(1.f/30);
+   else squad::pollSession();
+  }
+ }];
+#endif
 #ifdef FIGHT_TEST
  mainWin.title=@"Veyra | The Pale Shore performance test";
 #endif
@@ -407,6 +440,9 @@ static CAMetalDisplayLink* glassLink;
 - (void)applicationWillTerminate:(NSNotification*)n{cursor(false);
 #ifdef VEYRA_RAKT
  [glassLink invalidate];gpu::linked=true;gpu::onGlass=nullptr;
+#endif
+#ifdef VEYRA_SQUAD
+ squad::stopMic();squad::gateway.stop();squad::link.stop();
 #endif
 if(ready){saveGame();}if(aq)AudioQueueDispose(aq,true);
 #ifdef VEYRA_RAKT

@@ -26,7 +26,7 @@ static Gun guns[gunsN]={
  {"M4A1",820,true,30,{178,205,30},{0,8,46},{{69,104,41},{59,69,38}},{9,69,39},{135,143,40},{143,177,33},{206,222,30},{.098f,-.184f,-.238f},{0,.084f,.548f},{-.022f,.088f,.105f},{.0008f,.1528f,.200f},.342f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0066f,.62f,1.6f,.0085f,.565f,420,"m4.",1,54,55,-.072f,"M4"},
  {"Pistol",480,false,17,{179,204,30},{0,9,44},{{65,100,41},{57,64,36}},{9,64,38},{131,142,42},{142,177,34},{205,224,32},{.075f,-.140f,-.400f},{0,.0535f,.236f},{-.012f,.060f,.055f},{0,.0800f,-.030f},.403f,{0,.012f,0},{-.015f,.030f,-.02f},{0,0,0},.0125f,.70f,3.2f,.0110f,.75f,160,"pistol.",1,43,50,-.047f,"pistol"},
  {"AK-74",640,true,30,{198,222,30},{0,6,40},{{99,153,40},{0,0,0}},{6,96,42},{153,166,42},{168,198,33},{222,243,30},{.092f,-.176f,-.280f},{0,.0664f,.622f},{-.020f,.080f,.090f},{0,.1220f,.210f},.37f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0088f,.82f,2.0f,.0098f,.62f,420,"ak.",1,68,0,0,"AK"},
- {"Shotgun",72,false,7,{128,159,30},{0,34,40},{{34,48,38},{48,77,44}},{77,89,38},{89,101,38},{101,128,30},{159,180,30},{.092f,-.176f,-.300f},{0,.0800f,.676f},{-.019f,.070f,.150f},{0,.1200f,.220f},.40f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0300f,1.70f,4.8f,.0300f,.79f,70,"shotgun.",9,30,0,0,"shotgun",true},
+ {"Shotgun",72,false,7,{128,159,30},{0,34,40},{{34,48,38},{48,77,44}},{77,89,38},{89,101,38},{101,128,30},{159,180,30},{.092f,-.176f,-.300f},{0,.0800f,.676f},{-.019f,.070f,.150f},{0,.1200f,.220f},.446f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0300f,1.70f,4.8f,.0300f,.79f,70,"shotgun.",9,30,0,0,"shotgun",true},
  {"SMG",720,true,32,{180,212,30},{0,6,48},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,32},{.092f,-.176f,-.300f},{0,.0645f,.335f},{-.020f,.066f,.110f},{0,.1360f,-.010f},.185f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0045f,.44f,1.2f,.0105f,.69f,220,"smg.",1,38,0,0,"SMG"}};
 static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0;}
 static int now=0,next_=0;static int rounds[gunsN]={30,17,30,7,32};static bool locked[gunsN];static bool side(){return now==1;} // the one held in a pistol's way
@@ -121,10 +121,12 @@ static void tick(float dt){
  // Start low enough to see over the optic. Pivot up into the same firing
  // line as the sights. Keep the recorded reload, strike and draw tracks.
  float carry=(1-sm(.01f,.82f,lift.x))*(1-sm(.04f,.83f,run));
- static const V3 offsets[]={{.002f,-.026f,.031f},{-.005f,-.010f,-.025f},
-   {.004f,-.014f,.043f},{.008f,-.012f,.065f},{.002f,-.020f,.052f}};
+ // Register the firing hand to the shoulder pocket. The stock comes
+ // back and up before firing, and the off hand stays on its own rail.
+ static const V3 offsets[]={{.004f,-.004f,.045f},{-.004f,.005f,.006f},
+   {.008f,.004f,.054f},{.010f,-.009f,.026f},{.005f,-.001f,.060f}};
  const float press=shouldered*(1-a);
- hipAt=hipAt+(offsets[now]+V3{-.015f,.009f,-.006f}*press)*carry;
+ hipAt=hipAt+(offsets[now]+V3{-.012f,.006f,.008f}*press)*carry;
  float pitchDown=side()?.044f:now==3?.038f:.031f;
  turnBy=turnBy+V3{-pitchDown*(1-.97f*press),.046f-.033f*press,-.064f*(1-press)}*carry;
  Pose hip=Pose{hipAt,angles(turnBy.x,turnBy.y,turnBy.z)}*G;Pose runP=side()?Pose{g.hip+runAt[1],angles(runTurn[1].x,runTurn[1].y,runTurn[1].z)}*G:Pose{g.hip+runAt[0],angles(runTurn[0].x,runTurn[0].y,runTurn[0].z)}*G;// Align the actual barrel, including the recorded idle turn, with the
@@ -135,8 +137,8 @@ static void tick(float dt){
  float braceWeight=carry*(1-sm(0,.52f,run))*sm(0,1,brace);
  if(braceWeight>0&&pickup<=0&&grabT<0){
   V3 port=hip.at(g.muzzle),axis=unit(V3{0,0,side()?-12.f:-20.f}-port);
-  float down=(1-press)*(side()?.028f:.023f);
-  Q aligned=angles(atan2f(axis.y,len(axis.x,axis.z))-down,atan2f(-axis.x,-axis.z),-.058f*(1-press))*Q{0,1,0,0};
+  float down=(1-press)*(side()?.028f:now==3?.042f:.023f);
+  Q aligned=angles(atan2f(axis.y,len(axis.x,axis.z))-down,atan2f(-axis.x,-axis.z),-.036f*(1-press))*Q{0,1,0,0};
   hip.q=slerp(hip.q,aligned,braceWeight*(1-sm(.01f,.7f,lift.x)));
  }
  hip=blend(hip,runP,r);
@@ -160,7 +162,13 @@ static void tick(float dt){
 }
 static V3 toWorld(V3 v){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};return sd*v.x+u*v.y-fr*v.z;}
 static V3 eyeAt(){return{player.x,eyeHeight,player.z};}
-constexpr float armLensY=.535f;static float armZoom(){float own=armLensY*mix(1.f,.845f,aim*aim*(3-2*aim));if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
+// Tangent of half the vertical view angle for each rig at rest and on
+// sight. Only the view model uses this lens. Muzzle, brass, sight and
+// hand projections share it, including on the way up from the rack.
+static float armZoom(){
+ static constexpr float lens[gunsN][2]={{.438f,.404f},{.417f,.389f},{.444f,.409f},{.407f,.366f},{.430f,.397f}};
+ float own=mix(lens[now][0],lens[now][1],aim*aim*(3-2*aim));
+ if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
 // A point on the weapon, moved to where the world's own lens would show it.
 static V3 onWeapon(V3 local){V3 v=(root*pose[0]).at(local);float k=lensNow()/armZoom();return eyeAt()+toWorld({v.x*k,v.y*k,v.z});}
 static void place(){ // every bone, ready for the shader

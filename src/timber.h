@@ -9,7 +9,11 @@
 // The simplified boughs only cast shadows and fill the mirror.
 // Units: 5 foliage, 24 bark, 25 crown colour, 26 crown slope and shade.
 namespace timber{
+#ifdef FIELD_TEST_SOFTWARE
+constexpr int views=16,viewW=96,viewH=160,crownW=viewW*views,crownH=viewH*forms,over=1;
+#else
 constexpr int views=16,viewW=192,viewH=320,crownW=viewW*views,crownH=viewH*forms,over=2;
+#endif
 struct Site{float x,y,z,s,turn,tint,width,form,low,high,crowd,seed;};
 static Site site[130000];static int planted;
 static U barkT,crownT[2],va[2][forms],vb[2][forms],eb[2][forms],farVA,farVB,shadowB,quadE;
@@ -75,10 +79,20 @@ static void bakeCrowns(){
  Site one={0,0,0,1,0,.5f,1,0,1,1,0,.5f};U ib;glGenBuffers(1,&ib);glBindBuffer(GL_ARRAY_BUFFER,ib);glBufferData(GL_ARRAY_BUFFER,sizeof one,&one,GL_STATIC_DRAW);
  glUniform1i(knob("lod"),0);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadBuffer(GL_COLOR_ATTACHMENT0);
  for(int f=0;f<forms;f++){
-  glBindVertexArray(va[0][f]);aim(ib,0);
+  // Windowless CPU screenshots can bake from the existing mid-distance
+  // meshes. Camera, close trees, characters and weapon shading stay the same.
+#ifdef FIELD_TEST_SOFTWARE
+  printf("Forest atlas %d/%d\n",f+1,forms);
+  constexpr int level=1;
+  int n=midMesh[f].indices;
+#else
+  constexpr int level=0;
+  int n=nearMesh[f].indices;
+#endif
+  glBindVertexArray(va[level][f]);aim(ib,0);
   for(int mode=0;mode<3;mode++){
    glViewport(0,0,W,H1);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUniform1i(knob("bake"),1+mode);
-   for(int v=0;v<views;v++){glViewport(v*viewW*over,0,viewW*over,H1);glUniform1f(knob("bakeTurn"),v*TAU/views);glDrawElementsInstanced(GL_TRIANGLES,nearMesh[f].indices,GL_UNSIGNED_INT,0,1);}
+   for(int v=0;v<views;v++){glViewport(v*viewW*over,0,viewW*over,H1);glUniform1f(knob("bakeTurn"),v*TAU/views);glDrawElementsInstanced(GL_TRIANGLES,n,GL_UNSIGNED_INT,0,1);}
    glReadPixels(0,0,W,H1,GL_RGBA,GL_UNSIGNED_BYTE,shot[mode]);
   }
   for(int v=0;v<views;v++){

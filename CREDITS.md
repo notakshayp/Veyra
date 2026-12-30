@@ -11,9 +11,11 @@ Keep these with every copy of Veyra.
 | Footstep recordings | see the file | CC0 | [assets/field/boots-credits.txt](assets/field/boots-credits.txt) |
 | Ground materials | Poly Haven | CC0 | [assets/Surfaces.txt](assets/Surfaces.txt) |
 | Lettering | Liberation Sans, Noto Serif | SIL Open Font License | drawn into `assets/text.bin` by `fonts.mm` |
+| Network encryption | libsodium | ISC | libsodium-LICENSE.txt in the app resources |
+| Voice codec | Opus | BSD 3-Clause | opus-LICENSE.txt in the app resources |
 | Engine | RAKT | MIT | [rakt/kit/LICENSE](rakt/kit/LICENSE) |
 
-## The Pale Shore · 0.32.4
+## The Pale Shore · 0.34.0
 
 The source, mission writing, procedural score, radio processing, procedural props, shaders and tests are part of [Veyra by notakshayp](https://github.com/notakshayp/Veyra) under the [MIT licence](LICENSE). The earlier recordings and all model and animation attributions remain in the files above. There are no new third-party models or motion clips in this pass.
 

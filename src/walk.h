@@ -9,6 +9,7 @@ struct State {
  int preset=0,grade=0,quality=1,fixed=0;
 };
 static State player;
+constexpr float restingEyeHeight=1.765f;
 static float elapsed,eyeHeight,vx,vz,gait,pace,stride,previousX,previousZ;
 // Diving: metres below the floating height, and 0 to 1 once the eye is under.
 static float dive,submerged;
@@ -43,7 +44,7 @@ static float underfoot(float x,float z){
 static float restingEye(float x,float z){
  // Smoothly join standing height to buoyancy, 37 cm above the water.
  // Neither the feet nor the camera track underwater relief once afloat.
- float y=underfoot(x,z)+1.69f,surface=waterAt(x,z)+.37f;
+ float y=underfoot(x,z)+restingEyeHeight,surface=waterAt(x,z)+.37f;
  return mx(y,surface)+sq(mx(0,.16f-absf(y-surface)))/.64f;
 }
 // A relocation starts a new camera history, even at the same coordinates.
@@ -184,10 +185,18 @@ static float support(float x,float z){
 // its top and the direction away from it.
 // Top of whatever stands here: a loose stone, or the bedrock itself. Rock with
 // too little room under its roof counts as a wall.
+// A rising jump can touch a lintel without turning a walkable opening
+// into a horizontal wall. Only absorb the upward part of this jump.
+static float headClearance(const hollows::Stand& s){
+ float boot=body();
+ if(airborne&&s.under&&s.roof-s.floor>=1.84f&&boot-s.floor<.78f)
+  boot=mn(boot,s.roof-1.84f);
+ return s.roof-mx(s.floor,boot);
+}
 static float standsAt(float x,float z){
  float t=solidTop?solidTop(x,z):-1e9f;if(!inRock(x,z))return t;
  auto s=standing(x,z);if(s.wall)return 1e3f;if(s.rock)t=mx(t,s.floor);
- return s.roof-mx(s.floor,body())<1.80f?1e3f:t;
+ return headClearance(s)<1.80f?1e3f:t;
 }
 static float wallTop(float x,float z,float& nx,float& nz){
  nx=nz=0;if(!solidTop&&!inRock(x,z))return -1e9f;
@@ -202,7 +211,7 @@ static bool stepOn(float x,float z){
  auto &p=player;
  if(absf(x)>3998||absf(z)>3998)return false;
  bool rock=false;
- if(inRock(x,z)){auto s=standing(x,z);auto h=standing(p.x,p.z);float room=s.roof-mx(s.floor,body());if(s.wall||(room<1.80f&&room<=h.roof-mx(h.floor,body())+.001f))return false;rock=s.rock||standing(p.x,p.z).rock;}
+ if(inRock(x,z)){auto s=standing(x,z);auto h=standing(p.x,p.z);float room=headClearance(s);if(s.wall||(room<1.80f&&room<=headClearance(h)+.001f))return false;rock=s.rock||standing(p.x,p.z).rock;}
  // Check rise along the path, independent of pebbles and the seabed.
  float dh=support(x,z)-support(p.x,p.z),dist=len(x-p.x,z-p.z);
  // Only a climb can be too steep. Down is always open: gravity does the rest.
@@ -375,7 +384,7 @@ static void walkSlice(float dt,float speedScale){
   else{float w=climbing?15.f:8.5f,e=perch-to,a=(perchV+w*e)*dt,k=float(exp(-w*dt));perch=to+(e+a)*k;perchV=(perchV-w*a)*k;}}
  float want=restingEye(p.x,p.z)+perch+mix(.025f*pace*sin(2*gait),afloat*(1-submerged),swim)-dive;
  // In the air the eye is simply above the boots, whatever lies far below.
- if(airborne&&swim<.5f)want=mx(feet+1.69f,waterAt(p.x,p.z)+.37f-(lift_<-3?1.2f:0.f));
+ if(airborne&&swim<.5f)want=mx(feet+restingEyeHeight,waterAt(p.x,p.z)+.37f-(lift_<-3?1.2f:0.f));
  eyeHeight=mix(eyeHeight,want,1-exp(-dt*(airborne&&swim<.5f?mix(19,45,sm(4,12,-lift_)):mix(19,7,swim))));
  // However fast the hill comes up, the eyes stay well clear of it.
  if(swim<.05f&&!inRock(p.x,p.z))eyeHeight=mx(eyeHeight,ground(p.x,p.z)+1.02f);

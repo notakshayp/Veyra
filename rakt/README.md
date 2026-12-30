@@ -10,7 +10,7 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.32.4 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
+Veyra 0.34.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
 [c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
 The earlier 494406a snapshot already had the quality controller. The only
 changed kit source was `engine/interface_draw.blood` for text fitting.
@@ -33,6 +33,7 @@ staging byte counts. These counts do not measure presentation rate.
 ## Build and check
 
     sh rakt/build.sh                 # Blood checks, tests and library (Blood 0.0.19 in PATH or build/blood)
+    sh rakt/squad-deps.sh             # compile pinned static libraries for macOS 15
     sh rakt/app.sh "build/Veyra RAKT.app"
     sh rakt/shot.sh                  # test cameras: build/shot-gl and build/shot-rakt
     sh rakt/compare.sh OUT beach,lake falls,forest
@@ -51,6 +52,25 @@ staging byte counts. These counts do not measure presentation rate.
 ## Your own voices
 
 At startup the game writes a cue list to `Sounds/READ ME.txt` in its application data folder. Supply a dry take such as `Sounds/voices/boat1.wav` or `Sounds/creatures/hunt-1.wav` and restart. The menu and voices work offline. Avoid baking radio noise into replacements. The receiver adds it during loading. Each take is limited to 40 seconds.
+
+## Still cameras
+
+Run `python3 tools/decode-preview.py` with the Python package `texture2ddecoder` installed to prepare the OpenGL copy of the ASTC atlases. The Metal build reads the original textures. The camera uses the same skinned meshes as gameplay.
+
+```sh
+AT=1 HOUR=16.2 PITCH=-.055 OFFLINE_GL=1 build/shot-gl build/look --shots manDown3,manDownAim3,manAim3 --size 1152x648 --quality 0 --settle 2
+```
+
+The MAN test checks the sight ray against the skinned meshes. For the shotgun it also measures the wrist angle and tracks both support hands across 52 frames of pump travel. Set `POSE_DIR` to an existing output folder with `SIMULATE=1 MAN=1` to export the skinned poses as OBJ files instead of running the assertions.
+
+The last digit selects the M4A1, pistol, AK-74, pump shotgun or SMG in order from 0 to 4. `manDown` stays in first person. `manAim` moves the photo camera around the posed player. For a CPU-only preview, compile the GL camera with `-DFIELD_TEST_SOFTWARE` to reduce the distant tree atlas. Exclude software frames from performance measurements.
+
+## Co-op checks
+
+Run `sh tools/link-test.sh` for invite, router response, four-player capacity and Opus transport tests. Run `sh tools/squad-play.sh` for a headless host and guest playing the mission in separate processes. Both use synthetic audio. Live microphone and internet connectivity require a separate playtest.
+
+
+`blood test -k squad` tests RAKT snapshot delivery under loss with three simulated recipients. `sh tools/squad-radio.sh` runs a short supplied voice recording through Opus and the receive filter, writing `build/SquadRadio.wav`. The same script then starts one host and three simulated guests on separate loopback UDP sockets. It verifies player and creature state while one client sends gated Opus frames via the host to two listeners. The returned sample is `build/SquadLoopback.wav`. The test uses FFmpeg and libopus, never opens a microphone and never binds a LAN or public address. Only the offline test simulates loss. This is a one-process transport test, separate from playable co-op.
 
 ## Checking The Pale Shore
 

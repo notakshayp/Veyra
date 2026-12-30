@@ -8,11 +8,12 @@ int main(int argc,char**argv){
  seed=argc>1?U(strtoul(argv[1],nullptr,10)):7321;makeWorld();survey::registerTrees();
  cover::makeMeshes();cover::newSeason();solidTop=solid::topAt;
  int bad=0;auto& p=player;
- for(auto&w:worthy::ways())if(worthy::open(w))for(int back=0;back<2;back++){
+ for(auto&w:worthy::ways())if(worthy::open(w))for(int attempt=0;attempt<(w.at[0].z<-7?3:2);attempt++){
+  bool back=attempt==1,jump=attempt==2;
   // Look a couple of metres ahead, as anyone walking a passage does.
   std::vector<survey::Point> at;for(size_t q=0;q+1<w.at.size();q++){auto a=w.at[q],b=w.at[q+1];int m=1+int(len(b.x-a.x,b.z-a.z)/2);for(int j=0;j<m;j++)at.push_back({mix(a.x,b.x,j/float(m)),mix(a.z,b.z,j/float(m))});}at.push_back({w.at.back().x,w.at.back().z});
   auto exitZ=at[0];(void)exitZ;for(auto&m:at)hollows::bend(w.site,m.x,m.z);
-  if(back)std::reverse(at.begin(),at.end());auto s=hollows::site[w.site];
+  if(jump)printf("jumping entrance • ");if(back)std::reverse(at.begin(),at.end());auto s=hollows::site[w.site];
   bool outside=(at[0].z<-7);startBelow=!outside&&!(back&&w.needs==7&&w.site==0);{float lo=hollows::stand(s.x+at[0].x,s.z-at[0].z,-1e9f).floor;(void)lo;}
   p.x=s.x+at[0].x;p.z=s.z-at[0].z;resetMotion();for(bool&k:keys)k=false;keys['W']=true;
   float path=0,low=1e4f,swam=0;size_t k=1;int frames=0,stuck=0;float best=1e9f;std::string why;
@@ -24,7 +25,7 @@ int main(int argc,char**argv){
    if(!again&&stuck>70&&tries<8){tries++;again=true;best=1e9f;stuck=0;continue;}
    if(!again&&d<.85f){k++;tries=0;best=1e9f;stuck=0;continue;}
    // Face the mark; when held up, feel along the wall and try a jump.
-   float side=stuck>25?((stuck/40+tries)%2?.8f:-.8f):0;p.yaw=atan2(x-p.x,p.z-z)+side;if(stuck%90==60)leap=true;
+   float side=stuck>25?((stuck/40+tries)%2?.8f:-.8f):0;p.yaw=atan2(x-p.x,p.z-z)+side;if(stuck%90==60||(jump&&frames%51==12&&path<22))leap=true;
    float X=p.x,Z=p.z;updateWalk(1.f/60);elapsed+=1.f/60;path+=len(p.x-X,p.z-Z);if(waterAt(p.x,p.z)-feet>1.3f)swam+=len(p.x-X,p.z-Z);
    auto here=hollows::stand(p.x,p.z,feet);low=mn(low,here.roof-eyeHeight);
    if(d<best-.05f){best=d;stuck=0;}else stuck++;
