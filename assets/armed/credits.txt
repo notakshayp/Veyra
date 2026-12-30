@@ -23,6 +23,21 @@ This work is based on "fps pistol Animated"
 by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC-BY-4.0
 (http://creativecommons.org/licenses/by/4.0/). Used: the pistol and its motion.
 
+This work is based on "fps AK animated"
+(https://sketchfab.com/3d-models/fps-ak-animated-b0b1bae40337449189483f6187cf7af7)
+by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/). Used: the weapon and its motion.
+
+This work is based on "shotgun animated"
+(https://sketchfab.com/3d-models/shotgun-animated-226237e0f49c4f69a9fc5a78df6a236c)
+by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/). Used: the weapon and its motion.
+
+This work is based on "fps animated smg"
+(https://sketchfab.com/3d-models/fps-animated-smg-ea3dad7478624495a5a46f40127b0579)
+by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC-BY-4.0
+(http://creativecommons.org/licenses/by/4.0/). Used: the weapon and its motion.
+
 This work is based on "S.W.A.T. Operator"
 (https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab)
 by SpatialNeglect, licensed under CC-BY-4.0
@@ -36,5 +51,6 @@ parts, the glass of its sight was taken out, and its
 pictures were repacked. The other
 weapon sounds were made for Veyra.
 
-The shots are real ones, an AR-15 and a Walther PPQ, from The Free Firearm Sound
+The shots are real ones, an AR-15, a Walther PPQ, an AK-47, a Mossberg and a
+Carl Gustav, from The Free Firearm Sound
 Library (https://opengameart.org/content/the-free-firearm-sound-library), CC0.

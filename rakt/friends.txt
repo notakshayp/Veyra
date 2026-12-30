@@ -27,16 +27,17 @@ Weapons (only if you want them)
   G            take them out, or put them away
   Click        fire              Right click  aim
   R            reload            E            strike
-  1 and 2      rifle, pistol     Scroll       switch
+  1 to 5       the weapons       Scroll       switch
   Ammunition never runs out. Look down to see yourself, or press O (photo
   mode) to float round the soldier.
 
 The Pale Shore (the story, only if you want it)
-  Esc, then The Pale Shore. You land on a beach with a wall of weapons. Look at
-  one and press E to take it. Walk to the red light over the middle of the
-  island, go down into the cave under it, and break the stone.
-  They have no eyes. They hunt by sound: walk softly, and shoot only when you
-  mean it. One with red stone in its back calls the others.
+  Esc, then The Pale Shore. You land on a beach with five weapons on the sand. Look
+  at one and press E: it is in your hands. Walk to the red line of light over
+  the middle of the island, go down into the cave under it, and break the stone.
+  They were people once, and they are all over the island. They cannot see:
+  walk softly, and shoot only when you mean it. The ones with their mouths
+  hanging open scream, and others come.
   It is bloody. Esc, then Leave the island, gives you your walk back.
   Your own voices and noises: see Library/Application Support/Veyra RAKT/
   Sounds/READ ME.txt

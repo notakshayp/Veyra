@@ -4,9 +4,9 @@
 
 ## The pitch
 
-Something fell into an island and opened. What came out is white, wet and hungry, and it is drawn to people. Every team sent in was met by more of them than the last. So this time command sends as few as it can: you.
+Something fell into an island and opened. What came out wears the people it met, and it is drawn to people. Every team sent in was met by more of them than the last. So this time command sends as few as it can: you.
 
-You land on a beach. You have one landmark: a thread of red lightning standing over the middle of the island. Walk to it. Under it is a cave, and in the cave is a ruby the size of a house. Break it.
+You land on a beach. You have one landmark: a still line of red light standing over the middle of the island. Walk to it. Under it is a cave, and in the cave is a ruby the size of a house. Break it.
 
 ## The rules of this world
 
@@ -15,30 +15,28 @@ You land on a beach. You have one landmark: a thread of red lightning standing o
 3. **The guns never empty.** Every weapon is cut with runes. There are no bullets in it. What leaves the barrel is belief, and the runes hold it in shape. They glow when you fire and dim when you are afraid: hurt soldiers have dimmer runes.
 4. **The ruby feeds them all.** Some carry splinters of it. The more ruby in a creature, the more dangerous it is.
 
-## The creatures
+## The people
 
-People, nearly. They have seen us and tried to become us: no eyes, no mouth, fingers missing, a neck wrung like a cloth, a leg or a head on backwards. The bodies are sculpted by hand in `src/brood/blank.h` and `shapes.h`; only small things are drawn by lot. Nothing on them bleeds until it is shot.
+They were people. Each one is somebody else: `src/brood/people.h` grows a skull, a jaw, a nose, lids, lips, ears, a build, hair and torn clothes from a number. The head began as the character in RAKT (`examples/consumer/prism/bust.blood`), where it is one fixed face. Sixteen are grown for every start of the game, and height, build, skin, hair colour, clothes and the cut of the face differ again from one to the next.
 
-They are blind. They know what they hear, and where it came from.
+Then something about each is wrong: clouded eyes, eyes that are gone or grown shut, a mouth torn to the ears, sewn, missing or hanging open, a leg or a head on backwards, an arm that ends at the elbow. Nothing on them bleeds until it is shot.
 
-| | Moves | What it does |
-| --- | --- | --- |
-| **Skitter** | crawls on fingers, a face on its back | keeps together, five to nine at a time |
-| **Springer** | bent over backwards, on hands and feet | leaps from up to eight metres |
-| **Hound** | a person running on their hands | roams in twos to fours, fastest of them |
-| **Walker** | taller than you | stands and sways; without legs it drags itself on |
-| **Caller** | does not move | red stone in its back; hears something and calls more out of the ground |
+They are blind. They know what they hear, and where it came from. There are about 330 groups, over the whole island.
 
-What a round does: it leaves a crater, takes off the arm or leg it keeps hitting, bursts a head. The blood lands on whoever stands near, and the ground stays dark where one died.
+- Most of them shamble. A few run.
+- One with a hanging mouth screams when it is woken, and others come, some out of the ground.
+- Without a leg they lie down and drag themselves on.
+
+What a round does: the flesh ripples and the body turns with it. It leaves a crater, takes off the arm or leg it keeps hitting, bursts a head. The blood lands on whoever stands near, and the ground stays dark where one died.
 
 ## The mission
 
-1. **The boat.** Dark water, engine noise, the briefing on the radio. The lightning is the only light ahead.
-2. **Base camp.** A different beach every time, always walkable from the cave, never under a cliff. A tent, a lamp, crates of rune weapons. Take two.
-3. **The crossing.** No map. Only the lightning. The radio gets worse the closer you come.
-4. **The mouth.** The lightning does not touch the cave. Close up you see why: it leaves the ruby, passes through the rock and stands in the sky.
-5. **The heart.** The big chamber, red light through wet stone, the ruby in the middle, a new shape every time. Three seams glow in it. Break one and every Caller left on the island screams.
-6. **The break.** The camera lifts out of you, up through the rock, back over the island. The lightning stutters and tears. A ring goes out across grass, trees and sea. Where it passes they stop, turn to ash and fall. Then wind, waves, and nothing else.
+1. **The boat.** Dark water, engine noise, the briefing on the radio. The red line is the only light ahead.
+2. **Base camp.** A different beach every time, always walkable from the cave, never under a cliff. Five rune weapons lie on the sand. Take what you want.
+3. **The crossing.** No map. Only the red light. The radio gets worse the closer you come.
+4. **The mouth.** The light does not touch the cave. Close up you see why: it leaves the ruby, passes through the rock and stands in the sky.
+5. **The heart.** The big chamber, red light through wet stone, the ruby in the middle, a new shape every time. Three seams glow in it. Break one and everything left on the island hears it.
+6. **The break.** The camera lifts out of you, up through the rock, back over the island. The light goes out. A ring goes out across grass, trees and sea. Where it passes they stop, turn to ash and fall. Then wind, waves, and nothing else.
 
 ## The script
 
@@ -78,13 +76,13 @@ COMMAND is **Commander Rao**, tired and exact. The pilot is **Finch**. The soldi
 
 > **RAO:** Well. Now they know.
 
-**First Walker**
+**First face**
 
-> **RAO:** Tall one? Then don't stare. The second team said it stood there for an hour. Then it was closer.
+> **RAO:** That's a face, yes. It isn't a person. They wear the ones they took. Keep telling yourself that.
 
-**First Caller**
+**First scream**
 
-> **RAO:** If it has red in its back, kill it. If it opens its mouth, you were too slow.
+> **RAO:** The one with its mouth hanging open. That one screams, and the others come. Don't let it finish.
 
 **Badly hurt**
 
@@ -114,18 +112,18 @@ COMMAND is **Commander Rao**, tired and exact. The pilot is **Finch**. The soldi
 
 > **RAO:** *(after a long quiet)* ...Find me a Five.
 
-## The weapons at camp
+## The weapons on the beach
 
-Take two. The rest stay. All of them carry runes; each has its own mark and its own cost in noise.
+All of them carry runes; each has its own mark and its own cost in noise.
 
 | Weapon | For | Noise |
 | --- | --- | --- |
 | **M4 rifle** (in the game) | everything | loud |
 | **Pistol** (in the game) | light, quick to draw | medium |
-| **Pump shotgun** | Hounds and Springers up close | very loud |
-| **Suppressed SMG** | clearing Skitters quietly | quiet |
-| **AK** | Walkers; kicks hardest | very loud |
-| **Marksman rifle** | a Caller at 200 metres | one very loud shot |
+| **Pump shotgun** (in the game) | runners up close | very loud |
+| **SMG** (in the game) | groups, close by | medium |
+| **AK** (in the game) | kicks hardest | very loud |
+| **Marksman rifle** | a screamer at 200 metres | one very loud shot |
 | **Crossbow** | silent, slow | almost none |
 
 ## Playing together
@@ -138,12 +136,12 @@ How it maps onto this game:
 - **Creatures:** the host sends place, heading, pace and mood. Legs are worked out from those, so each Mac animates them itself.
 - **More people, more creatures:** the host knows the count.
 
-Still missing in RAKT: finding each other over the internet. On the same Wi-Fi it can work directly. Across homes it needs a relay server or an existing service. The copy of RAKT inside Veyra is also older than its networking and has to be updated first.
+Still missing in RAKT: finding each other over the internet. On the same Wi-Fi it can work directly. Across homes it needs a relay server or an existing service. Veyra now carries RAKT 0.0.1-prealpha.3, which includes the networking parts; the game does not use them yet.
 
 ## Order of work
 
 1. The kick, the hands and the body. Done.
 2. The creatures, their minds and what shots do to them. Done.
-3. Camp, wall of weapons, lightning, ruby, ending, radio. Done, with stand-in voices and noises.
-4. More weapons on the wall: it has empty pegs for three.
+3. Landing, five weapons, the light, ruby, ending, radio. Done, with stand-in voices and noises.
+4. Runes that can be seen on the guns; a marksman rifle and a crossbow.
 5. Two to four players.
