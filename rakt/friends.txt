@@ -36,8 +36,8 @@ The Pale Shore (the story, only if you want it)
   at one and press E: it is in your hands. Walk to the red line of light over
   the middle of the island, go down into the cave under it, and break the stone.
   They were people once, and they are all over the island. They cannot see:
-  walk softly, and shoot only when you mean it. The ones with their mouths
-  hanging open scream, and others come.
+  walk softly, and shoot only when you mean it. Some scream when they
+  hear you, and others come.
   It is bloody. Esc, then Leave the island, gives you your walk back.
   Your own voices and noises: see Library/Application Support/Veyra RAKT/
   Sounds/READ ME.txt

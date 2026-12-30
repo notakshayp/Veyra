@@ -1,8 +1,8 @@
 // The dead. Every one's bones lie in a row of `herd`, and where they were a
 // frame ago in the same row of `herdWas`, so one drawing can hold hundreds.
 layout(location=0)in vec3 at;layout(location=1)in vec4 normalIn;layout(location=2)in vec4 tangentIn;layout(location=3)in vec2 uvIn;layout(location=4)in vec4 boneIn;layout(location=5)in vec4 share;layout(location=6)in float row;
-uniform sampler2D herd,herdWas;uniform vec4 stood,stoodWas;
-out vec3 world,nrm,tng,gone,cast_,sewn;out vec2 uv;out float flip_,row_,shade_;
+uniform sampler2D herd,herdWas;uniform vec4 stood,stoodWas,herdIs;
+out vec3 world,nrm,tng,gone,cast_,sewn,fit;out vec2 uv;out float flip_,row_,shade_,raw_;
 // Bones are blended as turns with their shifts, not as matrices, so an elbow
 // or a twisted wrist keeps its thickness instead of pinching like a tube.
 #define CARRY(name,from) void name(int y,out vec4 r,out vec4 d){ r=vec4(0.);d=vec4(0.);vec4 lead=vec4(0.); for(int i=0;i<4;i++){float w=share[i];if(w<.004)continue;int b=int(boneIn[i]*255.+.5)*2;vec4 q=texelFetch(from,ivec2(b,y),0),e=texelFetch(from,ivec2(b+1,y),0);if(i==0)lead=q;if(dot(q,lead)<0.)w=-w;r+=w*q;d+=w*e;} float l=1./length(r);r*=l;d*=l;}
@@ -10,8 +10,19 @@ CARRY(carryNow,herd)
 CARRY(carryWas,herdWas)
 vec3 turned(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec3 moved(vec4 r,vec4 d,vec3 v){return turned(r,v)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz));}
+float bell(float x){return exp(-x*x);}
+// One body, many people: the same bending as warp() in horde/vary.h.
+vec3 warp(int y_,vec3 p){
+ vec4 a=texelFetch(herd,ivec2(48,y_),0),b=texelFetch(herd,ivec2(49,y_),0),c=texelFetch(herd,ivec2(50,y_),0),d=texelFetch(herd,ivec2(51,y_),0),e=texelFetch(herd,ivec2(52,y_),0),g=texelFetch(herd,ivec2(53,y_),0);
+ float ax=abs(p.x),sg=p.x<0.?-1.:1.,arm=smoothstep(e.w,e.w+.10,ax),leg=smoothstep(e.x-.18,e.x-.02,p.y);leg=(1.-leg)*(1.-arm);float k=smoothstep(e.y,e.z,p.y)*(1.-arm);
+ float y=mix(p.y,g.x+(p.y-g.x)*c.x,arm),z=mix(p.z,g.y+(p.z-g.y)*c.x,arm);ax=mix(ax,g.z+(ax-g.z)*c.x,leg);
+ {float hy=p.y-e.z,j=bell((hy-.025)/.045)*k,m=bell((hy-.085)/.040)*k,w=bell((hy-.145)/.045)*k,front=smoothstep(.02,.09,p.z);ax*=1.+c.z*j+c.w*m+d.x*w;z+=front*(d.y*j+d.z*m+d.w*w);y-=g.w*j;}
+ float q=mix(e.x,e.y,.30),bump=bell((p.y-q)/.13)*(1.-arm);z+=c.y*bump*smoothstep(-.02,.10,p.z);ax*=1.+c.y*1.5*bump;
+ float t=smoothstep(e.x,mix(e.x,e.y,.7),p.y),side=mix(mix(b.y,b.x,t),b.z,k),x=min(ax,e.w)*side+max(0.,ax-e.w)*mix(side,a.w,arm);
+ return vec3(sg*x,min(y,e.x)*a.x+(clamp(y,e.x,e.y)-e.x)*a.y+(clamp(y,e.y,e.z)-e.y)*a.z+max(0.,y-e.z)*b.z,z*mix(mix(b.w,c.x,leg),b.z,k)*(1.-arm)+z*arm);}
 void main(){
- int y=int(row+.5);vec3 v=at*texelFetch(herd,ivec2(47,y),0).x;vec4 r,d;carryNow(y,r,d);vec3 p=moved(r,d,v),o=p;nrm=turned(r,normalIn.xyz);tng=turned(r,tangentIn.xyz);
- if(pass<.5){vec4 r2,d2;carryWas(y,r2,d2);o=moved(r2,d2,v);}
- world=p+stood.xyz;gone=pass<.5?p-o+(stood.xyz-stoodWas.xyz):vec3(0.);cast_=world-gone*stood.w;sewn=at;uv=uvIn;flip_=tangentIn.w;row_=row;shade_=normalIn.w;gl_Position=project(world);gl_ClipDistance[0]=pass>.5&&pass<1.5?world.y-level+.02:1.;
+ int y=int(row+.5);vec4 about=texelFetch(herd,ivec2(47,y),0);fit=warp(y,at);raw_=0.;vec3 v=fit*about.x;
+ bool off_=false;vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);for(int k=0;k<3;k++){vec4 c=texelFetch(herd,ivec2(56+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%32,e=(code/32)%32,p=code/1024;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(herd,ivec2(by*2,y),0);d=texelFetch(herd,ivec2(by*2+1,y),0);v=stump*about.x;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normalIn.xyz);tng=turned(r,tangentIn.xyz);
+ if(pass<.5){vec4 r2,d2;carryWas(y,r2,d2);if(off_){r2=texelFetch(herdWas,ivec2(by*2,y),0);d2=texelFetch(herdWas,ivec2(by*2+1,y),0);}o=moved(r2,d2,v);}
+ world=p+stood.xyz;gone=pass<.5?p-o+(stood.xyz-stoodWas.xyz):vec3(0.);cast_=world-gone*stood.w;sewn=at;uv=uvIn;flip_=tangentIn.w;row_=row;shade_=normalIn.w;gl_Position=herdIs.x>.5&&(about.y>.5||off_)?vec4(2.,2.,2.,1.):project(world);gl_ClipDistance[0]=pass>.5&&pass<1.5?world.y-level+.02:1.;
 }

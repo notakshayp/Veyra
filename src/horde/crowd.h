@@ -1,13 +1,17 @@
 #pragma once
 // The crowd: who is where, what each one wants, and how they get at you.
-#include "people.h"
+#include "vary.h"
 #include <chrono>
 #include <algorithm>
 namespace horde{
 static bool on=false;static RNG dice{0x7a3d};static float any(float a,float b){return a+(b-a)*dice.next();}
-enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying};
+enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
+// What it knows, for those who are not simply after you: see raid/mind.h.
+enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;V3 heard,home,goal,look;};
+struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
-struct Zed{Mood s=Gone;int who=0,kind=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;};
+struct Zed{Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
+ Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 constexpr int most=460;static float took[3];static Zed zed[most];static int alive=0,killed=0;
 static void (*bodyFalls)(int,V3,V3,float)=nullptr;static void (*speak)(int,const Zed&,float)=nullptr;static void (*bite)(float,V3)=nullptr;
 // ---- Boulders round about, as smooth humps -----------------------------------------
@@ -48,9 +52,19 @@ static V3 heading(const Zed&z){ // downhill on that chart, smoothed, or straight
 static bool canSee(float x,float y,float z){ // from the player's eye, only the land counts
  float ex=player.x,ey=eyeHeight,ez=player.z,dx=x-ex,dy=y-ey,dz=z-ez,d=len(dx,dz);V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};if((dx*f.x+dz*f.z)/mx(d,.1f)<.58f)return false;
  for(float t=.08f;t<.97f;t+=mx(.02f,1.8f/d))if(ground(ex+dx*t,ez+dz*t)>ey+dy*t)return false;return true;}
+// Everything about one of them that is its own.
+static void vary(Zed&z){
+ auto&P=people[z.who];auto in=[&](float a,float b){return any(a,b);};auto odds=[&](float p){return dice.next()<p;};auto mid=[&](float a,float b){return a+(b-a)*.5f*(dice.next()+dice.next());};Shape s;s.hipY=P.J[LThigh].y;s.neckY=P.J[Neck].y;s.headY=mx(P.J[Head].y,s.neckY+.03f);s.shX=absf(P.J[LUp].x);s.shY=P.J[LUp].y;s.shZ=P.J[LUp].z;s.thX=absf(P.J[LThigh].x);
+ s.legs=mid(.88f,1.12f);s.trunk=mid(.90f,1.10f);s.neck=mid(.75f,1.45f);s.arms=mid(.88f,1.16f);s.shoulders=mid(.86f,1.18f);s.hips=mid(.88f,1.16f);s.head=mid(.91f,1.11f);float fat=in(-1,1);fat=fat*absf(fat);s.deep=1+(fat>0?.26f:.15f)*fat;s.limb=1+(fat>0?.28f:.26f)*fat+in(-.06f,.06f);s.belly=fat>.15f?in(0,.10f)*fat:0;s.hips*=1+.10f*fat;
+ if(odds(.10f))s.arms*=in(1.12f,1.28f);if(odds(.08f))s.neck*=in(1.25f,1.6f);if(odds(.07f))s.legs*=in(1.05f,1.12f);
+ s.f[0]=in(-.20f,.20f);s.f[1]=in(-.14f,.12f);s.f[2]=in(-.10f,.10f);s.f[3]=in(-.012f,.014f);s.f[4]=in(-.007f,.012f);s.f[5]=in(-.007f,.009f);s.f[6]=in(-.008f,.020f);
+ z.sh=s;for(int b=0;b<bonesN;b++)z.J[b]=warp(s,P.J[b]);z.leg=size(z.J[LThigh]-z.J[LCalf])+size(z.J[LCalf]-z.J[LFoot]);z.sole=z.J[LFoot].y;z.toe=z.J[LToe].y;{float h=z.J[Head].y+.20f*s.head,want=clamp(h*z.tall,1.63f,2.06f);z.tall=want/h;} // grown people, all of them
+ auto&k=z.skin;static const float tones[][3]={{1.02f,1.05f,.96f},{.84f,.98f,1.08f},{1.14f,1.04f,.72f},{.80f,1.02f,.74f},{1.20f,.92f,.84f},{.62f,.50f,.42f},{.44f,.34f,.28f},{.52f,.56f,.60f},{1.30f,1.28f,1.24f}};int a=int(in(0,8.99f)),b=int(in(0,8.99f));float t=in(0,1),l=in(.72f,1.15f);for(int i=0;i<3;i++)k.tone[i]=mix(tones[a][i],tones[b][i],t*.6f)*l;k.dye=in(.25f,.86f);k.wear=dice.next();k.rot=odds(.55f)?in(.1f,1.f):0;k.mouth=odds(.6f)?in(.3f,1.f):0;k.hands=odds(.5f)?in(.3f,1.f):0;k.weave=dice.next();k.bald=odds(.16f);k.hair=dice.next();
+ z.bias=mid(.72f,1.40f);if(odds(.18f))z.lean=in(.25f,.55f);if(odds(.2f))z.tilt=in(-.24f,.24f);z.crook=in(-.5f,.5f);if(odds(.10f)){z.cut[0]=odds(.5f)?(odds(.5f)?Cut_{LFore,LHand+1}:Cut_{LUp,LHand+1}):(odds(.5f)?Cut_{RFore,RHand+1}:Cut_{RUp,RHand+1});z.cuts=1;}}
 static int add(float x,float z,float pace){
  int k=-1;for(int i=0;i<most;i++)if(zed[i].s==Gone){k=i;break;}if(k<0){float old=-1;for(int i=0;i<most;i++)if(zed[i].s==Lying&&zed[i].rest>old&&zed[i].away>14){old=zed[i].rest;k=i;}if(k<0)return -1;}
- Zed&q=zed[k];q=Zed();q.s=Chase;{static const float share_[]={.24f,.47f,.68f,.72f,.80f,.90f,1.f};float k=dice.next();q.who=0;while(q.who<6&&k>share_[q.who])q.who++;}q.tall=any(.93f,1.075f)*(q.who==4?1.02f:1);q.p={x,floorOf(x,z,1e6f),z};q.yaw=atan2(player.x-x,z-player.z);q.phase=dice.next();q.kind=int(dice.next()*3.999f);q.pace=pace;q.reachL=dice.next()<.62f?any(.45f,1):any(0,.3f);q.reachR=dice.next()<.62f?any(.45f,1):any(0,.3f);q.lean=any(.02f,.26f);q.tilt=any(-.13f,.13f);q.crook=any(-.35f,.35f);q.limp=dice.next()<.22f?any(.15f,.5f):0;q.call=any(.2f,6);q.tint=unsigned(dice.next()*16777215);alive++;return k;}
+ Zed&q=zed[k];q=Zed();q.s=Chase;{static const float share_[]={.31f,.62f,.91f,.925f,.95f,.975f,1.f};float k=dice.next();q.who=0;while(q.who<6&&k>share_[q.who])q.who++;for(auto&o:zed)if(q.who>2&&&o!=&q&&o.s!=Gone&&o.who==q.who){q.who=int(dice.next()*2.999f);break;}} // one of each costume at a time
+ q.tall=any(.93f,1.085f);q.p={x,floorOf(x,z,1e6f),z};q.yaw=atan2(player.x-x,z-player.z);q.phase=dice.next();q.kind=q.kindWas=int(dice.next()*3.999f);q.pace=pace;q.reachL=dice.next()<.62f?any(.45f,1):any(0,.3f);q.reachR=dice.next()<.62f?any(.45f,1):any(0,.3f);q.lean=any(.02f,.26f);q.tilt=any(-.13f,.13f);q.crook=any(-.35f,.35f);q.limp=dice.next()<.22f?any(.15f,.5f):0;q.call=any(.2f,6);q.tint=unsigned(dice.next()*16777215);vary(q);alive++;return k;}
 static bool arrivals(int n,float pace0,float pace1){ // a pack, out of sight, somewhere they can come from, never twice running from the same side
  static float side_=0;side_+=2.399f;for(int tries=0;tries<26;tries++){float a=side_+any(-.6f,.6f)+tries*.35f,d=any(32,56),x=player.x+d*cos(a),z=player.z+d*sin(a);if(absf(x)>3950||absf(z)>3950||inRock(x,z))continue;float g=ground(x,z);if(waterAt(x,z)-g>.5f||slopeAt(x,z)>1.1f)continue;float w=wayFrom(x,z);if(w>260)continue;if(canSee(x,g+1.4f,z)&&(tries<18||d<48))continue;
   for(int i=0;i<n;i++){float q=any(0,TAU),r=2.8f*__builtin_sqrtf(dice.next())+.4f*__builtin_sqrtf(float(n));float X=x+r*cos(q),Z=z+r*sin(q);if(nearTrunk(X,Z,.4f)||waterAt(X,Z)-ground(X,Z)>1.2f)continue;add(X,Z,any(pace0,pace1));}return true;}
@@ -60,11 +74,12 @@ static void crowd(float dt){
  {auto t=std::chrono::steady_clock::now();auto lap=[&](int k){auto n=std::chrono::steady_clock::now();took[k]=std::chrono::duration<float,std::milli>(n-t).count();t=n;};survey();lap(0);draftChart(dt);lap(1);}static int list[most];int n=0;for(int i=0;i<most;i++)if(zed[i].s>=Chase&&zed[i].s<=Swipe)list[n++]=i;alive=n;int biting=0;
  for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
  for(int a=0;a<n;a++){Zed&z=zed[list[a]];z.age+=dt;z.t+=dt;V3 to{player.x-z.p.x,0,player.z-z.p.z};float d=size(to),rise=mx(feet,eyeHeight-1.72f)-z.p.y;z.away=d;
-  V3 want=heading(z);z.stun=mx(0,z.stun-dt);float pace=z.pace*(z.stun>0?.22f:1)*(1-.45f*z.limp)*(z.age<1.2f?.4f+.5f*z.age:1);
+  const bool free_=z.mind.on&&!z.mind.sees;V3 want=free_?unit(V3{z.mind.goal.x-z.p.x,0,z.mind.goal.z-z.p.z}):heading(z);z.stun=mx(0,z.stun-dt);float pace=(z.mind.on?z.mind.want:z.pace)*(z.crawl>0?0:1)*(z.stun>0?.22f:1)*(1-.45f*z.limp)*(z.age<1.2f?.4f+.5f*z.age:1);
   // Room for the others: harder in front, softer behind, so a crowd flows and packs without a pile of one place.
   V3 push{0,0,0};int ahead=0;for(int b=0;b<n;b++){if(a==b)continue;Zed&o=zed[list[b]];float x=z.p.x-o.p.x,y=z.p.z-o.p.z,q=x*x+y*y;if(q>1.10f||absf(o.p.y-z.p.y)>1.2f)continue;float l=__builtin_sqrtf(mx(q,1e-4f)),need=.66f*(z.tall+o.tall)*.5f;if(l<need){float k=(need-l)*.5f;z.p.x+=x/l*k*mn(1,dt*14);z.p.z+=y/l*k*mn(1,dt*14);}float s=(1.05f-l)*2.1f;push=push+V3{x/l,0,y/l}*s;if(-(x*want.x+y*want.z)>l*.55f)ahead++;}
+  if(z.crawl>0)pace=mn(z.mind.on?z.mind.want:z.pace,.95f)*(z.stun>0?.3f:1)*(.55f+.45f*absf((float)sin(TAU*z.phase)));
   if(ahead&&d<9){float side_=(list[a]*2654435761u>>16&1)?1.f:-1.f;want=unit(want+V3{-want.z,0,want.x}*(side_*.75f*mn(2,ahead)));} // go round to an open side
-  if(d<2.2f)pace*=clamp((d-.95f)/.9f,0,1);V3 go=want*pace+push*1.25f;float top=mx(pace,1.f)*1.15f,l=size(go);if(l>top)go=go*(top/l);
+  if(d<2.2f&&!free_)pace*=clamp((d-.95f)/.9f,0,1);V3 go=want*pace+push*1.25f;float top=mx(pace,free_?.45f:1.f)*1.15f,l=size(go);if(l>top)go=go*(top/l);
   if(z.s==Climb)go=want*1.1f;if(z.s==Swipe)go=go*.35f;
   float wade=clamp(waterAt(z.p.x,z.p.z)-z.p.y,0,1.4f);go=go*mix(1.f,.50f,wade/1.4f);
   z.v.x+=(go.x-z.v.x)*(1-exp(-dt*5.5f));z.v.z+=(go.z-z.v.z)*(1-exp(-dt*5.5f));
@@ -72,27 +87,37 @@ static void crowd(float dt){
   V3 was=z.p;float X=z.p.x+z.v.x*dt,Z=z.p.z+z.v.z*dt;if(const Trunk*k=nearTrunk(X,Z,.02f)){float x=X-k->x,y=Z-k->z,q=mx(.02f,len(x,y));float r=k->r+.03f;X=k->x+x/q*r;Z=k->z+y/q*r;float s=(z.v.x*-y+z.v.z*x)>0?1:-1;X+=-y/q*s*z.pace*.5f*dt;Z+=x/q*s*z.pace*.5f*dt;}
   float g=tread(X,Z,z.p.y),up=g-z.p.y;
   if(up>2.6f&&z.s!=Climb){X=was.x;Z=was.z;g=tread(X,Z,z.p.y);z.stuck+=dt;}
-  else if(up>.62f){z.s=z.s==Swipe?Swipe:Climb;z.p.y+=mn(up,2.5f*dt);X=mix(was.x,X,.25f);Z=mix(was.z,Z,.25f);z.lift=0;}
+  else if(up>.62f&&z.crawl<=0){z.s=z.s==Swipe?Swipe:Climb;z.p.y+=mn(up,2.5f*dt);X=mix(was.x,X,.25f);Z=mix(was.z,Z,.25f);z.lift=0;}
   else{if(z.s==Climb)z.s=Chase;if(up>-.32f&&z.lift<=0){z.p.y+=up*(1-exp(-dt*16));z.lift=0;}else{z.lift-=9.8f*dt;z.p.y+=z.lift*dt;if(z.p.y<=g){z.p.y=g;if(z.lift<-7)z.stuck=0;z.lift=0;}}}
   {float x=X-player.x,y=Z-player.z,q=len(x,y),keep=.98f;if(q<keep&&absf(rise)<1.7f){q=mx(q,.02f);X=player.x+x/q*keep;Z=player.z+y/q*keep;}} // nobody stands inside you
   z.p.x=X;z.p.z=Z;{float gone=len(X-was.x,Z-was.z)/mx(dt,1e-4f);z.going+=(gone-z.going)*(1-exp(-dt*9));}
-  V3 face=d<3.2f?unit(to):V3{z.v.x,0,z.v.z};if(size(face)>.2f){float y=atan2(face.x,-face.z);z.yaw+=armed::man::round_(y-z.yaw)*(1-exp(-dt*(d<3.2f?9:6)));}
+  V3 face=d<3.2f&&!free_?unit(to):V3{z.v.x,0,z.v.z};if(free_&&pace<.1f){z.yaw+=clamp(armed::man::round_(z.mind.face-z.yaw),-1.f,1.f)*(1-exp(-dt*(z.mind.mood==Listen?6.f:1.6f)));face={0,0,0};}if(size(face)>.2f){float y=atan2(face.x,-face.z);z.yaw+=armed::man::round_(y-z.yaw)*(1-exp(-dt*(d<3.2f&&!free_?9:6)));}
   // Within arm's reach they strike.
-  bool near__=d<1.45f&&absf(rise)<1.5f;z.grab+=((d<5.f&&absf(rise)<2.4f?1.f:0.f)-z.grab)*(1-exp(-dt*5));
+  bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f)&&absf(rise)<1.5f;z.grab+=((!free_&&d<5.f&&absf(rise)<2.4f?1.f:0.f)-z.grab)*(1-exp(-dt*5));
   if(z.s!=Swipe&&near__&&z.t>.35f&&biting<5){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
   if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f&&absf(rise)<1.6f&&bite)bite(any(5,8.5f),z.p);}if(z.t>.95f){z.s=Chase;z.t=any(-.25f,.15f);}}
-  z.call-=dt;if(z.call<0){z.call=any(3.5f,11);if(speak)speak(0,z,1);}
+  z.call-=dt;if(z.call<0){z.call=any(3.5f,11)*(free_?2.6f:1);if(speak)speak(0,z,free_?.6f:1);}
  }}
 // ---- One frame of moving ---------------------------------------------------------------
+// Without a leg it does not stop. It lies down, reaches, and pulls itself along.
+static void creep(Zed&z,float dt){
+ const float s=z.tall;z.crawlFor+=dt;float v=z.going,f=v>.04f?clamp(v/(.62f*s),.5f,2.2f):0;z.phase+=f*dt;z.phase-=fl(z.phase);float pull=(float)sin(TAU*z.phase);Q R=armed::man::yawQ(z.yaw);V3 ahead=R.turn({0,0,1}),hip=z.p-ahead*(.45f*s),sh=z.p+ahead*(.12f*s);hip.y=floorOf(hip.x,hip.z,z.p.y)+.12f*s;sh.y=floorOf(sh.x,sh.z,z.p.y)+(.25f+.03f*absf(pull))*s;
+ V3 y=unit(sh-hip),f_=unit(V3{0,-1,0}-y*dot(y,V3{0,-1,0}));Q body=armed::man::fromAxes(cross(y,f_),y,f_),q[bonesN];float k_=1-exp(-dt*(z.crawlFor<.7f?7.f:16.f));Q up_=R*armed::man::nod(.10f)*spin({0,1,0},z.crook*.6f+.18f*(float)sin(z.age*1.9f))*spin({0,0,1},z.tilt*2.f+.15f*(float)sin(z.age*3.1f));
+ for(int b=0;b<bonesN;b++)q[b]=body;q[Hips]=body*spin({0,0,1},.14f*pull);q[Spine]=body*spin({0,0,1},.05f*pull);q[Chest]=body*spin({0,0,1},-.10f*pull);q[Neck]=near_(body,up_,.45f);q[Head]=near_(body,up_,.88f);q[LClav]=q[RClav]=q[Chest];
+ for(int k=0;k<2;k++){int t=k?RThigh:LThigh;float g=k?-1.f:1.f;q[t]=body*spin({0,0,1},g*(.10f+.06f*pull))*spin({1,0,0},.10f);q[t+1]=q[t]*spin({1,0,0},.20f+.12f*g*pull);q[t+2]=q[t+1]*spin({1,0,0},.8f);q[t+3]=q[t+2];}
+ Pose was=z.b[Hips];z.b[Hips]={lerp(was.p,hip,mn(1,k_*1.5f)),near_(was.q,q[Hips],k_)};for(int b=1;b<bonesN;b++){int a=parent[b];V3 here=z.b[a].at((z.J[b]-z.J[a])*s);bool arm_=b==LUp||b==RUp;if(arm_){bool r=b==RUp;float g=r?-1.f:1.f,ph=z.phase+(r?.5f:0);ph-=fl(ph);float out=ph<.62f?1-ph/.62f:sm(0,1,(ph-.62f)/.38f),lift=ph<.62f?0:(float)sin(PI*(ph-.62f)/.38f);V3 to=z.p+ahead*((.16f+.60f*out)*s)+R.turn({g*(.24f+.05f*lift)*s,0,0});to.y=floorOf(to.x,to.z,z.p.y)+(.045f+.17f*lift)*s;auto L=armed::man::reach(here,to,R.turn({g*.8f,.8f,-.2f}),z.J[b]*s,z.J[b+1]*s,z.J[b+2]*s,{0,0,-.02f});
+   z.b[b]={here,near_(z.b[b].q,L.upper,k_)};z.b[b+1]={z.b[b].at((z.J[b+1]-z.J[b])*s),near_(z.b[b+1].q,L.lower,k_)};z.b[b+2]={z.b[b+1].at((z.J[b+2]-z.J[b+1])*s),near_(z.b[b+2].q,L.lower,k_)};b+=2;continue;}
+  z.b[b]={here,near_(z.b[b].q,q[b],k_)};}}
 static void pose(Zed&z,float dt){
- auto&P=people[z.who];float v=z.going/z.tall;static Still_ A,B_;int g=Shuffle;while(g<Sprint-1&&v>clips[g+1].speed())g++;auto&c0=clips[g];auto&c1=clips[g+1];float t=clamp((v-c0.speed())/(c1.speed()-c0.speed())),pair=mix(size(c0.v)*c0.time,size(c1.v)*c1.time,t)*P.leg;
- float before=z.phase;z.phase+=dt*v/mx(.4f,pair);z.phase-=fl(z.phase);if(z.phase<before-.5f)z.kind=int(dice.next()*3.999f);
- at(c0,z.kind,z.phase,A);at(c1,z.kind,z.phase,B_);mix_(A,B_,t);float move=sm(.12f,.55f,v);if(move<1){at(clips[Sway],0,z.age*.14f+z.crook,B_);mix_(A,B_,1-move);}
+ if(z.crawl>0){creep(z,dt);return;}auto&P=z;float v=z.going/z.tall;const float fit=v*z.bias;static Still_ A,B_;int g=Shuffle;while(g<Sprint-1&&fit>clips[g+1].speed())g++;auto&c0=clips[g];auto&c1=clips[g+1];float t=clamp((fit-c0.speed())/(c1.speed()-c0.speed())),pair=mix(size(c0.v)*c0.time,size(c1.v)*c1.time,t)*P.leg;
+ float before=z.phase;z.phase+=dt*v/mx(.4f,pair);z.phase-=fl(z.phase);if(z.phase<before-.5f){z.kindWas=z.kind;z.kind=int(dice.next()*3.999f);}
+ at(c0,z.kind,z.phase,A);at(c1,z.kind,z.phase,B_);mix_(A,B_,t);if(z.kindWas!=z.kind&&z.phase<.22f){static Still_ C;at(c0,z.kindWas,z.phase,C);at(c1,z.kindWas,z.phase,B_);mix_(C,B_,t);float w=z.phase/.22f;mix_(A,C,1-w*w*(3-2*w));} // one take of the step runs into the next
+ float move=sm(.12f,.55f,v);if(move<1){at(clips[Sway],0,z.age*.14f+z.crook,B_);mix_(A,B_,1-move);}
  // Arms: some pump as runners do, some reach, most a little of each.
  if(v>1.2f){static Still_ R_;at(clips[Hurry],z.kind,z.phase,R_);for(int s=0;s<2;s++){float k=(s?z.reachR:z.reachL)*sm(1.2f,2.6f,v);int b=s?RClav:LClav;for(int j=0;j<4;j++)A.q[b+j]=near_(A.q[b+j],R_.q[b+j],k);}}
  // A body gone wrong: bent, tilted, dragging a leg, jolted by what hits it.
  V3 f=z.flinch.at();Q bend=armed::man::nod(-z.lean-(z.s==Climb?.35f:0)+f.x)*spin({0,0,1},z.tilt+f.z)*spin({0,1,0},z.crook*.35f+f.y);for(int b:{(int)Chest,(int)LClav,(int)LUp,(int)LFore,(int)LHand,(int)RClav,(int)RUp,(int)RFore,(int)RHand})A.q[b]=bend*A.q[b];A.q[Spine]=near_(Q(),bend,.5f)*A.q[Spine];
- Q R=armed::man::yawQ(z.yaw);V3 look=R.back().turn(V3{player.x,eyeHeight-.12f,player.z}-(z.p+V3{0,1.55f*z.tall,0}));look=unit(look);look.z=mx(look.z,.25f);Q gaze=armed::man::along(look,V3{1,0,0});Q loll=spin({0,0,1},z.tilt*2.2f+.06f*(float)sin(z.age*2.1f+z.crook*9));
+ Q R=armed::man::yawQ(z.yaw);V3 look=R.back().turn((z.mind.on&&!z.mind.sees?z.mind.look:V3{player.x,eyeHeight-.12f,player.z})-(z.p+V3{0,1.55f*z.tall,0}));look=unit(look);look.z=mx(look.z,.25f);Q gaze=armed::man::along(look,V3{1,0,0});Q loll=spin({0,0,1},z.tilt*2.2f+.06f*(float)sin(z.age*2.1f+z.crook*9));
  A.q[Head]=near_(bend*A.q[Head],gaze*loll,.72f);A.q[Neck]=near_(bend*A.q[Neck],A.q[Head],.45f);
  if(z.limp>0){A.q[LCalf]=near_(A.q[LCalf],A.q[LThigh],z.limp);A.hip.y-=.02f*z.limp;}
  z.swim+=((waterAt(z.p.x,z.p.z)-z.p.y>1.15f?1.f:0.f)-z.swim)*(1-exp(-dt*4));if(z.swim>.02f){for(int s=0;s<2;s++){int u=s?RUp:LUp;float a=z.age*4.2f+s*PI+z.crook*5;V3 side_{s?-1.f:1.f,0,0},o=unit({s?-.45f:.45f,.25f+.55f*(float)sin(a),.75f+.3f*(float)cos(a)});A.q[u]=near_(A.q[u],armed::man::arc(A.q[u].turn(side_),o)*A.q[u],z.swim);A.q[u+1]=near_(A.q[u+1],armed::man::arc(A.q[u+1].turn(side_),unit(o+V3{0,-.35f,.4f}))*A.q[u+1],z.swim);}}
@@ -108,5 +133,5 @@ static void pose(Zed&z,float dt){
  // Close by, each foot finds its own ground.
  if(z.away<13&&z.lift>=0&&z.swim<.3f){float dh[2],m=0;for(int k=0;k<2;k++){V3 q=z.b[k?RFoot:LFoot].p;dh[k]=clamp(floorOf(q.x,q.z,z.p.y)-z.p.y,-.42f,.42f);m=mn(m,dh[k]);}if(m<0)for(auto&b:z.b)b.p.y+=m;
   for(int k=0;k<2;k++){float e=dh[k]-m;if(e<.012f)continue;int h=k?RThigh:LThigh;V3 to=z.b[h+2].p+V3{0,e,0},fwd=R.turn({0,0,1});auto L=armed::man::reach(z.b[h].p,to,fwd,P.J[h]*s,P.J[h+1]*s,P.J[h+2]*s,{0,0,1});V3 d=L.end-z.b[h+2].p;z.b[h].q=L.upper;z.b[h+1]={L.mid,L.lower};z.b[h+2].p=L.end;z.b[h+3].p=z.b[h+3].p+d;}}
-}
+ if(z.mind.rise>0){float d=z.mind.rise*z.mind.rise*2.3f;for(auto&b:z.b)b.p.y-=d;}}
 }

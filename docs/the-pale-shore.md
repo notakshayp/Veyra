@@ -17,17 +17,15 @@ You land on a beach. You have one landmark: a still line of red light standing o
 
 ## The people
 
-They were people. Each one is somebody else: `src/brood/people.h` grows a skull, a jaw, a nose, lids, lips, ears, a build, hair and torn clothes from a number. The head began as the character in RAKT (`examples/consumer/prism/bust.blood`), where it is one fixed face. Sixteen are grown for every start of the game, and height, build, skin, hair colour, clothes and the cut of the face differ again from one to the next.
+They were people. Seven modelled bodies walk with recorded human movement (`src/horde`), and each one that appears is made somebody else by its own numbers (`src/horde/vary.h`, `vary()` in `crowd.h`): height, legs, arms, neck, shoulders, belly, the cut of jaw, cheeks and brow, skin, rot, hair or none, colour and pattern of the clothes, blood on the mouth and hands, a missing arm, a limp, a lean, how fast it goes. The four in costume appear one at a time. In a test of three hundred, no more than two share a build.
 
-Then something about each is wrong: clouded eyes, eyes that are gone or grown shut, a mouth torn to the ears, sewn, missing or hanging open, a leg or a head on backwards, an arm that ends at the elbow. Nothing on them bleeds until it is shot.
+They are blind. They know what they hear, and where it came from (`src/raid/mind.h`). There are about 330 groups, over the whole island.
 
-They are blind. They know what they hear, and where it came from. There are about 330 groups, over the whole island.
-
-- Most of them shamble. A few run.
-- One with a hanging mouth screams when it is woken, and others come, some out of the ground.
+- Most of them shamble. A few run. They climb, wade and find their way round each other.
+- A few scream when they are woken, and others come, some out of the ground.
 - Without a leg they lie down and drag themselves on.
 
-What a round does: the flesh ripples and the body turns with it. It leaves a crater, takes off the arm or leg it keeps hitting, bursts a head. The blood lands on whoever stands near, and the ground stays dark where one died.
+Two rounds to the chest or one to the head end one of them. An arm or leg that keeps being hit comes off. The blood lands on whoever stands near, and the ground stays dark where one died.
 
 ## The mission
 
@@ -78,11 +76,11 @@ COMMAND is **Commander Rao**, tired and exact. The pilot is **Finch**. The soldi
 
 **First face**
 
-> **RAO:** That's a face, yes. It isn't a person. They wear the ones they took. Keep telling yourself that.
+> **RAO:** Some of them were the first team. I knew their names. Don't look for long.
 
 **First scream**
 
-> **RAO:** The one with its mouth hanging open. That one screams, and the others come. Don't let it finish.
+> **RAO:** That one's screaming for the others. They come to it. Don't let it finish.
 
 **Badly hurt**
 

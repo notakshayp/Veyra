@@ -14,17 +14,17 @@ struct Gun{const char*name;float rpm;bool automatic;int mag;Cut idle,fire,reload
  V3 hip,muzzle,port,sight;float sightBack;V3 hipTurn,show,showTurn;float climb,push,flip,spread,zoom,range;const char*parts="m4.";int pellets=1;float harm=54,lockAt=0,lockBack=0;const char*called="M4";bool shells=false;}; // shells: loaded one at a time, and the wait can be cut short
 // Points are given in the weapon's own frame: x left, y up, z forward.
 static Gun guns[gunsN]={
- {"M4A1",820,true,30,{178,205,30},{0,8,46},{{69,104,41},{59,69,38}},{9,69,39},{135,143,40},{143,177,33},{206,222,30},{.098f,-.184f,-.238f},{0,.084f,.548f},{-.022f,.088f,.105f},{.0008f,.1528f,.200f},.168f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0092f,1.25f,2.5f,.0085f,.78f,420,"m4.",1,54,55,-.072f,"M4"},
- {"Pistol",480,false,17,{179,204,30},{0,9,44},{{65,100,41},{57,64,36}},{9,64,38},{131,142,42},{142,177,34},{205,224,32},{.075f,-.140f,-.400f},{0,.0535f,.236f},{-.012f,.060f,.055f},{0,.0758f,-.030f},.31f,{0,.012f,0},{-.015f,.030f,-.02f},{0,0,0},.0165f,1.15f,4.6f,.0110f,.88f,160,"pistol.",1,43,50,-.047f,"pistol"},
- {"AK-74",640,true,30,{198,222,30},{0,6,40},{{99,153,40},{0,0,0}},{6,96,42},{153,166,42},{168,198,33},{222,243,30},{.092f,-.176f,-.280f},{0,.0664f,.622f},{-.020f,.080f,.090f},{0,.1105f,.210f},.37f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0125f,1.60f,3.1f,.0098f,.80f,420,"ak.",1,68,0,0,"AK"},
- {"Shotgun",72,false,7,{128,159,30},{0,34,40},{{34,48,38},{48,77,44}},{77,89,38},{89,101,38},{101,128,30},{159,180,30},{.092f,-.176f,-.300f},{0,.0800f,.676f},{-.019f,.070f,.150f},{0,.1105f,.220f},.40f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0420f,3.20f,7.5f,.0300f,.86f,70,"shotgun.",9,30,0,0,"shotgun",true},
- {"SMG",720,true,32,{180,212,30},{0,6,48},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,32},{.092f,-.176f,-.300f},{0,.0645f,.335f},{-.020f,.066f,.110f},{0,.1262f,-.010f},.215f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0062f,.85f,1.9f,.0105f,.82f,220,"smg.",1,38,0,0,"SMG"}};
+ {"M4A1",820,true,30,{178,205,30},{0,8,46},{{69,104,41},{59,69,38}},{9,69,39},{135,143,40},{143,177,33},{206,222,30},{.098f,-.184f,-.238f},{0,.084f,.548f},{-.022f,.088f,.105f},{.0008f,.1528f,.200f},.168f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0066f,.62f,1.6f,.0085f,.78f,420,"m4.",1,54,55,-.072f,"M4"},
+ {"Pistol",480,false,17,{179,204,30},{0,9,44},{{65,100,41},{57,64,36}},{9,64,38},{131,142,42},{142,177,34},{205,224,32},{.075f,-.140f,-.400f},{0,.0535f,.236f},{-.012f,.060f,.055f},{0,.0758f,-.030f},.31f,{0,.012f,0},{-.015f,.030f,-.02f},{0,0,0},.0125f,.70f,3.2f,.0110f,.88f,160,"pistol.",1,43,50,-.047f,"pistol"},
+ {"AK-74",640,true,30,{198,222,30},{0,6,40},{{99,153,40},{0,0,0}},{6,96,42},{153,166,42},{168,198,33},{222,243,30},{.092f,-.176f,-.280f},{0,.0664f,.622f},{-.020f,.080f,.090f},{0,.1105f,.210f},.37f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0088f,.82f,2.0f,.0098f,.80f,420,"ak.",1,68,0,0,"AK"},
+ {"Shotgun",72,false,7,{128,159,30},{0,34,40},{{34,48,38},{48,77,44}},{77,89,38},{89,101,38},{101,128,30},{159,180,30},{.092f,-.176f,-.300f},{0,.0800f,.676f},{-.019f,.070f,.150f},{0,.1105f,.220f},.40f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0300f,1.70f,4.8f,.0300f,.86f,70,"shotgun.",9,30,0,0,"shotgun",true},
+ {"SMG",720,true,32,{180,212,30},{0,6,48},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,32},{.092f,-.176f,-.300f},{0,.0645f,.335f},{-.020f,.066f,.110f},{0,.1262f,-.010f},.215f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0045f,.44f,1.2f,.0105f,.82f,220,"smg.",1,38,0,0,"SMG"}};
 static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0;}
 static int now=0,next_=0;static int rounds[gunsN]={30,17,30,7,32};static bool locked[gunsN];static bool side(){return now==1;} // the one held in a pistol's way
 enum Act{Rest,Firing,Reloading,Hiding,Drawing,Striking};static Act act=Rest;
 static std::vector<Cut> queue_;static float head_=0;static Pose pose[52],from[52];static float fade=1,fadeFor=.1f;static bool first[gunsN]={true,true,true,true,true};static int lastHeld=1;
 static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0,cross_=0,hitLight=0;static int shots=0;static float punch=0;
-static Spring3 kickAt,kickTurn,lag,step_,tilt;static Spring shoved,rolled;static float shoveWas=0;/* the head thrown back by a shot */static Spring dip,lift,sunk;static V3 runAt[2]={{0,-.032f,-.060f},{-.02f,-.02f,.02f}},runTurn[2]={{-.10f,.62f,.25f},{-.10f,.22f,.10f}};/* across the chest at a run */static Pose root;static float bones[56*12];
+static Spring3 kickAt,kickTurn,lag,step_,tilt;static Spring dip,lift,sunk;static V3 runAt[2]={{0,-.032f,-.060f},{-.02f,-.02f,.02f}},runTurn[2]={{-.10f,.62f,.25f},{-.10f,.22f,.10f}};/* across the chest at a run */static Pose root;static float bones[56*12];
 static RNG dice{0x2545F491};static float any(float a,float b){return a+(b-a)*dice.next();}
 static void play(std::initializer_list<Cut> c,Act a,float over){memcpy(from,pose,sizeof pose);fade=0;fadeFor=mx(.001f,over);queue_.assign(c);head_=queue_[0].a;act=a;}
 // The nth of those he carries; and one along, either way.
@@ -86,15 +86,14 @@ static void tick(float dt){
  heat=mx(0,heat-dt*(sinceShot>.13f?5.5f:1.2f));
  // The view climbs with each shot, and settles most of the way back.
  {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*11.f));climbTo-=d;}}
- kickAt.go({0,0,0},21,.74f,dt);kickTurn.go({0,0,0},20,.72f,dt);
- shoved.go(0,20,.42f,dt);rolled.go(0,16,.40f,dt);p.pitch=clamp(p.pitch+shoved.x-shoveWas,-1.48f,1.48f);shoveWas=shoved.x;
+ kickAt.go({0,0,0},24,.52f,dt);kickTurn.go({0,0,0},21,.46f,dt);
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(1.f,.22f,aim);
- lag.go({clamp(dy/mx(dt,.004f)*.0135f,-.070f,.070f)*loose,clamp(dp/mx(dt,.004f)*.0120f,-.060f,.060f)*loose,0},17,.92f,dt);
+ lag.go({clamp(dy/mx(dt,.004f)*.020f,-.11f,.11f)*loose,clamp(dp/mx(dt,.004f)*.018f,-.09f,.09f)*loose,0},13,.72f,dt);
  float side_=vx*cos(p.yaw)+vz*sin(p.yaw),speed=len(vx,vz);tilt.go({side_*.010f*loose,0,-side_*.0125f*loose},9,.8f,dt);
  static bool air=false;static float fall=0;if(airborne){air=true;fall=mn(fall,lift_);}else if(air){air=false;dip.v-=clamp(-fall*.085f,.05f,.9f);fall=0;}dip.go(airborne?.012f:0,15,.55f,dt);
  // Steps: down and out with each foot, a figure of eight in the hands.
- float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0044f*amp*w,-absf((float)cos(gait))*.0050f*amp*w+.0025f*w,0};step_.go(s,30,1,dt);
+ float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0062f*amp*w,-absf((float)cos(gait))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
  elapsedIdle+=dt;float br=mix(1.f,.30f,aim);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
  V3 l=lag.at(),t=tilt.at(),k=kickAt.at(),kt=kickTurn.at(),st=step_.at();
  // Where the weapon should be: at the hip, across the chest at a run, or with
@@ -112,7 +111,7 @@ static void tick(float dt){
  if(checks>0){checks-=dt;}
  if(grabT>=0)D=reachFor(D,G,dt);
  root=shake*D*G.back();
- punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-.026f*punch*punch);cross_=mix(g.spread*(1+1.2f*mn(1,speed/2.f)+(airborne?1.6f:0))+heat*.020f,0.f,a);hitLight=mx(0,hitLight-dt*5);
+ punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-.016f*punch*punch);cross_=mix(g.spread*(1+1.2f*mn(1,speed/2.f)+(airborne?1.6f:0))+heat*.020f,0.f,a);hitLight=mx(0,hitLight-dt*5);
 }
 static V3 toWorld(V3 v){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};return sd*v.x+u*v.y-fr*v.z;}
 static V3 eyeAt(){return{player.x,eyeHeight,player.z};}

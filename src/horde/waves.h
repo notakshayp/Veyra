@@ -28,7 +28,7 @@ static void tick(float dt){
  if(!on)return;dt=mn(dt,.05f);clock_+=dt;static float slow=1;slow+=((phase==Fallen?.22f:1.f)-slow)*(1-exp(-dt*5));float d=dt*slow;
  for(auto&z:zed)if(z.s>=Chase&&z.s<=Falling&&!z.fresh)for(int b=0;b<bonesN;b++)z.was[b]=z.b[b].p;
  crowd(d);for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){z.flinch.go({0,0,0},15,.55f,d);float was=z.phase;pose(z,d);if(z.away<16&&z.going>.8f&&((was<.5f)!=(z.phase<.5f))&&dice.next()<.55f){int k=foley::under.load();if(k>=0)foley::send(k,.17f,any(.8f,1.1f),cos(player.yaw)*(z.p.x-player.x)+sin(player.yaw)*(z.p.z-player.z),sin(player.yaw)*(z.p.x-player.x)-cos(player.yaw)*(z.p.z-player.z));}}
- bodies(d);feel(dt);{static float told=9;if(lastHit<told){foley::send(lastKill?foley::Pick:foley::Tick,lastKill?.34f:.26f,lastKill?.72f:1.5f);}told=lastHit;}lastHit+=dt;sinceHurt+=dt;hurt=mx(0,hurt-dt*(health<35?.18f:.55f));sting=mx(0,sting-dt*4);if(phase!=Fallen&&sinceHurt>3.2f)health=mn(100,health+dt*18);
+ bodies(d);bled(d);feel(dt);{static float told=9;if(lastHit<told){foley::send(lastKill?foley::Pick:foley::Tick,lastKill?.34f:.26f,lastKill?.72f:1.5f);}told=lastHit;}lastHit+=dt;sinceHurt+=dt;hurt=mx(0,hurt-dt*(health<35?.18f:.55f));sting=mx(0,sting-dt*4);if(phase!=Fallen&&sinceHurt>3.2f)health=mn(100,health+dt*18);
  hurtNow[0]=mx(hurt,sm(55,8,health)*.8f);hurtNow[1]=sting;hurtNow[2]=fade;
  switch(phase){
  case Coming:if(clock_>2.4f)newWave();break;

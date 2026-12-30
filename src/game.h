@@ -239,7 +239,6 @@ static void visitHollow(int i){
  toDoor(i);closeMenu();showMap=0;announce(hollows::site[i].name);
 }
 #include "horde/waves.h"
-#include "brood/grow.h"
 #include "raid/raid.h"
 static bool hordeOn(){return raid::on;}
 // The stone belongs in the middle. If this island keeps its caves near its edge
@@ -333,7 +332,7 @@ void keyEvent(int k,bool down){
 }
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
- float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling()*(raid::on?brood::clinging:1.f);
+ float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
  player.yaw+=dx*player.sensitivity*slow;
  player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
 }
@@ -368,8 +367,8 @@ void tick(float dt){
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
-  if(raidAsked&&!islandAsked&&!worldBusy&&brood::grown){raid::begin();raidUsed=true;}
-  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);brood::tick(dt);
+  if(raidAsked&&!islandAsked&&!worldBusy){raid::begin();raidUsed=true;}
+  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);horde::tick(dt);
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
  syncSound(dt,menu||showMap);

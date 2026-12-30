@@ -1,9 +1,9 @@
 #pragma once
 // Everyone in as few drawings as there are kinds of people: their bones go to
 // the graphics chip in one small picture, a row each.
-#include "fall.h"
+#include "gore.h"
 namespace horde{
-constexpr int wideT=48,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+constexpr int wideT=64,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
 struct Batch{int first,n;};static Batch batch[4][peopleN][4];static std::vector<float> order;static int trianglesDrawn=0; // four lists: the view, the mirror, the near shadow and the far one
 static void load(const std::string&dir){
  if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<peopleN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
@@ -16,9 +16,12 @@ static void pair_(float*o,Q q,V3 t){o[0]=.5f*(t.x*q.w+t.y*q.z-t.z*q.y);o[1]=.5f*
 static void prepare(){
  shown_=false;if(!ready||!on)return;int n=0;for(auto&z:zed)n+=z.s!=Gone;if(!n)return;shown_=true;anchorWas=anchor;static bool first=true;auto&p=player;anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};if(first)anchorWas=anchor,first=false;V3 shift=anchorWas-anchor;memcpy(rowsWas,rowsNow,sizeof rowsNow);
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
- for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone)continue;V3 c=(z.b[Hips].p+z.b[Head].p)*.5f-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m++]={d,i,seen};
-  float*o=rowsNow+size_t(i)*wideT*4;auto&P=people[z.who];for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
+ for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone)continue;V3 c=(z.s==Piece?z.b[z.keepA].p:(z.b[Hips].p+z.b[Head].p)*.5f)-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m++]={d,i,seen};
+  float*o=rowsNow+size_t(i)*wideT*4;auto&P=z;for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
   float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(t&255)/255.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=k<z.wounds?z.w[k].at.x:0;x[5+k*4]=k<z.wounds?z.w[k].at.y:0;x[6+k*4]=k<z.wounds?z.w[k].at.z:0;x[7+k*4]=k<z.wounds?z.w[k].r:0;}
+  {float*w=x+20;w[1]=z.skin.bald;w[2]=z.skin.hair;w[3]=z.skin.wear;const Shape&s=z.sh;const float v[28]={s.legs,s.trunk,s.neck,s.arms,s.shoulders,s.hips,s.head,s.deep,s.limb,s.belly,s.f[0],s.f[1],s.f[2],s.f[3],s.f[4],s.f[5],s.hipY,s.neckY,s.headY,s.shX,s.shY,s.shZ,s.thX,s.f[6],z.skin.tone[0],z.skin.tone[1],z.skin.tone[2],z.skin.rot};memcpy(x+24,v,sizeof v);w=x+52;w[0]=z.skin.mouth;w[1]=z.skin.hands;w[2]=z.skin.weave;w[3]=z.skin.dye;
+   for(int c=0;c<3;c++){w=x+56+c*4;if(c<z.cuts){V3 J=z.J[z.cut[c].from];w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=float(1+z.cut[c].from+z.cut[c].to*32+parent[z.cut[c].from]*1024);}else w[0]=w[1]=w[2]=w[3]=0;}if(z.s==Piece){V3 J=z.J[z.keepA];w=x+56;w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=-float(1+z.keepA+z.keepB*32+z.keepA*1024);}
+   for(int c=0;c<4;c++){w=x+68+c*4;bool h=c<z.stains;w[0]=h?z.stain[c].at.x:0;w[1]=h?z.stain[c].at.y:0;w[2]=h?z.stain[c].at.z:0;w[3]=h?z.stain[c].r:0;}}
   if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);for(int k=0;k<bonesN;k++){Q g=z.b[k].q;pair_(w+k*8+4,g,z.b[k].p-anchor-g.turn(P.J[k]*z.tall)-shift);}z.fresh=false;}}
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
  glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsNow);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsWas);glActiveTexture(GL_TEXTURE0);

@@ -116,7 +116,7 @@ static const char* valueOf(int i,char*a){
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowMusic:{int q=int(music::level.load()*100+.5f);if(!q)return "Off";sprintf(a,"%d%%",q);return a;}
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
- case RowAgain:sprintf(a,"%d down",brood::killed-raid::killedAt);return a;
+ case RowAgain:sprintf(a,"%d down",horde::killed-raid::killedAt);return a;
  case RowWalk:if(hordeOn())return "";return worlds.empty()?"":worlds[0].name;
  }
  if(i>=RowWorld&&i<RowRename&&i-RowWorld+worldTop==0)return "Here";
@@ -329,7 +329,7 @@ static void drawRaid(){
   float y=uy-86-26*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),21,c,t);y+=26;}}
  if(raid::phase==raid::Boat){Type k=sans(.5f);type(cx,34,"Space to land",12.5f,fade(soft,.7f),k);return;}
  int w=raid::prompt();if(w>=0){char a[48];sprintf(a,"E   take the %s",armed::guns[w].called);Type t=serif(0,.5f);t.halo=7;t.around={0,0,0,.55f};type(cx,uy*.5f+66,a,20,cream,t);}
- if(brood::lastHit<.16f){float cy=uy*.5f,f=1-brood::lastHit/.16f;Color c=brood::lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
+ if(horde::lastHit<.16f){float cy=uy*.5f,f=1-horde::lastHit/.16f;Color c=horde::lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
 }
 static void drawHorde(){ // how it stands, in few words
  using namespace horde;if(phase==Fallen)return;veilA=1;shiftX=shiftY=0;Type t=serif(0),k=sans(0);t.halo=7;k.halo=6;t.around=k.around={0,0,0,.45f};char a[40];if(wave){sprintf(a,"Wave %d",wave);type(34,uy-34,a,24,cream,t);int n=phase==Wave_?int(mx(0,left_-(killed-shotsAt))):0;if(n)sprintf(a,"%d left",n);else sprintf(a,"%d down",killed);type(35,uy-64,a,13.5f,soft,k);}

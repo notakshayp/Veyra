@@ -4,7 +4,7 @@
 // temporal resolve that turns jittered frames into a clean, sharper image.
 // Texture units: 16 depth, 17 resolved frame, 18 raw lighting, 19 occlusion.
 static int ow,oh; // size of the resolved picture
-namespace falls{extern U rillProgram;}namespace life{extern U prog;}namespace horde{static U program_();}namespace brood{static U program_();}namespace armed{namespace man{static U program_();}}
+namespace falls{extern U rillProgram;}namespace life{extern U prog;}namespace horde{static U program_();}namespace ware{static U program_();}namespace armed{namespace man{static U program_();}}
 namespace light{
  constexpr int cascades=3;
  static const float radius[cascades]={24,92,430},range[cascades]={110,230,900};
@@ -52,7 +52,7 @@ namespace light{
  static float lampDay(){float s=.7846f*(float)sin((player.hour-6)*PI/12);float d=clamp((s+.115f)/.28f);return 1-.87f*d*d*(3-2*d);}
  static void uniforms(U id,int pass,int cascade){
   bool world=pass==0&&(
-   id==birdProgram||id==vaultProgram||id==fallProgram||id==falls::rillProgram||id==life::prog||id==armed::man::program_()||id==horde::program_()||id==brood::program_()||id==land||id==timber::tree||id==timber::far_||id==timber::plain_||cover::owns(id)||id==sky||id==sea||id==under||id==spray||id==precipitation);
+   id==birdProgram||id==vaultProgram||id==fallProgram||id==falls::rillProgram||id==life::prog||id==armed::man::program_()||id==horde::program_()||id==ware::program_()||id==land||id==timber::tree||id==timber::far_||id==timber::plain_||cover::owns(id)||id==sky||id==sea||id==under||id==spray||id==precipitation);
   glUniform4f(glGetUniformLocation(id,"jitter"),world?jx:0,world?jy:0,frame&63,cascade);
   glUniform4fv(glGetUniformLocation(id,"sunBox"),cascades,box[0]);
   glUniform3fv(glGetUniformLocation(id,"shadowSun"),1,sunDir);
