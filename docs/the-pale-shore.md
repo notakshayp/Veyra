@@ -17,17 +17,19 @@ You land on a beach. You have one landmark: a thread of red lightning standing o
 
 ## The creatures
 
-The bodies are grown from the world's own number, so no two islands breed the same ones.
+People, nearly. They have seen us and tried to become us: no eyes, no mouth, fingers missing, a neck wrung like a cloth, a leg or a head on backwards. The bodies are sculpted by hand in `src/brood/blank.h` and `shapes.h`; only small things are drawn by lot. Nothing on them bleeds until it is shot.
 
-| | Moves | What it does | How to live |
-| --- | --- | --- | --- |
-| **Skitter** | crawls, many legs | hides under kelp and stones, comes in dozens | hear it first; stamp or strike |
-| **Springer** | jumps | sits folded, then crosses ten metres in one leap | shoot it folded, step aside when it flies |
-| **Hound** | runs on all fours | hunts in threes, circles, then rushes | keep rock at your back |
-| **Walker** | walks, taller than you | stands among the trees and watches; when it moves, it does not stop | head shots, or do not be seen |
-| **Caller** | barely moves | ruby grows from its back; its scream wakes the area and pulls more of them out of the ground | kill it first, quietly |
+They are blind. They know what they hear, and where it came from.
 
-There are no waves. The island is seeded with groups: a colony of Skitters on the tide line, Hounds round a kill, Walkers standing in fog, a Caller on high ground. They wander, sleep and notice.
+| | Moves | What it does |
+| --- | --- | --- |
+| **Skitter** | crawls on fingers, a face on its back | keeps together, five to nine at a time |
+| **Springer** | bent over backwards, on hands and feet | leaps from up to eight metres |
+| **Hound** | a person running on their hands | roams in twos to fours, fastest of them |
+| **Walker** | taller than you | stands and sways; without legs it drags itself on |
+| **Caller** | does not move | red stone in its back; hears something and calls more out of the ground |
+
+What a round does: it leaves a crater, takes off the arm or leg it keeps hitting, bursts a head. The blood lands on whoever stands near, and the ground stays dark where one died.
 
 ## The mission
 
@@ -140,10 +142,8 @@ Still missing in RAKT: finding each other over the internet. On the same Wi-Fi i
 
 ## Order of work
 
-1. The kick, the hands and the body. **Done.**
-2. The creatures' bodies and movement. **First look done.**
-3. Minds and fights: hearing, noticing, wandering in groups, leaping, falling, dying. The zombies leave.
-4. The place: ruby, lightning, a cave in the middle of every island, base camp, landing beach.
-5. Rune weapons and the crates.
-6. The radio, the ending, the shockwave.
-7. Two to four players.
+1. The kick, the hands and the body. Done.
+2. The creatures, their minds and what shots do to them. Done.
+3. Camp, wall of weapons, lightning, ruby, ending, radio. Done, with stand-in voices and noises.
+4. More weapons on the wall: it has empty pegs for three.
+5. Two to four players.

@@ -31,11 +31,15 @@ Weapons (only if you want them)
   Ammunition never runs out. Look down to see yourself, or press O (photo
   mode) to float round the soldier.
 
-The horde (only if you want it)
-  Esc, then Face the horde. Waves of the dead find you, each larger than the
-  last. Keep moving, aim for the head, and strike with E when they are close.
-  You heal when nothing has touched you for a few seconds. Leaving puts you
-  back where your walk was.
+The Pale Shore (the story, only if you want it)
+  Esc, then The Pale Shore. You land on a beach with a wall of weapons. Look at
+  one and press E to take it. Walk to the red light over the middle of the
+  island, go down into the cave under it, and break the stone.
+  They have no eyes. They hunt by sound: walk softly, and shoot only when you
+  mean it. One with red stone in its back calls the others.
+  It is bloody. Esc, then Leave the island, gives you your walk back.
+  Your own voices and noises: see Library/Application Support/Veyra RAKT/
+  Sounds/READ ME.txt
 
 If it feels slow
   Close other busy apps, or choose Settings, then Detail, then Light.

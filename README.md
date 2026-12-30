@@ -20,7 +20,8 @@ You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made
 | O | photo mode |
 | L, H, Esc | headlight, frame rate, menu |
 | G | weapons out or away |
-| Esc, then Face the horde | waves of zombies; leaving gives you your walk back |
+| Esc, then The Pale Shore | the story: land, arm yourself, follow the red light, break the stone |
+| E, at the wall of weapons | take the one you look at |
 | Click, right click, R | fire, aim, reload |
 | 1, 2 or scroll, E | rifle or pistol, strike |
 

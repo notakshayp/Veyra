@@ -238,6 +238,7 @@ static CAMetalDisplayLink* glassLink;
   if(step>20){double b,e;memcpy(&b,&gpu::state[16],8);memcpy(&e,&gpu::state[17],8);began.push_back((b-readBefore)*1000);ended.push_back((e-readBefore)*1000);}
   if(step==20)began.clear(),ended.clear();
 #endif
+  if(getenv("PALE")&&brood::grown&&brood::grown.load()){static int was=-1;if(step==0&&was!=area){was=area;brood::load(0);brood::clear();brood::floorAt=[](float x,float z,float y){return horde::floorOf(x,z,y);};brood::ready_();brood::mind=[](brood::Beast&z,float dt){horde::survey();raid::think(z,dt);};raid::wounded=nullptr;for(int i=0;i<atoi(getenv("PALE"));i++){float a=horde::any(0,TAU),d=horde::any(5,34);int k=brood::add(int(horde::any(0,14.9f)),player.x+d*sin(a),player.z-d*cos(a),0);if(k>=0){brood::beast[k].mind.home=brood::beast[k].p;raid::rouse(brood::beast[k],raid::me(),2);}}}}
   if(getenv("HORDE")){static int was=-1;if(step==0&&was!=area){was=area;if(horde::on)horde::leave();horde::begin();horde::wave=5;horde::phase=horde::Wave_;horde::left_=400;for(int i=0;i<atoi(getenv("HORDE"));i++){float a=horde::any(0,TAU),d=horde::any(6,45);horde::add(player.x+d*sin(a),player.z-d*cos(a),horde::any(2.5f,4.5f));}}horde::health=100;}
   if(getenv("GUN")){if(step==0&&!armed::on)armed::bring(true);if(step==60)armed::trigger(true);if(step==300)armed::trigger(false);armed::wantAim=step>180&&step<300;if(step>=60&&step<300)keys[16]=false;if(step==300)keys[16]=true;}
   if(step==20){start=now;keys['W']=true;keys[16]=true;worst=0;x0=player.x;z0=player.z;}
