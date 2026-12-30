@@ -213,12 +213,13 @@ static bool setup(const std::string& n){
  else return false;
  return true;
 }
-static float heldEye=0; // a camera held at a height, for angles no walker has
-static void step(float dt=1.f/60){tick(dt);if(heldDive>0)under_(heldDive);if(heldEye>0)eyeHeight=heldEye;display();glFlush();}
+static bool simOnly=false;static float heldEye=0; // a camera held at a height, for angles no walker has
+static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under_(heldDive);if(heldEye>0)eyeHeight=heldEye;display();glFlush();}
 #ifdef VEYRA_RAKT
 #include "rakt/entries.h"
 #endif
 int main(int argc,char**argv){@autoreleasepool{
+ if(const char* root=getenv("VEYRA_CAMERA_ROOT")){if(chdir(root))return 2;}
  if(argc<2){puts("usage: shot OUTDIR [options]");return 2;}
  outDir=argv[1];[[NSFileManager defaultManager]createDirectoryAtPath:[NSString stringWithUTF8String:argv[1]] withIntermediateDirectories:YES attributes:nil error:nil];
  width=2560;height=1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
@@ -238,6 +239,15 @@ int main(int argc,char**argv){@autoreleasepool{
    else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
    else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
  }
+ U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT"));
+ if(simulate){simOnly=true;ware::ready=true;
+  puts("Simulation only. No renderer or GPU timing.");
+  savePath=nullptr;seed=player.key;hollows::behind=true;makeWorld();hollows::await();grow();clearTrunks();cover::newSeason();
+  for(int i=0;i<woods;i++){auto&a=grove[i];if(blocks(a))registerTrunk(a.x,a.z,trunkRadius(a));}
+  trunkBlocked=hitsTrunk;arrive(0);
+  armed::loaded=armed::loadKit("assets/armed");armed::man::ready=armed::man::read("assets/armed");horde::ready=horde::read("assets/horde");
+  if(!armed::loaded||!armed::man::ready||!horde::ready)fail("missing simulation assets");
+ }else{
 #ifdef VEYRA_RAKT
  gpu::open(nil);
 #else
@@ -248,11 +258,12 @@ int main(int argc,char**argv){@autoreleasepool{
 #endif
  double t0=CACurrentMediaTime();
  boot("");savePath=nullptr;surfaceMaps("assets/soil");armed::load("assets/armed");horde::load("assets/horde");
- U screenT;glGenTextures(1,&screenT);glGenFramebuffers(1,&screenF);
+ glGenTextures(1,&screenT);glGenFramebuffers(1,&screenF);
  glActiveTexture(GL_TEXTURE0+70);glBindTexture(GL_TEXTURE_2D,screenT);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,0);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glActiveTexture(GL_TEXTURE0);
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,screenT,0);
  printf("load %.2f s\n",CACurrentMediaTime()-t0);for(int f=0;f<2;f++){auto&q=falls::fall[f];printf("fall %d drops %.1f m in %.2f s, %.1f wide\n",f,q.y-q.hitY,q.time,q.wide);}
+ }
  auto shoot=[&](const std::string& name){step();iris();for(int i=1;i<settle;i++)step();save(name);
   {std::vector<float> px(size_t(rw)*rh*4);glBindFramebuffer(GL_READ_FRAMEBUFFER,light::rawF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad++;glBindFramebuffer(GL_READ_FRAMEBUFFER,worldF);glReadPixels(0,0,rw,rh,GL_RGBA,GL_FLOAT,px.data());int bad2=0;for(float f:px)if(!(f<1e9f&&f>-1e9f))bad2++;if(bad||bad2)printf("INVALID PIXELS %s: %d solid, %d after water\n",name.c_str(),bad,bad2);}
 #ifdef VEYRA_RAKT
@@ -326,6 +337,7 @@ int main(int argc,char**argv){@autoreleasepool{
     player.yaw+=turn/60;tick(1/60.f);display();save("reel"+std::to_string(10000+n++));}}
   if(getenv("SAY"))for(int k=0;k<horde::most;k++){auto&z=horde::zed[k];if(z.s==horde::Gone)continue;printf("zed %d state %d crawl %.0f hp %.0f cuts %d keep %d-%d lift %.0f rest %.1f:",k,z.s,z.crawl,z.hp,z.cuts,z.keepA,z.keepB,z.lift,z.rest);for(int q=0;q<z.cuts;q++)printf(" cut %d-%d",z.cut[q].from,z.cut[q].to);for(int b:{0,2,4,13,14,15,16,17,18,19,20})printf(" b%d %.2f",b,z.b[b].p.y-horde::floorOf(z.b[b].p.x,z.b[b].p.z,z.b[b].p.y));puts("");}
   armed::man::whole=false;return 0;}
+#ifdef VEYRA_RAKT
  if(selftest&&getenv("VERSUS")){ // what he costs, the choices taken in turn so that heat falls on all alike
   for(int place:{3,1}){base(place);player.hour=10;player.pitch=-.12f;armed::bring(true);for(int i=0;i<100;i++)tick(1/60.f);std::vector<float> ms[5];static const char*nm[]={"empty hands","weapon only","soldier, shadow every second frame","soldier","soldier from outside"};
    for(int round=0;round<14;round++)for(int c=0;c<5;c++){armed::on=c>0;armed::man::placed=c>1;armed::man::halfShade=c==2;armed::man::whole=c==4;for(int i=0;i<8;i++){if(c>1){tick(1/60.f);}display();glFinish();if(i>3)ms[c].push_back(gpu::gpuMs);}}
@@ -338,6 +350,7 @@ int main(int argc,char**argv){@autoreleasepool{
     for(int k=0;k<horde::most;k++)horde::zed[k].s=keep[k];horde::on=true;}
    for(int c=0;c<3;c++){auto&v=ms[c];std::sort(v.begin(),v.end());printf("crowd place %d %-20s median %.2f ms, p90 %.2f\n",place,nm[c],v[v.size()/2],v[v.size()*9/10]);}auto&v=cpu[1];std::sort(v.begin(),v.end());for(auto&z:horde::zed)near_+=z.s!=horde::Gone&&z.away<10;printf("crowd of %d, %d within 10 m, %d triangles in view, thinking %.2f ms (worst %.2f)\n",horde::alive,near_,tris,v[v.size()/2],v.back());}
   return 0;}
+#endif
  if(selftest&&getenv("WAVES")){ int only=atoi(getenv("WAVES"))-1; // the whole fight, played by the steady player, in four places
   using namespace horde;for(int place:{1,3,0,2})for(int go=0;go<2;go++){if(only>=0&&go!=only)continue;base(place);player.hour=11;begin();dice.v=go*77+place;float t=0,low=100,ms=0;int seen=0,most_=0,w0=0,k0=0;printf("waves place %d %s:",place,go?"walking":"standing");for(int f=0;f<60*300&&phase!=Fallen;f++){steady(f,go?9:6.5f,go);auto q=CACurrentMediaTime();::tick(1/60.f);ms=mx(ms,(CACurrentMediaTime()-q)*1000);t+=1/60.f;low=mn(low,horde::health);most_=mx(most_,alive);if(phase==Lull&&w0!=wave){printf(" [%d: %.0fs, %d down, most at once %d, health low %.0f]",wave,t,killed-k0,most_,low);w0=wave;k0=killed;low=100;most_=0;}seen=wave;}
    printf(" %s in wave %d after %.0f s, %d down, %d heads, worst frame %.1f ms\n",phase==Fallen?"fell":"still up",seen,t,killed,heads,ms);if(phase==Wave_){int c=0;for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe&&c++<3)printf("   left over: %.0f m off, %.1f m higher, mood %d, going %.1f, way %.0f, stuck %.0f, water there %.1f\n",z.away,z.p.y-feet,z.s,z.going,wayFrom(z.p.x,z.p.z),z.stuck,waterAt(z.p.x,z.p.z)-z.p.y);printf("   wave: %d to come, %d sent, %d alive; the player stands in %.1f m of water\n",left_,sent,alive,waterAt(player.x,player.z)-feet);}memset(keys,0,sizeof keys);wantOff();leave();closeMenu();}
@@ -369,8 +382,9 @@ int main(int argc,char**argv){@autoreleasepool{
   {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
   raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);player.x=ruby.x+9;player.z=ruby.z+2;startBelow=true;resetMotion();run(1);sprintf(t,"in the great hall the story moves on (phase %d, eye %.1f over the floor)",(int)phase,eyeHeight-ruby.y);say_(phase==raid::Heart,t);
   {int shots=0;for(int s=0;s<3;s++){while(seamHp[s]>0&&shots<400){horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
-  float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(i==60*9||i==60*5)save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
+  float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(!simulate&&(i==60*9||i==60*5))save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
   raid::leave();say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
+#ifdef VEYRA_RAKT
  if(selftest&&getenv("WEATHERS")){ // does playing with the time and the weather leave anything behind?
   base(getenv("AT")?atoi(getenv("AT")):3);quality=getenv("Q")?atoi(getenv("Q")):1;player.quality=quality;player.fixed=0;auto mb=[]{task_vm_info_data_t v;mach_msg_type_number_t c=TASK_VM_INFO_COUNT;task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&v,&c);return v.phys_footprint/1048576.;};
   auto look_=[&](const char*w,int n){std::vector<float> g,c;for(int i=0;i<n;i++){double a=CACurrentMediaTime();tick(1/60.f);display();c.push_back((CACurrentMediaTime()-a)*1000);glFinish();g.push_back(gpu::gpuMs);}std::sort(g.begin(),g.end());std::sort(c.begin(),c.end());printf("%-26s gpu %.1f (p90 %.1f)  cpu %.1f (worst %.1f)  hour %.1f cloud %.2f rain %.2f  size %.2f  %.0f MB\n",w,g[n/2],g[n*9/10],c[n/2],c[n-1],player.hour,player.cloud,player.rain,ease,mb());};
@@ -383,6 +397,7 @@ int main(int argc,char**argv){@autoreleasepool{
   std::vector<float> still,after[8];for(int r=0;r<5;r++){for(int i=0;i<30;i++)still.push_back(one());cycle(RowHour,1);cycle(RowHour,1);for(int w=0;w<8;w++)for(int i=0;i<12;i++)after[w].push_back(one());}
   printf("moments: standing %.1f ms; after the hour is moved, each fifth of a second:",med(still));for(auto&v:after)printf(" %.1f",med(v));printf("\n");player.hour=10;for(int i=0;i<40;i++)one();
   player.pitch=-.35f;std::vector<float> dry,wet;RNG q{7};for(int r=0;r<12;r++){horde::pools.clear();armed::stains=horde::soaked;for(int i=0;i<9;i++){float g=one();if(i>3)dry.push_back(g);}for(int i=0;i<700;i++){float a=player.yaw+(q.next()-.5f)*1.5f,d=1.5f+14*q.next(),x=player.x+d*sin(a),z=player.z-d*cos(a);horde::splat({x,ground(x,z),z},{0,1,0},.4f,.5f+.7f*q.next());}for(int i=0;i<9;i++){float g=one();if(i>3)wet.push_back(g);}}printf("moments: clean ground %.1f ms, soaked with 700 pools %.1f ms\n",med(dry),med(wet));return 0;}
+#endif
  if(selftest&&getenv("MANY")){ // three hundred made at random: every shape holds together at every pace, standing, walking, running and crawling
   using namespace horde;int bad=0;auto say=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[240];base(1);clear();on=true;phase=Off;dice.v=77;bool sane=true;float torn=0,sink_=0,jump=0,tall0=9,tall1=0,ms=0;int n=0,worst=0;std::vector<unsigned> seen;
   for(int i=0;i<300;i++){for(auto&z:zed)z.s=Gone;int k=add(places[3].x,places[3].z,3);Zed&z=zed[k];z.away=5;z.mind.on=true;z.mind.sees=false;z.yaw=1;for(float v:{0.f,.7f,2.f,3.4f,4.7f,-1.f}){z.crawl=v<0;z.crawlFor=0;V3 was[bonesN],v0[bonesN];for(int f=0;f<70;f++){z.going=v<0?.9f:v;z.age+=1/60.f;auto T=CACurrentMediaTime();pose(z,1/60.f);ms+=(CACurrentMediaTime()-T)*1000;n++;float low=9;

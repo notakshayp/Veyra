@@ -5,5 +5,6 @@ cd "$(dirname "$0")/.."
 python3 bake.py; python3 rakt/metalize.py
 F="-O2 -std=c++17 -fobjc-arc -Wno-deprecated-declarations -Wno-macro-redefined -ffp-contract=off -arch arm64 -fmodules-cache-path=$PWD/build/cache"
 clang++ $F -mmacosx-version-min=13.0 shot.mm -framework Cocoa -framework OpenGL -framework QuartzCore -framework ImageIO -framework IOKit -o build/shot-gl &
+gl_pid=$!
 clang++ $F -mmacosx-version-min=15.0 -DVEYRA_RAKT -DVEYRA_BLOOD shot.mm build/veyra.a -framework Cocoa -framework Metal -framework QuartzCore -framework ImageIO -framework IOKit -o build/shot-rakt
-wait
+wait "$gl_pid"
