@@ -15,7 +15,7 @@ Keep these with every copy of Veyra.
 | Voice codec | Opus | BSD 3-Clause | opus-LICENSE.txt in the app resources |
 | Engine | RAKT | MIT | [rakt/kit/LICENSE](rakt/kit/LICENSE) |
 
-## The Pale Shore · 0.34.0
+## The Pale Shore · 0.35.0
 
 The source, mission writing, procedural score, radio processing, procedural props, shaders and tests are part of [Veyra by notakshayp](https://github.com/notakshayp/Veyra) under the [MIT licence](LICENSE). The earlier recordings and all model and animation attributions remain in the files above. There are no new third-party models or motion clips in this pass.
 

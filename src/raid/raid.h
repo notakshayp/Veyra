@@ -73,7 +73,7 @@ static void ambience(float dt,float distance){
 }
 static void begin(U sessionSeed=0){
  if(on||photo||islandAsked||!horde::ready)return;ware::load();tide=Breakwater();armed::charge=0;oldLamp=lampOn;before=player;savedWalk=&before;on=true;foley::mission=true;director=Director();called=hunting=0;horde::killed=horde::heads=0;raidAsked=false;horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::fade=0;hush();radioRest=0;trail={};memset(said,0,sizeof said);for(int w=0;w<armed::gunsN;w++)armed::have[w]=hiddenOnWall[w]=false;if(armed::on)armed::bring(false);armed::next_=0;armed::curtain=false;
- RNG r{sessionSeed?sessionSeed:hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();director.random.v=r.v;director.start(Calm,director.draw(30,54));director.storm=director.draw(90,135);heartOf();beach(r,ruby);build(seed^U(r.next()*1e9f));settle_(camp,ruby,r,1);outposts(r);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
+ RNG r{sessionSeed?sessionSeed:hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();director.random.v=r.v;director.start(Calm,director.draw(8,14));director.storm=director.draw(90,135);heartOf();beach(r,ruby);build(seed^U(r.next()*1e9f));settle_(camp,ruby,r,1);outposts(r);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
  seamsLeft=3;for(auto&h:seamHp)h=1500;rubyLeft=1;wave=-1;cine=lured=false;killedAt=horde::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.62f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  phase=Boat;clock_=0;black=1;stepped=foot;if(quick||sessionSeed){phase=Camp;black=0;}else for(int i=Boat1;i<=Boat5;i++)say(i);}
@@ -244,7 +244,7 @@ static void tick(float dt,bool replica=false){
    }
    if(route.limit>0){
     if(size(horde::targetAt(ruby)-ruby)<36&&(D.hall||horde::nearestSoldier))route.limit=mx(0,route.limit-dt);
-    D.stand=route.limit;D.big=true;D.goal=int(mn(80,D.cap));
+    D.stand=route.limit;D.big=true;D.goal=D.hallGoal();
     if(route.limit<=0){announce("Break the last seam");foley::send(foley::RubyHit,.75f,1.32f);}
    }else if(D.stand>0)D.stand-=dt;
   }
@@ -266,7 +266,7 @@ static void tick(float dt,bool replica=false){
   }
  }
  // What he gives away by moving.
- if(foot!=stepped&&phase!=Dead){stepped=foot;float v=len(vx,vz);if(v>5.f)noise(me(),26,.62f);else if(v>.3f&&(!keys['C']||keys[16]))noise(me(),3.2f,.17f);}{static bool air=false;if(airborne)air=true;else if(air){air=false;noise(me(),15,.40f);}static armed::Act last=armed::Rest;if(armed::act!=last&&armed::act==armed::Reloading)noise(me(),10,.30f);last=armed::act;}
+ if(foot!=stepped&&phase!=Dead){stepped=foot;float v=len(vx,vz);if(v>.3f)footNoise(me(),v>5.f,keys['C']&&!keys[16]);}{static bool air=false;if(airborne)air=true;else if(air){air=false;noise(me(),15,.40f);}static armed::Act last=armed::Rest;if(armed::act!=last&&armed::act==armed::Reloading)noise(me(),10,.30f);last=armed::act;}
  switch(phase){
  case Boat:black=1;if(!talking()||clock_>70||hurry>0){hurry=0;hush();phase=Camp;clock_=0;say(Camp1);}break;
  case Camp:

@@ -121,8 +121,10 @@ static const char* valueOf(int i,char*a){
   snprintf(a,48,"...%s",squad::typedInvite.substr(squad::typedInvite.size()>8?squad::typedInvite.size()-8:0).c_str());return a;
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
  case RowListen:return squad::radio.listening?"On":"Off";
- case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"Unavailable";
- case RowCopy:return squad::inviteCode().empty()?"Unavailable":"Ready";
+ case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"No public IPv6";
+ case RowCopy:
+  if(!squad::inviteCode().empty())return "Ready";
+  return !squad::online?"No local address":squad::gateway.reason?"No public route":"Checking...";
 #endif
  case RowGore:return horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
@@ -155,7 +157,8 @@ static void drawMenu(float dt){
  else if(page==PageSquad){
   char line[110];
   type(L-1,Y+51,squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
-  type(L,Y+83,squad::status(line,sizeof line),15,cream);
+  const char* status=squad::status(line,sizeof line);
+  type(L,Y+83,status,mn(15,15.f*(menuW-2*menuPad)/mx(1,measure(status,15))),cream);
   const char* text=squad::detail();float size=mn(13.5f,13.5f*(menuW-2*menuPad)/mx(1,measure(text,13.5f)));
   type(L,Y+107,text,size,soft);
   rule(L,Y+126,X+menuW-menuPad,Y+126,1,fade(soft,.35f));

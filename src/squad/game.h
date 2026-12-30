@@ -14,6 +14,7 @@ static const char* notice=nullptr;
 static const char* fatal=nullptr;
 static double nextState=0,nextCrowd=0,lastScene=0;
 static bool connected(){return link.fd>=0;}
+static bool linkWaiting(){return link.waiting;}
 static bool guest(){return connected()&&!link.server;}
 static int count(){
  int n=1;for(int i=1;i<4;i++)if(link.peers[i].live)n++;
@@ -82,8 +83,7 @@ struct Person{
    spark.r=21;spark.g=13;spark.b=6;spark.glow=1;
   }
   if(present&&link.server&&s.footstep!=latest.footstep){
-   if(s.run>.3f)raid::noise(s.at,26,.62f);
-   else if(!s.quiet)raid::noise(s.at,3.2f,.17f);
+   raid::footNoise(s.at,s.run>.3f,s.quiet);
   }
   present=true;latest=s;updated=seconds();
  }
@@ -120,6 +120,19 @@ static V3 nearest(V3 at){
   if(r<d){d=r;best=p;}
  }
  return best;
+}
+static bool guestCanSee(float x,float z){
+ for(int i=1;i<4;i++)if(players[i].present){
+  auto& s=players[i].latest;float dx=x-s.at.x,dz=z-s.at.z,dist=len(dx,dz);
+  if(dist<35.5f)return true;
+  if(dist<125&&dx*sinf(s.yaw)-dz*cosf(s.yaw)>.38f*dist)return true;
+ }
+ return false;
+}
+static int combatants(){
+ int n=1;
+ for(int i=1;i<4;i++)if(players[i].present)++n;
+ return n;
 }
 static void fire(V3 o,V3 d,int gun){
  U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun};nextState=0;
@@ -208,7 +221,7 @@ static void sendCrowd(){
   b.kind=z.kind;b.prone=normalized(z.mind.prone);b.fall=normalized(z.slip.weight);
   b.flags=(z.slip.down?1:0)|(z.slip.side<0?2:0)|(z.crawl>0?4:0)|(z.mind.heavy?8:0)|
      (z.s==horde::Falling&&z.fall>=0&&horde::fall[z.fall].headHit?16:0);
-  b.damage=normalized(z.hp/180);
+  b.damage=normalized(z.hp/255);
   if(pack.count==groupSize)flush();
  }
  flush();
@@ -228,20 +241,22 @@ static void crowdUpdate(const Message& m,int n){
   if(fresh&&b.mood==horde::Falling)continue;
   if(fresh){
    if(z.fall>=0&&horde::fall[z.fall].who==b.id)horde::fall[z.fall].on=false;
-   z=horde::Zed();z.s=horde::Chase;z.p=b.at;z.tint=b.tint;z.who=b.who;z.shirt=b.shirt;
+   z=horde::Zed();z.s=horde::Chase;z.p=b.at;z.tint=b.tint;z.body=horde::buildType(z.tint);z.who=b.who;z.shirt=b.shirt;
    z.mind.on=true;z.mind.sees=false;z.tall=.5f+b.tall/255.f;z.yaw=b.yaw/10430.f;
    auto save=horde::dice;horde::dice.v=hash1(z.tint);horde::vary(z);horde::dice=save;
    z.phase=b.phase/255.f;z.kindWas=z.kind=b.kind;
   }
   g={b.at,b.yaw/10430.f,m.seq,now};
   if(!raid::lives(z))continue;
-  if(!fresh&&(b.damage+1<normalized(z.hp/180)||b.mood==horde::Falling)){
+  if(!fresh&&(b.damage+1<normalized(z.hp/255)||b.mood==horde::Falling)){
    bool head=b.flags&16;auto at=z.b[head?horde::Head:horde::Chest].p;auto dir=armed::unit(at-armed::eyeAt());
    horde::spray(at,dir,head?1.5f:1,b.id);horde::voice(b.mood==horde::Falling?2:5,z,.8f);
    if(b.mood==horde::Falling){int before=horde::killed;horde::drop(b.id,at,dir,head?3.4f:2,head);horde::killed=before;continue;}
   }
   if(z.s!=b.mood&&b.mood==horde::Swipe)horde::voice(1,z,.8f);
-  z.s=horde::Mood(b.mood);z.hp=b.damage*180.f/255;z.kind=b.kind;z.going=b.going*12.f/255;
+  float drift=b.phase/255.f-z.phase;drift-=floorf(drift+.5f);
+  z.phase+=drift*.45f;z.phase-=floorf(z.phase);
+  z.s=horde::Mood(b.mood);z.hp=float(b.damage);z.kind=b.kind;z.going=b.going*12.f/255;
   z.t=b.time/255.f;z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.crawl=(b.flags&4)?1:0;
   z.slip.down=b.flags&1;z.slip.weight=b.fall/255.f;z.slip.side=(b.flags&2)?-1:1;
   z.slip.span=z.slip.down?1.43f:.64f;z.slip.time=z.slip.weight*.3f*z.slip.span;
@@ -290,6 +305,7 @@ static void enter(){
  pending=false;raid::begin(mission);
  if(!raid::on){pending=true;leave("Mission unavailable");return;}
  inMission=true;horde::nearestSoldier=link.server?nearest:nullptr;
+ raid::visibleToGuest=link.server?guestCanSee:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
  for(auto& have:armed::have)have=true;
  armed::next_=0;armed::bring(true);armed::notifyShot=fire;
@@ -302,7 +318,7 @@ static void enter(){
 }
 static void leave(const char* reason=nullptr){
  gateway.stop();link.stop();radio.end();online=false;notice=reason;fatal=nullptr;
- horde::nearestSoldier=nullptr;armed::notifyShot=nullptr;
+ horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
   returningHome=true;menu=1;showMap=0;turnTo(PageStart);sel=RowWalk;
@@ -321,8 +337,13 @@ static bool host(bool internet){
  online=internet;if(internet)gateway.start(link.port);
  radio.active=radio.init();return true;
 }
+static bool receiveHost(){
+ leave();if(!link.waitForHost()){notice=link.error;return false;}
+ online=true;gateway.start(link.port);radio.active=radio.init();return true;
+}
 static bool join(const std::string& code){
  Invite invite;
+ if(code.compare(0,4,"VS1-")==0){notice="Different version. Both players need 0.35.0.";return false;}
  if(!invite.decode(code)){notice="That code is incomplete or invalid.";return false;}
  leave();if(!link.open(&invite)){notice=link.error;return false;}
  radio.active=radio.init();return true;
@@ -377,6 +398,7 @@ static void apply(const World& w,uint64_t seq){
 }
 static void pollSession(){
  if(!connected())return;
+ bool waitingForHost=link.waiting;
  gateway.pollGateway();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
@@ -390,7 +412,9 @@ static void pollSession(){
   }else if(guest()&&inMission&&type==Crowd)crowdUpdate(msg,n);
  });
  if(!connected()){leave(link.error);return;}
+ if(waitingForHost&&!link.waiting){sel=RowVoice;online=false;notice=nullptr;}
  if(fatal){leave(fatal);return;}
+ if(link.server&&inMission)raid::director.soldiers=combatants();
  radio.send(link);
 }
 static void publish(float dt){

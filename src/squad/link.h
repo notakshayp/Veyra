@@ -67,16 +67,18 @@ inline Address interfaceAddress(bool ipv6){
 struct Invite {
  Address target;
  Ticket pass{};
+ bool reverse=false;
  std::string encode() const{
   if(!target.valid())return {};
   Byte raw[34];bool four=IN6_IS_ADDR_V4MAPPED(&target.addr.sin6_addr);
   memcpy(raw,pass.data(),16);memcpy(raw+16,&target.addr.sin6_port,2);
   memcpy(raw+18,target.addr.sin6_addr.s6_addr+(four?12:0),four?4:16);
   char out[60];sodium_bin2base64(out,sizeof out,raw,four?22:34,sodium_base64_VARIANT_URLSAFE_NO_PADDING);
-  return std::string("VS1-")+out;
+  return std::string(reverse?"VG2-":"VS2-")+out;
  }
  bool decode(const std::string& s){
-  if((s.size()!=34&&s.size()!=50)||s.compare(0,4,"VS1-"))return false;
+  reverse=s.compare(0,4,"VG2-")==0;
+  if((s.size()!=34&&s.size()!=50)||(!reverse&&s.compare(0,4,"VS2-")))return false;
   Byte raw[34];size_t n;
   if(sodium_base642bin(raw,sizeof raw,s.data()+4,s.size()-4,nullptr,&n,nullptr,sodium_base64_VARIANT_URLSAFE_NO_PADDING)||!(n==22||n==34))return false;
   memcpy(pass.data(),raw,16);memcpy(&target.addr.sin6_port,raw+16,2);
@@ -85,7 +87,7 @@ struct Invite {
   return target.valid()&&encode()==s;
  }
 };
-enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice};
+enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Knock};
 constexpr int payload=1100;
 struct Message {
  uint64_t seq;
@@ -119,7 +121,10 @@ struct Peer {
 struct WelcomeBody{Key guest,host;Byte slot;};
 struct Link {
  int fd=-1,slot=-1;
- bool server=false,lanOnly=false;
+ bool server=false,lanOnly=false,waiting=false;
+ // A reachable guest can ask the host to send first. Slot zero still runs the game.
+ struct Call { Address to;Key key{};double until=0,next=0; } calls[3];
+ bool dialFailed=false;
  uint16_t port=0;
  Peer peers[4]{};
  Key entry{},secret{};
@@ -148,10 +153,12 @@ struct Link {
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
-  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=false;
+  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=false;
+  for(auto& c:calls)c=Call{};
  }
  bool open(const Invite* join=nullptr,bool local=false){
-  stop();if(sodium_init()<0){error="Network encryption unavailable";return false;}
+  stop();if(join&&join->reverse){error="Choose Host online to accept a friend code.";return false;}
+  if(sodium_init()<0){error="Network encryption unavailable";return false;}
   fd=socket(AF_INET6,SOCK_DGRAM,0);int dual=0,buf=512*1024;
   Address bindTo;
   socklen_t len=sizeof bindTo.addr;
@@ -169,9 +176,29 @@ struct Link {
   crypto_generichash(entry.data(),entry.size(),ticket.data(),ticket.size(),nullptr,0);
   return true;
  }
+ bool waitForHost(){
+  if(!open())return false;
+  server=false;waiting=true;slot=-1;
+  crypto_kx_keypair(peers[0].pub.data(),secret.data());
+  return true;
+ }
+ bool dial(const Invite& invite){
+  if(!invite.reverse||!server||lanOnly||!invite.target.valid())return false;
+  double now=seconds();
+  for(auto& p:peers)if(p.used&&p.addr==invite.target)return false;
+  Call* selected=nullptr;
+  for(auto& c:calls){
+   if(c.to==invite.target){selected=&c;break;}
+   if(c.until<=now)selected=&c;
+  }
+  if(!selected)return false;
+  auto& c=*selected;c.to=invite.target;c.next=0;c.until=now+12;dialFailed=false;
+  crypto_generichash(c.key.data(),c.key.size(),invite.pass.data(),invite.pass.size(),nullptr,0);
+  return true;
+ }
  std::string code(Address addr)const{
-  if(!server)return {};if(!addr.addr.sin6_port)addr.addr.sin6_port=port;
-  return Invite{addr,ticket}.encode();
+  if(!server&&!waiting)return {};if(!addr.addr.sin6_port)addr.addr.sin6_port=port;
+  return Invite{addr,ticket,waiting}.encode();
  }
  void accept(const Address& from,const Key& guest,double now){
   int free=0;
@@ -194,7 +221,11 @@ struct Link {
  template<class Handler>void pump(Handler handle){
   if(fd<0)return;
   double now=seconds();
-  if(slot<0&&now>=helloAt){
+  if(server)for(auto& c:calls)if(c.until){
+   if(now>=c.until){c=Call{};dialFailed=true;continue;}
+   if(now>=c.next){send(c.to,c.key,Knock,0,ticket.data(),ticket.size());c.next=now+.4;}
+  }
+  if(!waiting&&slot<0&&now>=helloAt){
    helloAt=now+.4;auto& p=peers[0];send(p.addr,entry,Hello,0,p.pub.data(),32);
   }
   for(int k=0;k<384;k++){
@@ -204,9 +235,17 @@ struct Link {
    if(count<Packet::overhead||(lanOnly&&!from.local()))continue;
    int n=int(count)-Packet::overhead,i=0;
    if(server){for(i=1;i<4;i++)if(peers[i].used&&peers[i].addr==from)break;}
-   else if(!(peers[0].addr==from))continue;
+   else if(!waiting&&!(peers[0].addr==from))continue;
    auto& p=peers[i%4];Message msg;
    auto unlock=[&](const Key& key){return !crypto_secretbox_open_easy((Byte*)&msg,packet.cipher,n+9+crypto_secretbox_MACBYTES,packet.nonce,key.data());};
+   if(waiting){
+    if(n==sizeof(Ticket)&&unlock(entry)&&msg.kind==Knock){
+     memcpy(ticket.data(),msg.data,n);
+     crypto_generichash(entry.data(),entry.size(),ticket.data(),ticket.size(),nullptr,0);
+     p.addr=from;p.used=true;waiting=false;opened=now;helloAt=0;
+    }
+    continue;
+   }
    if(i<4&&p.used&&slot>=0&&unlock(p.rx)){
     if(!p.fresh(msg.seq))continue;
     if(now-p.quotaAt>=1){p.quota=0;p.quotaAt=now;}
@@ -216,7 +255,7 @@ struct Link {
      if(!server){stop("The host ended the game");return;}
      p=Peer();handle(i,Bye,msg,0);continue;
     }
-    if(!p.live){p.live=true;handle(i,Welcome,msg,0);}
+    if(!p.live){p.live=true;for(auto& c:calls)if(c.to==from)c=Call{};handle(i,Welcome,msg,0);}
     if(msg.kind>=Input&&msg.kind<=Voice)handle(i,Type(msg.kind),msg,n);
    }else if((i==4||!p.live)&&unlock(entry)){
     if(server&&msg.kind==Hello&&n==32){
@@ -231,7 +270,7 @@ struct Link {
     }
    }
   }
-  if(slot<0&&now-opened>12){stop("Host unreachable. Check the invite and network.");return;}
+  if(!waiting&&slot<0&&now-opened>12){stop("Host unreachable. Check the invite and network.");return;}
   for(int i=0;i<4;i++){
    auto& p=peers[i];if(!p.used||slot<0)continue;
    if(now-p.last>(p.live?12:4)){

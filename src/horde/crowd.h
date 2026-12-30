@@ -35,7 +35,19 @@ struct Wardrobe{
  }
 };
 static Wardrobe clothes;
-struct Zed{Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
+// Build and temperament share one stable roll across host and replicas.
+enum BuildType : unsigned char { Regular, Stout, Tall, Brute };
+static BuildType buildType(unsigned tint){
+ unsigned roll=hash1(tint^0x32ca5bf1u)%100;
+ return roll<8?Brute:roll<21?Tall:roll<39?Stout:Regular;
+}
+static float strikeScale(BuildType type){
+ return type==Brute?1.70f:type==Tall?1.26f:type==Stout?1.18f:1.f;
+}
+static float maxHealth(BuildType type){
+ return type==Brute?245.f:type==Tall?140.f:type==Stout?165.f:100.f;
+}
+struct Zed{BuildType body=Regular;Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
  Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 constexpr int most=460;static float took[3];static Zed zed[most];static int alive=0,killed=0;
 // A remote soldier can be the nearest audible target on a hosted island.
@@ -94,7 +106,16 @@ static void vary(Zed&z){
  s.belly=fat>.15f?in(0,.04f)*fat:0;s.hips*=1+.045f*fat;s.shoulders*=1+.022f*fat;
  s.f[0]=in(-.06f,.06f);s.f[1]=in(-.05f,.05f);s.f[2]=in(-.04f,.04f);
  s.f[3]=in(-.004f,.006f);s.f[4]=in(-.003f,.005f);s.f[5]=in(-.003f,.005f);s.f[6]=in(-.004f,.008f);
- z.sh=s;for(int b=0;b<bonesN;b++)z.J[b]=warp(s,P.J[b]);z.leg=size(z.J[LThigh]-z.J[LCalf])+size(z.J[LCalf]-z.J[LFoot]);z.sole=z.J[LFoot].y;z.toe=z.J[LToe].y;{float h=z.J[Head].y+.20f*s.head,want=clamp(h*z.tall,1.63f,2.06f);z.tall=want/h;} // grown people, all of them
+ // Modify the actual bind skeleton and the skin parameters together.
+ if(z.body==Stout){
+  s.shoulders*=1.09f;s.hips*=1.17f;s.belly=in(.078f,.116f);s.deep=in(1.18f,1.26f);s.limb*=1.12f;
+ }else if(z.body==Tall){
+  s.legs*=1.075f;s.trunk*=1.035f;s.arms*=1.085f;s.shoulders*=.98f;
+ }else if(z.body==Brute){
+  s.shoulders*=1.24f;s.hips*=1.18f;s.belly=in(.105f,.145f);s.deep=in(1.25f,1.32f);
+  s.limb*=1.23f;s.arms*=1.05f;s.trunk*=1.045f;
+ }
+ z.sh=s;for(int b=0;b<bonesN;b++)z.J[b]=warp(s,P.J[b]);z.leg=size(z.J[LThigh]-z.J[LCalf])+size(z.J[LCalf]-z.J[LFoot]);z.sole=z.J[LFoot].y;z.toe=z.J[LToe].y;{float h=z.J[Head].y+.20f*s.head,want=z.body==Tall?in(2.06f,2.20f):z.body==Brute?in(1.94f,2.09f):clamp(h*z.tall,1.63f,2.06f);z.tall=want/h;} // grown people, all of them
  auto&k=z.skin;static const float tones[][3]={
   {1.12f,1.02f,.93f},{.90f,.85f,.82f},{1.12f,.93f,.78f},{.82f,.65f,.53f},
   {1.16f,.91f,.81f},{.66f,.49f,.39f},{.43f,.30f,.24f},{.55f,.43f,.38f},{1.22f,1.14f,1.08f}};
@@ -104,32 +125,64 @@ static void vary(Zed&z){
  if(odds(.2f))z.tilt=in(-.13f,.13f);
  z.crook=in(-.26f,.26f);
 }
-static int add(float x,float z,float pace){
+static int add(float x,float z,float pace,bool mission=false){
  int k=-1;for(int i=0;i<most;i++)if(zed[i].s==Gone){k=i;break;}if(k<0){float old=-1;for(int i=0;i<most;i++)if(zed[i].s==Lying&&zed[i].rest>old&&zed[i].away>14){old=zed[i].rest;k=i;}if(k<0)return -1;}
  Zed&q=zed[k];q=Zed();q.s=Chase;
  // The other rigs include theatrical costumes. Keep them in the source
  // library but cast only civilians in the island population.
  q.who=int(dice.next()*2.99999f);
  q.tall=any(.93f,1.085f);q.p={x,floorOf(x,z,1e6f),z};q.yaw=atan2(player.x-x,z-player.z);q.phase=dice.next();q.kind=q.kindWas=int(dice.next()*3.999f);q.pace=pace;q.reachL=dice.next()<.62f?any(.45f,1):any(0,.3f);q.reachR=dice.next()<.62f?any(.45f,1):any(0,.3f);q.lean=any(.01f,.15f);q.tilt=any(-.073f,.073f);q.limp=dice.next()<.22f?any(.15f,.5f):0;q.call=any(.2f,6);q.tint=unsigned(dice.next()*16777215);
- if(nearestSoldier){auto save=dice;dice.v=hash1(q.tint);vary(q);dice=save;}else vary(q);q.shirt=clothes.take(q.tint);alive++;return k;}
+ if(mission)q.body=buildType(q.tint);
+ if(mission||nearestSoldier){auto save=dice;dice.v=hash1(q.tint);vary(q);dice=save;}else vary(q);q.shirt=clothes.take(q.tint);alive++;return k;}
 static bool arrivals(int n,float pace0,float pace1){ // a pack, out of sight, somewhere they can come from, never twice running from the same side
  static float side_=0;side_+=2.399f;for(int tries=0;tries<26;tries++){float a=side_+any(-.6f,.6f)+tries*.35f,d=any(32,56),x=player.x+d*cos(a),z=player.z+d*sin(a);if(absf(x)>3950||absf(z)>3950||inRock(x,z))continue;float g=ground(x,z);if(waterAt(x,z)-g>.5f||slopeAt(x,z)>1.1f)continue;float w=wayFrom(x,z);if(w>260)continue;if(canSee(x,g+1.4f,z)&&(tries<18||d<48))continue;
   for(int i=0;i<n;i++){float q=any(0,TAU),r=2.8f*__builtin_sqrtf(dice.next())+.4f*__builtin_sqrtf(float(n));float X=x+r*cos(q),Z=z+r*sin(q);if(nearTrunk(X,Z,.4f)||waterAt(X,Z)-ground(X,Z)>1.2f)continue;add(X,Z,any(pace0,pace1));}return true;}
  return false;}
 // ---- One frame of wanting --------------------------------------------------------------
 // A final position solve keeps the cores apart even at the centre of a charge.
+// Neighbours in one of nine two-metre cells. Rebuild each solve pass
+// so a dense pack cannot drift through a bucket boundary unnoticed.
+struct Neighbours {
+ int first[2048],next[most];
+ static int key(int x,int z){return int((unsigned(x)*73856093u^unsigned(z)*19349663u)&2047);}
+ void index(const int* ids,int n){
+  std::fill(first,first+2048,-1);
+  for(int i=n-1;i>=0;--i){
+   int id=ids[i];const auto& p=zed[id].p;
+   int h=key(int(fl(p.x*.5f)),int(fl(p.z*.5f)));
+   next[id]=first[h];first[h]=id;
+  }
+ }
+ template<typename F> void nearby(V3 p,F visit)const{
+  int x=int(fl(p.x*.5f)),z=int(fl(p.z*.5f)),seen[9],n=0;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   int h=key(x+i,z+j);
+   if(first[h]<0||std::find(seen,seen+n,h)!=seen+n)continue;
+   seen[n++]=h;
+   for(int id=first[h];id>=0;id=next[id])visit(id);
+  }
+ }
+};
 static void spacing(int* ids,int count){
- for(int it=0;it<5;it++){
-  bool moved=false;
+ Neighbours grid;
+ for(int it=0;it<(count>160?7:5);it++){
+  bool moved=false;grid.index(ids,count);
   for(int a=0;a<count;a++){
    Zed&z=zed[ids[a]];if(!z.mind.on)continue;
-   for(int b=0;b<a;b++){
-    Zed&o=zed[ids[b]];float x=z.p.x-o.p.x,u=z.p.z-o.p.z,l2=x*x+u*u;
-    if(l2>.35f||absf(z.p.y-o.p.y)>1.45f)continue;
+   grid.nearby(z.p,[&](int id){
+    if(id>=ids[a])return;
+    Zed&o=zed[id];float x=z.p.x-o.p.x,u=z.p.z-o.p.z,l2=x*x+u*u;
+    if(l2>.62f||absf(z.p.y-o.p.y)>1.45f)return;
     if(l2<1.e-7f){x=.001f;u=0;l2=.000001f;}
-    float l=sqrtf(l2),k=(.59f-l)*.51f/l;if(k<=0)continue;
+    float l=sqrtf(l2),k=(.59f+.30f*(mx(0,z.sh.hips-1)+mx(0,o.sh.hips-1))-l)*.51f/l;if(k<=0)return;
     z.p.x+=x*k;z.p.z+=u*k;o.p.x-=x*k;o.p.z-=u*k;moved=true;
-   }
+   });
+  }
+  // Solve the player's space after every pair, including the last pair
+  // that can push an earlier body back across the player's boundary.
+  for(int a=0;a<count;a++){
+   auto& z=zed[ids[a]];
+   if(!z.mind.on)continue;
    V3 target=targetAt(z.p);float x=z.p.x-target.x,u=z.p.z-target.z,l=len(x,u);
    if(l<.98f&&absf(z.p.y-target.y)<1.7f){
     if(l<.0001f){x=1;u=0;l=1;}
@@ -167,6 +220,7 @@ static float footing(Zed&z,float dt,int ahead,float pace){
 }
 static void crowd(float dt){
  {auto t=std::chrono::steady_clock::now();auto lap=[&](int k){auto n=std::chrono::steady_clock::now();took[k]=std::chrono::duration<float,std::milli>(n-t).count();t=n;};survey();lap(0);draftChart(dt);lap(1);}static int list[most];int n=0;for(int i=0;i<most;i++)if(zed[i].s>=Chase&&zed[i].s<=Swipe)list[n++]=i;alive=n;int biting=0;
+ Neighbours grid;grid.index(list,n);
  for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
  for(int a=0;a<n;a++){Zed&z=zed[list[a]];z.age+=dt;z.t+=dt;
   V3 target=targetAt(z.p),to{target.x-z.p.x,0,target.z-z.p.z};
@@ -197,7 +251,7 @@ static void crowd(float dt){
    if(m.avoid>0)want=m.divert;
   }
   // Room for the others: harder in front, softer behind, so a crowd flows and packs without a pile of one place.
-  V3 push{0,0,0};int ahead=0;for(int b=0;b<n;b++){if(a==b)continue;Zed&o=zed[list[b]];float x=z.p.x-o.p.x,y=z.p.z-o.p.z,q=x*x+y*y;if(q>1.10f||absf(o.p.y-z.p.y)>1.2f)continue;float l=__builtin_sqrtf(mx(q,1e-4f)),need=.66f*(z.tall+o.tall)*.5f;if(l<need){float k=(need-l)*.5f;z.p.x+=x/l*k*mn(1,dt*14);z.p.z+=y/l*k*mn(1,dt*14);}float s=(1.05f-l)*2.1f;push=push+V3{x/l,0,y/l}*s;if(-(x*want.x+y*want.z)>l*.55f)ahead++;}
+  V3 push{0,0,0};int ahead=0;grid.nearby(z.p,[&](int id){if(list[a]==id)return;Zed&o=zed[id];float x=z.p.x-o.p.x,y=z.p.z-o.p.z,q=x*x+y*y;if(q>1.10f||absf(o.p.y-z.p.y)>1.2f)return;float l=__builtin_sqrtf(mx(q,1e-4f)),need=.66f*(z.tall*z.sh.hips+o.tall*o.sh.hips)*.5f;if(l<need){float k=(need-l)*.5f;z.p.x+=x/l*k*mn(1,dt*14);z.p.z+=y/l*k*mn(1,dt*14);}float s=(1.05f-l)*2.1f;push=push+V3{x/l,0,y/l}*s;if(-(x*want.x+y*want.z)>l*.55f)ahead++;});
   if(z.mind.on)pace*=footing(z,dt,ahead,pace);
   if(z.crawl>0)pace=mn(z.mind.on?z.mind.want:z.pace,.95f)*(z.stun>0?.3f:1)*(.55f+.45f*absf((float)sin(TAU*z.phase)));
   if(ahead&&d<9){float side_=(list[a]*2654435761u>>16&1)?1.f:-1.f;want=unit(want+V3{-want.z,0,want.x}*(side_*.75f*mn(2,ahead)));} // go round to an open side
@@ -228,13 +282,14 @@ static void crowd(float dt){
   z.bank=mix(z.bank,clamp(z.going*z.pivot*.017f,-.22f,.22f),1-exp(-dt*8));
   z.weightShift=mix(z.weightShift,clamp((pace-z.going)*.027f,-.080f,.10f),1-exp(-dt*9));
   // Within arm's reach they strike.
-  bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f)&&absf(rise)<1.5f;z.grab+=((!free_&&absf(rise)<2.4f?1-sm(1.6f,3.15f,d):0.f)-z.grab)*(1-exp(-dt*5));
+  float extra=z.body==Tall?.22f:z.body==Brute?.12f:0.f;
+  bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f+extra)&&absf(rise)<1.5f;z.grab+=((!free_&&absf(rise)<2.4f?1-sm(1.6f,3.15f,d):0.f)-z.grab)*(1-exp(-dt*5));
   if(z.s!=Swipe&&near__&&z.t>.35f&&biting<(z.mind.on?7:5)&&z.stun<=0&&
-   (!z.mind.on||(z.mind.warning>=1.5f&&z.mind.prone<=0&&z.mind.rise<=0&&
+   (!z.mind.on||(z.mind.warning>=(z.body==Brute?1.25f:.92f)&&z.mind.prone<=0&&z.mind.rise<=0&&
     (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.60f*d))){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
-  if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f&&absf(rise)<1.6f&&bite&&z.stun<=0&&(!z.mind.on||
+  if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f+extra&&absf(rise)<1.6f&&bite&&z.stun<=0&&(!z.mind.on||
      (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.55f*d)){
-     bite(any(5,8.5f)*(z.mind.heavy?1.35f:1.f),z.p);
+     bite(any(5,8.5f)*strikeScale(z.body),z.p);
      if(!other&&z.mind.on&&holdPlayer)holdPlayer(z);
     }}if(z.t>.95f){z.s=Chase;z.t=any(-.25f,.15f);}}
   z.call-=dt;if(z.call<0){z.call=any(3.5f,11)*(free_?2.6f:1);if(speak)speak(0,z,free_?.6f:1);}
@@ -277,13 +332,15 @@ static void catchFall(Zed&z,Q R){
  auto bendTo=[&](int i,float pitch,float twist=0.f){
   b[i].q=near_(b[i].q,R*spin({1,0,0},pitch)*spin({0,1,0},twist),k);
  };
- bendTo(Hips,.24f);bendTo(Spine,1.15f-.38f*rise);
- bendTo(Chest,1.32f-.55f*rise,.16f*sg);bendTo(Neck,.84f);bendTo(Head,.7f-.4f*rise);
+ // A long-legged runner must fold deeper to put its palms on the ground.
+ float fold=sm(1.76f,2.12f,(z.J[Head].y+.20f*z.sh.head)*s)*(1-rise);
+ bendTo(Hips,.24f+.16f*fold);bendTo(Spine,1.15f+.24f*fold-.38f*rise);
+ bendTo(Chest,1.32f+.18f*fold-.55f*rise,.16f*sg);bendTo(Neck,.84f+.14f*fold);bendTo(Head,.7f-.4f*rise);
  for(int side=0;side<2;side++){
   int h=side?RThigh:LThigh;
   bool lead=(side?-1:1)==sg;
-  bendTo(h,lead?-.98f-.42f*rise:-.63f);
-  bendTo(h+1,lead?1.27f-.94f*rise:1.53f);
+  bendTo(h,lead?-.98f-.42f*rise-.14f*fold:-.63f-.17f*fold);
+  bendTo(h+1,lead?1.27f-.94f*rise+.13f*fold:1.53f);
   bendTo(h+2,lead?.66f-.61f*rise:1.04f);bendTo(h+3,.24f);
   bendTo(side?RClav:LClav,1.20f-.42f*rise);
  }

@@ -4,6 +4,12 @@ namespace raid {
 enum Beat { Calm, Build, Surge, Relief };
 struct Director {
  Beat beat=Calm;
+ int soldiers=1;
+ int scaled(int solo,int perFriend)const{return solo+perFriend*(soldiers-1);}
+ int ceiling(int quality)const{
+  return quality==0?scaled(100,36):quality==1?scaled(144,48):scaled(160,56);
+ }
+ int hallGoal()const{return int(mn(cap,scaled(104,36)));}
  float age=0, left=42, span=42, quiet=0, time=0, budget=1, frame=16, adapt=0, fear=0;
  int heardCalls=0,good=0;float wallBed=0,breath=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
@@ -19,31 +25,33 @@ struct Director {
   adapt+=dt;
   if(adapt>=.75f){
    adapt=0;
-   if(frame>18)budget=mx(.42f,budget-.11f);
-   else if(frame<16.95f)budget=mn(1,budget+.035f);
+   if(frame>35)budget=mx(.42f,budget-.11f);
+   else if(frame>29&&budget>.62f)budget=mx(.62f,budget-.045f);
+   else if(frame<25)budget=mn(1,budget+.045f);
   }
-  cap=int((quality==0?72:quality==1?110:120)*budget);
+  cap=int(ceiling(quality)*budget);
  }
  void tick(float dt,float hp,int down,float distance,bool pressure,bool pinch,bool woods){
   time+=dt;age+=dt;left-=dt;pack-=dt;alert-=dt;grab-=dt;immunity-=dt;
   quiet=pressure?0:quiet+dt;
   bool hard=hp<40, easy=hp>78&&(quiet>24||(fired>8&&landed>.53f*fired&&down-kills>5));
   stress|=hard;
-  if(beat==Calm&&age>=30&&(quiet>=70||(age>=30&&(pinch||distance<100||easy))))left=0;
-  if(beat==Build&&age>=15&&(easy||pinch))left=mn(left,2.f);
+  if(beat==Calm&&age>=6&&(pressure||pinch||distance<100||easy))left=0;
+  if(beat==Build&&age>=7&&(easy||pinch))left=mn(left,2.f);
   if(beat==Surge&&age>=30&&hard&&!hall)left=0;
   if(left<=0){
    switch(beat){
-    case Calm:big=woods||distance<150||stand>0;start(Build,draw(16,hard?30:23));break;
+    case Calm:big=woods||distance<150||stand>0;start(Build,draw(8,hard?15:12));break;
     case Build:start(Surge,draw(30,hard?39:big?75:58));break;
-    case Surge:start(Relief,stress?30:draw(15,22));kills=down;break;
-    case Relief:stress=false;start(Calm,draw(30,mn(70,74-span)));break;
+    case Surge:start(Relief,stress?15:draw(6,10));kills=down;break;
+    case Relief:stress=false;start(Calm,draw(8,16));break;
    }
   }
   float target=beat==Surge?1:beat==Build?.12f+.88f*age/span:beat==Calm?.07f*age/span:0;
   fear+=(target-fear)*mn(1,dt*(beat==Relief?.16f:3.f));
-  int want=beat==Surge?(mouth?106:big?92:56):beat==Build?12:beat==Relief?0:8;
-  if(hall)want=stand>0?80:24;
+  int want=beat==Surge?scaled(mouth||big?160:128,52):
+      beat==Build?scaled(76,28):beat==Relief?scaled(10,4):scaled(38,16);
+  if(hall)want=stand>0?hallGoal():scaled(48,18);
   if(stress&&!hall)want=int(want*.78f);
   goal=int(mn(cap,want));
  }

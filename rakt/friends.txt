@@ -21,7 +21,10 @@ Play co-op
   Friends press Command + V in Play co-op and choose Join game.
   The host selects Start the mission. Use the same version on every Mac.
   Choose Microphone to enable Hold V or Automatic. It starts off.
-  A direct connection needs a compatible router or reachable IPv6.
+  If the host has no public route, a friend can choose Create friend code
+  and send it privately. The host selects Paste friend code.
+  A direct connection needs a compatible router or reachable IPv6 on
+  at least one side. Play with people you trust.
 
 Walk
   W A S D      walk              Mouse        look around

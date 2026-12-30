@@ -16,7 +16,7 @@ static const State* savedWalk=&player; // photo mode moves the camera, never the
 static bool firstWalk;
 #ifdef VEYRA_SQUAD
 namespace squad {
- static bool connected(),guest();
+ static bool connected(),guest(),linkWaiting();
  static bool online=false,inMission=false,pending=false,returningHome=false;
  static bool temporary(){return pending||inMission||returningHome;}
 }
@@ -115,7 +115,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,rowCount};
+ RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,rowCount};
 static bool hordeOn();
 enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad};
 static int subtitleSize=-1;
@@ -130,16 +130,17 @@ static const std::vector<int>& rowsOf(int k){
  static const std::vector<int> solo={RowNew,RowSquad,RowSettings,RowControls,RowQuit},
   home={RowWalk,RowNew,RowHorde,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
   pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  host={RowCopy,RowAlternate,RowStart,RowVoice,RowListen,RowLeave},
+  host={RowCopy,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowLeave},
   lan={RowCopy,RowStart,RowVoice,RowListen,RowLeave},
   crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
-  ready={RowOnline,RowLan,RowPaste,RowJoin,RowBack},
+  ready={RowOnline,RowLan,RowPaste,RowJoin,RowReceive,RowBack},
   end={RowAgain,RowSquad,RowHorde},visitor={RowSquad,RowHorde},
-  waiting={RowVoice,RowListen,RowLeave},talk={RowVoice,RowListen,RowLeave,RowBack},
-  server={RowCopy,RowAlternate,RowVoice,RowListen,RowLeave,RowBack},
+  accepting={RowCopy,RowAlternate,RowLeave},waiting={RowVoice,RowListen,RowLeave},talk={RowVoice,RowListen,RowLeave,RowBack},
+  server={RowCopy,RowAlternate,RowDial,RowVoice,RowListen,RowLeave,RowBack},
   serverLan={RowCopy,RowVoice,RowListen,RowLeave,RowBack};
  if(k==PageSquad){
   if(!squad::connected())return ready;
+  if(squad::linkWaiting())return accepting;
   if(squad::guest())return squad::inMission?talk:waiting;
   if(squad::inMission)return squad::online?server:serverLan;
   return squad::online?host:lan;

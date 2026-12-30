@@ -3,7 +3,7 @@
 #include <dns_sd.h>
 #include <poll.h>
 namespace squad {
-// Ask the user's own gateway only when they choose Host online.
+// Ask the user's own gateway only for online hosting or a reverse invitation.
 // The DNS-SD reference owns the mapping and refreshes its lease.
 struct Gateway {
  DNSServiceRef ref=nullptr;

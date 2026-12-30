@@ -11,7 +11,19 @@ for(int f=0;f<1800*60;f++){
  if(test.beat==Surge&&!first)first=f/60.f;
 }
 printf("%d surges, first %.2fs, longest quiet %.2fs\n",bursts,first,maxQuiet);
-expect(first>0&&first<=240&&bursts>=8&&maxQuiet<=75,"pace, rest and first contact");
+expect(first>0&&first<=36&&bursts>=15&&maxQuiet<=32,"pace, rest and first contact");
+{
+ int last=0;
+ for(int n=1;n<=4;n++){
+  Director test;test.soldiers=n;test.start(Surge,44);test.big=true;
+  test.observe(.016f,16,1);test.tick(.016f,100,0,150,false,false,true);
+  printf("squad %d peak %d hall %d\n",n,test.goal,test.hallGoal());
+  expect(test.goal==144+48*(n-1)&&test.goal>last,"more players increase peak crowd");
+  last=test.goal;
+  for(int i=0;i<400;i++)test.observe(.05f,48,1);
+  expect(test.cap<last&&test.cap>=int(.41f*last),"pressure reduces new arrivals");
+ }
+}
 base(1);
 {
  auto x=player.x,z=player.z,y=feet;
@@ -34,8 +46,15 @@ base(1);quick=true;begin();quick=false;hush();armed::take(0);
  expect(!hunting&&director.arrivals==saved.arrivals&&b->mind.wake==0,"lamp and surge cannot create an alert");
  V3 last=me();reportAt(last,0);player.z+=8;think(*b,.1f);
  expect(!b->mind.sees&&size(b->mind.heard-last)<1,"a hunter remembers the sound instead of tracking silent movement");
+ think(*b,20);expect(b->mind.mood==horde::Hunt,"a hunter keeps searching for at least 20 seconds");
  think(*b,20);expect(b->mind.mood==horde::Listen,"the hunt expires without further contact");
- player.z=last.z;director=saved;lampOn=light;trail={};horde::clear();
+ player.z=last.z;trail={};stepsToPatrol=0;
+ for(int i=0;i<40;i++)footNoise(me(),false,true);
+ expect(!trail.left&&!stepsToPatrol,"silent steps never summon patrols");
+ for(int i=0;i<4;i++)footNoise(me(),true,false);
+ expect(trail.left==18,"running draws a pack");
+ trail={};reportAt(me(),3);expect(trail.left==24,"one shotgun blast draws a larger response");
+ director=saved;lampOn=light;trail={};horde::clear();
  hush();radioRest=0;bool firstLine=react(25);
  hush();expect(!react(30),"leave space between reactions");
  radioRest=0;expect(firstLine&&!react(25),"a repeated event cannot replay a line or its variants");
@@ -61,6 +80,22 @@ printf("checked %d arrivals over twelve bearings\n",at);expect(at>72,"packs arri
 arrive(3);horde::clear();director=Director();director.start(Surge,55);director.cap=110;
 int total=0;for(int i=0;i<16&&total<110;i++)total+=pack(int(mn(10,110-total)),me(),100);
 expect(total==110,"110 active hunters");
+if(getenv("FULL_SQUAD")){
+ director.soldiers=4;director.observe(.01f,16,1);
+ for(int i=0;i<28&&total<director.cap;i++)total+=pack(int(mn(14,director.cap-total)),me(),100);
+ expect(total==288,"full squad gets 288 live hunters");
+}
+int builds[4]={};bool proportions=true;
+for(auto& z:zed)if(lives(z)){
+ builds[z.body]++;
+ float height=(z.J[horde::Head].y+.20f*z.sh.head)*z.tall;
+ proportions&=z.hp==horde::maxHealth(z.body)&&z.body==horde::buildType(z.tint);
+ if(z.body==horde::Tall)proportions&=height>=2.059f&&height<=2.201f;
+ if(z.body==horde::Brute)proportions&=z.sh.shoulders>1.12f&&z.sh.deep>=1.25f&&z.hp>200;
+ if(z.body==horde::Stout)proportions&=z.sh.belly>=.078f&&z.hp>150;
+}
+printf("builds regular %d stout %d tall %d brute %d\n",builds[0],builds[1],builds[2],builds[3]);
+expect(proportions&&*std::min_element(builds,builds+4)>0,"four distinct silhouettes and health profiles");
 float nearMe=99,nearPair=99,fast=0;int stuck=0;std::vector<float> costs;
 V3 origin[horde::most];for(int i=0;i<horde::most;i++)origin[i]=zed[i].p;
 for(int f=0;f<600;f++){
@@ -118,7 +153,8 @@ expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");
  size_t was=size_t(2)*most*wideT*16,now=size_t(third)*wideT*16;
  printf("Crowd pose upload %d active: %zu -> %zu bytes/frame, %.1f%% lower. Instance list %zu -> %zu bytes.\n",
         third,was,now,100.-100.*now/was,order.size()*4,order.size()*sizeof(Rows));
- expect(now<was/4,"pose transfers fall by at least 75% at 110 hunters");
+ if(total==110)expect(now<was/4,"pose transfers fall by at least 75% at 110 hunters");
+ else expect(now==size_t(total)*wideT*16&&now<was/3,"one pose row per active full-squad hunter");
  // Exercise all row offsets, including the last slot and an empty frame.
  static Zed oldZed[most];std::copy(zed,zed+most,oldZed);
  for(int i=0;i<most;i++){zed[i]=oldZed[i%total];zed[i].fresh=true;}
@@ -158,6 +194,7 @@ for(bool full:{false,true}){
    drift=mx(drift,absf(dist-size(runner->J[i]-runner->J[a])*runner->tall));
   }
  }
+ printf("recovery type %d tall %.2f low %.3f end %.3f time %.2f\n",int(runner->body),runner->tall,low,runner->b[horde::Head].p.y-runner->p.y,runner->slip.time);
  expect(low<(full?1.05f:1.65f)&&runner->slip.time<0&&runner->b[horde::Head].p.y-runner->p.y>1.2f,
    full?"runner falls and regains feet":"toe catch and recovery");
 }

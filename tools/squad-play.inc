@@ -5,8 +5,12 @@ if(simulate&&getenv("SQUAD_TEST")){
  setbuf(stdout,nullptr);
  auto initial=player;
  menu=1;turnTo(PageStart);cycle(RowSquad,1);check(page==PageSquad,"co-op page");
- if(server){
-  cycle(RowLan,1);check(squad::link.server,"host menu opens local socket");
+ bool reverse=getenv("REVERSE_INVITE");
+ if(server!=reverse){
+  if(reverse){
+   check(squad::link.waitForHost(),"guest listens for callback");
+   squad::online=true;squad::radio.active=squad::radio.init();
+  }else{cycle(RowLan,1);check(squad::link.server,"host menu opens local socket");}
   squad::Address addr;addr.ip4(htonl(INADDR_LOOPBACK));
   std::string code=squad::link.code(addr);
   FILE* out=fopen(path,"w");if(!out)return 3;fputs(code.c_str(),out);fclose(out);
@@ -15,7 +19,14 @@ if(simulate&&getenv("SQUAD_TEST")){
   for(int t=0;t<2000&&raw.empty();t++){
    FILE*f=fopen(path,"r");if(f){char s[96]{};if(fgets(s,sizeof s,f))raw=s;fclose(f);}usleep(10000);
   }
-  squad::typeCode(raw);cycle(RowJoin,1);check(squad::connected(),"join with invite");
+  if(reverse){
+   // Exercise the actual menu action without asking for an internet mapping.
+   check(squad::link.open(),"host opens callback socket");
+   squad::online=true;squad::radio.active=squad::radio.init();
+   static std::string fakeClipboard;fakeClipboard=raw;
+   squad::pasteText=[](){return fakeClipboard;};
+   cycle(RowDial,1);check(!squad::notice,"host pastes guest code");
+  }else{squad::typeCode(raw);cycle(RowJoin,1);check(squad::connected(),"join with invite");}
  }
  auto& radio=squad::radio;
  radio.focused=true;radio.mode=squad::Mode::Hold;radio.pressed=true;
@@ -38,6 +49,7 @@ if(simulate&&getenv("SQUAD_TEST")){
     check(armed::man::squadmates[other].visible,"teammate visible");
     if(server){
      armed::V3 pos=raid::atCamp({-1.35f,0,-6.f});auto* z=raid::spawn(pos.x,pos.z);
+     check(raid::director.soldiers==2,"crowd scales as guest enters play");
      check(z,"spawn target");target=int(z-horde::zed);
      z->mind.t=30;z->mind.mood=horde::Rest;z->mind.roams=false;
     }

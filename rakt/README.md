@@ -10,7 +10,7 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.34.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
+Veyra 0.35.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
 [c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
 The earlier 494406a snapshot already had the quality controller. The only
 changed kit source was `engine/interface_draw.blood` for text fitting.
@@ -67,10 +67,16 @@ The last digit selects the M4A1, pistol, AK-74, pump shotgun or SMG in order fro
 
 ## Co-op checks
 
-Run `sh tools/link-test.sh` for invite, router response, four-player capacity and Opus transport tests. Run `sh tools/squad-play.sh` for a headless host and guest playing the mission in separate processes. Both use synthetic audio. Live microphone and internet connectivity require a separate playtest.
+Run `sh tools/link-test.sh` for invite, router response, four-player capacity and Opus transport tests. Run `sh tools/squad-play.sh` for a headless host and guest playing the mission in separate processes. Set the environment variable REVERSE_INVITE=1 to test the alternate direction. Both use synthetic audio. Live microphone and internet connectivity require a separate playtest.
 
 
 `blood test -k squad` tests RAKT snapshot delivery under loss with three simulated recipients. `sh tools/squad-radio.sh` runs a short supplied voice recording through Opus and the receive filter, writing `build/SquadRadio.wav`. The same script then starts one host and three simulated guests on separate loopback UDP sockets. It verifies player and creature state while one client sends gated Opus frames via the host to two listeners. The returned sample is `build/SquadLoopback.wav`. The test uses FFmpeg and libopus, never opens a microphone and never binds a LAN or public address. Only the offline test simulates loss. This is a one-process transport test, separate from playable co-op.
+
+For the larger crowd check, build the simulator with sh tools/squad-build.sh and run the following command.
+
+    SIMULATE=1 HUNT=1 FULL_SQUAD=1 build/squad-check build/look --selftest --size 480x300
+
+The test runs 288 active infected, checks the target for each squad size, and reports spacing, stalled actors and CPU time. It does not measure GPU frame rate.
 
 ## Checking The Pale Shore
 

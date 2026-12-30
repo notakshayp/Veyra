@@ -16,7 +16,7 @@ static void pasteCode(){
  sel=RowPaste;
 }
 static std::string inviteCode(bool alt=false){
- if(!link.server)return {};
+ if(!link.server&&!link.waiting)return {};
  if(!online)return localCode;
  if(alt)return gateway.ipv6.valid()?link.code(gateway.ipv6):std::string();
  return gateway.mapped.valid()?link.code(gateway.mapped):inviteCode(true);
@@ -29,6 +29,14 @@ static void selectRow(int i,int direction=1){
   if(host(i==RowOnline)){
    localCode=link.code(interfaceAddress(false));sel=RowCopy;copiedUntil=0;
   }break;
+ case RowReceive:
+  if(receiveHost()){sel=RowCopy;copiedUntil=0;}break;
+ case RowDial:{
+  Invite friendCode;std::string s=pasteText?pasteText():"";
+  if(!friendCode.decode(s)||!friendCode.reverse)notice="Copy a friend code starting with VG2- first.";
+  else if(!link.dial(friendCode))notice="Already connected or busy. Try again shortly.";
+  else{notice=nullptr;copiedUntil=0;}
+  break;}
  case RowPaste:
   if(!typedInvite.empty())sel=RowJoin;
   else{pasteCode();if(!typedInvite.empty())sel=RowJoin;}break;
@@ -37,12 +45,12 @@ static void selectRow(int i,int direction=1){
   break;
  case RowCopy:case RowAlternate:{
   auto code=inviteCode(i==RowAlternate);
-  if(code.empty()){notice=i==RowAlternate?"No public IPv6 address here.":"No invite available yet.";break;}
+  if(code.empty()){if(!online)notice="No local address here.";break;}
   if(copyText){copyText(code);copiedUntil=seconds()+3;notice=nullptr;}
   break;}
  case RowStart:
   if(online&&inviteCode().empty()&&inviteCode(true).empty()&&count()==1){
-   notice="Waiting for a public connection.";break;
+   break;
   }
   beginHost();break;
  case RowListen:
@@ -66,7 +74,9 @@ static const char* label(int i){
  case RowLan:return "Host on Wi-Fi";
  case RowPaste:return "Paste invite";
  case RowJoin:return "Join game";
- case RowCopy:return online?"Copy internet code":"Copy Wi-Fi code";
+ case RowReceive:return "Create friend code";
+ case RowDial:return "Paste friend code";
+ case RowCopy:return link.waiting?"Copy friend code":online?"Copy internet code":"Copy Wi-Fi code";
  case RowAlternate:return "Copy IPv6 code";
  case RowStart:return "Start the mission";
  case RowVoice:return "Microphone";
@@ -76,12 +86,15 @@ static const char* label(int i){
  }
 }
 static const char* status(char* line,size_t cap){
- if(notice&&!(online&&gateway.mapped.valid()))return notice;
+ if(notice)return notice;
  if(!connected())return "Paste a code or host for up to 3 friends.";
  if(copiedUntil>seconds())return "Copied. Share privately with your squad.";
- if(guest()&&!link.live())return "Connecting directly to the host...";
- if(guest()&&!inMission)return "Connected. Waiting for the host to start.";
- if(link.server&&online&&!gateway.mapped.valid()){
+ if(link.server)for(auto& c:link.calls)if(c.until>seconds())return "Connecting to your friend...";
+ if(link.dialFailed)return "Friend unreachable. Check both networks.";
+ if(link.waiting&&!inviteCode().empty())return "Send your friend code to the host.";
+ if(guest()&&!link.waiting&&!link.live())return "Connecting directly to the host...";
+ if(guest()&&!link.waiting&&!inMission)return "Connected. Waiting for the host to start.";
+ if(online&&!gateway.mapped.valid()&&count()==1){
   if(gateway.ipv6.valid())return "Internet code uses IPv6. Friends need IPv6 too.";
   if(!gateway.reason)return "Asking your router for a connection...";
   return gateway.reason;
@@ -91,10 +104,11 @@ static const char* status(char* line,size_t cap){
  return line;
 }
 static const char* detail(){
- if(!connected())return "Online hosting asks your router for a temporary port.";
+ if(!connected())return "Hosting online or creating a friend code asks for a temporary port.";
  if(micIssue)return micIssue;
- if(link.server&&online&&!gateway.mapped.valid()&&gateway.reason&&!gateway.ipv6.valid())
-  return "No internet route. Try hosting from another home.";
+ if(link.waiting)return inviteCode().empty()?"The friend code needs a reachable network too.":"Stay here while the host uses Paste friend code.";
+ if(link.server&&online&&count()==1&&!gateway.mapped.valid()&&gateway.reason&&!gateway.ipv6.valid())
+  return "Ask a friend to choose Create friend code, then paste it.";
  if(radio.mode==Mode::Hold)return "Hold V to talk during play. Release to mute.";
  if(radio.mode==Mode::Automatic)return "Voice activated while playing. Use headphones.";
  if(link.server&&online)return "Friends can join after you start. Reachability varies.";

@@ -96,7 +96,9 @@ static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a ro
 static void burst(Zed&,V3);static void hurt_(Zed&,int,V3,V3,float,bool);
 static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
  V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(lost(z,bone))return;if(ball(o,d,a,b,r*s+mn(.045f,.0018f*t),f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
- rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f,1,false);rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f,.9f,false);
+ rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);float chest=mx(1,z.sh.shoulders),waist=mx(1,z.sh.hips)+z.sh.belly;
+ rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f*chest,1,false);
+ rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f*waist,.9f,false);
  for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
  if(got){h.at=o+d*h.far;h.n=d*-1;}return got;}
 static int heads=0;static float lastHit=9;
@@ -152,7 +154,7 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
   if(z.mind.on){
    if(q.head)z.hp=0;
    if(armed::rune(4))z.mind.burn=1.7f;
-   float mass=z.mind.heavy?.68f:1.f;
+   float mass=z.body==Brute?.52f:z.body==Stout?.76f:1.f;
    float force=armed::now==3?2.6f:armed::now==2?1.38f:armed::now==1?.68f:.95f;
    if(q.bone>=LThigh){z.mind.knee=.5f;z.stun=mx(z.stun,.44f);}
    if(armed::rune(2)){force+=3.3f;z.stun=mx(z.stun,.37f);}

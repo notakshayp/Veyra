@@ -1,4 +1,4 @@
-# Veyra 0.34.0 · How a private squad connects
+# Veyra 0.35.0 · How a private squad connects
 
 Your Mac runs the island for up to three friends. The game has no hosted lobby, cloud server or external voice service. Every guest connects directly to the host. When the host ends the session, everyone disconnects.
 
@@ -13,7 +13,7 @@ sequenceDiagram
         R-->>H: External address and port, or failure
     end
     alt Public IPv4 or global IPv6 available
-        H-->>F: Player shares the VS1 code privately
+        H-->>F: Player shares the VS2 code privately
         F->>H: Join with encrypted greeting and guest public key
         H-->>F: Return host public key and a free slot
         F->>H: Confirm the new connection with an encrypted ping
@@ -22,8 +22,11 @@ sequenceDiagram
             H-->>F: Shared game state, infected and other players' voices
         end
         H->>R: Release any automatic mapping when hosting ends
-    else No public address
-        H-->>H: Explain the connection issue in the lobby
+    else Host has no public route
+        F->>F: Create friend code on a reachable network
+        F-->>H: Share the VG2 code privately
+        H->>F: Paste friend code and send an encrypted invitation
+        F->>H: Initiate the same encrypted join exchange
     end
 ```
 
@@ -33,7 +36,13 @@ sequenceDiagram
 2. Send the code privately. Friends use **Play co-op → Command + V → Join game**. The code carries the host address, UDP port and 16 random invitation bytes. There is no address lookup service.
 3. Select **Start the mission**. The host controls the map, enemies, damage, team health, upgrades and objectives. Guests animate their own movement and send commands. The host targets roughly 30 state updates and 15 crowd updates per second. Guests can join during play.
 
-**An available code does not prove internet reachability.** A firewall, nested routers, carrier-grade NAT or incompatible IPv6 connections can prevent joining. After 12 seconds without a connection, the guest sees an error. Another player can try hosting. Wi-Fi codes are for the local network. Version 0.34.0 has no fallback relay or reverse invite.
+**An available code does not prove internet reachability.** A firewall, nested routers, carrier-grade NAT or incompatible IPv6 connections can prevent joining. After 12 seconds without a connection, the guest sees an error. Wi-Fi codes are for the local network.
+
+## If the host cannot receive connections
+
+A friend can select **Create friend code → Copy friend code** and privately share the resulting VG2 code. The host chooses **Paste friend code** in the online lobby to contact that Mac first. The friend's Mac needs a public route for this to work. The game host stays the same, and the friend joins through the normal authenticated exchange. For each additional friend, repeat the process if the host has no public route.
+
+If both ends reject inbound traffic, direct play can fail. There is no relay. Everyone needs 0.35.0 because 0.34.0 uses a different invitation format.
 
 ## Who can see what
 
@@ -43,7 +52,7 @@ sequenceDiagram
 | What crosses the internet? | The greeting uses an invitation-derived key. Each host–guest pair then uses libsodium key exchange to derive separate send and receive keys. Authenticated encryption covers game and voice packets. Sequence checks reject duplicates and stale session traffic. |
 | Who can hear the radio? | The mic starts off. Hold V or enable automatic voice after granting permission. Transmission pauses in menus and on focus loss. The host receives and forwards compressed voice to other guests, with encryption on each link. The host can hear the squad. Radio static is added on playback. |
 | What remains exposed? | Peers see the address they connect to. Encryption does not hide network metadata or guarantee availability. There are no individual admission approvals, kicks or network-level denial-of-service guarantees. |
-| What has been checked? | Two local game processes joined and exchanged movement, a confirmed kill, health, synthetic voice, restart and exit. Four sockets tested capacity and a fifth player was refused. The router test used simulated responses. Two internet connections and physical microphones still need a live test. |
+| What has been checked? | Two local game processes connected with a friend code and exchanged movement, a confirmed kill, health, synthetic voice, restart and exit. Four sockets tested capacity and a fifth player was refused. The router test used simulated responses. Two internet connections and physical microphones still need a live test. |
 
 [Network and invitation code](../src/squad/link.h) · [Router mapping](../src/squad/gateway.h) · [Game](../src/squad/game.h) · [Voice](../src/squad/audio.h) · [Mac microphone](../src/squad/mac.h)
 

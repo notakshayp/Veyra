@@ -8,9 +8,9 @@ Mountains, rivers, caves, forests, weather, waves and the sound under your boots
 
 ![The soldier](docs/soldier.jpg)
 
-## Play · 0.34.0
+## Play · 0.35.0
 
-Choose **Play co-op** for a private game of The Pale Shore with up to three friends. The host runs the game. See the [co-op guide](docs/the-pale-shore.md#private-co-op) for invite codes, voice controls and connection limits.
+Choose **Play co-op** for a private game of The Pale Shore with up to three friends. The host runs the game. See the [connection diagram](docs/co-op-architecture.md) and the [co-op guide](docs/the-pale-shore.md#private-co-op) for invite codes, voice controls and connection limits.
 
 You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made download here yet: build it as below.
 

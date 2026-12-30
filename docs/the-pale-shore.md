@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.34.0
+## Playing 0.35.0
 
 You are Four. Follow the drifting red light to the cave. Find the stone inside and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
@@ -10,7 +10,20 @@ Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefin
 
 Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. Follow the moving red light and listen for the voice of the stone as the weather and light change. You can cross straight to the cave or fight at the three landmarks along the way.
 
-Hold **C** while walking to take quiet steps. Sprinting overrides it. The lamp and the passage of time cannot summon a pack on their own. The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
+Hold **C** while walking to take quiet steps. Sprinting overrides it. The lamp and the passage of time cannot summon a pack on their own. The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Five running styles vary the stride and arm swing. In a rush, an infected can catch a toe, steady itself or fall onto its hands and scramble back up. Listen for the breath of a nearby runner. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Infected search the last sound for 22–32 seconds, with another six seconds for brutes. Ordinary footsteps and sprints attract patrols. Hold **C** without sprinting to avoid calling new patrols.
+
+### Crowd size
+
+The host counts players in the mission. Each new player brings larger groups in response to noise, more reinforcements from callers and a higher peak during attacks. If someone disconnects, the host slows arrivals without removing the enemies you are fighting.
+
+| Players | Peak outdoor target on Balanced | Ruby defence target |
+| --- | ---: | ---: |
+| 1 | 144 | 104 |
+| 2 | 192 | 140 |
+| 3 | 240 | 176 |
+| 4 | 288 | 212 |
+
+Terrain, sound, your squad's health and frame times affect how many actually arrive. Quiet players can sneak between groups. Each infected has one of four builds. Regulars have 100 HP, tall runners have 140 and extra reach, stout infected have 165 and brutes have 245. Heavier bodies resist knockback. A clean headshot still ends the fight.
 
 ### Getting stronger
 
@@ -66,7 +79,7 @@ Enter the cave and find the crystal. Aim at its hot fractures. Each break calls 
 
 Use the same version on every Mac. Choose **Play co-op → Host online → Copy internet code** and send the code privately. Each friend chooses **Play co-op**, presses **Command + V** and selects **Join game**. Choose **Start the mission** to play. On a shared home network, use **Host on Wi-Fi** and the Wi-Fi code instead.
 
-The code contains a network address and a private invitation. Anyone with it can join while a slot is open. End the session to invalidate it. Online hosting asks the router for a temporary UDP mapping. Direct IPv6 also works on compatible networks. If neither route accepts incoming traffic, try another host. There is no public directory or relay.
+The code contains a network address and a private invitation. Anyone with it can join while a slot is open. End the session to invalidate it. Online hosting asks the router for a temporary UDP mapping. Direct IPv6 also works on compatible networks. If the host cannot get a code, a friend can choose **Play co-op → Create friend code → Copy friend code** and send it privately. The host copies it and selects **Paste friend code** in the online lobby. The same Mac still runs the game. One side needs an address reachable by the other. If both networks block incoming traffic, try a different connection. There is no public directory or relay. See the [connection diagram](co-op-architecture.md).
 
 One host and up to three guests share health, enemies, objectives and upgrades. Everyone starts equipped. The host controls restarts and the game keeps running in menus.
 
