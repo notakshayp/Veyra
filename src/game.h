@@ -368,7 +368,7 @@ void tick(float dt){
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
   if(raidAsked&&!islandAsked&&!worldBusy){raid::begin();raidUsed=true;}
-  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);horde::tick(dt);
+  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);horde::tick(dt);
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
  syncSound(dt,menu||showMap);

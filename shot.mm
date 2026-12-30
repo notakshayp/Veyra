@@ -21,6 +21,8 @@
 #import <ImageIO/ImageIO.h>
 #include "src/health.h"
 #include "src/game.h"
+#include "src/fieldaudio.h"
+#include "src/boots.h"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -219,10 +221,18 @@ static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under
 #include "rakt/entries.h"
 #endif
 int main(int argc,char**argv){@autoreleasepool{
- if(const char* root=getenv("VEYRA_CAMERA_ROOT")){if(chdir(root))return 2;}
+ // Double-clickable, save-free Metal capture on a Mac desktop.
+ bool desktop=argc<2&&[NSBundle.mainBundle.bundlePath.pathExtension isEqualToString:@"app"];
+ if(desktop){
+  NSString*build=[NSBundle.mainBundle.bundlePath stringByDeletingLastPathComponent];
+  if(chdir(build.stringByDeletingLastPathComponent.fileSystemRepresentation))return 2;
+  if(!freopen("build/capture.log","w",stdout))return 2;dup2(1,2);setbuf(stdout,nullptr);
+  static char folder[]="build/look",name[]="shot-rakt";static char* args[]={name,folder,nullptr};
+  argc=2;argv=args;puts("Desktop camera");
+ }
  if(argc<2){puts("usage: shot OUTDIR [options]");return 2;}
  outDir=argv[1];[[NSFileManager defaultManager]createDirectoryAtPath:[NSString stringWithUTF8String:argv[1]] withIntermediateDirectories:YES attributes:nil error:nil];
- width=2560;height=1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
+ width=desktop?960:2560;height=desktop?540:1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
  for(int i=2;i<argc;i++){std::string a=argv[i],b=i+1<argc?argv[i+1]:"";
   if(a=="--bench")bench=true;
   else if(a=="--contrast")contrast=true;
@@ -366,6 +376,12 @@ int main(int argc,char**argv){@autoreleasepool{
   base(1);begin();bool sane=true;float far0=0;int most_=0,bites=0;static int hits;hits=0;float ms=0;for(int f=0;f<2400;f++){horde::health=100;keys['W']=f%500<200;player.yaw+=.004f;auto t=CACurrentMediaTime();horde::tick(1/60.f);{float q=(CACurrentMediaTime()-t)*1000;if(q>2)printf("  frame %d thought %.2f ms: survey %.2f chart %.2f arrivals %.2f\n",f,q,took[0],took[1],took[2]);ms=mx(ms,q);}::updateWalk(1/60.f);if(sinceHurt<.02f)hits++;most_=mx(most_,alive);for(auto&z:zed)if(z.s!=Gone)for(auto&b:z.b)if(!(absf(b.p.x)<5000&&absf(b.p.y)<2500&&b.q.w==b.q.w))sane=false;}memset(keys,0,sizeof keys);
   int close_=0,stuck_=0,inside=0;for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){close_+=z.away<4;stuck_+=z.age>25&&z.away>15;inside+=z.away<.8f;}sprintf(say,"forty seconds of wave %d: up to %d at once, %d within 4 m, %d stuck far off, %d inside the player, struck %d times, worst frame of thought %.2f ms",wave,most_,close_,stuck_,inside,hits,ms);check(sane&&close_>3&&stuck_<=most_/8&&!inside&&hits>5,say);
   horde::health=8;for(int f=0;f<900&&phase!=Fallen;f++)horde::tick(1/60.f);check(phase==Fallen,"enough blows end it");for(int f=0;f<300;f++)::tick(1/60.f);check(menu&&page==PageFallen,"and the end offers another go");leave();closeMenu();check(!on&&!armed::on&&savedWalk==&player,"leaving gives the walk back");printf("horde: %d failed\n",bad);return bad!=0;}
+ if(desktop||getenv("COMBAT_REEL")){
+#include "tools/combat.inc"
+ }
+ if(selftest&&getenv("HUNT")){
+#include "tools/hunt.inc"
+ }
  if(selftest&&getenv("RAID")){ // the whole story, played through by hand of the machine
   using namespace raid;int bad=0;auto say_=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[220];auto run=[&](float s){for(int i=0;i<int(s*60);i++)::tick(1/60.f);};auto alive_=[&]{int n=0;for(auto&z:zed)n+=lives(z);return n;};
   base(3);float x0=player.x,z0=player.z,h0=player.hour;raid::begin();say_(raid::on&&phase==Boat&&!armed::on,"it begins on the boat, hands empty");run(2);say_(saying==Boat1,"Rao speaks first");keyEvent(32,true);keyEvent(32,false);run(.2f);say_(phase==Camp,"Space lands the boat");

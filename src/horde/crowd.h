@@ -7,12 +7,15 @@ namespace horde{
 static bool on=false;static RNG dice{0x7a3d};static float any(float a,float b){return a+(b-a)*dice.next();}
 enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.
-enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;V3 heard,home,goal,look;};
+enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
+ bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
+ float memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
 struct Zed{Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
  Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 constexpr int most=460;static float took[3];static Zed zed[most];static int alive=0,killed=0;
+static void (*holdPlayer)(const Zed&)=nullptr;
 static void (*bodyFalls)(int,V3,V3,float)=nullptr;static void (*speak)(int,const Zed&,float)=nullptr;static void (*bite)(float,V3)=nullptr;
 // ---- Boulders round about, as smooth humps -----------------------------------------
 struct Hump{float x,z,y,r,h;};static std::vector<Hump> humps;static std::vector<int> humpAt[32*32];static float humpX=1e9f,humpZ=1e9f;constexpr float humpCell=5;
@@ -70,6 +73,28 @@ static bool arrivals(int n,float pace0,float pace1){ // a pack, out of sight, so
   for(int i=0;i<n;i++){float q=any(0,TAU),r=2.8f*__builtin_sqrtf(dice.next())+.4f*__builtin_sqrtf(float(n));float X=x+r*cos(q),Z=z+r*sin(q);if(nearTrunk(X,Z,.4f)||waterAt(X,Z)-ground(X,Z)>1.2f)continue;add(X,Z,any(pace0,pace1));}return true;}
  return false;}
 // ---- One frame of wanting --------------------------------------------------------------
+// A final position solve keeps the cores apart even at the centre of a charge.
+static void spacing(int* ids,int count){
+ for(int it=0;it<5;it++){
+  bool moved=false;
+  for(int a=0;a<count;a++){
+   Zed&z=zed[ids[a]];if(!z.mind.on)continue;
+   for(int b=0;b<a;b++){
+    Zed&o=zed[ids[b]];float x=z.p.x-o.p.x,u=z.p.z-o.p.z,l2=x*x+u*u;
+    if(l2>.35f||absf(z.p.y-o.p.y)>1.45f)continue;
+    if(l2<1.e-7f){x=.001f;u=0;l2=.000001f;}
+    float l=sqrtf(l2),k=(.59f-l)*.51f/l;if(k<=0)continue;
+    z.p.x+=x*k;z.p.z+=u*k;o.p.x-=x*k;o.p.z-=u*k;moved=true;
+   }
+   float x=z.p.x-player.x,u=z.p.z-player.z,l=len(x,u);
+   if(l<.98f&&absf(z.p.y-feet)<1.7f){
+    if(l<.0001f){x=1;u=0;l=1;}
+    z.p.x=player.x+x*.98f/l;z.p.z=player.z+u*.98f/l;moved=true;
+   }
+  }
+  if(!moved)break;
+ }
+}
 static void crowd(float dt){
  {auto t=std::chrono::steady_clock::now();auto lap=[&](int k){auto n=std::chrono::steady_clock::now();took[k]=std::chrono::duration<float,std::milli>(n-t).count();t=n;};survey();lap(0);draftChart(dt);lap(1);}static int list[most];int n=0;for(int i=0;i<most;i++)if(zed[i].s>=Chase&&zed[i].s<=Swipe)list[n++]=i;alive=n;int biting=0;
  for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
@@ -80,7 +105,10 @@ static void crowd(float dt){
   if(z.crawl>0)pace=mn(z.mind.on?z.mind.want:z.pace,.95f)*(z.stun>0?.3f:1)*(.55f+.45f*absf((float)sin(TAU*z.phase)));
   if(ahead&&d<9){float side_=(list[a]*2654435761u>>16&1)?1.f:-1.f;want=unit(want+V3{-want.z,0,want.x}*(side_*.75f*mn(2,ahead)));} // go round to an open side
   if(d<2.2f&&!free_)pace*=clamp((d-.95f)/.9f,0,1);V3 go=want*pace+push*1.25f;float top=mx(pace,free_?.45f:1.f)*1.15f,l=size(go);if(l>top)go=go*(top/l);
-  if(z.s==Climb)go=want*1.1f;if(z.s==Swipe)go=go*.35f;
+  if(z.s==Climb)go=want*1.1f;if(z.s==Swipe){
+   go=go*.35f;
+   if(z.mind.on)go=go+unit(to)*(sm(.08f,.23f,z.t)*sm(.41f,.25f,z.t)*2.6f);
+  }
   float wade=clamp(waterAt(z.p.x,z.p.z)-z.p.y,0,1.4f);go=go*mix(1.f,.50f,wade/1.4f);
   z.v.x+=(go.x-z.v.x)*(1-exp(-dt*5.5f));z.v.z+=(go.z-z.v.z)*(1-exp(-dt*5.5f));
   // Ground, stone and trunks.
@@ -94,10 +122,18 @@ static void crowd(float dt){
   V3 face=d<3.2f&&!free_?unit(to):V3{z.v.x,0,z.v.z};if(free_&&pace<.1f){z.yaw+=clamp(armed::man::round_(z.mind.face-z.yaw),-1.f,1.f)*(1-exp(-dt*(z.mind.mood==Listen?6.f:1.6f)));face={0,0,0};}if(size(face)>.2f){float y=atan2(face.x,-face.z);z.yaw+=armed::man::round_(y-z.yaw)*(1-exp(-dt*(d<3.2f&&!free_?9:6)));}
   // Within arm's reach they strike.
   bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f)&&absf(rise)<1.5f;z.grab+=((!free_&&d<5.f&&absf(rise)<2.4f?1.f:0.f)-z.grab)*(1-exp(-dt*5));
-  if(z.s!=Swipe&&near__&&z.t>.35f&&biting<5){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
-  if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f&&absf(rise)<1.6f&&bite)bite(any(5,8.5f),z.p);}if(z.t>.95f){z.s=Chase;z.t=any(-.25f,.15f);}}
+  if(z.s!=Swipe&&near__&&z.t>.35f&&biting<(z.mind.on?7:5)&&z.stun<=0&&
+   (!z.mind.on||(z.mind.warning>=1.5f&&z.mind.prone<=0&&z.mind.rise<=0&&
+    (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.60f*d))){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
+  if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f&&absf(rise)<1.6f&&bite&&z.stun<=0&&(!z.mind.on||
+     (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.55f*d)){
+     bite(any(5,8.5f)*(z.mind.heavy?1.35f:1.f),z.p);
+     if(z.mind.on&&holdPlayer)holdPlayer(z);
+    }}if(z.t>.95f){z.s=Chase;z.t=any(-.25f,.15f);}}
   z.call-=dt;if(z.call<0){z.call=any(3.5f,11)*(free_?2.6f:1);if(speak)speak(0,z,free_?.6f:1);}
- }}
+ }
+ if(n&&zed[list[0]].mind.on)spacing(list,n);
+}
 // ---- One frame of moving ---------------------------------------------------------------
 // Without a leg it does not stop. It lies down, reaches, and pulls itself along.
 static void creep(Zed&z,float dt){
@@ -133,5 +169,10 @@ static void pose(Zed&z,float dt){
  // Close by, each foot finds its own ground.
  if(z.away<13&&z.lift>=0&&z.swim<.3f){float dh[2],m=0;for(int k=0;k<2;k++){V3 q=z.b[k?RFoot:LFoot].p;dh[k]=clamp(floorOf(q.x,q.z,z.p.y)-z.p.y,-.42f,.42f);m=mn(m,dh[k]);}if(m<0)for(auto&b:z.b)b.p.y+=m;
   for(int k=0;k<2;k++){float e=dh[k]-m;if(e<.012f)continue;int h=k?RThigh:LThigh;V3 to=z.b[h+2].p+V3{0,e,0},fwd=R.turn({0,0,1});auto L=armed::man::reach(z.b[h].p,to,fwd,P.J[h]*s,P.J[h+1]*s,P.J[h+2]*s,{0,0,1});V3 d=L.end-z.b[h+2].p;z.b[h].q=L.upper;z.b[h+1]={L.mid,L.lower};z.b[h+2].p=L.end;z.b[h+3].p=z.b[h+3].p+d;}}
+ if(z.mind.prone>0){
+  float k=sm(0,1,z.mind.prone);V3 root=z.b[Hips].p;
+  Q lay=R*spin({1,0,0},1.50f*k)*R.back();
+  for(auto&b:z.b){b.p=root+lay.turn(b.p-root);b.p.y-=(root.y-z.p.y-.21f)*k;b.q=lay*b.q;}
+ }
  if(z.mind.rise>0){float d=z.mind.rise*z.mind.rise*2.3f;for(auto&b:z.b)b.p.y-=d;}}
 }

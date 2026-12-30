@@ -1,0 +1,35 @@
+// The camera plays the game at a fixed 60 Hz. Exactly 800 stereo frames per tick.
+foley::voices("assets/horde/voices.bin");foley::gunfire("assets/armed/shots.bin");
+loadField("assets/field");loadBoots("assets/field");while(!foley::ready.load())std::this_thread::sleep_for(std::chrono::milliseconds(10));
+base(1);raid::quick=true;raid::begin();raid::quick=false;raid::hush();
+armed::take(0);raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;
+player.quality=1;raid::director.start(raid::Build,4);raid::director.big=true;
+auto&dd=raid::director;std::vector<float> times;int peak=0,visible=0,runPeak=0;
+std::vector<unsigned char> frame(width*height*4);
+FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
+if(!pic||!snd)fail("cannot open capture");
+for(int f=0;f<1320;f++)@autoreleasepool{
+ if(f>225)steady(f,6.8f,true);
+ if(dd.grab>0)raid::use();
+ horde::health=100;
+ tick(1.f/60);short samples[1600]={};sound(samples,800);fieldMix(samples,800);bootsMix(samples,800);
+ if(f%2==0){
+  display();glFinish();
+#ifdef VEYRA_RAKT
+  times.push_back(gpu::gpuMs);
+#endif
+  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
+  glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,frame.data());fwrite(frame.data(),1,frame.size(),pic);
+ }
+ fwrite(samples,2,1600,snd);
+ int seen=0,running=0;
+ for(auto&z:horde::zed)if(raid::lives(z)&&z.mind.mood==horde::Hunt&&horde::canSee(z.p.x,z.p.y+1.6f,z.p.z)){
+  ++seen;running+=z.going>3.3f;
+ }
+ peak=std::max(peak,raid::hunting);visible=std::max(visible,seen);runPeak=std::max(runPeak,running);
+ if(f%180==0)printf("time %d, active %d, seen %d, shot %d\n",f/60,raid::hunting,seen,armed::shots);
+}
+fclose(pic);fclose(snd);std::sort(times.begin(),times.end());
+printf("peak hunting %d, sight cone %d, running in cone %d, killed %d\n",peak,visible,runPeak,horde::killed);
+if(!times.empty())printf("GPU median %.2f p95 %.2f ms\n",times[times.size()/2],times[times.size()*95/100]);
+puts("CAPTURE COMPLETE");return 0;

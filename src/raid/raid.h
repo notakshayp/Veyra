@@ -30,15 +30,23 @@ static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==
 static bool raidLives(){return on&&phase!=Dead&&!cine&&!photo;}
 static float shot(V3 o,V3 d,float reach,bool rifle);
 static void struckBy(float much,V3 from){harm(much*1.45f,from);}static void bleeds(V3,V3,float){}
-static void hook(){armed::struck=shot;armed::strike_=horde::swat;armed::stains=horde::soaked;horde::speak=horde::voice;horde::bite=struckBy;horde::bleed=nullptr;armed::layered_=true;}
+static void seize(const Zed& z){
+ if(director.immunity>0||!raidLives())return;
+ if(z.mind.heavy){
+  V3 shove=unit(me()-z.p);vx+=shove.x*3.6f;vz+=shove.z*3.6f;
+ }else if(z.tint%6==0&&z.crawl<=0){
+  director.grab=1.4f;director.immunity=7;announce("Grabbed     E to break free");
+ }
+}
+static void hook(){horde::holdPlayer=seize;armed::struck=shot;armed::strike_=horde::swat;armed::stains=horde::soaked;horde::speak=horde::voice;horde::bite=struckBy;horde::bleed=nullptr;armed::layered_=true;}
 static void begin(){
- if(on||photo||islandAsked||!horde::ready)return;ware::load();before=player;savedWalk=&before;on=true;raidAsked=false;horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::fade=0;hush();memset(said,0,sizeof said);for(int w=0;w<armed::gunsN;w++)armed::have[w]=hiddenOnWall[w]=false;if(armed::on)armed::bring(false);armed::next_=0;armed::curtain=false;
- RNG r{hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();heartOf();beach(r,ruby);build(seed^U(r.next()*1e9f));settle_(camp,ruby,r,1);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
+ if(on||photo||islandAsked||!horde::ready)return;ware::load();before=player;savedWalk=&before;on=true;director=Director();called=hunting=0;horde::killed=horde::heads=0;raidAsked=false;horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::fade=0;hush();memset(said,0,sizeof said);for(int w=0;w<armed::gunsN;w++)armed::have[w]=hiddenOnWall[w]=false;if(armed::on)armed::bring(false);armed::next_=0;armed::curtain=false;
+ RNG r{hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();director.random.v=r.v;director.start(Calm,director.draw(30,54));heartOf();beach(r,ruby);build(seed^U(r.next()*1e9f));settle_(camp,ruby,r,1);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
  seamsLeft=3;for(auto&h:seamHp)h=1500;rubyLeft=1;wave=-1;cine=lured=false;killedAt=horde::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.62f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  phase=Boat;clock_=0;black=1;stepped=foot;if(quick){phase=Camp;black=0;}else for(int i=Boat1;i<=Boat5;i++)say(i);}
 static void leave(){easeTop=1;
- if(!on)return;on=false;phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+ if(!on)return;on=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;}
 // ---- The stone -------------------------------------------------------------------------
@@ -47,10 +55,16 @@ static void sparks(std::vector<float>&fx){ // one still line, from the hill to t
  if(!on||rubyLeft<=0)return;float d=len(player.x-above.x,player.z-above.z),beat=.94f+.06f*(float)sin(elapsed*1.7f),p=rubyLeft*beat;bool under_=inRock(player.x,player.z)&&hollows::stand(player.x,player.z,feet).under;if(!under_)ray(fx,above,above+V3{0,6000,0},.55f+d*.00105f,p*(.75f+.5f*(1-(float)sm(-.2f,.5f,(float)sin((player.hour-6)*PI/12)))+.4f));
  float e=size(V3{player.x,eyeHeight,player.z}-ruby);if(e<70){auto st=hollows::stand(ruby.x,ruby.z,ruby.y+2);V3 top=ruby+V3{0,rubyTall*.93f,0};ray(fx,top,{ruby.x,mn(st.roof,ruby.y+17)+.4f,ruby.z},.050f,p*1.1f);}}
 static void chips(V3 p,V3 d,int n){for(int i=0;i<n*4;i++){armed::Bit&b=armed::bit(2,p,d*-armed::any(.5f,4)+V3{armed::any(-3,3),armed::any(.5f,4),armed::any(-3,3)},armed::any(.6f,1.6f),armed::any(.008f,.030f));b.fall=9.8f;b.spin=armed::any(-9,9);b.r=1.5f;b.g=.03f;b.b=.09f;b.a=1;b.glow=1;}}
-static void hitSeam(int i,V3 p,V3 d,float much){seamHp[i]-=much;chips(p,d,4);foley::send(foley::RubyHit,.55f,armed::any(.85f,1.2f)*(1+.25f*(3-seamsLeft)));if(seamHp[i]>0)return;seamsLeft--;chips(p,d,26);foley::send(foley::Boom,.55f,1.5f);horde::sting=.6f;noise(ruby,400,2.2f);for(int k=0,made=0;k<50&&made<3+2*(3-seamsLeft);k++){float a=any(0,TAU),r=any(7,13),x=ruby.x+r*(float)cos(a),z=ruby.z+r*(float)sin(a);auto st=hollows::stand(x,z,ruby.y+1);if(!st.under||st.wall||absf(st.floor-ruby.y)>2)continue;Zed*b=spawn(x,z);if(!b)break;b->p.y=st.floor;b->mind.rise=1;b->mind.wake=2;b->mind.mood=horde::Hunt;b->mind.since=0;b->mind.heard=me();made++;}
+static void hitSeam(int i,V3 p,V3 d,float much){seamHp[i]-=much;chips(p,d,4);foley::send(foley::RubyHit,.55f,armed::any(.85f,1.2f)*(1+.25f*(3-seamsLeft)));if(seamHp[i]>0)return;seamsLeft--;chips(p,d,26);foley::send(foley::Boom,.55f,1.5f);horde::sting=.6f;noise(ruby,400,2.2f);director.pack=0;director.stand=seamsLeft==1?60:15;
  if(seamsLeft<=0){phase=Breaking;cine=true;clock_=0;hush();armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);foley::send(foley::RubyHit,1,.45f);}}
 static float shot(V3 o,V3 d,float reach,bool rifle){
- noise(o,rifle?125:78,rifle?1.15f:1.f);say(Shot1);float stop=horde::shot(o,d,reach,rifle),far=mn(stop,reach);
+ if(director.salvo!=armed::shots){
+  director.salvo=armed::shots;director.fired++;reportAt(o,armed::now);say(Shot1);
+ }
+ float prev=horde::lastHit;horde::lastHit=1e5f;
+ float stop=horde::shot(o,d,reach,rifle),far=mn(stop,reach);
+ if(horde::lastHit>1e4f)horde::lastHit=prev;
+ else if(director.hit!=armed::shots){director.hit=armed::shots;director.landed++;}
  if(seamsLeft>0&&thing[RubyT].here&&size(o-ruby)<70){float f;for(int i=0;i<3;i++)if(seamHp[i]>0&&horde::ball(o,d,ruby+seams[i],ruby+seams[i]*.4f+V3{0,seams[i].y*.6f,0},.62f,f)&&f<far){hitSeam(i,o+d*f,d,rifle?54:44);return f;}if(horde::ball(o,d,ruby,ruby+V3{0,rubyTall*.9f,0},rubyTall*.15f,f)&&f<far){chips(o+d*f,d,3);return f;}}
  return stop;}
 // ---- A frame -----------------------------------------------------------------------------
@@ -67,7 +81,15 @@ static void sweep(float dt){ // the ring that crosses the island, and what it le
  if(wave>4300){wave=-1;dens.clear();}}
 static int prompt(){ // what is within reach and looked at
  if(!on||cine)return -1;V3 e{player.x,eyeHeight,player.z},d{(float)(sin(player.yaw)*cos(player.pitch)),(float)sin(player.pitch),-(float)(cos(player.yaw)*cos(player.pitch))};int best=-1;float b=.93f;for(int w=0;w<armed::gunsN;w++)if(armed::there(w)&&!armed::have[w]){V3 t=pegPose(w).p-e;float l=size(t);if(l>3.0f)continue;float c=armed::dot(unit(t),d);if(c>b){b=c;best=w;}}return best;}
-static bool use(){int w=prompt();if(w<0)return false;armed::take(w);return true;} // it simply is in his hands
+static bool use(){
+ if(director.grab>0){
+  director.grab=0;ttl=0;armed::strike();
+  for(auto&z:zed)if(lives(z)&&z.away<2.3f){
+   z.v=unit(z.p-me())*5;z.stun=.8f;z.s=horde::Chase;z.t=-.45f;z.flinch.hit({-6,2,1});
+  }
+  return true;
+ }
+ int w=prompt();if(w<0)return false;armed::take(w);return true;} // it simply is in his hands
 static void tick(float dt){
  if(!on)return;dt=mn(dt,.05f);clock_+=cine?0:dt;radio(dt);horde::fade=black;
  boltT-=dt;if(boltT<0){boltT=armed::any(.03f,.13f);boltSeed=armed::dice.v*1664525u+7;flicker=armed::any(.45f,1.f)*(armed::any(0,1)<.12f?1.7f:1);armed::dice.next();}float under_=len(player.x-above.x,player.z-above.z);
@@ -75,7 +97,19 @@ static void tick(float dt){
  armed::sparks=sparks;{float e=size(V3{player.x,eyeHeight,player.z}-ruby),c=len(player.x-camp.x,player.z-camp.z);if(e<60&&rubyLeft>0){armed::glowPlace=ruby+V3{0,rubyTall*.55f,0};armed::glowW=(4.2f+2.6f*flicker)*rubyLeft;thing[RubyT].glow=(.10f+.30f*flicker)*rubyLeft;}else armed::glowW=0;(void)c;}
  if(!cine)player.hour=mn(19.2f,player.hour+dt*.0017f);if(phase==Quiet_)player.hour=6.4f+clock_*.004f;
  if(cine)film(dt);sweep(dt);if(cine){for(auto&z:zed)z.mind.wake=0;return;}
- easeTop=player.quality==2?.88f:.95f;people_(dt);
+ easeTop=player.quality==2?.88f:.95f;
+ if(phase==Camp||phase==Crossing||phase==Heart){
+  auto&D=director;auto&mouth=hollows::site[1];
+  D.mouth=len(player.x-mouth.x,player.z-mouth.z)<85;
+  D.hall=underground();D.armed=holds();
+  if(D.armed){
+   D.observe(dt,opticalDT*1000,player.quality);
+   D.tick(dt,horde::health,horde::killed,under_,horde::sinceHurt<5||horde::lastHit<4,
+    D.mouth||slopeAt(player.x,player.z)>.48f,forest(player.x,player.z)>.46f);
+   if(D.stand>0)D.stand-=dt;
+  }
+  people_(dt);
+ }
  // What he gives away by moving.
  if(foot!=stepped&&phase!=Dead){stepped=foot;float v=len(vx,vz);if(v>5.f)noise(me(),24,.34f);else if(v>2.05f)noise(me(),8,.20f);else if(v>.3f)noise(me(),2.6f,.12f);}{static bool air=false;if(airborne)air=true;else if(air){air=false;noise(me(),15,.40f);}static armed::Act last=armed::Rest;if(armed::act!=last&&armed::act==armed::Reloading)noise(me(),10,.30f);last=armed::act;}
  switch(phase){

@@ -1,4 +1,5 @@
 #pragma once
+#include "director.h"
 // They cannot see. Everything they know of the player is what they heard, and
 // where. Left in peace they stand, sway and wander. A sound makes them listen;
 // enough of it brings them, to the place it came from. How they walk, run, climb
@@ -8,30 +9,167 @@ using horde::Zed;using horde::zed;using horde::most;using armed::V3;using armed:
 struct Den{float x,z;int n;bool caller=false,out=false;float wake=0;};static std::vector<Den> dens;static int hunting=0,called=0;
 static bool lives(const Zed&z){return z.s>=horde::Chase&&z.s<=horde::Swipe;}
 static V3 me(){return{player.x,feet,player.z};}
-static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<95)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
+static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
- if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(2.2f,4.f);horde::voice(0,z,.8f);}
- if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller)voice(foley::PaleCall,z.p,.95f);else horde::voice(1,z,1);}}
+ if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(0,z,.8f);}
+ if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller)voice(foley::PaleCall,z.p,.95f);else horde::voice(1,z,1);}}
 static void noise(V3 at,float reach,float loud){for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach)rouse(z,at,loud*(1-d/reach));}
  for(auto&d:dens)if(!d.out&&d.n>0){float r=len(d.x-at.x,d.z-at.z);if(r<reach)d.wake=mn(2,d.wake+loud*(1-r/reach));}}
+static void reportAt(V3 at,int gun,float scale=1){
+ Hearing h=reachOf(gun);h.wake*=scale;h.turn*=scale;
+ for(auto&z:zed)if(lives(z)){
+  float k=strength(h,size(z.p-at));if(k>0)rouse(z,at,k);
+ }
+ for(auto&d:dens)if(!d.out&&d.n>0)d.wake=mn(2,d.wake+strength(h,len(d.x-at.x,d.z-at.z)));
+}
 static bool free_(float x,float z){return !nearTrunk(x,z,.35f)&&waterAt(x,z)-ground(x,z)<.5f&&slopeAt(x,z)<1.0f;}
-static Zed* spawn(float x,float z,bool caller=false){ // most shamble, some run
- float q=any(0,1);int k=horde::add(x,z,mix(1.5f,4.7f,q*q));if(k<0)return nullptr;auto&b=zed[k];b.mind=horde::Mind();b.mind.on=true;b.mind.sees=false;b.mind.caller=caller;b.mind.home=b.mind.goal=b.p;b.mind.t=any(0,8);b.yaw=b.mind.face=any(0,TAU);b.away=len(x-player.x,z-player.z);horde::pose(b,0);return &b;}
+static Zed* spawn(float x,float z,bool caller=false){
+ float q=any(0,1);
+ float speed=q<.35f?any(1.2f,2.f):q<.75f?any(3.5f,4.8f):q<.95f?any(5.f,6.5f):5.6f;
+ int k=horde::add(x,z,speed);if(k<0)return nullptr;auto&b=zed[k];b.mind=horde::Mind();b.mind.on=true;b.mind.memory=any(40,60);b.mind.charging=q>=.95f;
+ b.mind.heavy=q<.12f&&!caller;b.mind.flank=any(-1,1);
+ if(b.mind.heavy)b.hp=158;b.mind.sees=false;b.mind.caller=caller;b.mind.home=b.mind.goal=b.p;b.mind.t=any(0,8);b.yaw=b.mind.face=any(0,TAU);b.away=len(x-player.x,z-player.z);horde::pose(b,0);return &b;}
+// Every live arrival passes this test, including every member of a pack.
+static bool hidden(float x,float z,bool below,float&y){
+ float dx=x-player.x,dz=z-player.z,r=len(dx,dz);
+ if(r<35.5f||absf(x)>3990||absf(z)>3990)return false;
+ float front=(dx*sin(player.yaw)-dz*cos(player.yaw))/r;
+ if(below){
+  if(!inRock(x,z))return false;
+  auto st=hollows::stand(x,z,feet+1);
+  if(!st.under||st.wall||st.roof-st.floor<2.4f||absf(st.floor-feet)>15)return false;
+  y=st.floor;
+  if(front>-.09f){
+   bool occluded=false;
+   for(float t=3;t<r-2;t+=2){
+    float a=t/r;auto w=hollows::stand(player.x+dx*a,player.z+dz*a,mix(feet,y,a)+1);
+    if(w.wall){occluded=true;break;}
+   }
+   if(!occluded)return false;
+  }
+ }else{
+  if(inRock(x,z)||nearTrunk(x,z,.35f)||waterAt(x,z)-ground(x,z)>1.24f||slopeAt(x,z)>1)return false;y=horde::tread(x,z,feet);
+  // Include a body-width margin even on an ultrawide screen.
+  float hf=lensNow()*mx(1,float(width)/mx(1,height))*1.08f;
+  float halfWidth=__builtin_sqrtf(mx(0,1-front*front))*r;
+  if(front>-.09f&&(front>.53f||halfWidth<=(mx(0,front*r)+absf(y-eyeHeight)+3)*hf+2.5f)){
+   bool behind=false;
+   for(float t=3;t<r-3;t+=2){
+    float a=t/r;if(ground(player.x+dx*a,player.z+dz*a)>mix(eyeHeight,y+2.6f,a)+.6f){behind=true;break;}
+   }
+   if(!behind)return false;
+  }
+ }
+ for(auto&b:zed)if(lives(b)&&sq(b.p.x-x)+sq(b.p.z-z)<1.7f)return false;
+ return true;
+}
+static bool underground(){return inRock(player.x,player.z)&&hollows::stand(player.x,player.z,feet).under;}
+static int pack(int n,bool rise=false,bool drift=false){
+ auto&d=director;bool below=underground();int made=0;
+ d.side+=2.39996f;
+ for(int trial=0;trial<(below?48:68)&&made<n;trial++){
+  float a=player.yaw+d.side+trial*.53f,r=d.draw(39,below?57:62);
+  for(int j=0;j<(below?6:10)&&made<n;j++){
+   float x=player.x+sin(a)*r+d.draw(-6,6),z=player.z-cos(a)*r+d.draw(-6,6),y;
+   if(!hidden(x,z,below,y))continue;
+   auto*b=spawn(x,z,!rise&&!drift&&d.arrivals%29==17);
+   if(!b)return made;b->p.y=y;b->mind.home=b->p;
+   if(!made)voice(foley::Snarl,b->p,1.7f,.84f);
+   ++made;++d.arrivals;b->mind.rise=rise?1.f:0;
+   rouse(*b,me(),drift?.58f:1.3f);
+   horde::pose(*b,0);
+  }
+ }
+ return made;
+}
 static void think(Zed&z,float dt){
  auto&m=z.mind;const float S=z.tall;V3 to=me()-z.p;float flat=len(to.x,to.z),d=size(to);m.t-=dt;m.since+=dt;m.wake=mx(0,m.wake-dt*(m.mood==horde::Hunt?.05f:.14f));if(m.rise>0)m.rise=mx(0,m.rise-dt*.9f);bool there=raidLives();
+ if(!m.sleeper)m.prone=mx(0,m.prone-dt*1.6f);
+ if(m.warning>=0)m.warning+=dt;
  if(there&&d<1.7f&&m.mood<=horde::Listen)rouse(z,me(),1.4f); // it felt you
  V3 ahead=armed::man::yawQ(z.yaw).turn({(float)sin(z.age*.4f+z.crook*9)*3,-.5f,5});
  switch(m.mood){
- case horde::Rest:m.sees=false;if(m.t<0){m.roams=!m.roams&&any(0,1)<.6f;m.t=m.roams?any(5,14):any(3,13);if(m.roams){for(int i=0;i<6;i++){V3 g=m.home+V3{any(-16,16),0,any(-16,16)};if(free_(g.x,g.z)){m.goal=g;break;}}}else m.face=z.yaw+any(-1.4f,1.4f);}
+ case horde::Rest:m.sees=false;if(m.sleeper){m.want=0;m.goal=z.p;break;}if(m.t<0){m.roams=!m.roams&&any(0,1)<.6f;m.t=m.roams?any(5,14):any(3,13);if(m.roams){for(int i=0;i<6;i++){V3 g=m.home+V3{any(-16,16),0,any(-16,16)};if(free_(g.x,g.z)){m.goal=g;break;}}}else m.face=z.yaw+any(-1.4f,1.4f);}
    m.want=0;if(m.roams){V3 g=m.goal-z.p;if(len(g.x,g.z)<1.2f)m.t=mn(m.t,0);m.want=.55f+.45f*(z.crook+.5f);}m.look=z.p+V3{0,1.45f*S,0}+ahead;break;
- case horde::Listen:{m.sees=false;m.want=0;m.goal=z.p;V3 h=m.heard-z.p;m.face=atan2(h.x,-h.z);m.look=m.heard+V3{0,1.2f,0};if(m.t<0){m.mood=horde::Rest;m.t=any(3,9);m.roams=false;m.wake*=.5f;}break;}
- case horde::Hunt:{hunting++;bool close_=there&&flat<13&&absf(to.y)<6;m.sees=close_||(there&&m.since<2.5f&&flat<60);if(close_)m.since=mn(m.since,4.f),m.heard=me();m.want=z.pace;m.goal=m.heard;m.look=m.heard+V3{0,1.4f,0};V3 h=m.heard-z.p;
-   if(m.since>14){m.mood=horde::Listen;m.t=any(2.5f,5);m.home=z.p;break;}if(!m.sees&&len(h.x,h.z)<2.2f&&m.t<0){m.t=any(1.2f,2.8f);m.heard=z.p+V3{any(-9,9),0,any(-9,9)};horde::voice(0,z,1);}break;}
- case horde::Call:hunting++;m.sees=false;m.want=0;m.goal=z.p;m.face=atan2(to.x,-to.z);m.look=z.p+V3{0,9,0}+ahead*.3f;if(m.t<0){m.mood=horde::Hunt;m.caller=false;called++;noise(z.p,150,.9f);int n=int(any(3,6.9f));for(int i=0,made=0;i<40&&made<n;i++){float a=any(0,TAU),r=any(3,9),x=z.p.x+r*(float)cos(a),q=z.p.z+r*(float)sin(a);if(!free_(x,q))continue;Zed*b=spawn(x,q);if(!b)break;made++;b->mind.rise=1;b->mind.wake=1.6f;b->mind.mood=horde::Hunt;b->mind.heard=me();b->mind.since=0;for(int s=0;s<7;s++){armed::Bit&e=armed::bit(0,{x+any(-.3f,.3f),b->p.y+.05f,q+any(-.3f,.3f)},{any(-1,1),any(.5f,2.2f),any(-1,1)},any(.5f,1.1f),any(.08f,.18f));e.grow=any(.4f,.9f);e.drag=3;e.r=.16f;e.g=.12f;e.b=.09f;e.a=.6f;}}}break;}}
-// ---- Where they are ------------------------------------------------------------------
-static void people_(float dt){hunting=0;for(auto&z:zed)if(lives(z)&&z.mind.on)think(z,dt);for(auto&d:dens){if(d.n<=0)continue;float r=len(d.x-player.x,d.z-player.z);d.wake=mx(0,d.wake-dt*.03f);
-   if(!d.out&&r<205&&(r>58||d.wake>0)){d.out=true;int made=0;for(int t=0;t<60&&made<d.n;t++){float a=any(0,TAU),q=1.5f+any(0,1)*(3+1.4f*d.n),x=d.x+q*(float)cos(a),z=d.z+q*(float)sin(a);if(!free_(x,z))continue;Zed*k=spawn(x,z,d.caller&&!made);if(!k)break;made++;k->mind.den=int(&d-dens.data());if(d.wake>.9f)rouse(*k,me(),1.5f);}d.n=made;}
-   else if(d.out&&r>250){int n=0;for(auto&z:zed)if(lives(z)&&z.mind.den==int(&d-dens.data())){n++;z.s=horde::Gone;}d.n=n;d.out=false;}}}
+ case horde::Listen:{m.sees=false;m.want=0;m.goal=z.p;V3 h=m.heard-z.p;m.face=atan2(h.x,-h.z);if(len(h.x,h.z)>6&&m.wake>.12f){m.goal=m.heard;m.want=1.25f;}m.look=m.heard+V3{0,1.2f,0};if(m.t<0){m.mood=horde::Rest;m.t=any(3,9);m.roams=false;m.wake*=.5f;}break;}
+ case horde::Hunt:{
+  hunting++;
+  if(m.relay){
+   m.relay=false;
+   for(auto&o:zed)if(&o!=&z&&lives(o)&&o.mind.mood<=horde::Listen&&size(o.p-z.p)<10){
+    rouse(o,m.heard,1.04f);o.mind.relay=false;
+   }
+  }
+  if(there&&flat<19&&m.warning<0){horde::voice(1,z,1.35f);m.warning=0;}
+  if(flat>26)m.warning=-1;
+  bool contact=there&&flat<9&&absf(to.y)<4;
+  m.sees=contact||(there&&m.since<2.3f&&flat<26);
+  if(contact){m.since=0;m.heard=me();}
+  if(m.since>m.memory){
+   m.mood=horde::Listen;m.t=any(3,6);m.home=z.p;m.want=0;m.wake=.12f;break;
+  }
+  m.want=z.pace;m.goal=m.heard;m.look=m.heard+V3{0,1.4f,0};
+  if(m.charging&&flat<32&&flat>5&&m.burst<3.2f){m.burst+=dt;m.want=8.35f;}
+  if(m.prone>0||m.rise>0)m.want=0;
+  if(!m.sees&&flat>14&&m.since<4&&absf(m.flank)>.4f){
+   V3 dir=unit(V3{m.heard.x-z.p.x,0,m.heard.z-z.p.z});
+   m.goal=m.goal+V3{-dir.z,0,dir.x}*(m.flank*mn(10,flat*.24f))+V3{vx,0,vz}*1.7f;
+  }
+  if(!m.sees&&len(m.heard.x-z.p.x,m.heard.z-z.p.z)<2.2f&&m.t<0){
+   m.t=any(1.2f,2.8f);m.heard=z.p+V3{any(-9,9),0,any(-9,9)};horde::voice(0,z,1);
+  }
+  break;}
+ case horde::Call:
+  hunting++;m.sees=false;m.want=0;m.goal=z.p;m.face=atan2(to.x,-to.z);m.look=z.p+V3{0,9,0}+ahead*.3f;
+  if(m.t<0){
+   m.mood=horde::Hunt;m.caller=false;called++;noise(z.p,185,2.35f);
+   if(director.beat!=Relief)pack(int(mn(5,mx(0,director.cap-horde::alive))),true);
+  }break;
+ }}
+static void people_(float dt){
+ hunting=0;auto&D=director;
+ for(auto&z:zed)if(lives(z)&&z.mind.on){
+  if(len(z.p.x-player.x,z.p.z-player.z)>255&&z.mind.den<0){z.s=horde::Gone;continue;}
+  think(z,dt);
+ }
+ if(!raidLives())return;
+ int room=int(D.cap)-hunting;
+ if(D.armed&&D.pack<=0&&D.beat!=Relief&&room>0){
+  D.pack=D.hall?.36f:D.beat==Surge?.55f:2.4f;
+  int need=D.goal-hunting;
+  if(need>0){
+   int n=int(mn(need,D.beat==Surge||D.hall?9:3));
+   pack(n,D.arrivals%5==2);
+  }
+  if(D.beat==Build&&D.age<11&&horde::alive<D.cap)pack(3,false,true);
+ }
+ if(D.beat==Build&&D.answer<=0&&D.left>2){
+  D.answer=D.draw(2.5f,5);float a=player.yaw+D.side;
+  voice(foley::Cry,me()+V3{float(sin(a)),0,-float(cos(a))}*46,2.f,D.draw(.74f,1.1f));D.side+=2.4f;
+ }
+ if(D.hall)return;
+ for(auto&d:dens){
+  if(d.n<=0)continue;float r=len(d.x-player.x,d.z-player.z);d.wake=mx(0,d.wake-dt*.03f);
+  if(!d.out&&r<205&&r>38&&horde::alive<D.cap+32&&((int(elapsed*60)+int(&d-dens.data()))%15==0)){
+   int made=0;
+   for(int t=0;t<35&&made<d.n;t++){
+    float a=any(0,TAU),q=1.5f+any(0,1)*(3+1.4f*d.n),x=d.x+q*cos(a),z=d.z+q*sin(a),y;
+    if(!hidden(x,z,false,y))continue;
+    Zed*k=spawn(x,z,d.caller&&!made);if(!k)break;
+    k->mind.den=int(&d-dens.data());made++;
+    if(d.wake>.25f)rouse(*k,me(),d.wake);
+    else if(!k->mind.caller&&any(0,1)<.14f){k->mind.sleeper=true;k->mind.prone=1;}
+   }
+   if(made){d.out=true;d.n=made;}
+  }else if(d.out&&r>250){
+   int n=0;
+   for(auto&z:zed)if(lives(z)&&z.mind.den==int(&d-dens.data())){
+    if(z.away<220){z.mind.den=-1;continue;}n++;z.s=horde::Gone;
+   }
+   d.n=n;d.out=false;
+  }
+ }
+}
 static void settle_(V3 camp,V3 heart,RNG&r,int soldiers){ // more people, more of them
  dens.clear();auto in=[&](float a,float b){return a+(b-a)*r.next();};V3 way=heart-camp;float L=len(way.x,way.z);auto roomy=[&](float x,float z,float gap){if(absf(x)>3900||absf(z)>3900||relief(x,z)<1.2f||relief(x,z)>520||slopeAt(x,z)>.62f||waterAt(x,z)>relief(x,z)||inRock(x,z)||len(x-camp.x,z-camp.z)<95||(reached_&&!reached_[int((x+L0)/8)+int((z+L0)/8)*1024]))return false;for(auto&d:dens)if(len(d.x-x,d.z-z)<gap)return false;return true;};
  int want=int(330*(.6f+.4f*soldiers));for(int t=0;t<60000&&(int)dens.size()<want;t++){bool near_way=dens.size()%8==0;float f=in(.08f,1.f),x,z;if(near_way){float s=in(-1,1);s=s*absf(s)*260;x=camp.x+way.x*f-way.z/L*s;z=camp.z+way.z*f+way.x/L*s;}else{x=in(-3850,3850);z=in(-3850,3850);}if(!roomy(x,z,near_way?80:105))continue;
