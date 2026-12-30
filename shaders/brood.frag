@@ -34,8 +34,14 @@ void main(){
  else if(stuff<1.5){base=mix(vec3(.30,.215,.120),vec3(.52,.46,.35),smoothstep(.0,.65,along_));base=mix(base,vec3(.10,.012,.008),.75*(1.-smoothstep(.0,.42,along_)));rough=.30;coat=.6;thin=.4;}
  else if(stuff<2.5){float look_=dot(N,V);if(along_>.5){float red=pow(ridge(sewn*vec3(420.)+2.*lump(sewn*160.)),7.)*smoothstep(.95,.6,look_);base=mix(vec3(.50,.47,.42),vec3(.30,.03,.025),red*.8);base=mix(base,vec3(.006),smoothstep(.972,.978,look_));}else base=mix(vec3(.010,.008,.008),vec3(.30,.29,.25),smoothstep(.985,.993,look_));rough=.06;coat=1.;thin=.2;}
  else if(stuff<3.5){base=vec3(.34,.33,.30);rough=.06;coat=1.;thin=1.;}
+ else if(stuff>6.5&&stuff<10.5){ // planks, iron, cloth and burnt marks
+  coat=0.;thin=0.;if(stuff<7.5){vec3 w=sewn*vec3(2.2,26.,26.)+along_;float g_=lump(w*vec3(1.,1.2,1.2)),k=lump(w*vec3(2.4,5.,5.)+3.);base=mix(vec3(.125,.082,.050),vec3(.235,.170,.110),g_)*mix(.72,1.08,k);base=mix(base,vec3(.040,.032,.025),smoothstep(.62,.9,lump(sewn*5.+along_))*.5);rough=.78;N=normalize(N+.10*(vec3(k,g_,lump(w*3.+8.))-.5));}
+  else if(stuff<8.5){float r_=lump(sewn*60.);base=mix(vec3(.055,.055,.058),vec3(.13,.055,.025),smoothstep(.62,.85,r_));rough=mix(.36,.8,smoothstep(.62,.85,r_));}
+  else if(stuff<9.5){float t_=sin(sewn.x*900.)*sin(sewn.z*900.+sewn.y*900.);base=vec3(.115,.112,.080)*mix(.75,1.15,lump(sewn*3.1))*(1.+.06*t_);base=mix(base,vec3(.045,.040,.030),smoothstep(.55,.85,lump(sewn*vec3(1.6,4.,1.6)+9.))*.55);rough=.92;thin=.55;}
+  else{base=vec3(.012,.004,.004);rough=.7;lit=vec3(.55,.018,.035)*(.25+two.z);}}
+ else if(stuff>10.5){base=vec3(.30,.22,.12);rough=.3;coat=0.;thin=0.;lit=vec3(1.,.56,.20)*2.6;}
  else if(stuff>4.5){base=vec3(.0075,.0065,.0065);rough=.42;coat=.10;thin=0.;}
- else{vec3 f=normalize(cross(dFdx(world),dFdy(world)));if(dot(f,V)<0.)f=-f;N=f;base=vec3(.055,.0015,.006);rough=.08;coat=1.;thin=.6;float inner=lump(sewn*34.+V*1.7),core=pow(sat(1.-abs(2.*lump(sewn*21.+V*.9+7.)-1.)),5.);glow=1.;lit=vec3(.40,.0035,.016)*(.02+.30*inner*inner*inner+1.7*core*inner)*(.12+two.z)*(.30+.70*pow(sat(dot(N,V)),2.));}
+ else{vec3 f=normalize(cross(dFdx(world),dFdy(world)));if(dot(f,V)<0.)f=-f;N=f;base=vec3(.055,.0015,.006);rough=.08;coat=1.;thin=.6;float big_=six.x>19.5?.085:1.;float inner=lump(sewn*34.*big_+V*1.7),core=pow(sat(1.-abs(2.*lump(sewn*21.*big_+V*.9+7.)-1.)),5.);glow=1.;float in_=lump(sewn*vec3(9.,3.,9.)*mix(1.,.16,step(19.5,six.x))+V*2.3);lit=vec3(.34,.0024,.012)*(.05+.42*inner*inner*inner*in_+1.3*core*inner*in_)*(.12+two.z)*(.25+.75*pow(sat(dot(N,V)),2.));}
  rough=clamp(rough,.05,1.);vec3 dx=dFdx(N),dy=dFdy(N);float spread=min(.18,.30*(dot(dx,dx)+dot(dy,dy)));rough=sqrt(sat(rough*rough+spread));float film=sqrt(.015+spread);if(rain>.02)coat=max(coat,sat(rain*1.4));
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.5?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);
@@ -45,10 +51,10 @@ void main(){
  float dry=1.-smoothstep(.05,.30,base.r/max(base.g+base.b,.001)-.85);vec3 through=base*mix(.25,1.,dry)*vec3(1.05,.46,.34)*(sat(.36-abs(nl-.02))*.55+thin*.9*pow(sat(dot(v,L)*.5+.5),3.)); // light that went in and came out red
  vec3 direct=(base*n1+through*(skin||thin>.3?1.:0.)+vec3(s1+s2)*(stuff>4.5?.22:1.))*dir*vis;
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);
- vec3 R=reflect(v,N);float fr=stuff>4.5?.022:min(.42,.04+.96*pow(1.-nv,5.));vec3 above=mix(horizon(R),ambient()*1.25,smoothstep(0.,.6,R.y)),mirror=mix(amb*.55,above,smoothstep(-.18,.16,R.y));
+ vec3 R=reflect(v,N);float fr=stuff>4.5&&stuff<5.5?.022:min(.42,.04+.96*pow(1.-nv,5.));vec3 above=mix(horizon(R),ambient()*1.25,smoothstep(0.,.6,R.y)),mirror=mix(amb*.55,above,smoothstep(-.18,.16,R.y));
  vec3 soft=(base*amb*(1.+.35*thin)+mirror*fr*(coat*.95+.25*(1.-rough)))*shade_*inside;
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l)*.36;float n2=dot(N,l),h2=sat(dot(N,normalize(l+V)));soft+=e*(base*sat(n2)+base*vec3(1.2,.35,.2)*sat(.35-abs(n2)) *.6+(pow(h2,40.)*.10+pow(h2,420.)*1.1*coat)*step(0.,n2));if(stuff>1.5&&stuff<2.5&&along_<.5)soft+=e*vec3(.80,1.,.72)*5.*pow(sat(dot(N,V)),6.);} // eyes give a lamp back
- if(flashAt.w>.001){vec3 l,e=flashOn(world,l);soft+=e*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),90.)*.5*coat);}
+ if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);soft+=e*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),90.)*.5*coat);}
  soft+=lit*(.55+2.4*(1.-daylight()));if(skin&&two.z>.01){float under_=pow(ridge(q*vec3(15.,9.,15.)+2.2*lump(q*6.)),9.);soft+=vec3(.55,.008,.022)*two.z*under_*.09*smoothstep(1.25,1.7,sewn.y);}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);color=vec4(air(min(soft+direct,vec3(40.)),v,dist,world.y),sunShare);
 }

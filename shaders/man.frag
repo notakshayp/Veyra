@@ -30,7 +30,7 @@ void main(){
  if(manIs.x<.5)soft+=base*ambient()*pow(1.-nv,3.)*.5*occ*inside; // cloth keeps a pale edge
  if(manIs.y>.5){float nl=dot(N,L);soft+=base*vec3(.30,.09,.045)*dir*vis*sat(.35-abs(nl-.05));} // blood under skin at the edge of the light
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ);}
- if(flashAt.w>.001){vec3 l,e=flashOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ)*.5;}
+ if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ)*.5;}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);
  color=vec4(air(min(soft+direct,vec3(40.)),v,dist,world.y),sunShare);
 }

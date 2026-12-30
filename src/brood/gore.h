@@ -34,11 +34,13 @@ static void spray(V3 p,V3 d,float much,int not_){ // out along the shot, some of
  V3 me{player.x-p.x,eyeHeight-.35f-p.y,player.z-p.z};float l=size(me);if(l<2.4f)onPlayer=mn(1,onPlayer+.16f*much*(1-l/2.4f)*(1.1f-dot(unit(me),d)*-.6f));}
 // ---- What comes off ----
 static int loose_(const Beast&z,int c,int e,V3 v,V3 turn){int k=-1;for(int i=0;i<most;i++)if(!beast[i].here){k=i;break;}if(k<0)for(int i=0;i<most;i++)if(beast[i].piece&&(k<0||beast[i].age>beast[k].age))k=i;if(k<0)return -1;Beast&q=beast[k];if(q.here)alive--;q=z;alive++;q.piece=true;q.keepA=c;q.keepB=e;q.cuts=0;q.v=v;q.turning=turn;q.age=0;q.fresh=true;q.rests=false;q.dead=true;q.fall=-1;q.pump=0;q.root=bodies[z.body].J[c];return k;}
+static void cry_(int kind,V3 p,float gain,float rate){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
+static float voiceOf(const Beast&z){static const float r[]={1.55f,1.15f,.92f,.80f,.62f};return r[bodies[z.body].kind]*(.92f+.16f*((z.luck>>5&255)/255.f));}
 static void sever(Beast&z,int c,V3 d,float force,bool flies=true){
- auto&B=bodies[z.body];int e=endOf(B,c);if(lost(z,c)||z.cuts>=5)return;V3 at=z.b[c].p;if(flies){V3 w=d*(force*any(.7f,1.3f))+V3{any(-.8f,.8f),any(1.2f,3.2f),any(-.8f,.8f)}+z.v*.6f;loose_(z,c,e,w,V3{any(-1,1),any(-1,1),any(-1,1)}*any(5,13));}
+ auto&B=bodies[z.body];int e=endOf(B,c);if(lost(z,c)||z.cuts>=5)return;V3 at=z.b[c].p;cry_(foley::Rip,at,.62f,any(.85f,1.15f));if(flies){V3 w=d*(force*any(.7f,1.3f))+V3{any(-.8f,.8f),any(1.2f,3.2f),any(-.8f,.8f)}+z.v*.6f;loose_(z,c,e,w,V3{any(-1,1),any(-1,1),any(-1,1)}*any(5,13));}
  z.cut[z.cuts++]={c,e};z.pump=mx(z.pump,B.kind==Skitter?.4f:2.6f);z.pumpAt=c;spray(at,unit(d+V3{0,.35f,0}),1.3f,int(&z-beast));}
 static void burst(Beast&z,V3 d){ // the head
- auto&B=bodies[z.body];int c=B.head;if(lost(z,c))return;V3 at=z.b[c].p+z.b[c].q.turn({0,(B.over?-.06f:.06f)*z.tall,.02f});if(B.jaw>=0&&any(0,1)<.75f)loose_(z,B.jaw,B.jaw+1,d*any(1,3)+V3{any(-1.5f,1.5f),any(1.5f,3.5f),any(-1.5f,1.5f)},V3{any(-1,1),any(-1,1),any(-1,1)}*14);
+ auto&B=bodies[z.body];int c=B.head;if(lost(z,c))return;cry_(foley::Rip,z.b[c].p,.75f,.8f);V3 at=z.b[c].p+z.b[c].q.turn({0,(B.over?-.06f:.06f)*z.tall,.02f});if(B.jaw>=0&&any(0,1)<.75f)loose_(z,B.jaw,B.jaw+1,d*any(1,3)+V3{any(-1.5f,1.5f),any(1.5f,3.5f),any(-1.5f,1.5f)},V3{any(-1,1),any(-1,1),any(-1,1)}*14);
  z.cut[int(mn(4,z.cuts))]={c,endOf(B,c)};z.cuts=mn(5,z.cuts+1);z.pump=B.kind==Skitter?.5f:3.4f;z.pumpAt=c;spray(at,d,2.4f,int(&z-beast));spray(at,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.2f,int(&z-beast));
  for(int i=0;i<16;i++){Bit&b=bit(2,at,d*any(.5f,5)+V3{any(-3,3),any(.5f,4.5f),any(-3,3)},any(1,2.2f),any(.010f,.028f));b.fall=9.8f;b.spin=any(-11,11);bool bone_=i%3==0;b.r=bone_?.42f:.13f;b.g=bone_?.33f:.010f;b.b=bone_?.24f:.010f;b.a=1;}}
 // ---- Falling: every joint a weight, every bone a rope ----
@@ -82,13 +84,13 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
  static Meet h[10];int n=0;for(int i=0;i<most&&n<10;i++){Beast&z=beast[i];if(!z.here||z.piece)continue;Meet q;q.far=reach_;if(meets(z,o,d,reach_,0,q)){q.who=i;h[n++]=q;}}if(!n)return reach_;std::sort(h,h+n,[](const Meet&a,const Meet&b){return a.far<b.far;});float left=rifle?1:.8f;int pass=mn(n,rifle?3:1);
  for(int i=0;i<pass;i++){Beast&z=beast[h[i].who];auto&B=bodies[z.body];int b=h[i].bone;V3 at=h[i].at;float base=54*left;bool head=b==B.head||b==B.jaw,limb=false;int c=b;
   if(z.holes<4||true){int k=z.holes<4?z.holes++:int(z.dice()*3.99f);z.hole[k]={inside_(z,b,at),(B.kind==Skitter?.018f:.034f)*any(.8f,1.35f)};}stain(z,b,at,any(.09f,.16f)*(B.kind==Skitter?.5f:1));
-  spray(at,d,(head?1.5f:1.f)*(.75f+.25f*left),h[i].who);lastHit=0;lastKill=false;
+  spray(at,d,(head?1.5f:1.f)*(.75f+.25f*left),h[i].who);cry_(foley::Flesh,at,.48f,1);if(!z.dead&&any(0,1)<.5f)cry_(foley::PaleHurt,at,.55f,voiceOf(z));lastHit=0;lastKill=false;
   while(c>0&&B.finger[c])c=B.parent[c];if(c==B.arm[0]-1||c==B.arm[1]-1)c++;bool spine_=c==0||c==B.head||c==B.jaw;for(int k=0;k<B.spineN;k++)spine_|=c==B.spine[k];for(int k=0;k<B.neckN;k++)spine_|=c==B.neck[k];limb=!spine_;
   if(limb){z.worn[c]+=base*any(.8f,1.25f);float holds=B.kind==Skitter?20:B.kind==Springer?62:c==B.arm[0]+2||c==B.arm[1]+2?50:88;if(z.worn[c]>holds)sever(z,c,d,any(1.5f,4.f)*left);}
   if(z.dead){if(z.fall>=0){Fall&F=falling[z.fall];for(int k=0;k<F.pts;k++)F.o[k]=F.o[k]-d*(exp(-sq(size(F.p[k]-at)/.22f))*left*.035f);F.calm=0;}else if(z.rests){fell(h[i].who,at,d,2.2f*left);}if(head&&any(0,1)<.6f)burst(z,d);left*=.62f;continue;}
   z.hp-=base*(head?4.2f:limb?.55f:1);z.stun=mx(z.stun,rifle?.20f:.14f);z.v=z.v*.45f+V3{d.x,0,d.z}*(left*.9f);z.jerk={any(-.5f,.5f),any(-.6f,.6f),any(-.6f,.6f)};z.jerkFor=.12f;z.jerkIn=-1;
   int legs=0;for(auto&l:B.limbs)legs+=lost(z,l.b[0])||lost(z,l.b[1]);if(B.limbs.size()<=2){if(legs&&z.crawl<=0&&z.hp>0){z.crawl=1;z.crawlFor=0;z.hp=mx(z.hp,90);z.pump=3;}}else if(legs>=(B.limbs.size()>4?4:2))z.hp=mn(z.hp,0);
-  if(z.hp<=0){killed++;lastKill=true;if(head)burst(z,d);fell(h[i].who,at,d,(rifle?2.3f:1.6f)*left);}left*=.62f;}
+  if(z.hp<=0){killed++;lastKill=true;if(head)burst(z,d);else cry_(foley::PaleDie,at,.6f,voiceOf(z));fell(h[i].who,at,d,(rifle?2.3f:1.6f)*left);}left*=.62f;}
  return h[pass-1].far+(n<pass?1e9f:0);}
 static void blows(){V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=beast[i];if(!z.here||z.dead||z.piece)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.8f||(d.x*f.x+d.z*f.z)<l*.4f)continue;k++;z.hp-=60;z.v=z.v+f*5;z.stun=.5f;lastHit=0;V3 at=z.b[bodies[z.body].spine[0]].p;spray(at,f,.6f,i);if(z.hp<=0){killed++;lastKill=true;fell(i,at,f,3.4f);}}}
 static void still_(){for(auto&f:falling)f.on=false;onPlayer=0;pools.clear();}

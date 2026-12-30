@@ -4,7 +4,8 @@
 // from where the feet are, how fast the body goes and how the ground lies.
 namespace brood{
 struct Step{V3 now,from,to,fold;float late=0;bool up=false,swings=false;};
-struct Beast{bool here=false;int body=0;float tall=1;V3 p,v;float yaw=0,phase=0,pace=0,age=0,away=99,hop=0,lean=0,roll=0,gape=0,gapeTo=0,crouch=0,reach=0;Step feet[10];bool set=false,fresh=true;unsigned luck=1;float jerkIn=1,jerkFor=0;V3 jerk,jerked,look;float eyeYaw=0,eyePitch=0;Pose b[boneMax];float glow=0,crook=0;
+struct Beast{enum Mood{Rest,Listen,Hunt,Leap,Call};struct Mind{Mood mood=Rest;float wake=0,t=0,since=99,cool=0,blow=0,face=0,rise=0;bool roams=false,struck=false;int den=-1;V3 heard,home,goal,air;}mind;
+ bool here=false;int body=0;float tall=1;V3 p,v;float yaw=0,phase=0,pace=0,age=0,away=99,hop=0,lean=0,roll=0,gape=0,gapeTo=0,crouch=0,reach=0;Step feet[10];bool set=false,fresh=true;unsigned luck=1;float jerkIn=1,jerkFor=0;V3 jerk,jerked,look;float eyeYaw=0,eyePitch=0;Pose b[boneMax];float glow=0,crook=0;
  struct Hole{V3 at;float r;};struct Cut_{int from,to;};Hole hole[4],stain[6];Cut_ cut[5];int holes=0,stains=0,cuts=0,keepA=0,keepB=0,pumpAt=0,fall=-1;bool piece=false,dead=false,rests=false;float hp=100,crawl=0,crawlFor=0;V3 trail;float pump=0,stun=0,worn[boneMax]={};V3 turning,root;
  float dice(){luck=luck*1664525u+1013904223u;return (luck>>8)*(1.f/16777216.f);}float in(float a,float c){return a+(c-a)*dice();}};
 constexpr int most=160;static Beast beast[most];static int alive=0;
@@ -23,12 +24,13 @@ static void pose(Beast&z,float dt){
  // ---- When does each foot go ----
  float f=v>.06f?mn(g.quick,v/(g.stride*L)):0,worst=0;const int n=(int)B.limbs.size();auto home=[&](int i){V3 t=Y.turn(B.limbs[i].tip*S);return V3{z.p.x+t.x,0,z.p.z+t.z};};
  if(!z.set){z.set=true;for(int i=0;i<n;i++){V3 h=home(i);h.y=standOn(h.x,h.z,z.p.y);z.feet[i].now=z.feet[i].from=z.feet[i].to=h;z.feet[i].up=false;}z.look=z.p+ahead*6+V3{0,B.high*S,0};}
- for(int i=0;i<n;i++){V3 h=home(i);worst=mx(worst,len(h.x-z.feet[i].now.x,h.z-z.feet[i].now.z));}bool mid_=false;for(int i=0;i<n;i++)mid_|=z.feet[i].up;if(v<=.06f&&(mid_||worst>.16f*L))f=mn(2.2f,.9f*g.quick);z.phase+=f*dt;z.phase-=fl(z.phase);
+ if(z.hop>0){for(int i=0;i<n;i++){auto&l=B.limbs[i];V3 t=Y.turn(l.tip*S+(l.front?V3{0,.12f,.34f}:V3{0,.10f,-.46f})*L);z.feet[i].now=lerp(z.feet[i].now,z.p+t,1-exp(-dt*16));z.feet[i].up=true;z.feet[i].swings=false;z.feet[i].to=z.feet[i].now;}f=0;}
+ for(int i=0;i<n;i++){V3 h=home(i);worst=mx(worst,len(h.x-z.feet[i].now.x,h.z-z.feet[i].now.z));}bool mid_=false;for(int i=0;i<n;i++)mid_|=z.feet[i].up;if(z.hop<=0&&v<=.06f&&(mid_||worst>.16f*L))f=mn(2.2f,.9f*g.quick);z.phase+=f*dt;z.phase-=fl(z.phase);
  float mean=0,front=0,rear=0,left=0,right=0;int nf=0,nr=0;
  for(int i=0;i<n;i++){auto&l=B.limbs[i];auto&s=z.feet[i];float shift=l.phase;if(B.kind==Hound){static const float run[]={.50f,.02f,.62f,.14f};float w=run[i%4],d=w-shift;d-=fl(d+.5f);shift+=d*sm(.25f,.7f,fast);}float q=z.phase+shift;q-=fl(q);bool swing=f>0&&q>g.duty&&(s.swings||(q-g.duty)/(1-g.duty)<.5f);
   if(swing){float u=clamp((q-g.duty)/(1-g.duty));if(!s.swings){s.up=s.swings=true;s.from=s.now;s.late=u;}float left_=(1-u)*(1-g.duty)/f,lead=.5f*g.duty/f;V3 t=home(i)+V3{z.v.x,0,z.v.z}*(left_+lead);t.y=standOn(t.x,t.z,z.p.y+.5f*L);if(absf(t.y-z.p.y)>.8f*L)t.y=z.p.y+clamp(t.y-z.p.y,-.8f*L,.8f*L);s.to=t;u=clamp((u-s.late)/(1-s.late));float k=u*u*(3-2*u);s.now=lerp(s.from,s.to,k);s.now.y=mix(s.from.y,s.to.y,sm(0,.75f,u))+l.lift*S*(1+.7f*fast)*(float)sin(PI*__builtin_powf(u,.8f));}
-  else if(s.up){s.swings=false;s.now=lerp(s.now,s.to,1-exp(-dt*45));if(size(s.now-s.to)<.02f*L){s.up=false;s.now=s.to;}} // the last of a step is never skipped
-  V3 h=home(i);float gy=standOn(h.x,h.z,z.p.y);mean+=gy;if(l.front)front+=gy,nf++;else rear+=gy,nr++;(l.tip.x>0?left:right)+=gy;if(!s.up&&f==0&&absf(s.now.y-gy)>.6f*L)s.now=h,s.now.y=gy;}
+  else if(s.up&&z.hop<=0){s.swings=false;s.now=lerp(s.now,s.to,1-exp(-dt*45));if(size(s.now-s.to)<.02f*L){s.up=false;s.now=s.to;}} // the last of a step is never skipped
+  V3 h=home(i);float gy=standOn(h.x,h.z,z.p.y);mean+=gy;if(l.front)front+=gy,nf++;else rear+=gy,nr++;(l.tip.x>0?left:right)+=gy;if(z.hop<=0&&!s.up&&f==0&&absf(s.now.y-gy)>.6f*L)s.now=h,s.now.y=gy;}
  mean/=n;float slope=0,bank=0;if(nf&&nr){front/=nf;rear/=nr;float base=0,c=0;for(auto&l:B.limbs){base+=(l.front?1.f/nf:-1.f/nr)*l.tip.z;c+=absf(l.tip.x);}slope=atan2(front-rear,base*S);bank=atan2(left-right,c*S);}
  z.lean+=(slope-z.lean)*(1-exp(-dt*9));z.roll+=(clamp(bank,-.6f,.6f)-z.roll)*(1-exp(-dt*9));
  // ---- The body over the feet ----
@@ -36,7 +38,7 @@ static void pose(Beast&z,float dt){
  if(B.kind==Springer||B.kind==Hound){float a=(z.phase+(B.kind==Springer?-.52f:-.30f));a-=fl(a);float w=1-g.duty+.10f;fly=a<w?4*(a/w)*(1-a/w):0;fly*=g.hop*(v>.1f)*B.leg;tip=(float)sin(TAU*(z.phase-(B.kind==Springer?.40f:.34f)))*g.nod*mn(1,v);}
  else if(B.kind==Walker||B.kind==Caller)fly=(-.018f*(float)cos(2*beatNow)-.012f)*mn(1,v)*(1+fast);else fly=.006f*(float)sin(2*beatNow)*mn(1,v*2);
  float breath=(float)sin(z.age*(1.3f+1.8f*fast)+z.body);V3 J0=B.J[0]*S;float sideways=four?0:(float)sin(beatNow)*.030f*mn(1,v);
- Q tilt=four?spin({0,0,1},z.roll)*spin({1,0,0},-z.lean+tip):spin({1,0,0},.05f+.16f*fast);Q pel=Y*tilt;V3 up_{0,J0.y*(four?.985f:.955f)*(1-.30f*z.crouch)+fly*S+.004f*breath,0};V3 at=V3{z.p.x,mix(z.p.y,mean,.7f),z.p.z}+Y.turn({sideways,0,J0.z})+up_;
+ Q tilt=four?spin({0,0,1},z.roll)*spin({1,0,0},-z.lean+tip):spin({1,0,0},.05f+.16f*fast);Q pel=Y*tilt;V3 up_{0,J0.y*(four?.985f:.955f)*(1-.30f*z.crouch)+fly*S+.004f*breath-z.mind.rise*z.mind.rise*(B.high+.2f)*S,0};V3 at=V3{z.p.x,mix(z.p.y,mean,z.hop>0?0:.7f),z.p.z}+Y.turn({sideways,0,J0.z})+up_;
  Q add[boneMax];for(int i=0;i<B.nb;i++)add[i]=Q();
  for(int k=0;k<B.spineN;k++){float share=1.f/B.spineN;if(four)add[B.spine[k]]=spin({1,0,0},((float)sin(TAU*(z.phase-.12f)+.5f*k)*g.flex*mn(1,v)+.02f*breath)*share*1.6f)*spin({0,1,0},(float)sin(beatNow+k*.8f)*.05f*share*mn(1,v));
   else add[B.spine[k]]=spin({1,0,0},(.03f*breath+.22f*fast)*share)*spin({0,1,0},(float)sin(beatNow)*.24f*share*mn(1,v))*spin({0,0,1},(float)cos(beatNow)*.05f*share*mn(1,v));}

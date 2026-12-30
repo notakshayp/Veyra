@@ -19,8 +19,11 @@ enum Kind{ // ground under a boot
  // the weapons, in the order armed::sound counts them
  ShotRifle,ShotPistol,Action,Sling,MagOut,MagIn,Brass,Dry,Swing,Thud,Rack,
  // the horde: three sets of recorded voices, then what is struck here
- Groan,Snarl,Cry,Flesh,Tumble,Kinds};
-typedef std::vector<short> Take;
+ Groan,Snarl,Cry,Flesh,Tumble,
+ // the pale ones, the stone and the sky over it: stand-ins until recordings take their place
+ PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,Kinds,Spoken=Kinds};
+static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom"}; // the names their recordings go by
+typedef std::vector<short> Take;static Take spoken[64];static std::atomic<bool> spokenReady[64];
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
 struct Maker{
@@ -39,6 +42,12 @@ struct Maker{
  // Loose grains: many tiny strikes, thick where the weight is.
  void grains(float at,float len,int count,float lo,float hi,float fall,float gain,float lean=1){
   for(int k=0;k<count;k++){float q=powf(u(),lean),e=sinf(PI*mn(1,q*1.25f+.05f));ring(at+len*q,lo*powf(hi/lo,u()),fall*in(.5f,1.7f),gain*e*u()*u());}}
+ // A throat that is not quite one: pulses that cannot hold their pitch, driven
+ // through three hollows whose size slides from one vowel to another.
+ void throat(float at,float len,float hz0,float hz1,float rough,float wet,float gain,const float*a,const float*b,float rise,float fall){
+  int s=int(at*sr),n=int(len*sr);float ph=0,y1[3]={},y2[3]={},jit=0,hold=0;for(int i=0;i<n&&s+i<(int)o.size();i++){float t=i/float(n),e=mn(1,t/rise)*mn(1,(1-t)/fall);if(i%240==0){hold=w();}jit+=.004f*(hold-jit);float hz=hz0*powf(hz1/hz0,t)*(1+rough*3.2f*jit+.03f*sinf(TAU*5.3f*i/sr));ph+=hz/sr;if(ph>=1)ph-=1;float pulse=powf(1-ph,5)*2-.33f,sub=(ph<.5f?1:-1)*.25f*rough,x=(pulse+sub)*(1-wet)+w()*wet*(.4f+.6f*powf(1-ph,2)),sum=0;
+   for(int k=0;k<3;k++){float f=mix(a[k],b[k],t),r=expf(-PI*(70+45*k)/sr),c=2*r*cosf(TAU*f/sr),y=(1-r)*x*3+c*y1[k]-r*r*y2[k];y2[k]=y1[k];y1[k]=y;sum+=y*(k==0?1.f:k==1?.75f:.5f);}o[s+i]+=gain*e*sum;}}
+ void clicks(float at,float len,int count,float lo,float hi,float gain){for(int i=0;i<count;i++){float t=at+len*powf(i/float(count),.8f+.4f*u());ring(t,in(lo,hi),in(.0015f,.004f),gain*in(.4f,1));hiss(t,.004f,gain*.7f,1200,6000,.0002f,.0012f);}}
  // Push the peaks together, as air and ears do beside something this loud.
  void crush(float k){float m=1e-6f;for(float v:o)m=mx(m,absf(v));for(float&v:o)v=tanhf(v/m*k);}
  // One round: the snap of the bullet, the punch of the gas, the body of the
@@ -87,6 +96,16 @@ static void make(){
   case Swing:{float len=.30f;m.open(len+.05f);float lp=0,bp=0;for(int i=0;i<(int)m.o.size();i++){float q=i/(len*sr),e=q<1?sinf(PI*q):0;float f=2*sinf(PI*(260+900*e)/sr);lp+=f*bp;bp+=f*(m.w()-lp-.7f*bp);m.o[i]+=e*e*bp;}m.done(t,.40f);break;}
   case Thud:m.open(.30f);m.ring(.002f,m.in(130,210),.020f,1.f,-50);m.hiss(.001f,.06f,1.6f,300,m.in(2600,4200),.0006f,.010f);m.grains(.01f,.22f,int(m.in(16,40)),1200,5200,.0012f,.4f,1.6f);m.done(t,.60f);break;
   case Rack:m.open(.46f);m.hiss(.002f,.09f,.8f,700,m.in(3600,4800),.012f,.022f);m.ring(.075f,m.in(980,1250),.009f,.7f);m.hiss(.075f,.02f,.9f,900,8000,.0003f,.0026f);m.hiss(.19f,.05f,.6f,800,4600,.008f,.012f);m.ring(.235f,m.in(300,380),.020f,.8f);m.ring(.236f,m.in(1500,1900),.007f,.9f);m.hiss(.235f,.03f,1.4f,700,9000,.0002f,.0030f);m.done(t,.72f);break;
+  case PaleBreath:{m.open(1.5f);const float a[]={480,1050,2300},b[]={330,820,2100};m.throat(.02f,m.in(.9f,1.4f),m.in(46,62),m.in(34,48),1.4f,.86f,1,a,b,.35f,.5f);m.clicks(m.in(.1f,.5f),m.in(.3f,.7f),int(m.in(4,12)),500,1700,.10f);m.done(t,m.in(.30f,.42f));break;}
+  case PaleHear:{m.open(.75f);const float a[]={700,1500,2900},b[]={1050,2200,3400};m.throat(.01f,m.in(.22f,.36f),m.in(120,170),m.in(210,300),.8f,.93f,1,a,b,.75f,.10f);m.clicks(m.in(.28f,.36f),m.in(.18f,.30f),int(m.in(5,11)),900,2600,.42f);m.done(t,m.in(.42f,.55f));break;}
+  case PaleHunt:{m.open(1.45f);const float a[]={620,1350,2700},b[]={980,1900,3300};float h=m.in(210,330);m.throat(0,m.in(.75f,1.2f),h,h*m.in(1.5f,2.3f),1.7f,.34f,1,a,b,.10f,.35f);m.throat(.01f,m.in(.7f,1.1f),h*.507f,h*.9f,2.4f,.30f,.8f,b,a,.12f,.30f);m.throat(.03f,.9f,h*1.49f,h*2.6f,1.2f,.5f,.35f,b,b,.2f,.5f);m.crush(1.8f);m.done(t,m.in(.70f,.85f));break;}
+  case PaleHurt:{m.open(.62f);const float a[]={900,1500,2800},b[]={520,1100,2500};float h=m.in(240,380);m.throat(0,m.in(.26f,.46f),h*1.3f,h*.62f,1.9f,.40f,1,a,b,.04f,.5f);m.crush(1.5f);m.done(t,m.in(.55f,.7f));break;}
+  case PaleDie:{m.open(2.1f);const float a[]={760,1300,2600},b[]={300,760,2000};float h=m.in(170,250);m.throat(0,m.in(1.1f,1.8f),h,h*.22f,2.2f,.50f,1,a,b,.04f,.7f);m.clicks(m.in(.7f,1.f),m.in(.5f,.9f),int(m.in(8,20)),300,1100,.16f);m.done(t,m.in(.55f,.7f));break;}
+  case PaleCall:{m.open(3.6f);const float a[]={420,900,2300},b[]={860,1500,3000};float h=m.in(92,118);for(int v=0;v<4;v++){static const float iv[]={1,1.498f,2.03f,2.98f};m.throat(v*.05f,3.3f,h*iv[v]*m.in(.98f,1.02f),h*iv[v]*m.in(1.22f,1.42f),1.f+.4f*v,.22f+.07f*v,v?.55f:1.f,a,b,.30f,.35f);}m.hiss(.1f,3.2f,.25f,400,3800,1.0f,1.2f);m.crush(1.7f);m.done(t,.92f);break;}
+  case Rip:m.open(.60f);m.ring(.001f,m.in(70,120),.030f,1.2f,-40);m.grains(.004f,m.in(.16f,.30f),int(m.in(60,110)),240,1900,.0035f,.55f,.8f);m.hiss(.002f,.30f,1.2f,300,m.in(2200,3600),.02f,.07f);m.clicks(.01f,.12f,int(m.in(2,5)),700,1500,.9f);m.done(t,m.in(.65f,.8f));break;
+  case RubyHit:m.open(2.2f);for(int b=0;b<9;b++)m.ring(.001f,m.in(420,640)*(1+b*m.in(.55f,.78f)),m.in(.18f,.85f)/(1+.25f*b),m.in(.4f,1)/(1+.4f*b));m.hiss(.001f,.05f,.8f,2500,12000,.0003f,.006f);m.done(t,m.in(.5f,.65f));break;
+  case Thunder:{m.open(4.8f);int bursts=int(m.in(4,8));for(int b=0;b<bursts;b++){float s=b?m.in(.05f,1.7f):0;m.hiss(s,3.4f,(b?.55f:1.f),24,m.in(130,420),m.in(.004f,.10f),m.in(.35f,.95f));m.hiss(s,.25f,.35f,200,m.in(900,2600),.002f,m.in(.02f,.06f));}m.crush(1.6f);m.done(t,m.in(.7f,.85f));break;}
+  case Boom:m.open(5.5f);m.ring(.002f,m.in(30,38),1.5f,2.6f,-10);m.ring(.002f,m.in(58,70),.7f,1.4f,-24);m.hiss(.001f,.4f,2.6f,40,1800,.0006f,.06f);m.hiss(.05f,5,1.2f,22,260,.25f,1.3f);m.hiss(.3f,4.5f,.25f,300,2600,1.1f,1.1f);m.crush(2.f);m.done(t,.96f);break;
   case Flesh:m.open(.26f);m.ring(.001f,m.in(90,150),.020f,1.f,-40);m.hiss(.001f,.05f,1.7f,250,m.in(1600,2800),.0008f,.011f);m.hiss(.012f,.16f,.7f,500,m.in(2600,4200),.010f,.026f);for(int b=0;b<5;b++)m.ring(m.in(.01f,.10f),m.in(260,900),m.in(.004f,.010f),m.in(.10f,.35f),m.in(-300,200));m.done(t,.62f);break;
   case Tumble:m.open(.60f);m.ring(.003f,m.in(48,82),.050f,1.f,-16);m.ring(m.in(.04f,.10f),m.in(60,110),.035f,.7f,-20);m.hiss(.002f,.30f,1.1f,90,m.in(700,1300),.006f,.060f);m.hiss(.05f,.30f,.35f,500,2800,.03f,.07f);m.grains(.02f,.34f,int(m.in(10,30)),800,3200,.002f,.12f,1.5f);m.done(t,.66f);break;
   case Pick:m.open(.12f);m.ring(.002f,m.in(560,700),.014f,.6f);m.ring(.012f,m.in(840,1050),.018f,.4f);m.hiss(.001f,.012f,.3f,1200,5000,.0002f,.0015f);m.done(t,.22f);break;
@@ -118,7 +137,7 @@ struct Player{
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   *b=Voice();{int take=bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;}
+   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;

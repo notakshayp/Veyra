@@ -199,7 +199,8 @@ static void sailTo(U to,const State*back=nullptr){
  if(islandAsked)return;saveGame();returning=back!=nullptr;if(back)returnTo=*back;freshWorld=!to;
  islandAsked=to?to:1;islandWait=0;worldSince=0;
 }
-static U unseen(){static std::random_device dice;U k;bool used;do{k=dice()|0x80000000u;used=k==seed;for(auto&w:worlds)used|=w.s.key==k;}while(used);return k;}
+static bool centred=false,raidUsed=false,raidAsked=false;static bool middling(U);
+static U unseen(){static std::random_device dice;U k;bool used;do{do k=dice()|0x80000000u;while(centred&&!middling(k));used=k==seed;for(auto&w:worlds)used|=w.s.key==k;}while(used);return k;}
 static void newGame(){renaming=false;turnTo(PageName);}
 static void createWorld(){
  char n[28];chosenName(n);
@@ -214,7 +215,7 @@ static void raiseWorld(){ // touches only the land, never the pictures
  if(!freshWorld){makeWorld();hollows::await();return;}
  hasty=true; // land that does not join up is dropped before its caves are dug
  for(int k=0,dug=0;;k++){bool last=dug>=6||k>60;seed=last?approved[hash1(unseen())%6]:unseen();makeWorld();if(!landFits)continue;hollows::await();dug++;if(last||worthy::island())break;}
- hasty=false;
+ hasty=false;centred=false;
 }
 static void landfall(){
  if(!islandAsked)return;
@@ -225,6 +226,7 @@ static void landfall(){
  if(worldBusy!=2)return;
  worldBusy=0;islandAsked=0;memset(keys,0,sizeof keys);player.key=seed;uploadWorld();pin.on=false;arrive(0);
  if(returning){player.x=returnTo.x;player.z=returnTo.z;player.yaw=returnTo.yaw;player.pitch=returnTo.pitch;startBelow=returnTo.fixed&2;resetMotion();settleIn();}
+ else if(freshWorld&&raidAsked){player.hour=17.35f;player.preset=0;}
  else if(freshWorld){openGrandly();player.hour=8.6f;player.preset=0;}
  returning=false;arriving=1;enterWorld(comingName);saveGame();announce(comingName);ttl=3.4f;
 }
@@ -238,8 +240,13 @@ static void visitHollow(int i){
 }
 #include "horde/waves.h"
 #include "brood/grow.h"
-static bool hordeOn(){return horde::on;}
-static const State* hordeKept(){return horde::on?&horde::before:nullptr;}
+#include "raid/raid.h"
+static bool hordeOn(){return raid::on;}
+// The stone belongs in the middle. If this island keeps its caves near its edge
+// another is raised that does not.
+static bool middling(U k){if(!(k>>31))return false;RNG q{hash1(k*11+77)};q.next();float x=8*fl(-20+345*q.next()),z=8*fl(-52+172*q.next());return x>40&&x<560&&z>-300&&z<260;}
+static void startRaid(){if(!armed::loaded){announce("The weapons are missing from this copy");return;}raidAsked=true;if(middling(seed)&&!raidUsed){return;}centred=true;snprintf(comingName,28,"The Pale Shore");sailTo(0);}
+static const State* hordeKept(){return raid::on?&raid::before:nullptr;}
 void cycle(int i,int d){
  auto&p=player;
  switch(i){
@@ -256,9 +263,9 @@ void cycle(int i,int d){
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
  case RowMusic:music::level.store(clamp(music::level.load()+.05f*d));break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
- case RowHorde:if(hordeOn()){horde::leave();closeMenu();}else{closeMenu();showMap=0;if(!horde::ready)announce("The horde is missing from this copy");else horde::begin();}return;
- case RowAgain:closeMenu();horde::again();return;
- case RowQuit:if(hordeOn())horde::leave();saveGame();quitGame=true;break;
+ case RowHorde:if(hordeOn()){raid::leave();closeMenu();}else{closeMenu();showMap=0;startRaid();}return;
+ case RowAgain:closeMenu();raid::again();return;
+ case RowQuit:if(hordeOn())raid::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;
@@ -305,7 +312,9 @@ void keyEvent(int k,bool down){
   if(k==13||k==32||((k==37||k==39||k=='A'||k=='D')&&turns))cycle(sel,k==37||k=='A'?-1:1);
   return;
  }
+ if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}
+ if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
   if(k=='R'){armed::reload();return;}
@@ -359,7 +368,8 @@ void tick(float dt){
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
-  marching=armed::on;updateWalk(horde::phase==horde::Fallen?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);horde::tick(dt);brood::tick(dt);
+  if(raidAsked&&!islandAsked&&!worldBusy&&brood::grown){raid::begin();raidUsed=true;}
+  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,armed::on?mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);raid::tick(dt);brood::tick(dt);
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
  syncSound(dt,menu||showMap);

@@ -136,7 +136,7 @@ static CAMetalDisplayLink* glassLink;
 - (void)rightMouseUp:(NSEvent*)e{armed::wantAim=false;}
 - (void)rightMouseDragged:(NSEvent*)e{if(grabbed)look(e.deltaX,e.deltaY);}
 - (void)scrollWheel:(NSEvent*)e{if(ready&&grabbed&&armed::on){static double last=0;if(e.momentumPhase==NSEventPhaseNone&&fabs(e.scrollingDeltaY)>(e.hasPreciseScrollingDeltas?6:.2)&&e.timestamp-last>.35){last=e.timestamp;armed::swap(1-armed::next_);}return;}if(ready)uiWheel(e.hasPreciseScrollingDeltas?e.scrollingDeltaY*.045f:e.scrollingDeltaY);}
-- (void)windowDidResignKey:(NSNotification*)n{cursor(false);memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(horde::on&&!menu&&!photo&&horde::phase!=horde::Fallen)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
+- (void)windowDidResignKey:(NSNotification*)n{cursor(false);memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(raid::on&&!menu&&!photo&&!raid::cine&&raid::phase!=raid::Dead)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
 - (void)windowWillClose:(NSNotification*)n{cursor(false);if(ready){saveGame();}[NSApp terminate:nil];}
 #ifdef VEYRA_RAKT
 -(void)metalDisplayLink:(CAMetalDisplayLink*)l needsUpdate:(CAMetalDisplayLinkUpdate*)u{gpu::given=u.drawable;gpu::dueAt=u.targetPresentationTimestamp;[self updateFrame:l];gpu::given=nil;}

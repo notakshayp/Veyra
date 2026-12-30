@@ -8,6 +8,6 @@ void main(){
   vec3 d=normalize(way.xyz),to=normalize(eye-p),w=cross(d,to);w/=max(length(w),.05);float far=length(p-eye),px=far*lens*pixelY;s=max(s,px*1.1);p+=d*(c.y*.5-.5)*more.y+w*c.x*s;
  }else if((k>2.5&&k<3.5)||k>4.5){vec3 n=normalize(way.xyz),a=normalize(cross(abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.),n)),b=cross(n,a);float q=more.x;if(k>4.5)s=s*1.35+.05;p+=n*.012+(a*cos(q)+b*sin(q))*c.x*s+(b*cos(q)-a*sin(q))*c.y*s;}
  else{float q=more.x;p+=(side*cos(q)+up*sin(q))*c.x*s+(up*cos(q)-side*sin(q))*c.y*s;}
- vec3 lit=ambient()*1.15+solar()*(.25+.45*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 l;lit+=torchOn(p,l)*.7;}if(flashAt.w>.001){vec3 l;lit+=flashOn(p,l)*.5;}
+ vec3 lit=ambient()*1.15+solar()*(.25+.45*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 l;lit+=torchOn(p,l)*.7;}if(abs(flashAt.w)>.001){vec3 l;lit+=flashOn(p,l)*.5;}
  paint=vec4(tint.rgb*mix(lit,vec3(1.),more.w),tint.a);seen=p;kind_=vec4(k,more.x*7.3+where_.w*3.,more.w,s);gl_Position=project(p);
 }

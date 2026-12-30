@@ -226,6 +226,7 @@ inline float crag(float x,float z,float h){
 #include "unease.h"
 #include "rockmesh.h"
 #include "nooks.h"
+static unsigned char*reached_=nullptr;constexpr float L0=4096; // ground that can be walked to from the lake, in squares of eight metres
 struct Place{const char* name;float x,z,yaw,pitch;};
 static void namePlaces();
 void makeWorld(){
@@ -267,7 +268,7 @@ static Place places[6]={charted[0],charted[1],charted[2],charted[3],charted[4],c
 // and its wood. The tarn, the pass and the scar are found as on the others.
 static void namePlaces(){
  landFits=true;
- for(int i=0;i<6;i++)places[i]=charted[i];if(!shape.wild)return;
+ for(int i=0;i<6;i++)places[i]=charted[i];reached_=nullptr;if(!shape.wild)return;
  if(heart.own){for(int i=2;i<6;i++){places[i].x+=heart.x;places[i].z+=i>3?fallsZ()+96:heart.z;}places[2].x=LX+heart.flip*.12f*LRX;places[2].z=LZ+.6f*LRZ;places[2].yaw*=heart.flip;}
  for(int i=0;i<6;i++)places[i].name=shape.names[i];
  float best[3]={-1e9f,-1e9f,-1e9f};RNG r{hash1(seed+90)};
@@ -286,7 +287,7 @@ static void namePlaces(){
   if(!landFits&&hasty)return;
  }else for(auto&f:from){if(b>90000)break;memset(near_,0,sizeof near_);a=b=0;int k0=int((f[0]+L)/8)+int((f[1]+L)/8)*G;near_[k0]=1;todo[b++]=k0;
  while(a<b){int k=todo[a++];for(int d:{1,-1,int(G),-int(G)}){int q=k+d,i=q%G;if(q<G||q>=G*(G-1)||i<2||i>G-3||near_[q])continue;float x=i*8.f-L,z=q/G*8.f-L,h=high(q);if(h<waterAt(x,z)+.9f||absf(h-high(k))>4.4f)continue;near_[q]=1;todo[b++]=q;}}}
- auto reached=[&](float x,float z){return near_[int((x+L)/8)+int((z+L)/8)*G]!=0;};
+ reached_=near_;auto reached=[&](float x,float z){return near_[int((x+L)/8)+int((z+L)/8)*G]!=0;};
  for(float z=-3500;z<3500;z+=22)for(float x=-3500;x<3500;x+=22){float h=relief(x,z);if(!reached(x,z)||h<1||h>210||waterAt(x,z)>0)continue;float steep=len(relief(x+8,z)-relief(x-8,z),relief(x,z+8)-relief(x,z-8))/16;if(steep>.34f)continue;
   float yaw=0,jit=.05f*r.next();
   if(h>24&&h<95){float sea=open(x,z,yaw);if(sea>.32f&&sea<.8f){float v=sea+.004f*mn(h,70)-steep+jit;if(v>best[0]){best[0]=v;places[0].x=x;places[0].z=z;places[0].yaw=yaw;places[0].pitch=-.11f;}}}

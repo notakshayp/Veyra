@@ -21,10 +21,10 @@ void main(){
   float s=uvIn.y,luck=tangentIn.z*97.+row*3.1,turn_=fract(time*(.10+.09*fract(luck*1.7))+luck),grow_=smoothstep(0.,.72,turn_)*(1.-smoothstep(.93,1.,turn_)),l=tangentIn.y*.6*tall*(.30+.70*grow_);
   vec3 off=vec3(sin(time*1.1+luck),0.,cos(time*.9+luck*1.3))*.05*l*s*s-vec3(0.,l*s,0.);float thick=tangentIn.x*.012*tall*(mix(1.25,.30,smoothstep(0.,.30,s))+(.9+1.2*grow_)*exp(-pow((s-.93)/.055,2.)))*(s>.995?.05:1.);
   off+=normalIn.xyz*thick;p+=off;o+=off;nrm=normalize(normalIn.xyz+vec3(0.,-smoothstep(.9,1.,s),0.));}
- if(stuff>4.5&&!off_){ // wet hair: out from the scalp, then straight down, swaying a little late
+ if(stuff>4.5&&stuff<5.5&&!off_){ // wet hair: out from the scalp, then straight down, swaying a little late
   float s=uvIn.y,luck=tangentIn.z*61.+row*1.7,l=tangentIn.y*1.2*tall;vec3 out_=turned(r,normalize(boneIn.yzw*2.-1.)),way=normalize(turned(r,normalIn.xyz));float lean=1.-exp(-s*l*16.);
   vec3 off=out_*(.034*tall*lean)+vec3(0.,-l*s*(.35+.65*smoothstep(0.,.30,s)),0.)+vec3(sin(time*1.7+luck+at.x*9.),0.,cos(time*1.3+luck))*.030*l*s*s;off+=way*tangentIn.x*.012*tall*(1.-.75*s);p+=off;o+=off;nrm=normalize(out_*.8+vec3(0.,.25,0.));ax=way;}
  bare_=stuff<.5?max(0.,tangentIn.w):0.;
- if(stuff>5.5&&!off_){float s=uvIn.y,w=s*s;vec3 off=vec3(sin(time*1.15+at.x*6.+at.y*2.+row),0.,cos(time*.93+at.z*6.+at.y*2.3+row*1.7))*.020*w;p+=off;o+=off;}
+ if(stuff>5.5&&stuff<6.5&&!off_){float s=uvIn.y,w=s*s;vec3 off=vec3(sin(time*1.15+at.x*6.+at.y*2.+row),0.,cos(time*.93+at.z*6.+at.y*2.3+row*1.7))*.020*w;p+=off;o+=off;}
  world=p+stood.xyz;gone=pass<.5?p-o+(stood.xyz-stoodWas.xyz):vec3(0.);cast_=world-gone*stood.w;sewn=at;row_=row;gl_Position=project(world);gl_ClipDistance[0]=pass>.5&&pass<1.5?world.y-level+.02:1.;
 }

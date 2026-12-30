@@ -26,6 +26,6 @@ void main(){
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open),low=mix(.45,1.,smoothstep(.0,.9,sewn.y))*clamp(shade_*1.02,0.,1.); // legs stand among grass and other legs
  vec3 R=reflect(v,N),soft=(base*amb*low+mix(ambient()*.35,mix(horizon(R),ambient()*1.2,.5),smoothstep(-.3,.3,R.y))*(.04+.35*pow(1.-nv,5.)*(1.-rough))*(1.-rough*.6)*low)*inside;
  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),mix(60.,8.,rough))*.10*(1.-rough));}
- if(flashAt.w>.001){vec3 l2,e=flashOn(world,l2);soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),24.)*.08*(1.-rough));}
+ if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),24.)*.08*(1.-rough));}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);color=vec4(air(min(soft+direct,vec3(40.)),v,dist,world.y),sunShare);
 }

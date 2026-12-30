@@ -27,7 +27,7 @@ static void puff(V3 p,V3 n,Stuff s){
  for(int i=0,n_=s==Soil?13:9;i<n_;i++){Bit&q=bit(2,p+n*.02f,cone(any(1.4f,6.2f),any(.6f,2.2f)),any(.5f,1.2f),any(.006f,.020f));q.fall=9.8f;q.drag=.5f;float k=any(.45f,1.f);q.r=c[0]*k;q.g=c[1]*k;q.b=c[2]*k;q.spin=any(-14,14);}
  if(s==Stone)for(int i=0,n_=int(any(4,11));i<n_;i++){Bit&q=bit(1,p,cone(any(2,9),any(1.5f,4)),any(.08f,.30f),.0022f);q.fall=7;q.drag=1.2f;q.glow=1;q.r=26;q.g=13;q.b=4;q.length=.022f;}
  Bit m=Bit();m.kind=3;m.p=p;m.n=n;m.size=s==Soil||s==Sand||s==Snow?any(.045f,.07f):any(.026f,.040f);m.turn=any(0,6.28f);float k=s==Stone?1.25f:.55f;m.r=c[0]*k;m.g=c[1]*k;m.b=c[2]*k;m.a=.92f;m.life=1e9f;if(marks.size()<140)marks.push_back(m);else marks[markAt++%140]=m;}
-static float (*struck)(V3,V3,float,bool)=nullptr;static void (*strike_)()=nullptr;static void (*stains)(std::vector<float>&)=nullptr; // bodies in the way, when there are any: see horde/fall.h
+static float (*struck)(V3,V3,float,bool)=nullptr;static void (*strike_)()=nullptr;static void (*stains)(std::vector<float>&)=nullptr,(*sparks)(std::vector<float>&)=nullptr; // bodies in the way, when there are any: see horde/fall.h
 static int lastStuff=0;static float lastFar=0;
 static void shoot(){
  auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/g.rpm;sinceShot=0;shots++;if(!endless)rounds[now]--;

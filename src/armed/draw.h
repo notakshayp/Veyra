@@ -50,6 +50,10 @@ static void draw(int pass){
 // rest of the time every second frame will do, as for everything else.
 static bool halfShade=false;
 static bool casts(){if(halfShade||!on||!ready||!placed||photo||!wanted()||len(vel.x,vel.z)<.5f)return false;const float*l=light::sunDir;float m=len(l[0],l[2]);if(l[1]<.04f||player.cloud>.9f)return false;return whole||player.pitch<-.62f||(-(l[0]*sin(player.yaw)-l[2]*cos(player.yaw))/mx(m,.01f))>.25f;}
+// A weapon that nobody holds, hung up in the world.
+static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);V3 a{fl(P.p.x*4)*.25f,0,fl(P.p.z*4)*.25f};glUniform4f(glGetUniformLocation(prog,"stood"),a.x,a.y,a.z,0);glUniform4f(glGetUniformLocation(prog,"stoodWas"),a.x,a.y,a.z,0);if(pass==1)glEnable(GL_CLIP_DISTANCE0);
+ static float m[8*12];Pose rest_[52];rigs[w].sample(guns[w].idle.a,rest_);P.p=P.p-a;for(int g=0;g<8;g++){Pose q=P*rest_[0].back()*rest_[g];put(m+g*12,q.q,q.p,{0,0,0});}glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,m);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,m);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
+ for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||(!strncmp(p.name,"m4.",3))!=(w==0))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
 static U program_(){return ready?prog:~0u;}
 static void after(){shadeLate=true;memcpy(matsWas,mats,sizeof mats);memcpy(gunWas,gunMats,sizeof gunMats);anchorWas=anchor;} // this frame becomes the last one
 }
@@ -78,18 +82,20 @@ static void size_(int w,int h){if(w==layerW&&h==layerH)return;layerW=w;layerH=h;
  gpu::fbs[layerF].smooth=4;
 #endif
  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the weapon layer.");}
-static void uniforms(U id){V3 f=flashPlace;glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,on?flashNow*5.f:0);}
-static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole;}
+static V3 glowPlace;static float glowW=0; // a standing light: the ruby's, or the lantern's
+static void uniforms(U id){bool shot_=on&&flashNow>.02f;V3 f=shot_?flashPlace:glowPlace;glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,shot_?flashNow*5.f:-glowW);}
+static bool curtain=false,layered_=false; // curtain: nobody's hands belong in this picture
+static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
 static void pieces(){
  auto one=[&](int mat,int first,int n,int bone){glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,bone);glUniform1i(glGetUniformLocation(armP,"cloth"),mat==6?1:mat==7?2:0);
   if(passId!=2&&mat<7)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};
  if(man::ready&&man::placed){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,man::viewMats);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),3);glBindVertexArray(man::va_);
   for(auto&p:man::pieces_)if(p.group==2||p.group==4){if(passId!=2)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,man::own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);glBindVertexArray(va);}
- for(auto&p:parts){bool arms=!strcmp(p.name,"rifle.arms"),m4=!strncmp(p.name,"m4.",3);if(arms&&man::ready)continue;if(!arms&&m4!=(now==0))continue;one(p.mat,p.first,p.ni,arms&&now?2:0);}
+ if(!gunHidden_||!man::ready)for(auto&p:parts){bool arms=!strcmp(p.name,"rifle.arms"),m4=!strncmp(p.name,"m4.",3);if(arms&&man::ready)continue;if(!arms&&m4!=(now==0))continue;one(p.mat,p.first,p.ni,arms&&now?2:0);}
 }
 static void draw(){ // after the world is resolved, before it is developed
- if(!shown())return;if(man::ready&&!man::placed)man::step(.016f);size_(mn(width,2560),int(mn(width,2560)*float(height)/width));place();
+ if(!layered())return;if(shown()&&man::ready&&!man::placed)man::step(.016f);size_(mn(width,2560),int(mn(width,2560)*float(height)/width));place();
  if(!emptyVA)glGenVertexArrays(1,&emptyVA);
  // The sun's look at the weapon.
  auto&p=player;float h=(p.hour-6)*PI/12;V3 L{(float)cos(h),.7846f*(float)sin(h),.62f*(float)sin(h)};if(L.y<=-.06f)L=L*-1;L=unit(L);float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};V3 l=unit({dot(L,sd),dot(L,u),-dot(L,fr)}),x=unit(cross(absf(l.y)<.9f?V3{0,1,0}:V3{1,0,0},l)),y=cross(l,x),c{.05f,-.16f,-.34f};const float R=.60f;
@@ -101,14 +107,14 @@ static void draw(){ // after the world is resolved, before it is developed
  glBindFramebuffer(GL_FRAMEBUFFER,layerF);glViewport(0,0,layerW,layerH);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  // What the shots left in the world.
  static std::vector<float> fx;fx.clear();auto put=[&](const Bit&q){float life=q.age/mx(.001f,q.life),fadeA=q.kind==0?mn(1,q.age*18)*(1-life)*(1-life*.3f):q.kind==3?1:q.kind==4?1:mn(1,(1-life)*3);V3 w=q.kind==3?q.n:q.v;for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.kind,q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,0.f,q.glow})fx.push_back(v);};
- if(stains)stains(fx);for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);for(int pass=0;pass<2;pass++)for(auto&q:bits)if((q.glow>.5f)==(pass==1))put(q);
+ if(stains)stains(fx);for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);for(int pass=0;pass<2;pass++)for(auto&q:bits)if((q.glow>.5f)==(pass==1))put(q);if(sparks)sparks(fx);
  glActiveTexture(GL_TEXTURE0+16);glBindTexture(GL_TEXTURE_2D,light::depthT);glActiveTexture(GL_TEXTURE0);
  if(!fx.empty()){glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(sparkP);glUniform2f(glGetUniformLocation(sparkP,"sparkSize"),layerW,layerH);glBindVertexArray(fxVA);glBindBuffer(GL_ARRAY_BUFFER,fxVB);glBufferData(GL_ARRAY_BUFFER,fx.size()*4,fx.data(),GL_STREAM_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,6,(int)fx.size()/16);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);}
  // Spent cases still in the air near the hands, then arms and weapon.
  {static float cb[56*12];memset(cb,0,sizeof cb);bool some=false;float k=armZoom()/lensNow();for(int i=0;i<16;i++){auto&s=cases[i];if(s.life<=0||s.lying)continue;V3 d=s.p-eyeAt();V3 v{dot(d,sd)*k,dot(d,u)*k,-dot(d,fr)};if(v.z>-.05f||v.z<-3.2f)continue;float hide=v.y<-1.1f?0:1,sc=(s.pistol?.62f:.86f)*hide;V3 ax[3]={s.q.turn({1,0,0}),s.q.turn({0,1,0}),s.q.turn({0,0,1})};for(int j=0;j<3;j++){V3 t=ax[j]*sc;if(j==2&&s.pistol)t=t*.62f;cb[i*12+j]=dot(t,sd);cb[i*12+4+j]=dot(t,u);cb[i*12+8+j]=-dot(t,fr);}cb[i*12+3]=v.x;cb[i*12+7]=v.y;cb[i*12+11]=v.z;some=true;}
   common();glBindVertexArray(va);if(some){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,cb);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),2);glDrawElements(GL_TRIANGLES,caseN,GL_UNSIGNED_INT,(void*)(size_t(caseFirst)*4));glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);}
-  pieces();}
- if(now==0){ // the lit ring in the window of the sight
+  if(shown())pieces();}
+ if(now==0&&shown()&&!gunHidden_){ // the lit ring in the window of the sight
   Pose g=root*pose[0];V3 m=g.at({.0008f,.1525f,.200f}),r=g.q.turn({-.0148f,0,0}),up_=g.q.turn({0,.0118f,0}),w=g.q.turn({0,0,1});float v[16]={m.x,m.y,m.z,0,r.x,r.y,r.z,0,up_.x,up_.y,up_.z,0,w.x,w.y,w.z,0};
   float day=mx(0,(float)sin(h));glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(markP);glUniform4fv(glGetUniformLocation(markP,"glassAt[0]"),4,v);glUniform4f(glGetUniformLocation(markP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform4f(glGetUniformLocation(markP,"markIs"),mix(.8f,3.f,day),0,0,0);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);glDisable(GL_BLEND);}
  passId=keepPass;glDisable(GL_DEPTH_TEST);glActiveTexture(GL_TEXTURE0+unitLayer);glBindTexture(GL_TEXTURE_2D,layerT);glActiveTexture(GL_TEXTURE0);}
