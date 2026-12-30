@@ -23,7 +23,7 @@ enum Kind{ // ground under a boot
  // the pale ones, the stone and the sky over it: stand-ins until recordings take their place
  PaleBreath,PaleHear,PaleHunt,PaleHurt,PaleDie,PaleCall,Rip,RubyHit,Thunder,Boom,ShotAk,ShotPump,ShotSmg,Kinds,Spoken=Kinds};
 static const char*const mine[]={"breath","hear","hunt","hurt","die","call","rip","ruby","thunder","boom","shot-ak","shot-shotgun","shot-smg"}; // the names their recordings go by
-typedef std::vector<short> Take;static Take spoken[64];static std::atomic<bool> spokenReady[64];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
+typedef std::vector<short> Take;static Take spoken[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
 struct Maker{
@@ -122,31 +122,93 @@ static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f
 static Take real[5][takes];static int realOf(int kind){return kind==ShotRifle?0:kind==ShotPistol?1:kind>=ShotAk&&kind<=ShotSmg?kind-ShotAk+2:-1;}static std::atomic<bool> armedReal{false};
 static bool gunfire(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==5;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];}fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;}
 // ---- From the game thread to the audio thread ----------------------------------
-struct Event{int kind;float gain,rate,side,front,far;};
-constexpr unsigned Q=64;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
-// side and front: metres to the right of and ahead of the listener.
-static void send(int kind,float gain,float rate=1,float side=0,float front=0){
- unsigned h=head.load(std::memory_order_relaxed);if(h-tail.load(std::memory_order_acquire)>=Q)return;
- line[h%Q]={kind,gain,rate,side,front,len(side,front)};head.store(h+1,std::memory_order_release);}
+enum Channel { Guns, Dead, Speech, Ambience };
+static std::atomic<float> volume[4]={{1},{1},{1},{1}};
+static std::atomic<bool> mission{false};
+static std::atomic<float> duck{1};
+enum Room{Shore,Woodland,Valley,Hollow};
+struct Event{int kind;float gain,rate,side,front,far;int bus,priority,delay;float filter;};
+constexpr unsigned Q=256;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
+static unsigned gunDrops=0;
+// Single producer. The last sixteen slots are reserved for foreground cues.
+static void send(int kind,float gain,float rate=1,float side=0,float front=0,int channel=-1,int priority=-1,float delay=0,float filter=1){
+ if(kind<0||kind>=Kinds+128||gain<=0)return;
+ bool gun=realOf(kind)>=0;
+ if(channel<0)channel=kind>=Spoken?Speech:gun||(kind>=ShotRifle&&kind<=Rack)?Guns:kind>=Groan&&kind<ShotAk?Dead:Ambience;
+ if(priority<0)priority=gun?5:channel==Speech?3:channel==Guns?2:channel==Dead?1:0;
+ unsigned h=head.load(std::memory_order_relaxed);
+ if(h-tail.load(std::memory_order_acquire)>=(priority>=5?Q:priority>=3?Q-8:Q-16)){if(gun&&priority==5)++gunDrops;return;}
+ line[h%Q]={kind,gain,rate,side,front,len(side,front),channel,priority,int(delay*sr),filter};head.store(h+1,std::memory_order_release);}
+static void report(int kind,float gain,float rate,Room room){
+ send(kind,gain,rate,.12f,.4f);
+ if(!mission.load())return;
+ struct Tail{float time,vol,tone;};
+ static const Tail tap[4][4]={
+  {{.054f,.10f,.45f},{.082f,.08f,.32f}},
+  {{.035f,.15f,.19f},{.087f,.095f,.14f},{.135f,.06f,.11f}},
+  {{.178f,.27f,.38f},{.324f,.18f,.23f},{.57f,.11f,.14f}},
+  {{.022f,.29f,.56f},{.048f,.24f,.37f},{.093f,.19f,.31f},{.162f,.17f,.24f}}};
+ int i=0;for(auto t:tap[room]){if(!t.vol)break;
+  send(kind,gain*t.vol,rate*.975f,(i%2?-1:1)*1.8f,i<2?.7f:-.7f,Guns,1,t.time,t.tone);++i;}
+ if(kind==ShotAk)send(Action,.26f,.78f,.2f,.2f,Guns,2,.054f);
+}
 static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the ground under the next step, and how much of it is this kind
 // ---- Audio thread ----------------------------------------------------------------
 struct Bag{unsigned char left[takes];int n,last;
  int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
 static Bag bags[Kinds];
-struct Voice{const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
+struct Voice{int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
 struct Player{
- Voice v[30];RNG r;bool seeded;float g;
+ Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0;unsigned shots=0;
+ Voice* slot(const Event&e){
+  Voice *empty=nullptr,*low=nullptr,*same=nullptr;int count=0;
+  int limit=e.priority==5?8:e.bus==Speech?1:e.bus==Guns?7:e.bus==Dead?6:4;
+  auto cheaper=[](Voice&q,Voice*old){
+   return !old||q.priority<old->priority||(q.priority==old->priority&&q.p/mx(1,q.t->size())>old->p/mx(1,old->t->size()));};
+  for(auto&q:v){
+   if(!q.t){if(!empty)empty=&q;continue;}
+   if(q.kind==e.kind&&q.priority==e.priority){count++;if(cheaper(q,same))same=&q;}
+   if(q.priority<=e.priority&&cheaper(q,low))low=&q;
+  }
+  return count>=limit?same:empty?empty:low;
+ }
  void render(short*dst,int n){
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
+  bool active=mission.load();float levels[4];for(int i=0;i<4;i++)levels[i]=active?volume[i].load():1;
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
-  while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   if(realOf(e.kind)>=0)for(auto&q:v)if(q.t&&q.shot)q.duckTo=.22f; // the echo of the last shot steps back for the next
-   *b=Voice();b->shot=realOf(e.kind)>=0;{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=realOf(e.kind)>=0;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&e.kind<Kinds&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[realOf(e.kind)][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(b->shot){b->k=1;b->room=.18f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());}else if(e.kind>=PaleBreath&&e.kind<ShotAk){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
+  while(t!=h){
+   Event e=line[t++%Q];Voice*b=slot(e);if(!b)continue;
+   bool gun=realOf(e.kind)>=0;
+   *b=Voice();b->shot=gun&&e.priority==5;b->bus=e.bus;b->kind=e.kind;b->priority=e.priority;b->delay=e.delay;
+   if(b->shot){
+    shots++;if(active)pressure=1;
+    for(auto&q:v)if(q.t&&q.shot)q.duckTo=.22f;
+   }
+   int take=e.kind>=Kinds?0:bags[e.kind].draw(r);
+   int own=e.kind>=PaleBreath&&e.kind<Kinds?ownN[e.kind-PaleBreath].load():0;
+   if(e.kind>=Spoken){int i=e.kind-Spoken;if(spokenReady[i].load())b->t=&spoken[i];}
+   else if(own)b->t=&own_[e.kind-PaleBreath][take%own];
+   else if(gun&&armedReal.load())b->t=&real[realOf(e.kind)][take];
+   else if(e.kind>=PaleBreath&&e.kind<=PaleCall){
+    static const int sources[]={Groan,Snarl,Groan,Cry,Cry,Snarl};
+    b->t=&bank[sources[e.kind-PaleBreath]][take];
+   }else b->t=&bank[e.kind][take];
+   b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);
+   b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;
+   if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}
+   else if(gun){b->k=e.filter;b->room=b->shot?.18f:.30f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());
+    if(e.kind==ShotPump&&e.delay>0&&e.delay<1300)ring=1;
+   }else if(e.kind>=PaleBreath&&e.kind<ShotAk){
+    b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);
+   }
+  }
+  pressure=active?mx(0,pressure-n/(sr*.40f)):0;duck.store(1-.53f*pressure);
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
   for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
-   for(auto&q:v){if(!q.t)continue;size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
+   for(auto&q:v){if(!q.t)continue;if(q.delay>0){--q.delay;continue;}size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck*levels[q.bus]/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
+   if(ring>0&&active){angle+=.39f;if(angle>TAU)angle-=TAU;L+=.018f*ring*sinf(angle)*levels[Guns];R+=.015f*ring*sinf(angle)*levels[Guns];ring=mx(0,ring-1/(sr*1.5f));}
    if(i<4096)place::send[i]+=s_;
    if(L!=0||R!=0){auto knee=[](float x){float a=absf(x);return a<.6f?x:(x<0?-1:1)*(.6f+.38f*tanhf((a-.6f)/.38f));};L=knee(L);R=knee(R); // a burst leans on the ceiling, it does not hit it
     dst[2*i]=soundscape::engine.quantize(dst[2*i]/32767.f+L*g);dst[2*i+1]=soundscape::engine.quantize(dst[2*i+1]/32767.f+R*g);}}

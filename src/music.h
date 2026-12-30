@@ -27,7 +27,7 @@ struct Player{
   if(!seeded)start();float dt=n/sr,vol=level.load(std::memory_order_relaxed),master=soundscape::engine.c[soundscape::Gain],f=fear.load(std::memory_order_relaxed);
   // Come, stay a while, go. Silence is part of it.
   sceneLeft-=dt;if(sceneLeft<=0){playing=!playing;sceneLeft=playing?100+80*r.next():55+80*r.next();}
-  want=playing?1:0;float goalG=vol*vol*sqrt_(master)*.50f*duck.load(std::memory_order_relaxed);
+  want=playing?1:0;float goalG=vol*vol*sqrt_(master)*.50f*foley::duck.load()*duck.load(std::memory_order_relaxed);
   chordLeft-=dt;if(chordLeft<=0){int c;do c=int(7*r.next())%7;while(c==chord);chord=c;chordLeft=13+9*r.next();next_=1;}
   noteLeft-=dt;if(noteLeft<=0){
    if(phrase<=0){phrase=2+int(4*r.next());noteLeft=5+10*r.next();}

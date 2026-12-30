@@ -8,7 +8,17 @@ static float zone(){return mn(1,.25f+.09f*wave);}
 static int wanted_(){int most_=player.quality==0?120:player.quality==1?210:280;return mn(most_,30+20*wave);}
 static void clear(){for(auto&z:zed)z=Zed();for(auto&f:fall)f=Fall();alive=0;}
 static void voice(int kind,const Zed&z,float gain){ // where it is, seen from the ears
- float x=z.p.x-player.x,y=z.p.z-player.z,c=cos(player.yaw),s=sin(player.yaw),side_=c*x+s*y,front=s*x-c*y,d=len(x,y);static float last=0;if(kind==0){if(elapsed-last<.16f+.004f*alive&&elapsed>=last)return;last=elapsed;}if(d>70)return;
+ float x=z.p.x-player.x,y=z.p.z-player.z,c=cos(player.yaw),s=sin(player.yaw),side_=c*x+s*y,front=s*x-c*y,d=len(x,y);static float last=0;
+ if(z.mind.on){
+  if(d>30)return;
+  int which=kind==3?foley::Tumble:kind==4?foley::PaleHear:kind==5?foley::PaleHurt:kind==2?foley::PaleDie:kind==1?foley::Snarl:z.mind.mood==Hunt?foley::PaleHunt:foley::PaleBreath;
+  if(!kind&&elapsed-last<.12f&&elapsed>=last)return;
+  if(!kind)last=elapsed;
+  float rate=clamp((.90f+(z.tint%8)*.035f)/z.tall,.72f,1.28f);
+  foley::send(which,gain*(kind==1?.6f:kind==3?.32f:.42f),rate,side_,front,foley::Dead,kind==1?4:1);return;
+ }
+ if(kind>3)return;
+ if(kind==0){if(elapsed-last<.16f+.004f*alive&&elapsed>=last)return;last=elapsed;}if(d>70)return;
  static const float loud[]={.52f,.62f,.55f,.34f};foley::send(kind==3?foley::Tumble:foley::Groan+kind,loud[kind]*gain,(kind==3?1.f:z.who>=1&&z.who<=2?1.12f:.86f)+any(-.07f,.07f),side_,front);}
 static void blood(V3 at_,V3 d,float amount){ // a dark mist on the far side, drops that fall
  using namespace armed;for(int i=0,n=int(4+4*amount);i<n;i++){Bit&q=bit(0,at_+d*.06f,d*any(.6f,3.6f)+V3{any(-.8f,.8f),any(-.2f,1.1f),any(-.8f,.8f)},any(.22f,.55f),any(.025f,.06f));q.grow=any(.35f,.8f);q.drag=6;q.fall=2.5f;q.r=.050f;q.g=.005f;q.b=.004f;q.a=any(.35f,.6f);q.spin=any(-1,1);}
@@ -27,7 +37,13 @@ static void leave(){ // back to the walk, exactly where it was left
 static void tick(float dt){
  if(!on)return;dt=mn(dt,.05f);clock_+=dt;static float slow=1;slow+=((phase==Fallen?.22f:1.f)-slow)*(1-exp(-dt*5));float d=dt*slow;
  for(auto&z:zed)if(z.s>=Chase&&z.s<=Falling&&!z.fresh)for(int b=0;b<bonesN;b++)z.was[b]=z.b[b].p;
- crowd(d);for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){z.flinch.go({0,0,0},15,.55f,d);float was=z.phase;pose(z,d);if(z.away<16&&z.going>.8f&&((was<.5f)!=(z.phase<.5f))&&dice.next()<.55f){int k=foley::under.load();if(k>=0)foley::send(k,.17f,any(.8f,1.1f),cos(player.yaw)*(z.p.x-player.x)+sin(player.yaw)*(z.p.z-player.z),sin(player.yaw)*(z.p.x-player.x)-cos(player.yaw)*(z.p.z-player.z));}}
+ crowd(d);for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){z.flinch.go({0,0,0},15,.55f,d);float was=z.phase;pose(z,d);if(z.away<16&&z.going>.8f&&((was<.5f)!=(z.phase<.5f))&&dice.next()<.55f){int k=foley::under.load();if(z.mind.on){
+   float x=z.p.x,y=z.p.z;
+   k=waterAt(x,y)>z.p.y+.02f?foley::Splash:inRock(x,y)?foley::Cave:z.p.y<3?foley::Sand:slopeAt(x,y)>.45f?foley::Stone:foley::Moss;
+   float s=cos(player.yaw)*(x-player.x)+sin(player.yaw)*(y-player.z),f=sin(player.yaw)*(x-player.x)-cos(player.yaw)*(y-player.z);
+   foley::send(k,z.tint&1?.19f:.12f,z.tint&1?.94f:1.14f,s,f,foley::Dead,1);
+   if(z.going>4&&z.away<8)foley::send(foley::Cloth,.21f,1,s,f,foley::Dead,0);
+  }else if(k>=0)foley::send(k,.17f,any(.8f,1.1f),cos(player.yaw)*(z.p.x-player.x)+sin(player.yaw)*(z.p.z-player.z),sin(player.yaw)*(z.p.x-player.x)-cos(player.yaw)*(z.p.z-player.z));}}
  bodies(d);bled(d);feel(dt);{static float told=9;if(lastHit<told){foley::send(lastKill?foley::Pick:foley::Tick,lastKill?.34f:.26f,lastKill?.72f:1.5f);}told=lastHit;}lastHit+=dt;sinceHurt+=dt;hurt=mx(0,hurt-dt*(health<35?.18f:.55f));sting=mx(0,sting-dt*4);if(phase!=Fallen&&sinceHurt>3.2f)health=mn(100,health+dt*18);
  hurtNow[0]=mx(hurt,sm(55,8,health)*.8f);hurtNow[1]=sting;hurtNow[2]=fade;
  switch(phase){

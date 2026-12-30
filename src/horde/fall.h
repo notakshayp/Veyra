@@ -73,6 +73,11 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*.030f);}F.calm=0;}continue;}
   z.hp-=left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);lastKill=false;V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?11:9.f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
+  if(z.mind.on){
+   if(z.hp>0&&speak)speak(5,z,1);
+   foley::send(q.head?foley::Stone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
+   if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);
+  }
   if(z.hp<=0){if(q.head)heads++,burst(z,d);lastKill=true;drop(h[i].who,q.at,d,left*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=.62f;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back

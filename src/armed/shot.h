@@ -7,6 +7,7 @@ struct Case{V3 p,v;Q q;V3 w;float life;bool pistol,lying;};static Case cases[16]
 static Bit& bit(int kind,V3 p,V3 v,float life,float size){if(bits.size()>1500)bits.erase(bits.begin(),bits.begin()+40);bits.push_back(Bit());Bit&b=bits.back();b=Bit();b.kind=kind;b.p=p;b.v=v;b.life=life;b.size=size;b.a=1;b.r=b.g=b.b=1;b.turn=any(0,6.28f);return b;}
 enum Stuff{Air,Soil,Stone,Wood,Water,Sand,Snow};
 struct Strike{V3 p,n;float far;Stuff stuff;};
+static void impactSound(const Strike&);static void caseSound();
 static Stuff inside(V3 p,bool&cave){
  cave=false;if(inRock(p.x,p.z)){auto s=hollows::stand(p.x,p.z,p.y);if(p.y<s.floor||p.y>s.roof){cave=true;return Stone;}if(s.under)return p.y<waterAt(p.x,p.z)?Water:Air;}
  float g=ground(p.x,p.z);if(p.y<g){float sl=slopeAt(p.x,p.z);return sl>.72f?Stone:g>505?Snow:waterAt(p.x,p.z)<1&&g<3.2f?Sand:gravel(p.x,p.z)<2.5f?Stone:Soil;}
@@ -45,7 +46,7 @@ static void shoot(){
  // The shove: straight back into the shoulder, muzzle up, a random twist.
  float steady=mix(1.f,.58f,aim),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*1.35f}*steady);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
  heat=mn(1,heat+(side()?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
- punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
+ punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));impactSound(s);
 }
 static void butt(){if(strike_)strike_();}
 static void fly(float dt){
@@ -53,6 +54,8 @@ static void fly(float dt){
  flashNow=mx(0,flashNow-dt*30);
  for(size_t i=0;i<bits.size();){Bit&b=bits[i];b.age+=dt;if(b.age>=b.life){bits[i]=bits.back();bits.pop_back();continue;}float k=exp(-b.drag*dt);b.v=b.v*k;b.v.y-=b.fall*dt;if(b.kind==0){b.v.x+=player.wind*.86f*dt*1.6f;b.v.z+=player.wind*.51f*dt*1.6f;}b.p=b.p+b.v*dt;b.size+=b.grow*dt*(b.kind==0?exp(-b.age*1.4f):1);b.turn+=b.spin*dt;
   if(b.kind==2&&b.v.y<0&&b.r!=.115f){float g=ground(b.p.x,b.p.z);if(b.p.y<g+.01f){b.p.y=g+.01f;b.v={b.v.x*.3f,-b.v.y*.28f,b.v.z*.3f};b.spin*=.4f;}}i++;}
- for(auto&c:cases){if(c.life<=0)continue;c.life-=dt;if(c.lying)continue;c.v.y-=9.8f*dt;c.p=c.p+c.v*dt;c.q=spin({1,0,0},c.w.x*dt)*spin({0,1,0},c.w.y*dt)*spin({0,0,1},c.w.z*dt)*c.q;float g=inRock(c.p.x,c.p.z)?hollows::stand(c.p.x,c.p.z,feet).floor:ground(c.p.x,c.p.z);if(c.p.y<g+.02f){if(c.v.y<-1.2f){c.p.y=g+.02f;c.v={c.v.x*.45f,-c.v.y*.30f,c.v.z*.45f};c.w=c.w*.6f;if(dice.next()<.5f)sound(c.pistol?6:6,.10f,any(.9f,1.2f));}else c.lying=true;}}
+ for(auto&c:cases){if(c.life<=0)continue;c.life-=dt;if(c.lying)continue;c.v.y-=9.8f*dt;c.p=c.p+c.v*dt;c.q=spin({1,0,0},c.w.x*dt)*spin({0,1,0},c.w.y*dt)*spin({0,0,1},c.w.z*dt)*c.q;float g=inRock(c.p.x,c.p.z)?hollows::stand(c.p.x,c.p.z,feet).floor:ground(c.p.x,c.p.z);if(c.p.y<g+.02f){if(c.v.y<-1.2f){c.p.y=g+.02f;c.v={c.v.x*.45f,-c.v.y*.30f,c.v.z*.45f};c.w=c.w*.6f;if(dice.next()<.5f){
+    caseSound();
+   }}else c.lying=true;}}
 }
 }

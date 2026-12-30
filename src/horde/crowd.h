@@ -4,6 +4,7 @@
 #include <chrono>
 #include <algorithm>
 namespace horde{
+static int goreLevel=2;
 static bool on=false;static RNG dice{0x7a3d};static float any(float a,float b){return a+(b-a)*dice.next();}
 enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.

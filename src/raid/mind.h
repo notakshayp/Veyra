@@ -11,7 +11,7 @@ static bool lives(const Zed&z){return z.s>=horde::Chase&&z.s<=horde::Swipe;}
 static V3 me(){return{player.x,feet,player.z};}
 static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
- if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(0,z,.8f);}
+ if(!lives(z)||!z.mind.on)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(4,z,.8f);}
  if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller)voice(foley::PaleCall,z.p,.95f);else horde::voice(1,z,1);}}
 static void noise(V3 at,float reach,float loud){for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach)rouse(z,at,loud*(1-d/reach));}
  for(auto&d:dens)if(!d.out&&d.n>0){float r=len(d.x-at.x,d.z-at.z);if(r<reach)d.wake=mn(2,d.wake+loud*(1-r/reach));}}
@@ -128,11 +128,24 @@ static void think(Zed&z,float dt){
  }}
 static void people_(float dt){
  hunting=0;auto&D=director;
+ float sectors[4]={};D.wall-=dt;
  for(auto&z:zed)if(lives(z)&&z.mind.on){
   if(len(z.p.x-player.x,z.p.z-player.z)>255&&z.mind.den<0){z.s=horde::Gone;continue;}
   think(z,dt);
+  if(z.mind.mood==horde::Hunt&&z.away>30&&z.away<175){
+   float theta=atan2(z.p.x-player.x,player.z-z.p.z)-player.yaw;
+   int bin=int(fl((theta+PI*.25f)*4/TAU))&3;
+   sectors[bin]+=30.f/z.away;
+  }
  }
  if(!raidLives())return;
+ if(D.wall<=0){
+  D.wall=.59f;
+  for(int k=0;k<4;k++)if(sectors[k]>1){
+   float a=k*PI*.5f+any(-.4f,.4f);
+   foley::send(foley::PaleHunt,mn(.63f,.085f*__builtin_sqrtf(sectors[k])),any(.59f,.88f),8*sin(a),8*cos(a),foley::Dead,1);
+  }
+ }
  int room=int(D.cap)-hunting;
  if(D.armed&&D.pack<=0&&D.beat!=Relief&&room>0){
   D.pack=D.hall?.36f:D.beat==Surge?.55f:2.4f;

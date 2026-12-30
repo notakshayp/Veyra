@@ -115,9 +115,21 @@ static void loadBoots(const char* folder){
  soundscape::hasBoots=ok;
 }
 static void bootsMix(short* stereoBuffer,int frames){
+ bool combat=foley::mission.load();
+ if(combat){
+  static float previous=1;float level=foley::volume[foley::Ambience].load()*foley::duck.load();
+  for(int i=0;i<frames;i++){previous+=(level-previous)*.004f;for(int j=0;j<2;j++)stereoBuffer[2*i+j]=short(stereoBuffer[2*i+j]*previous);}
+ }
  if(soundscape::hasBoots&&frames>0)boots::bus.render(stereoBuffer,frames);
  if(frames>0)foley::bus.render(stereoBuffer,frames);
  // Last in the chain: the land's reply and the muffling of a dive.
  place::land.render(stereoBuffer,frames);
- music::mix_(stereoBuffer,frames); // it belongs to no place, so nothing echoes it
+ music::mix_(stereoBuffer,frames);
+ if(combat)for(int i=0;i<frames;i++){
+  float peak=mx(absf(stereoBuffer[i*2]),absf(stereoBuffer[i*2+1]));
+  if(peak>26800){
+   float scale=(26800+5050*tanhf((peak-26800)/5050))/peak;
+   stereoBuffer[i*2]*=scale;stereoBuffer[i*2+1]*=scale;
+  }
+ } // it belongs to no place, so nothing echoes it
 }

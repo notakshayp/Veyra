@@ -82,21 +82,21 @@ static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track
 // left side; over a paused walk it is a card just tall enough for its rows.
 struct Plate{float x,y,w,h;};
 static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
-static bool slider(int i){return i==RowHour||i==RowSound||i==RowMusic||i==RowLook;}
-static bool stepper(int i){return i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
+static bool slider(int i){return (i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowMusic||i==RowLook;}
+static bool stepper(int i){return i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
 static const char* sectionOf(int i){return i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
 constexpr float slideX=104,slideW=112;
 static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1  2","E","Cmd F","Esc"},
  *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Rifle or pistol","Strike","Full screen","Menu"};
 constexpr int keyLines=18;static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
-static float slideAt(int i){auto&p=player;return i==RowHour?p.hour/24:i==RowSound?p.volume:i==RowMusic?music::level.load():(p.sensitivity-.00055f)/(.006f-.00055f);}
-static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else if(i==RowMusic)music::level.store(t);else p.sensitivity=mix(.00055f,.006f,t);}
+static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:i==RowMusic?music::level.load():(p.sensitivity-.00055f)/(.006f-.00055f);}
+static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else if(i==RowMusic)music::level.store(t);else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
 static float headOf(){return page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
  bool band=rootPage==PageStart;menuX=band?0:34;menuW=band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
- bool small=page==PageSettings;float y=headOf();
+ bool small=page==PageSettings||page==PageMix;float y=headOf();
  if(page==PageControls)y+=keyLines*keyStep()+12;
  for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?31:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
@@ -113,6 +113,9 @@ static const char* valueOf(int i,char*a){
  case RowColour:return grades[p.grade];
  case RowDetail:return budgets[p.quality];
  case RowStats:return meters[stats];
+ case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
+ case RowText:return subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
+ case RowGore:return horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowMusic:{int q=int(music::level.load()*100+.5f);if(!q)return "Off";sprintf(a,"%d%%",q);return a;}
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
@@ -123,7 +126,7 @@ static const char* valueOf(int i,char*a){
  return "";
 }
 static const char* labelOf(int i,bool band){
- static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Music","Look speed","The Pale Shore","Again"};
+ static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Music","Look speed","The Pale Shore","Again","Mission settings","Guns","Horde","Radio","Ambience","Gore","Subtitles"};
  if(i==RowHorde&&hordeOn())return "Leave the island";
  if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
  if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
@@ -135,7 +138,7 @@ static void drawMenu(float dt){
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
  if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,"From the sea to the summit",15.5f,soft,serif());}
- else type(L-1,Y+53,page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
+ else type(L-1,Y+53,page==PageMix?"Mission settings":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);

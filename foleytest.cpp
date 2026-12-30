@@ -45,8 +45,18 @@ int main(int argc,char**argv){
  {std::vector<short> a;static music::Player p;p=music::Player();music::level.store(.45f);music::dread(0);p.start();p.playing=false;p.sceneLeft=1e6;for(int i=0;i<600;i++){short s[1600]={};p.render(s,800);a.insert(a.end(),s,s+1600);}check(rms(a)==0,"and both are silent when neither is wanted");}
  {std::vector<short> a;music::level.store(.45f);menu=0;arrive(3);double c=run(20,true,a);printf("  all sound together costs %.1f%% of a core\n",c*100);check(c<.25,"sound stays cheap");check(top(a)<.999,"nothing clips");}
  // The worst of a fight: a rifle on full automatic, forty of the dead, and the sea.
- {arrive(1);music::level.store(.45f);player.volume=.6f;std::vector<short> crowd,gun,all;RNG r{9};auto fight=[&](bool dead,bool shots,std::vector<short>&o){for(int f=0;f<60*8;f++){elapsed+=1.f/60;if(dead&&f%4==0)foley::send(foley::Groan+int(r.next()*2.99f),.55f,.8f+.4f*r.next(),(r.next()-.5f)*24,(r.next()-.5f)*24);if(dead&&f%9==0)foley::send(foley::Tumble,.34f,1,(r.next()-.5f)*12,4);if(shots&&f%4==0)foley::send(foley::ShotRifle,.95f);syncSound(1.f/60,false);short s[1600]={};sound(s,800);fieldMix(s,800);bootsMix(s,800);o.insert(o.end(),s,s+1600);}};fight(true,false,crowd);fight(false,true,gun);fight(true,true,all);
+ {foley::mission=true;arrive(1);music::level.store(.45f);player.volume=.6f;std::vector<short> crowd,gun,all;RNG r{9};auto fight=[&](bool dead,bool shots,std::vector<short>&o){for(int f=0;f<60*8;f++){elapsed+=1.f/60;if(dead&&f%4==0)foley::send(foley::Groan+int(r.next()*2.99f),.55f,.8f+.4f*r.next(),(r.next()-.5f)*24,(r.next()-.5f)*24);if(dead&&f%9==0)foley::send(foley::Tumble,.34f,1,(r.next()-.5f)*12,4);if(shots&&f%4==0)foley::send(foley::ShotRifle,.95f);syncSound(1.f/60,false);short s[1600]={};sound(s,800);fieldMix(s,800);bootsMix(s,800);o.insert(o.end(),s,s+1600);}};fight(true,false,crowd);fight(false,true,gun);fight(true,true,all);
   int flat=0;for(size_t i=2;i<all.size();i++)flat+=abs(all[i])>32700&&all[i]==all[i-2];printf("  the dead %.1f dB, the rifle %.1f dB, both %.1f dB, peak %.3f, %d flattened samples\n",db(rms(crowd)),db(rms(gun)),db(rms(all)),top(all),flat);check(top(all)<.999&&flat<20,"a full fight does not distort");check(rms(crowd)<rms(gun),"the rifle stays above the crowd");}
+ {
+  unsigned old=foley::bus.shots;short s[1600]={};
+  for(int t=0;t<100;t++){
+   for(int i=0;i<340;i++)foley::send(foley::Moss,.12f);
+   foley::report(foley::ShotRifle,1,1,foley::Room(t%4));
+   foley::bus.render(s,800);
+  }
+  check(foley::gunDrops==0&&foley::bus.shots-old==100,"100 own shots survive 34,000 competing events");
+  foley::mission=false;
+ }
  if(argc>1){for(int w=0;w<3;w++){std::vector<short>&v=w==0?calm:w==1?dark:quiet;char n[300];snprintf(n,300,"%s/%s.pcm",argv[1],w==0?"calm":w==1?"dark":"island");FILE*f=fopen(n,"wb");fwrite(v.data(),2,v.size(),f);fclose(f);}}
  printf(bad?"%d FAILED\n":"All sounds pass\n",bad);return bad!=0;
 }

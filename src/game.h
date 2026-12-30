@@ -71,10 +71,11 @@ void announce(const char* s){sprintf(notification,"%s",s);ttl=2.2f;}
 // The menu: a start screen, a pause menu, and the short pages they share.
 constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
- RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowHorde,RowAgain,
+ RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
 static bool hordeOn();
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix};
+static int subtitleSize=1;
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
 struct World{char name[28];State s;};
@@ -87,13 +88,15 @@ static const std::vector<int>& rowsOf(int k){
   {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
- if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
+ static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowMusic,RowGore,RowText,RowBack};
+ if(k==PageMix)return audioPage;
+ if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return k==PageStart&&firstWalk?first:all[k];
 }
 static void suggest();
 static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
- sel=from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowNew:rowsOf(k)[0];}
+ sel=from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowNew:rowsOf(k)[0];}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
 void beginHint();
@@ -266,6 +269,10 @@ void cycle(int i,int d){
  case RowAgain:closeMenu();raid::again();return;
  case RowQuit:if(hordeOn())raid::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
+ case RowMix:turnTo(PageMix);return;
+ case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
+ case RowGore:horde::goreLevel=(horde::goreLevel+3+d)%3;break;
+ case RowText:subtitleSize=(subtitleSize+3+d)%3;break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;
  case RowWorlds:turnTo(PageWorlds);break;
@@ -302,7 +309,7 @@ void keyEvent(int k,bool down){
  }
  if(k=='O'&&!title){enterPhoto();return;}
  if(menu){
-  bool turns=sel>=RowHour&&sel<=RowLook;auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
+  bool turns=(sel>=RowHour&&sel<=RowLook)||(sel>=RowGuns&&sel<=RowText);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
   if(page==PageWorlds){ // the list slides under the last row and the first
    if((k==40||k=='S')&&sel==RowWorld+worldsShown-1&&worldTop+worldsShown<(int)worlds.size()){worldTop++;return;}
    if((k==38||k=='W')&&sel==RowWorld&&worldTop){worldTop--;return;}}
