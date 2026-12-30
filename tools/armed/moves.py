@@ -16,6 +16,7 @@ def m2q(m): # many at once; x y z w
     return np.linalg.eigh(K)[1][:,:,3]
 def basis(f,u): # rotation whose z is f, whose y leans to u
     z=f/np.linalg.norm(f,axis=-1,keepdims=True);x=np.cross(u,z);x/=np.linalg.norm(x,axis=-1,keepdims=True);return np.stack([x,np.cross(z,x),z],-1)
+WHOLE=None # set by horde_moves.py: every bone's turn instead of the six the soldier needs
 def features(path,M,a=None,b=None,short=False):
     n,par,off,ends,L,W,P,dt=fk(path);I={k:([n.index(q) for q in v] if isinstance(v,tuple) else n.index(v)) for k,v in M.items()}
     if a is None:a,b=2,len(P)
@@ -36,6 +37,7 @@ def features(path,M,a=None,b=None,short=False):
         d=rel[:,toe]-rel[:,an];z=d/np.linalg.norm(d,axis=1)[:,None];x=R[:,I['hips'],:,0];x=x-z*(x*z).sum(1)[:,None];x/=np.linalg.norm(x,axis=1)[:,None];Q.append(np.stack([x,np.cross(z,x),z],-1)) # a foot hinges about the line across the hips, however far it swings
     for s_ in 'lr':
         a_,e,w=I[s_];V+=[rel[:,a_],rel[:,e],rel[:,w]]
+    if WHOLE:Q=WHOLE(n,off,R)
     return dict(t=t,dt=dt,V=np.stack(V,1),Q=np.stack(Q,1),vel=vel,leg=leg)
 def halves(D):
     L,R=cycles(D,True);return L

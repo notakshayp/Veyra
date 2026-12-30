@@ -2,7 +2,7 @@
 // Photo mode camera. The walker stays where they stood: their state is set
 // aside, the camera borrows the player's position, and leaving puts
 // everything back. Saves made meanwhile record the walker, not the camera.
-static State walker;static float walkerEye;
+static const State* hordeKept();static State walker;static float walkerEye;
 static const float focals[]={18,21,24,28,35,50,70,85,105,135},stopsF[]={1.4f,2,2.8f,4,5.6f,8,11,16};
 static int focalAt=1,stopAt=5,evAt,photoDial;
 static bool photoAuto=true;static float focusGoal=12,photoIdle,photoRepeat,photoBlink,flyX,flyY,flyZ;
@@ -19,7 +19,7 @@ static void leavePhoto(){
  if(!photo)return;
  // The weather kept moving while the camera was out.
  walker.cloud=player.cloud;walker.rain=player.rain;walker.wet=player.wet;walker.mist=player.mist;walker.wind=player.wind;
- startBelow=standing(walker.x,walker.z).under;player=walker;resetMotion();eyeHeight=walkerEye;savedWalk=&player;photo=false;photoHold=0;photoLens=photoEV=0;
+ startBelow=standing(walker.x,walker.z).under;player=walker;resetMotion();eyeHeight=walkerEye;savedWalk=&player;photo=false;if(hordeKept())savedWalk=hordeKept();photoHold=0;photoLens=photoEV=0;
 }
 // Distance along the view to ground, water or a trunk.
 static float subjectDistance(){

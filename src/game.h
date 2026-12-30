@@ -71,9 +71,10 @@ void announce(const char* s){sprintf(notification,"%s",s);ttl=2.2f;}
 // The menu: a start screen, a pause menu, and the short pages they share.
 constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
- RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,
+ RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowHorde,RowAgain,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName};
+static bool hordeOn();
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen};
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
 struct World{char name[28];State s;};
@@ -81,17 +82,17 @@ static std::vector<World> worlds;static int worldTop=0;
 static char typed[25]="",offered[28]="";static bool renaming=false; // the name being typed, and the one suggested
 static bool typing(){return menu&&page==PageName;}
 static const std::vector<int>& rowsOf(int k){
- static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowWalk,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
+ static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowHorde,RowWorlds,RowSettings,RowControls,RowQuit},
+  {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowMusic,RowLook,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
- if(k==PageName)return naming;
+ if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return k==PageStart&&firstWalk?first:all[k];
 }
 static void suggest();
-static void turnTo(int k){int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
+static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
  sel=from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowNew:rowsOf(k)[0];}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
@@ -235,6 +236,9 @@ static void visitOverlook(){
 static void visitHollow(int i){
  toDoor(i);closeMenu();showMap=0;announce(hollows::site[i].name);
 }
+#include "horde/waves.h"
+static bool hordeOn(){return horde::on;}
+static const State* hordeKept(){return horde::on?&horde::before:nullptr;}
 void cycle(int i,int d){
  auto&p=player;
  switch(i){
@@ -251,7 +255,9 @@ void cycle(int i,int d){
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
  case RowMusic:music::level.store(clamp(music::level.load()+.05f*d));break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
- case RowQuit:saveGame();quitGame=true;break;
+ case RowHorde:if(hordeOn()){horde::leave();closeMenu();}else{closeMenu();showMap=0;if(!horde::ready)announce("The horde is missing from this copy");else horde::begin();}return;
+ case RowAgain:closeMenu();horde::again();return;
+ case RowQuit:if(hordeOn())horde::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;
@@ -277,7 +283,7 @@ void keyEvent(int k,bool down){
  if(photo){photoKey(k);return;}
  if(k==27){if(showMap)showMap=0;else if(menu){if(page!=rootPage)cycle(RowBack,1);else if(page==PagePause)closeMenu();}else openMenu();walkMode=0;ttl=0;saveGame();return;}
  bool title=menu&&rootPage==PageStart; // nothing but the menu's own keys there
- if((k=='M'||k==9)&&!title){showMap=!showMap;menu=0;walkMode=0;return;}
+ if((k=='M'||k==9)&&!title&&!hordeOn()){showMap=!showMap;menu=0;walkMode=0;return;}
  if(k== 'H'){cycle(RowStats,1);return;}
  if(showMap){
   if(k=='G'){zoomMap=!zoomMap;return;}
@@ -299,7 +305,7 @@ void keyEvent(int k,bool down){
   return;
  }
  if(k==32){leap=true;return;}
- if(k=='G'){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
+ if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
   if(k=='R'){armed::reload();return;}
   if(k=='1'||k=='2'){armed::swap(k-'1');return;}
@@ -352,7 +358,7 @@ void tick(float dt){
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
-  marching=armed::on;updateWalk(dt,armed::on?mix(1.32f,.80f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);
+  marching=armed::on;updateWalk(horde::phase==horde::Fallen?dt*.05f:dt,armed::on?mix(1.32f,.80f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f);armed::tick(dt);armed::man::step(dt);armed::fly(dt);horde::tick(dt);
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
  syncSound(dt,menu||showMap);

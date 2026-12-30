@@ -15,7 +15,7 @@ PLIST
 r="$app/Contents/Resources"
 cp assets/Veyra.icns assets/Surfaces.txt build/veyra.metal "$r/"
 cp rakt/kit/LICENSE "$r/RAKT-LICENSE.txt"
-rm -rf "$r/field" "$r/soil" "$r/armed"; cp -R assets/field assets/soil assets/armed "$r/"
+rm -rf "$r/field" "$r/soil" "$r/armed" "$r/horde"; cp -R assets/field assets/soil assets/armed assets/horde "$r/"
 rm -rf "$r/people" "$r/CREDITS.md" # left by builds before 0.21
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

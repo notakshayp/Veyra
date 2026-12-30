@@ -90,29 +90,7 @@ def load(name,size):
     else:return None
     im=bpy.data.images.load(T+name+e);im.colorspace_settings.name='Non-Color';im.alpha_mode='CHANNEL_PACKED';n=im.size[0];a=np.empty(n*n*4,np.float32);im.pixels.foreach_get(a);bpy.data.images.remove(im);a=a.reshape(n,n,4)[::-1]
     return a
-def shrink(a):return .25*(a[::2,::2]+a[1::2,::2]+a[::2,1::2]+a[1::2,1::2])
-def pack(a,out,sized,how):
-    lv=[]
-    while a.shape[0]>sized:a=how(a)
-    while True:
-        lv.append(a)
-        if a.shape[0]<=4:break
-        a=how(a)
-    d=tempfile.mkdtemp();res=b''
-    for i,l in enumerate(lv):
-        n=l.shape[0];p='%s/%d'%(d,i);px=np.clip(l*255+.5,0,255).astype(np.uint8);h=struct.pack('>IIIIIII',0,0,0,0,0,0,0)
-        # an uncompressed DDS keeps every channel exactly as it is
-        hd=struct.pack('<4sIIIIIII44xIIIIIIIIIIIII',b'DDS ',124,0x100f,n,n,n*4,0,0,32,0x41,0,32,0xff,0xff00,0xff0000,0xff000000,0x1000,0,0,0,0)
-        open(p+'.dds','wb').write(hd+px.tobytes())
-        r=subprocess.run(['xcrun','TextureConverter','--compression_format=ASTC4x4','--compression_quality=Production','--max_mipmaps=1','--channel_weighting=Linear','--output='+p+'.ktx',p+'.dds'],capture_output=True,text=True)
-        if not os.path.exists(p+'.ktx'):raise SystemExit(r.stdout+r.stderr)
-        k=open(p+'.ktx','rb').read();kv,=struct.unpack('<I',k[60:64]);z,=struct.unpack('<I',k[64+kv:68+kv]);assert z==max(1,n//4)**2*16,(z,n);res+=k[68+kv:68+kv+z]
-    open(out,'wb').write(struct.pack('<4sIII',b'PIC1',lv[0].shape[0],lv[0].shape[0],len(lv))+res)
-def lin(a): # average light, not numbers
-    b=a.copy();b[...,:3]=a[...,:3]**2.2;b=shrink(b);b[...,:3]=np.maximum(b[...,:3],0)**(1/2.2);return b
-def slope(a):
-    v=a.copy();v[...,:2]=a[...,:2]*2-1;z=np.sqrt(np.maximum(1-(v[...,:2]**2).sum(-1),0));s=shrink(np.dstack([v,z]));l=np.sqrt(s[...,0]**2+s[...,1]**2+s[...,4]**2);r=np.sqrt(np.clip(s[...,2]**2+(1-np.minimum(l,1))*.5,0,1)) # what the slopes lose, roughness gains
-    o=s[...,:4].copy();o[...,0]=s[...,0]/np.maximum(l,.01)*.5+.5;o[...,1]=s[...,1]/np.maximum(l,.01)*.5+.5;o[...,2]=r;return o
+from pics import pack,lin,slope
 for name,k,size in(('Plate_1',0,2048),('Kitel_1',1,2048),('Pouches_1',2,2048),('Pants_1',3,2048),('Boots_2',4,1024),('Gloves_1',5,2048),('HeadMasked',6,1024),('Eye',7,512)):
     if os.environ.get('ONLY') and str(k) not in os.environ['ONLY']:continue
     c=load('Mark_%s_baseColor'%name,size).copy();n=load('Mark_%s_normal'%name,size);r=load('Mark_%s_metallicRoughness'%name,size)

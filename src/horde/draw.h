@@ -1,0 +1,37 @@
+#pragma once
+// Everyone in as few drawings as there are kinds of people: their bones go to
+// the graphics chip in one small picture, a row each.
+#include "fall.h"
+namespace horde{
+constexpr int wideT=72,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4],rowsWas[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+struct Batch{int first,n;};static Batch batch[4][peopleN][4];static std::vector<float> order;static int trianglesDrawn=0; // four lists: the view, the mirror, the near shadow and the far one
+static void load(const std::string&dir){
+ if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<peopleN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
+ prog=program(horde_vert,horde_frag);glGenVertexArrays(1,&va_);glBindVertexArray(va_);glGenBuffers(1,&vb_);glBindBuffer(GL_ARRAY_BUFFER,vb_);glBufferData(GL_ARRAY_BUFFER,vtx.size()*sizeof(Vert),vtx.data(),GL_STATIC_DRAW);glGenBuffers(1,&ib_);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ib_);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*4,idx.data(),GL_STATIC_DRAW);armed::man::layout_();
+ glGenBuffers(1,&rowV);glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,4,nullptr,GL_STREAM_DRAW);glEnableVertexAttribArray(6);glVertexAttribPointer(6,1,GL_FLOAT,0,4,(void*)0);glVertexAttribDivisor(6,1);
+ glGenTextures(2,herdT);for(int i=0;i<2;i++){glActiveTexture(GL_TEXTURE0+unitHerd+i);glBindTexture(GL_TEXTURE_2D,herdT[i]);for(int v:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER})glTexParameteri(GL_TEXTURE_2D,v,GL_NEAREST);for(int v:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T})glTexParameteri(GL_TEXTURE_2D,v,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,wideT,most,0,GL_RGBA,GL_FLOAT,rowsNow);}
+ glActiveTexture(GL_TEXTURE0);std::vector<Vert>().swap(vtx);std::vector<unsigned>().swap(idx);ready=true;}
+// Once a frame, before anything is drawn.
+static void prepare(){
+ shown_=false;if(!ready||!on)return;int n=0;for(auto&z:zed)n+=z.s!=Gone;if(!n)return;shown_=true;anchorWas=anchor;static bool first=true;auto&p=player;anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};if(first)anchorWas=anchor,first=false;V3 shift=anchorWas-anchor;memcpy(rowsWas,rowsNow,sizeof rowsNow);
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
+ for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone)continue;V3 c=(z.b[Hips].p+z.b[Head].p)*.5f-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m++]={d,i,seen};
+  float*o=rowsNow+size_t(i)*wideT*4;auto&P=people[z.who];for(int k=0;k<bonesN;k++){Pose&g=z.b[k];float s=z.tall;armed::man::put(o+k*12,g.q,g.p-anchor,P.J[k],s);}
+  float*x=o+bonesN*12;unsigned t=z.tint;x[0]=(t&255)/255.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=k<z.wounds?z.w[k].at.x:0;x[5+k*4]=k<z.wounds?z.w[k].at.y:0;x[6+k*4]=k<z.wounds?z.w[k].at.z:0;x[7+k*4]=k<z.wounds?z.w[k].r:0;}
+  if(z.fresh){float*w=rowsWas+size_t(i)*wideT*4;memcpy(w,o,wideT*16);for(int k=0;k<bonesN;k++)for(int r=0;r<3;r++)w[k*12+r*4+3]-=r==0?shift.x:r==1?shift.y:shift.z;z.fresh=false;}}
+ std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
+ glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsNow);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsWas);glActiveTexture(GL_TEXTURE0);
+ static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();trianglesDrawn=0;
+ for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<5.5f&&i<10?0:d<17&&i<60?1:d<44?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][l>2?l:2].push_back(k.k);if(k.d<27)sort_[2][who][d<7?1:2].push_back(k.k);if(k.d>16&&k.d<100)sort_[3][who][3].push_back(k.k);}
+ order.clear();for(int q=0;q<4;q++)for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};order.insert(order.end(),v.begin(),v.end());}
+ glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,mx(4,order.size()*4),order.data(),GL_STREAM_DRAW);}
+static void draw(int list){
+ if(!shown_)return;bool begun=false;
+ for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&b=batch[list][w][l];if(!b.n)continue;auto&L=people[w].lod[l];
+  if(!begun){begun=true;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),armed::unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),armed::unitN);glUniform1i(glGetUniformLocation(prog,"herd"),unitHerd);glUniform1i(glGetUniformLocation(prog,"herdWas"),unitWas);glUniform4f(glGetUniformLocation(prog,"stood"),anchor.x,0,anchor.z,armed::man::shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),anchorWas.x,0,anchorWas.z,0);
+   glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glBindVertexArray(va_);if(list==1)glEnable(GL_CLIP_DISTANCE0);}
+  glBindBuffer(GL_ARRAY_BUFFER,rowV);glVertexAttribPointer(6,1,GL_FLOAT,0,4,(void*)(size_t(b.first)*4));for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+armed::unitA+j);glBindTexture(GL_TEXTURE_2D,own[w][j]);}
+  glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=3||list?1:0,w,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=3||list?1:0,w,0);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
+ if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
+static U program_(){return ready?prog:~0u;}
+}

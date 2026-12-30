@@ -345,6 +345,7 @@ static CAMetalDisplayLink* glassLink;
 #endif
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
  armed::load([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed"]fileSystemRepresentation]);
+ {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  record([NSString stringWithFormat:@"Recordings active %u / 15",soundscape::fieldMask]);

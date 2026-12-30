@@ -2,6 +2,8 @@
 #include <atomic>
 #include <thread>
 #include <vector>
+#include <string>
+#include <cstring>
 // Every small sound that used to be missing, or was the same one each time.
 // Twenty takes of each are struck from noise, springs and loose grains once,
 // off to the side while the island loads. A shuffle bag deals them out, so
@@ -15,7 +17,9 @@ enum Kind{ // ground under a boot
  // things that happen
  Landing=Grounds,Splash,Surface,Creak,Rustle,Twig,Pebble,Cloth,LampOn,LampOff,Paper,PaperShut,Pin,Whoosh,Tick,Pick,
  // the weapons, in the order armed::sound counts them
- ShotRifle,ShotPistol,Action,Sling,MagOut,MagIn,Brass,Dry,Swing,Thud,Rack,Kinds};
+ ShotRifle,ShotPistol,Action,Sling,MagOut,MagIn,Brass,Dry,Swing,Thud,Rack,
+ // the horde: three sets of recorded voices, then what is struck here
+ Groan,Snarl,Cry,Flesh,Tumble,Kinds};
 typedef std::vector<short> Take;
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
 // ---- Making them -------------------------------------------------------------
@@ -83,11 +87,15 @@ static void make(){
   case Swing:{float len=.30f;m.open(len+.05f);float lp=0,bp=0;for(int i=0;i<(int)m.o.size();i++){float q=i/(len*sr),e=q<1?sinf(PI*q):0;float f=2*sinf(PI*(260+900*e)/sr);lp+=f*bp;bp+=f*(m.w()-lp-.7f*bp);m.o[i]+=e*e*bp;}m.done(t,.40f);break;}
   case Thud:m.open(.30f);m.ring(.002f,m.in(130,210),.020f,1.f,-50);m.hiss(.001f,.06f,1.6f,300,m.in(2600,4200),.0006f,.010f);m.grains(.01f,.22f,int(m.in(16,40)),1200,5200,.0012f,.4f,1.6f);m.done(t,.60f);break;
   case Rack:m.open(.46f);m.hiss(.002f,.09f,.8f,700,m.in(3600,4800),.012f,.022f);m.ring(.075f,m.in(980,1250),.009f,.7f);m.hiss(.075f,.02f,.9f,900,8000,.0003f,.0026f);m.hiss(.19f,.05f,.6f,800,4600,.008f,.012f);m.ring(.235f,m.in(300,380),.020f,.8f);m.ring(.236f,m.in(1500,1900),.007f,.9f);m.hiss(.235f,.03f,1.4f,700,9000,.0002f,.0030f);m.done(t,.72f);break;
+  case Flesh:m.open(.26f);m.ring(.001f,m.in(90,150),.020f,1.f,-40);m.hiss(.001f,.05f,1.7f,250,m.in(1600,2800),.0008f,.011f);m.hiss(.012f,.16f,.7f,500,m.in(2600,4200),.010f,.026f);for(int b=0;b<5;b++)m.ring(m.in(.01f,.10f),m.in(260,900),m.in(.004f,.010f),m.in(.10f,.35f),m.in(-300,200));m.done(t,.62f);break;
+  case Tumble:m.open(.60f);m.ring(.003f,m.in(48,82),.050f,1.f,-16);m.ring(m.in(.04f,.10f),m.in(60,110),.035f,.7f,-20);m.hiss(.002f,.30f,1.1f,90,m.in(700,1300),.006f,.060f);m.hiss(.05f,.30f,.35f,500,2800,.03f,.07f);m.grains(.02f,.34f,int(m.in(10,30)),800,3200,.002f,.12f,1.5f);m.done(t,.66f);break;
   case Pick:m.open(.12f);m.ring(.002f,m.in(560,700),.014f,.6f);m.ring(.012f,m.in(840,1050),.018f,.4f);m.hiss(.001f,.012f,.3f,1200,5000,.0002f,.0015f);m.done(t,.22f);break;
   }}
  ready.store(true,std::memory_order_release);
 }
 static void load(){if(ready.load())return;static std::atomic<bool> once{false};if(once.exchange(true))return;std::thread(make).detach();}
+// Recorded takes for the kinds that are not struck here. Called once, before any is asked for.
+static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"VOX1",4)&&fread(&n,4,1,f)==1&&n==3;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)bank[Groan+s][i]=a[i%c];}fclose(f);return ok;}
 // ---- From the game thread to the audio thread ----------------------------------
 struct Event{int kind;float gain,rate,side,front,far;};
 constexpr unsigned Q=64;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};

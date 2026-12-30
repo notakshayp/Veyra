@@ -2,7 +2,7 @@
 // sensor grain follow in present.frag at the window's own resolution.
 uniform sampler2D exposureTex,resolvedTex;
 uniform vec3 prevFront,prevSide,prevUp;
-uniform float shutter,compensation;
+uniform float shutter,compensation;uniform vec4 hurt; // x: how badly, y: a fresh blow, z: going under
 in vec2 uv;
 out vec4 color;
 const vec3 photopic=vec3(.2126,.7152,.0722);
@@ -145,5 +145,6 @@ void main(){
   c=mix(gray,c,.92);
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
+ if(hurt.x+hurt.y+hurt.z>.001){float e=length(ray*vec2(1.25,1.05)),edge=smoothstep(.34,.86,e+.22*hurt.x+.10*hurt.y);float g_=luminance(c);c=mix(c,vec3(g_),.55*hurt.x);c=mix(c,c*vec3(.62,.10,.08)+vec3(.05,0.,0.)*edge,edge*sat(.85*hurt.x+.5*hurt.y));c*=1.-.93*hurt.z*hurt.z;}
  color=vec4(clamp(c,0.,1.),1.);
 }

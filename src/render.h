@@ -187,7 +187,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -293,7 +293,7 @@ void objects(int pass){
  flight::draw();
 #ifdef __APPLE__
 #endif
- if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);timber::draw(pass);
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);horde::draw(pass==1?1:0);timber::draw(pass);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);cover::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
  if(!pass)STAGE(2);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);drawLand(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
@@ -312,7 +312,7 @@ void sunShadows(){
   vault::draw(2,light::radius[c]);timber::casters(c);cover::cast(c);
 #ifdef __APPLE__
 #endif
-  if(c==0){armed::man::draw(2);shadowLand(100);}
+  if(c==0){armed::man::draw(2);horde::draw(2);shadowLand(100);}else if(c==1)horde::draw(3);
  }
  if(lampGlow>.003f&&surf::view[3]<.5f){
   // The lamp moves with the head, so its square is drawn anew every frame.
@@ -401,7 +401,7 @@ auto&p=player;
  }
  static U lastArrival;
  if(lastArrival!=cameraArrival){light::fresh=true;lastArrival=cameraArrival;}
- cullPlants(moved);cover::update();light::nextFrame();vault::underRock=1-sm(.01f,.45f,hollows::daylight(p.x,eyeHeight,p.z));vault::findSun(moved);
+ horde::prepare();cullPlants(moved);cover::update();light::nextFrame();vault::underRock=1-sm(.01f,.45f,hollows::daylight(p.x,eyeHeight,p.z));vault::findSun(moved);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ridgeTex);
  STAGE(0);
  {
@@ -443,7 +443,7 @@ auto&p=player;
   bool cut=prevCam[0]*now[0]+prevCam[1]*now[1]+prevCam[2]*now[2]<.9f||menu||showMap;
   const float* was=cut?now:prevCam;
   glBindFramebuffer(GL_FRAMEBUFFER,ldrF);glViewport(0,0,ow,oh);
-  glUseProgram(post);glUniform1i(glGetUniformLocation(post,"resolvedTex"),developed);glUniform1f(glGetUniformLocation(post,"compensation"),photoEV);glUniform1i(glGetUniformLocation(post,"armTex"),armed::unitLayer);glUniform1f(glGetUniformLocation(post,"armOn"),armed::shown());
+  glUseProgram(post);glUniform1i(glGetUniformLocation(post,"resolvedTex"),developed);glUniform1f(glGetUniformLocation(post,"compensation"),photoEV);glUniform4fv(glGetUniformLocation(post,"hurt"),1,horde::hurtNow);glUniform1i(glGetUniformLocation(post,"armTex"),armed::unitLayer);glUniform1f(glGetUniformLocation(post,"armOn"),armed::shown());
   glUniform3f(glGetUniformLocation(post,"prevFront"),was[0],was[1],was[2]);
   glUniform3f(glGetUniformLocation(post,"prevSide"),was[3],was[4],was[5]);
   glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);

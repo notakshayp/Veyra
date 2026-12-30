@@ -24,7 +24,7 @@ static Spring3 kickAt,kickTurn,lag,step_,tilt;static Spring dip,lift,sunk;static
 static RNG dice{0x2545F491};static float any(float a,float b){return a+(b-a)*dice.next();}
 static void play(std::initializer_list<Cut> c,Act a,float over){memcpy(from,pose,sizeof pose);fade=0;fadeFor=mx(.001f,over);queue_.assign(c);head_=queue_[0].a;act=a;}
 static void rest(float over=.16f){play({guns[now].idle},Rest,over);head_=mix(guns[now].idle.a,guns[now].idle.b,dice.next());}
-static void sound(int kind,float gain,float rate=1);static void shoot();
+static void sound(int kind,float gain,float rate=1);static void butt();static void shoot();
 static void swap(int to){if(act==Hiding){next_=to;return;}if(to==now)return;next_=to;play({guns[now].hide},Hiding,.05f);sound(3,.30f);}
 static void reload(){auto&g=guns[now];if(endless||act==Reloading||act==Hiding||act==Drawing||rounds[now]>=g.mag+1||(rounds[now]>=g.mag&&locked[now]))return;
  bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else play({g.reload[0],g.reload[1]},Reloading,.12f);sound(4,.55f);}
@@ -51,7 +51,7 @@ static void advance(float dt){
 }
 static bool still=false; // held for a picture
 static void tick(float dt){
- if(!on||still)return;auto&p=player;auto&g=guns[now];dt=mn(dt,.05f);sinceShot+=dt;cool-=dt;
+ if(!on||still)return;auto&p=player;auto&g=guns[now];dt=mn(dt,.05f);sinceShot+=dt;cool-=dt;{static float hit=0;static Act last=Rest;if(act==Striking&&last!=Striking)hit=.17f;last=act;if(hit>0){hit-=dt;if(hit<=0)butt();}}
  bool trying=wantAim&&act!=Reloading&&act!=Hiding&&act!=Drawing&&act!=Striking&&submerged<.4f;bool running=keys[16]&&len(vx,vz)>2.6f&&!wantFire&&!trying&&!airborne;
  aim=clamp(aim+(trying?dt/.19f:-dt/.17f));run+=((running&&!busy()?1.f:0.f)-run)*(1-exp(-dt*9));
  // Pulling the trigger. A click a moment too early still counts.

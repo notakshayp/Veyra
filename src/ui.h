@@ -116,13 +116,15 @@ static const char* valueOf(int i,char*a){
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowMusic:{int q=int(music::level.load()*100+.5f);if(!q)return "Off";sprintf(a,"%d%%",q);return a;}
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
- case RowWalk:return worlds.empty()?"":worlds[0].name;
+ case RowAgain:sprintf(a,"Wave %d, %d down",horde::wave,horde::killed);return a;
+ case RowWalk:if(hordeOn())return "";return worlds.empty()?"":worlds[0].name;
  }
  if(i>=RowWorld&&i<RowRename&&i-RowWorld+worldTop==0)return "Here";
  return "";
 }
 static const char* labelOf(int i,bool band){
- static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Music","Look speed"};
+ static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Music","Look speed","Face the horde","Again"};
+ if(i==RowHorde&&hordeOn())return "Leave the horde";
  if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
  if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
  return i==RowRename?"Rename this world":i==RowCreate?(renaming?"Keep this name":"Create world"):i==RowShuffle?"Suggest another name":"Back";
@@ -133,7 +135,7 @@ static void drawMenu(float dt){
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
  if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,"From the sea to the summit",15.5f,soft,serif());}
- else type(L-1,Y+53,page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":renaming?"Rename":"New world",32,cream,serif(-.2f));
+ else type(L-1,Y+53,page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?"You fell":renaming?"Rename":"New world",32,cream,serif(-.2f));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);
@@ -321,6 +323,10 @@ static void drawStats(){
  for(int i=0;i<k;i++){float y=Y+128+i*22;type(X+20,y,n[i],13.5f,soft);type(X+W-20,y,a[i],13.5f,hot[i]?bad:cream,sans(1));}
  drawPlace(Y+H-32);
 }
+static void drawHorde(){ // how it stands, in few words
+ using namespace horde;if(phase==Fallen)return;veilA=1;shiftX=shiftY=0;Type t=serif(0),k=sans(0);t.halo=7;k.halo=6;t.around=k.around={0,0,0,.45f};char a[40];if(wave){sprintf(a,"Wave %d",wave);type(34,uy-34,a,24,cream,t);int n=phase==Wave_?int(mx(0,left_-(killed-shotsAt))):0;if(n)sprintf(a,"%d left",n);else sprintf(a,"%d down",killed);type(35,uy-64,a,13.5f,soft,k);}
+ if(lastHit<.16f){float cx=ux*.5f,cy=uy*.5f,f=1-lastHit/.16f;Color c=lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
+}
 // Aiming marks that open with every shot, and what is left in the magazine.
 static void drawArms(){
  using namespace armed;veilA=1;shiftX=shiftY=0;float cx=ux*.5f,cy=uy*.5f,gone=mx(aim*1.6f,mx(run*1.3f,act==Reloading||act==Hiding||act==Striking?.75f:0));
@@ -478,7 +484,7 @@ void drawUI(){
  if(mapE.v>0){moveChart(dt);engraveChart();}
  countM=0;
  if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
- if(armed::on&&!photo&&!menu&&!showMap&&!islandAsked)drawArms();
+ if(armed::on&&!photo&&!menu&&!showMap&&!islandAsked)drawArms();if(horde::on&&!photo&&!menu)drawHorde();
  if(statE.v>0)drawStats();
  if(barE.v>0)drawPhotoBar();
  if(hintE.v>0)drawHint();

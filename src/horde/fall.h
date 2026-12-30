@@ -1,0 +1,74 @@
+#pragma once
+// Dying. A body turns into thirteen points held together by its bones and
+// falls with the speed it had and the shove it got. No two fall alike.
+#include "crowd.h"
+namespace horde{
+enum Point{HipL,HipR,ShL,ShR,Skull,ElL,ElR,WrL,WrR,KnL,KnR,AnL,AnR,pointsN};
+static const int pointBone[pointsN]={LThigh,RThigh,LUp,RUp,Head,LFore,RFore,LHand,RHand,LCalf,RCalf,LFoot,RFoot};
+static const float fat[pointsN]={.115f,.115f,.105f,.105f,.10f,.045f,.045f,.035f,.035f,.062f,.062f,.050f,.050f},heavy[pointsN]={.35f,.35f,.4f,.4f,1.1f,2.2f,2.2f,3.2f,3.2f,1.f,1.f,1.9f,1.9f}; // heavy: how easily it is moved
+struct Rope{unsigned char a,b;float l;bool only;}; // only: may be longer, never shorter
+struct Fall{bool on=false;int who=-1;V3 p[pointsN],o[pointsN];Rope r[30];int n=0;float t=0,calm=0;Pose from[bonesN];V3 org;float h[pointsN];V3 up[pointsN];float hush=0;};
+constexpr int falls_=26;static Fall fall[falls_];static float skull(const Person&P){return .105f;}
+static V3 headTop(const Zed&z){return z.b[Head].p+z.b[Head].q.turn({0,.10f*z.tall,.025f*z.tall});}
+static void drop(int k,V3 at_,V3 dir,float shove){
+ Zed&z=zed[k];if(z.s==Falling||z.s==Lying||z.s==Gone)return;int f=-1;for(int i=0;i<falls_;i++)if(!fall[i].on){f=i;break;}if(f<0){float old=-1;for(int i=0;i<falls_;i++)if(fall[i].t>old){old=fall[i].t;f=i;}zed[fall[f].who].s=Lying;zed[fall[f].who].fall=-1;}
+ Fall&F=fall[f];F=Fall();F.on=true;F.who=k;z.s=Falling;z.fall=f;z.rest=0;killed++;auto&P=people[z.who];float s=z.tall;F.org=z.p;memcpy(F.from,z.b,sizeof z.b);
+ float dt=1/60.f;for(int i=0;i<pointsN;i++){int b=pointBone[i];F.p[i]=i==Skull?headTop(z):z.b[b].p;V3 v=z.fresh?z.v:(z.b[b].p-z.was[b])*60.f;float l=size(v);if(l>9)v=v*(9/l);v=lerp(z.v*.72f,v,.30f);if(v.y>.4f)v.y=.4f;
+  float near_1=exp(-sq(size(F.p[i]-at_)/.42f));V3 push{dir.x,mn(dir.y,.05f),dir.z};v=v+push*(shove*near_1*(i==Skull?1.15f:1))+V3{any(-.35f,.35f),0,any(-.35f,.35f)};F.o[i]=F.p[i]-v*dt;F.h[i]=-1e9f;}
+ auto J=[&](int i){return i==Skull?P.J[Head]+V3{0,.10f,.025f}:P.J[pointBone[i]];};auto tie=[&](int a,int b,bool only=false,float k_=1){F.r[F.n++]={(unsigned char)a,(unsigned char)b,size(J(a)-J(b))*s*k_,only};};
+ tie(HipL,HipR);tie(ShL,ShR);tie(HipL,ShL);tie(HipR,ShR);tie(HipL,ShR);tie(HipR,ShL);tie(ShL,Skull);tie(ShR,Skull);tie(HipL,Skull,true,.86f);tie(HipR,Skull,true,.86f);
+ tie(ShL,ElL);tie(ElL,WrL);tie(ShR,ElR);tie(ElR,WrR);tie(HipL,KnL);tie(KnL,AnL);tie(HipR,KnR);tie(KnR,AnR);
+ tie(ShL,WrL,true,.42f);tie(ShR,WrR,true,.42f);tie(HipL,AnL,true,.46f);tie(HipR,AnR,true,.46f);tie(ShL,KnL,true,.52f);tie(ShR,KnR,true,.52f); // limbs fold, but not into nothing
+ F.r[F.n++]={KnL,KnR,.13f*s,true};F.r[F.n++]={AnL,AnR,.12f*s,true};F.r[F.n++]={ElL,HipL,.20f*s,true};F.r[F.n++]={ElR,HipR,.20f*s,true};if(bodyFalls)bodyFalls(k,at_,dir,shove);}
+static void standUp(Fall&F,Zed&z){ // bones from points
+ auto&P=people[z.who];float s=z.tall;V3 hip=(F.p[HipL]+F.p[HipR])*.5f,sh=(F.p[ShL]+F.p[ShR])*.5f,hx=unit(F.p[HipL]-F.p[HipR]),sx=unit(F.p[ShL]-F.p[ShR]),y=unit(sh-hip);
+ V3 Jh=(P.J[LThigh]+P.J[RThigh])*.5f,Js=(P.J[LUp]+P.J[RUp])*.5f;auto upright=[&](V3 x,V3 y_){V3 z_=unit(cross(x,y_));x=unit(x-y_*dot(x,y_));return armed::man::fromAxes(x,y_,z_);};V3 yb=unit(Js-Jh);Q bindB=upright({1,0,0},yb);
+ Q ph=upright(hx,y)*bindB.back(),pc=upright(sx,y)*bindB.back();Pose*b=z.b;b[Hips]={hip+ph.turn((P.J[Hips]-Jh)*s),ph};b[Spine]={b[Hips].at((P.J[Spine]-P.J[Hips])*s),near_(ph,pc,.35f)};b[Chest]={b[Spine].at((P.J[Chest]-P.J[Spine])*s),pc};b[Neck].p=sh+pc.turn((P.J[Neck]-Js)*s);
+ V3 toSkull=F.p[Skull]-b[Neck].p;Q hq=armed::man::arc(pc.turn(P.J[Head]+V3{0,.10f,.025f}-P.J[Neck]),toSkull)*pc;b[Neck].q=near_(pc,hq,.6f);b[Head]={b[Neck].at((P.J[Head]-P.J[Neck])*s),hq};
+ for(int k=0;k<2;k++){int c=k?RClav:LClav,a0=k?ShR:ShL,a1=k?ElR:ElL,a2=k?WrR:WrL;V3 side_{k?-1.f:1.f,0,0};b[c]={b[Chest].at((P.J[c]-P.J[Chest])*s),pc};V3 u=unit(F.p[a1]-F.p[a0]),l=unit(F.p[a2]-F.p[a1]);Q uq=armed::man::arc(pc.turn(side_),u)*pc;V3 h=cross(u,l);if(size(h)>.12f){V3 want=unit(h)*(k?-1.f:1.f),have=uq.turn({0,1,0});want=unit(want-u*dot(want,u));have=unit(have-u*dot(have,u));uq=near_(uq,armed::man::arc(have,want)*uq,mn(1,(size(h)-.12f)*2)*.6f);}
+  Q lq=armed::man::arc(uq.turn(side_),l)*uq;b[c+1]={F.p[a0],uq};b[c+2]={F.p[a1],lq};b[c+3]={F.p[a2],lq};
+  int t=k?RThigh:LThigh,h0=k?HipR:HipL,h1=k?KnR:KnL,h2=k?AnR:AnL;V3 tb=P.J[t+1]-P.J[t],cb=P.J[t+2]-P.J[t+1];Q tq=armed::man::arc(ph.turn(tb),F.p[h1]-F.p[h0])*ph,cq=armed::man::arc(tq.turn(cb),F.p[h2]-F.p[h1])*tq;b[t]={F.p[h0],tq};b[t+1]={F.p[h1],cq};Q fq=cq*spin({1,0,0},.55f*mn(1,F.t*2));b[t+2]={F.p[h2],fq};b[t+3]={F.p[h2]+fq.turn((P.J[t+3]-P.J[t+2])*s),fq};}
+ z.p=hip;}
+static void bodies(float dt){
+ for(auto&F:fall){if(!F.on)continue;Zed&z=zed[F.who];F.t+=dt;const int sub=4;float h=dt/sub;
+  // The ground under each point, once a frame, and which way it leans.
+  for(int i=0;i<pointsN;i++){V3 p=F.p[i];F.h[i]=floorOf(p.x,p.z,p.y);if(i%4==0||F.t<dt*1.5f){float e=.22f;V3 u=unit({floorOf(p.x-e,p.z,p.y)-floorOf(p.x+e,p.z,p.y),2*e,floorOf(p.x,p.z-e,p.y)-floorOf(p.x,p.z+e,p.y)});for(int j=i;j<mn(pointsN,i+4);j++)F.up[j]=u;}}
+  float slack=mx(0,1-F.t*3.2f); // for a moment the muscles still hold
+  float flesh=F.t<.9f?.035f:.016f; // a body is not a frame of sticks: what spins inside it soon moves as one
+  for(int q=0;q<sub;q++){V3 mean{0,0,0};for(int i=0;i<pointsN;i++)mean=mean+(F.p[i]-F.o[i])*(1.f/pointsN);for(int i=0;i<pointsN;i++){float deep=waterAt(F.p[i].x,F.p[i].z)-F.p[i].y;V3 v=lerp(F.p[i]-F.o[i],mean,flesh)*(deep>0?.985f:.9988f);F.o[i]=F.p[i];F.p[i]=F.p[i]+v+V3{0,-9.8f*h*h*(deep>0?.15f:1),0};}
+   for(int it=0;it<5;it++){for(int j=0;j<F.n;j++){auto&r=F.r[j];V3 d=F.p[r.b]-F.p[r.a];float l=mx(1e-4f,size(d));if(r.only&&l>=r.l)continue;float wa=heavy[r.a],wb=heavy[r.b],e=(l-r.l)/l/(wa+wb)*(r.only?.5f:1);F.p[r.a]=F.p[r.a]+d*(e*wa);F.p[r.b]=F.p[r.b]-d*(e*wb);}
+    // Nobody stays kneeling: while the hips are high the knees slide away from under them.
+    if(it==0&&F.t>.4f&&F.t<3)for(int k=0;k<2;k++){int a=k?HipR:HipL,m=k?KnR:KnL,c=k?AnR:AnL;float up=F.p[a].y-F.h[a];if(up>.26f&&F.p[ShL].y-F.h[ShL]<.45f){V3 o=F.p[m]-(F.p[ShL]+F.p[ShR])*.5f;o.y=0;o=unit(o)*(.0011f*mn(1,(up-.26f)*5));F.p[m]=F.p[m]+o;F.p[c]=F.p[c]+o*1.5f;F.p[a].y-=.0012f;}}
+    // Knees and elbows bend one way only.
+    V3 y=unit((F.p[ShL]+F.p[ShR]-F.p[HipL]-F.p[HipR])),fh=unit(cross(unit(F.p[HipL]-F.p[HipR]),y)),fs=unit(cross(unit(F.p[ShL]-F.p[ShR]),y));for(int k=0;k<2;k++){int a=k?HipR:HipL,m=k?KnR:KnL,c=k?AnR:AnL;V3 mid=(F.p[a]+F.p[c])*.5f;float s=dot(F.p[m]-mid,fh);if(s<.01f){V3 e=fh*((.01f-s)*.5f);F.p[m]=F.p[m]+e;F.p[a]=F.p[a]-e*.25f;F.p[c]=F.p[c]-e*.5f;}a=k?ShR:ShL;m=k?ElR:ElL;c=k?WrR:WrL;mid=(F.p[a]+F.p[c])*.5f;s=dot(F.p[m]-mid,fs);if(s>.03f){V3 e=fs*((s-.03f)*.35f);F.p[m]=F.p[m]-e;F.p[c]=F.p[c]+e*.5f;}}
+    for(int i=0;i<pointsN;i++){V3 n=F.up[i];float g=F.h[i]+fat[i]*z.tall;float in=(g-F.p[i].y)*n.y;if(in>0){F.p[i]=F.p[i]+n*in;V3 v=F.p[i]-F.o[i];V3 t=v-n*dot(v,n);float grip_=mn(1,.32f+in*9)*(i>=KnL&&F.t>.35f?.30f:1);F.o[i]=F.p[i]-t*(1-grip_*(slack>0?.35f:.62f))-n*(-dot(v,n)*.08f);}if(const Trunk*k=it==0?nearTrunk(F.p[i].x,F.p[i].z,-.2f):nullptr){float x=F.p[i].x-k->x,y_=F.p[i].z-k->z,q=mx(.01f,len(x,y_)),r=k->r-.2f+fat[i];if(q<r){F.p[i].x=k->x+x/q*r;F.p[i].z=k->z+y_/q*r;}}}}}
+  float move=0;for(int i=0;i<pointsN;i++)move=mx(move,size(F.p[i]-F.o[i])/h);F.calm=move<.22f?F.calm+dt:0;standUp(F,z);
+  if(F.t<.16f){float k=F.t/.16f;k=k*k*(3-2*k);V3 slide_=z.b[Hips].p-F.from[Hips].p;for(int b=0;b<bonesN;b++)z.b[b].q=slerp(F.from[b].q,z.b[b].q,k);(void)slide_;}
+  if(speak&&F.hush<=0&&F.t>.2f){float in=0;for(int i:{(int)HipL,(int)HipR,(int)ShL,(int)ShR})if(F.p[i].y<F.h[i]+fat[i]*z.tall+.02f)in++;if(in>=2){speak(3,z,1);F.hush=1;}}
+  if((F.calm>.45f&&F.t>1.f)||F.t>5.5f){z.s=Lying;z.fall=-1;F.on=false;}}
+ for(auto&z:zed)if(z.s==Lying){z.rest+=dt;z.away=len(z.p.x-player.x,z.p.z-player.z);if(z.rest>75||(z.away>95&&z.rest>6))z.s=Gone;}
+}
+// ---- Rounds through bodies ------------------------------------------------------------
+struct Hit{int who,bone;float far;V3 at,n;float worth;bool head;};
+static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a rounded rod
+ V3 u=b-a,w=o-a;float uu=dot(u,u),du=dot(d,u),dw=dot(d,w),uw=dot(u,w),D=mx(1e-6f,uu-du*du),s=clamp((uw-du*dw)/D,0,1),t=mx(0,dot(a+u*s-o,d));V3 c=o+d*t-(a+u*s);float q=dot(c,c);if(q>r*r)return false;far=mx(0,t-__builtin_sqrtf(r*r-q));return true;}
+static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
+ V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(ball(o,d,a,b,r*s,f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
+ rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f,1,false);rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f,.9f,false);
+ for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
+ if(got){h.at=o+d*h.far;h.n=d*-1;}return got;}
+static int heads=0;static float lastHit=9;static bool lastKill=false;static void (*bleed)(V3,V3,float)=nullptr;
+static void wound(Zed&z,int bone,V3 at_,float r){V3 l=z.b[bone].q.back().turn(at_-z.b[bone].p)*(1/z.tall)+people[z.who].J[bone];z.w[z.wounds<4?z.wounds:int(dice.next()*3.99f)]={l,r};if(z.wounds<4)z.wounds++;}
+// A shot along d. It goes on through the first bodies, weaker each time, and
+// comes back with how far it got before the world, or a body, stopped it.
+static float shot(V3 o,V3 d,float reach_,bool rifle){
+ if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q))h[n++]=q;}if(!n)return reach_;
+ std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=rifle?3:1;
+ for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));
+  if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*.030f);}F.calm=0;}continue;}
+  z.hp-=left*q.worth*(rifle?42:38);lastHit=0;lastKill=false;V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?9:6.5f)));z.v=z.v*(q.bone>=LThigh?.45f:.80f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
+  if(z.hp<=0){if(q.head)heads++;lastKill=true;drop(h[i].who,q.at,d,left*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=.62f;}
+ return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
+static void swat(){ // the butt of the rifle: everyone close in front is thrown back
+ if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<3;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>1.9f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=45;V3 at_=z.b[Chest].p;z.v=z.v+f*4.5f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
+}

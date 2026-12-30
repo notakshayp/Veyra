@@ -27,12 +27,13 @@ static void puff(V3 p,V3 n,Stuff s){
  for(int i=0,n_=s==Soil?13:9;i<n_;i++){Bit&q=bit(2,p+n*.02f,cone(any(1.4f,6.2f),any(.6f,2.2f)),any(.5f,1.2f),any(.006f,.020f));q.fall=9.8f;q.drag=.5f;float k=any(.45f,1.f);q.r=c[0]*k;q.g=c[1]*k;q.b=c[2]*k;q.spin=any(-14,14);}
  if(s==Stone)for(int i=0,n_=int(any(4,11));i<n_;i++){Bit&q=bit(1,p,cone(any(2,9),any(1.5f,4)),any(.08f,.30f),.0022f);q.fall=7;q.drag=1.2f;q.glow=1;q.r=26;q.g=13;q.b=4;q.length=.022f;}
  Bit m=Bit();m.kind=3;m.p=p;m.n=n;m.size=s==Soil||s==Sand||s==Snow?any(.045f,.07f):any(.026f,.040f);m.turn=any(0,6.28f);float k=s==Stone?1.25f:.55f;m.r=c[0]*k;m.g=c[1]*k;m.b=c[2]*k;m.a=.92f;m.life=1e9f;if(marks.size()<140)marks.push_back(m);else marks[markAt++%140]=m;}
+static float (*struck)(V3,V3,float,bool)=nullptr;static void (*strike_)()=nullptr; // bodies in the way, when there are any: see horde/fall.h
 static int lastStuff=0;static float lastFar=0;
 static void shoot(){
  auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/g.rpm;sinceShot=0;shots++;if(!endless)rounds[now]--;
  memcpy(from,pose,sizeof pose);queue_.assign({g.fire});head_=g.fire.a;act=Firing;fade=0;fadeFor=.018f;
  // Down the middle of the view, a little off when moving or firing long.
- float open=cross_*.62f+.0007f,q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));Strike s=trace(eyeAt(),d,g.range);
+ float open=cross_*.62f+.0007f,q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,now==0);if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
  V3 mz=onWeapon(g.muzzle);if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
  {V3 to=s.p-mz;float L=size(to);if(L>5){Bit&t=bit(1,mz+unit(to)*2.2f,unit(to)*mn(420,L/.045f),mn(.16f,(L-2)/420),.0075f);t.length=mn(9,L*.4f);t.glow=1;bool hot=now==0&&shots%3==0;t.r=hot?34:7;t.g=hot?17:4.6f;t.b=hot?6:2.8f;t.a=hot?.95f:.40f;}}
  // Flash, smoke, brass.
@@ -44,6 +45,7 @@ static void shoot(){
  heat=mn(1,heat+(now?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
  sound(now?1:0,now?.86f:.95f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
 }
+static void butt(){if(strike_)strike_();}
 static void fly(float dt){
  if(still)return;
  flashNow=mx(0,flashNow-dt*30);
