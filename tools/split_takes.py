@@ -65,7 +65,7 @@ if __name__=='__main__':
     sheet=json.loads(Path(__file__).with_name('takes.json').read_text())
     approved=set(re.findall(r'\{"(\w+)","?\'[RFX]\'', (ROOT/'src'/'raid'/'script.h').read_text()))
     for name,path in reels.items():
-        dialogue=name in ('Rao1','Finch','Stone','FinchPickups')
+        dialogue=name in ('Rao1','Finch','Stone','FinchPickups','FinchDramatic','RaoDramatic')
         samples=load(path)
         if name=='FinchPickups': samples=samples[:HZ*15]
         for key,data in extract(samples,sheet[name],dialogue):

@@ -35,21 +35,21 @@ static void overRadio(std::vector<float>&v,char who,U key){ // a small speaker, 
   v.swap(o);float z=0;for(float&x:v){z+=.54f*(x-z);x=z;}
  }else{
   float lo=0,mid=0,hi=0,high=0,env=.08f,hiss=0;
-  float treble=1-expf(-TAU*(who=='F'?3850:3370)/48000),bass=1-expf(-TAU*301/48000);
-  size_t lead=8600+int(r.next()*1600),tail=10800;
+  float treble=1-expf(-TAU*(who=='F'?5350:4690)/48000),bass=1-expf(-TAU*198/48000);
+  size_t lead=4600+int(r.next()*2400),tail=7300;
   const auto&ptt=foley::studio[foley::KeyDown];
   const auto&air=foley::studio[foley::Carrier];
   const auto&release=foley::studio[foley::KeyUp];
   v.insert(v.begin(),lead,0.f);v.insert(v.end(),tail,0.f);
   size_t close=v.size()-tail;size_t skip=size_t(r.next()*air.size());
   float flutter=0,burst=0;
-  float keyGain=.17f+.14f*r.next(),endGain=.15f+.14f*r.next();
+  float keyGain=.11f+.12f*r.next(),endGain=.12f+.10f*r.next();
   float keyRate=.85f+.28f*r.next(),endRate=.91f+.2f*r.next();
   for(size_t i=0;i<v.size();i++){
    float x=v[i]/m;lo+=treble*(x-lo);mid+=treble*(lo-mid);
    hi+=bass*(mid-hi);high+=bass*(hi-high);
-   x=mid-hi-.41f*(hi-high);env=mx(absf(x),env*.99972f);
-   x=tanhf(x*1.12f/(env*.67f+.28f))*.68f;
+   x=.85f*(mid-hi-.21f*(hi-high))+.15f*x;env=mx(absf(x),env*.99991f);
+   x=tanhf(x*1.12f/(env*.39f+.60f))*.86f;
    // Squelch gates the receiver bed, never the spoken tail.
    float gate=mn(1,mn(i/820.f,(v.size()-1-i)/1100.f));
    if(r.next()<.00018f)burst=.5f+r.next()*.5f;
