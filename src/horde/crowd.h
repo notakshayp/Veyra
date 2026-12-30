@@ -10,7 +10,7 @@ enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.
 enum Will{Rest,Listen,Hunt,Call};struct Mind{bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
  bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
- float memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
+ float knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
 struct Zed{Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
@@ -163,6 +163,13 @@ static void pose(Zed&z,float dt){
    V3 side_{s?-1.f:1.f,0,0};A.q[u]=near_(A.q[u],armed::man::arc(A.q[u].turn(side_),up_)*A.q[u],want);A.q[u+1]=near_(A.q[u+1],armed::man::arc(A.q[u+1].turn(side_),fo)*A.q[u+1],want);A.q[u+2]=near_(A.q[u+2],A.q[u+1],.6f*want);}}
  // Wrists stay firm, and a raised arm brings its shoulder along.
  for(int k=0;k<2;k++){int h=k?RHand:LHand,u=k?RUp:LUp,c=k?RClav:LClav;A.q[h]=near_(A.q[h],A.q[h-1],.62f);V3 side_{k?-1.f:1.f,0,0};Q lift_=armed::man::arc(A.q[Chest].turn(side_),A.q[u].turn(side_));A.q[c]=near_(A.q[Chest],lift_*A.q[Chest],.30f);}
+ if(z.mind.knee>0){
+  z.mind.knee=mx(0,z.mind.knee-dt);float drop_=sinf(PI*z.mind.knee*2);
+  for(int b:{(int)LThigh,(int)RThigh}){
+   float f=drop_*((b==LThigh)==bool(z.tint&1)?1.12f:.61f);
+   A.q[b]=spin({1,0,0},-f)*A.q[b];A.q[b+1]=spin({1,0,0},f)*A.q[b+1];
+  }
+ }
  // Bones, from the hips out.
  float s=z.tall;z.b[Hips]={R.turn({A.hip.x*P.leg*s,0,A.hip.z*P.leg*s}),R*A.q[0]};for(int b=1;b<bonesN;b++){int a=parent[b];z.b[b]={z.b[a].p+z.b[a].q.turn((P.J[b]-P.J[a])*s),R*A.q[b]};}
  // The lower foot stands on the ground, or as far above it as the recording says.

@@ -271,7 +271,8 @@ void cycle(int i,int d){
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
- case RowGore:horde::goreLevel=(horde::goreLevel+3+d)%3;break;
+ case RowGore:horde::goreLevel=(horde::goreLevel+3+d)%3;
+  if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
  case RowText:subtitleSize=(subtitleSize+3+d)%3;break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;

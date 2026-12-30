@@ -4,6 +4,7 @@
 // is a spring laid over it, so no two shots or steps look the same.
 #include "rig.h"
 namespace armed{
+static float stained=0,belief=0,runePower=0;
 static bool on=false;           // weapons drawn; the peaceful walk never sees any of this
 static bool armed_have(int);static bool wantFire,wantAim;   // the two mouse buttons
 static bool pulled;             // a press since the last frame, however short

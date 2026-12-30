@@ -100,7 +100,7 @@ static void draw(){ // after the world is resolved, before it is developed
  // The sun's look at the weapon.
  auto&p=player;float h=(p.hour-6)*PI/12;V3 L{(float)cos(h),.7846f*(float)sin(h),.62f*(float)sin(h)};if(L.y<=-.06f)L=L*-1;L=unit(L);float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};V3 l=unit({dot(L,sd),dot(L,u),-dot(L,fr)}),x=unit(cross(absf(l.y)<.9f?V3{0,1,0}:V3{1,0,0},l)),y=cross(l,x),c{.05f,-.16f,-.34f};const float R=.60f;
  float rows[3][4]={{x.x/R,x.y/R,x.z/R,-dot(x,c)/R},{y.x/R,y.y/R,y.z/R,-dot(y,c)/R},{-l.x/R,-l.y/R,-l.z/R,dot(l,c)/R}};int keepPass=(int)passId;
- auto common=[&]{use(armP);glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);const char*nm[]={"sunX","sunY","sunZ"};for(int i=0;i<3;i++)glUniform4fv(glGetUniformLocation(armP,nm[i]),1,rows[i]);
+ auto common=[&]{use(armP);glUniform4f(glGetUniformLocation(armP,"marksOn"),stained,belief,runePower,now);glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);const char*nm[]={"sunX","sunY","sunZ"};for(int i=0;i<3;i++)glUniform4fv(glGetUniformLocation(armP,nm[i]),1,rows[i]);
   glUniform1i(glGetUniformLocation(armP,"skinA"),unitA);glUniform1i(glGetUniformLocation(armP,"skinN"),unitN);glUniform1i(glGetUniformLocation(armP,"skinM"),unitM);glUniform1i(glGetUniformLocation(armP,"armSun"),unitSun);V3 m=(root*pose[0]).at(guns[now].muzzle+V3{0,0,.03f});glUniform4f(glGetUniformLocation(armP,"flashHeld"),m.x,m.y,m.z,flashNow*(side()?20:26));};
  glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
  glBindFramebuffer(GL_FRAMEBUFFER,sunF);glViewport(0,0,sunSide,sunSide);glClear(GL_DEPTH_BUFFER_BIT);passId=2;common();glBindVertexArray(va);pieces();passId=0;

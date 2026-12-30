@@ -1,7 +1,7 @@
 // Metal, polymer, cloth and leather at arm's length, under the same sun, sky,
 // cave light, headlamp and muzzle flash as everything else on the island.
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
-uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 flashHeld; // flash in the camera's space
+uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 marksOn,flashHeld; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
 float ownShade(vec3 p,vec3 n){
  vec4 q=vec4(p+n*.0022,1.);vec3 s=vec3(dot(sunX,q),dot(sunY,q),dot(sunZ,q))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;
@@ -21,6 +21,12 @@ void main(){
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.),n=n4.xyz*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));N=normalize(T*n.x+B*n.y+N*n.z);
   base=pow(a4.rgb,vec3(2.2));if(cloth==3){metal=a4.a*smoothstep(.012,.05,max(base.r,max(base.g,base.b)));base=max(blackCamo(base,sewn),vec3(.007));rough=clamp(n4.z,.16,1.);packed_=n4.w;}else{vec3 m=texture(skinM,uv).rgb;rough=clamp(m.r,.16,1.);metal=m.g;} // 3: the soldier's own sleeves and gloves
+ }
+ if(marksOn.x>0.&&cloth!=2){
+  float spatter=lump(sewn*115.+2.7)*.64+lump(sewn*vec3(59.,11.,59.))*.36;
+  float film=smoothstep(.82,.89,spatter+marksOn.x*.19);
+  base=mix(base,vec3(.034+.043*marksOn.x,.003,.002),film);
+  rough=mix(rough,.61-.43*marksOn.x,film);metal*=1.-film;
  }
  vec3 V=normalize(-held);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  // Normal maps that change faster than the pixels sparkle; spend that as roughness.

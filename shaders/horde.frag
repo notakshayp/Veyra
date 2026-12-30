@@ -20,13 +20,27 @@ void main(){
   float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z,dripping=lump(vec3(sewn.x*70.,sewn.y*9.,3.+about.w*20.)),mouth=smoothstep(.10,.02,hy)*smoothstep(-.16,-.02,hy)*smoothstep(.0,.05,sewn.z)*smoothstep(.10,.04,abs(sewn.x))*smoothstep(.62,.40,dripping),hands=smoothstep(.52,.74,abs(sewn.x)+.16*(n-.5));float bl=sat(max(mouth*mess.x,hands*mess.y*smoothstep(.34,.52,n)));base=mix(base,vec3(.060,.0045,.0035),bl*.92);rough=mix(rough,.40,bl);}
  else{float h=texelFetch(herd,ivec2(47,y),0).z;vec3 tint=h<.42?vec3(.55):h<.62?vec3(1.5,1.05,.72):h<.74?vec3(1.5,1.12,.62):h<.86?vec3(4.6,3.6,2.1):vec3(4.2,4.1,4.);base=min(vec3(.30),l*tint+vec3(.003));}
  base*=mix(.45,1.,shade_);float dirt=smoothstep(.42,.75,lump(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*about.z);
+ if(herdIs.y<.5){
+  float nearSkin=1.-smoothstep(1.5,5.,length(world-eye));
+  float grain_=lump(sewn*vec3(225.,295.,222.));
+  float fold=lump(sewn*vec3(67.,181.,61.)+grain_*.6);
+  float pores=(grain_-.5)*nearSkin;
+  rough=herdIs.x>.5?.66:cloth?mix(.79,.97,fold):clamp(.52+.31*pores+.21*fold,.39,.89);
+  base*=1.+pores*.19-(1.-fold)*.12*(1.-shade_);
+  N=normalize(N+(tng*pores+cross(N,tng)*(fold-.5)*nearSkin)*(cloth?.16:.10));
+ }
  // Where rounds went in.
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w+.45*(lump(sewn*46.+float(i)*7.)-.5),run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.28+.7*(lump(sewn*vec3(60.,9.,60.))-.5);
-   float in_=1.-smoothstep(.28,.42,r),wet_=1.-smoothstep(.75,1.25,min(r,run));base=mix(base,vec3(.046,.0035,.003),wet_*.88);base=mix(base,vec3(.010,.001,.001),in_);rough=mix(rough,.40,wet_*.8);}
+   float in_=1.-smoothstep(.28,.42,r),wet_=1.-smoothstep(.75,1.25,min(r,run));base=mix(base,vec3(.046,.0035,.003),wet_*.88);float fibers=lump(fit*vec3(193.,94.,153.));
+   float torn=1.-smoothstep(.36,.50,r+.32*(fibers-.5)),lip=torn*(1.-in_);
+   base=mix(base,vec3(.125,.010,.007)*(.32+fibers),torn);
+   base=mix(base,vec3(.007,.0006,.0004),in_*.96);
+   N=normalize(N+(d/max(length(d),.001))*(lip*.48-in_*.37));rough=mix(rough,.20+.15*fibers,wet_);}
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(59+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w,run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.22,spot=lump(fit*vec3(88.,70.,88.)+float(i)*13.),drip=lump(fit*vec3(74.,7.,74.)+float(i)*3.);
    float a=sat(smoothstep(.30,.42,spot-.42*r+.24)+smoothstep(.52,.62,drip-.30*run+.16)*step(run,1.6)*step(d.y,.02))*(1.-smoothstep(1.2,1.9,min(r,run)));base=mix(base,vec3(.062,.0042,.0036),a*.93);rough=mix(rough,.36,a);} // what came from others
- if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);rough=mix(rough,.34,m);}
- base=min(base,vec3(.46));rough=clamp(rough,.36,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
+ if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(lump(fit*68.)-.5));
+  base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.24,.64,bone),m);}
+ base=min(base,vec3(.46));rough=clamp(rough,.19,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));base*=mix(1.,.62,w);rough=mix(rough,rough*.55+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.2?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);vis*=clamp(shade_*1.02,0.,1.);
