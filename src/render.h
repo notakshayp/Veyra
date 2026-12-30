@@ -187,7 +187,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace brood{static void draw(int);static void prepare();static U program_();}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -293,7 +293,7 @@ void objects(int pass){
  flight::draw();
 #ifdef __APPLE__
 #endif
- if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);horde::draw(pass==1?1:0);timber::draw(pass);
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);horde::draw(pass==1?1:0);brood::draw(pass==1?1:0);timber::draw(pass);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);cover::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
  if(!pass)STAGE(2);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);drawLand(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
@@ -312,7 +312,7 @@ void sunShadows(){
   vault::draw(2,light::radius[c]);timber::casters(c);cover::cast(c);
 #ifdef __APPLE__
 #endif
-  if(c==0){armed::man::draw(2);horde::draw(2);shadowLand(100);}else if(c==1)horde::draw(3);
+  if(c==0){armed::man::draw(2);horde::draw(2);brood::draw(2);shadowLand(100);}else if(c==1){horde::draw(3);brood::draw(3);}
  }
  if(lampGlow>.003f&&surf::view[3]<.5f){
   // The lamp moves with the head, so its square is drawn anew every frame.
@@ -401,7 +401,7 @@ auto&p=player;
  }
  static U lastArrival;
  if(lastArrival!=cameraArrival){light::fresh=true;lastArrival=cameraArrival;}
- horde::prepare();cullPlants(moved);cover::update();light::nextFrame();vault::underRock=1-sm(.01f,.45f,hollows::daylight(p.x,eyeHeight,p.z));vault::findSun(moved);
+ horde::prepare();brood::prepare();cullPlants(moved);cover::update();light::nextFrame();vault::underRock=1-sm(.01f,.45f,hollows::daylight(p.x,eyeHeight,p.z));vault::findSun(moved);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ridgeTex);
  STAGE(0);
  {
