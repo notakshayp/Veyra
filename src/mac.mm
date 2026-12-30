@@ -237,6 +237,7 @@ static CAMetalDisplayLink* glassLink;
   if(step>20){double b,e;memcpy(&b,&gpu::state[16],8);memcpy(&e,&gpu::state[17],8);began.push_back((b-readBefore)*1000);ended.push_back((e-readBefore)*1000);}
   if(step==20)began.clear(),ended.clear();
 #endif
+  if(getenv("HORDE")){static int was=-1;if(step==0&&was!=area){was=area;if(horde::on)horde::leave();horde::begin();horde::wave=5;horde::phase=horde::Wave_;horde::left_=400;for(int i=0;i<atoi(getenv("HORDE"));i++){float a=horde::any(0,TAU),d=horde::any(6,45);horde::add(player.x+d*sin(a),player.z-d*cos(a),horde::any(2.5f,4.5f));}}horde::health=100;}
   if(getenv("GUN")){if(step==0&&!armed::on)armed::bring(true);if(step==60)armed::trigger(true);if(step==300)armed::trigger(false);armed::wantAim=step>180&&step<300;if(step>=60&&step<300)keys[16]=false;if(step==300)keys[16]=true;}
   if(step==20){start=now;keys['W']=true;keys[16]=true;worst=0;x0=player.x;z0=player.z;}
   if(step>20){worst=mx(worst,dt);durations[step-21]=dt;gpuTimes[step-21]=gpuMs;cpuTimes[step-21]=cpuMs;for(int k=0;k<stages;k++)stageSum[k]+=stageMs[k];}
@@ -345,7 +346,7 @@ static CAMetalDisplayLink* glassLink;
 #endif
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
  armed::load([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed"]fileSystemRepresentation]);
- {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}
+ {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");foley::gunfire(h+"/../armed/shots.bin");}
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  record([NSString stringWithFormat:@"Recordings active %u / 15",soundscape::fieldMask]);

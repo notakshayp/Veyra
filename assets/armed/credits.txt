@@ -33,5 +33,8 @@ Changed for Veyra: the soldier's hands were fitted to that motion, his pictures
 were packed, and the recorded steps were cut into short cycles that the game
 joins as he moves. The M4 was placed in the carbine's hands and given moving
 parts, the glass of its sight was taken out, and its
-pictures were repacked. Every weapon sound was
-made for Veyra.
+pictures were repacked. The other
+weapon sounds were made for Veyra.
+
+The shots are real ones, an AR-15 and a Walther PPQ, from The Free Firearm Sound
+Library (https://opengameart.org/content/the-free-firearm-sound-library), CC0.

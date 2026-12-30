@@ -96,6 +96,9 @@ static void make(){
 static void load(){if(ready.load())return;static std::atomic<bool> once{false};if(once.exchange(true))return;std::thread(make).detach();}
 // Recorded takes for the kinds that are not struck here. Called once, before any is asked for.
 static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"VOX1",4)&&fread(&n,4,1,f)==1&&n==3;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)bank[Groan+s][i]=a[i%c];}fclose(f);return ok;}
+// Real gunfire, when the game has it, in place of the shots made above.
+static Take real[2][takes];static std::atomic<bool> armedReal{false};
+static bool gunfire(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"SHT1",4)&&fread(&n,4,1,f)==1&&n==2;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];}fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;}
 // ---- From the game thread to the audio thread ----------------------------------
 struct Event{int kind;float gain,rate,side,front,far;};
 constexpr unsigned Q=64;static Event line[Q];static std::atomic<unsigned> head{0},tail{0};
@@ -115,7 +118,7 @@ struct Player{
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   *b=Voice();b->t=&bank[e.kind][bags[e.kind].draw(r)];b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;}
+   *b=Voice();{int take=bags[e.kind].draw(r);bool gun=e.kind==ShotRifle||e.kind==ShotPistol;b->t=gun&&armedReal.load(std::memory_order_acquire)?&real[e.kind-ShotRifle][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;}
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;

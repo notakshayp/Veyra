@@ -4,7 +4,7 @@ An island made of mathematics, drawn as close to a photograph as we can get it, 
 
 ![The view from the ridge](docs/overlook.jpg)
 
-Mountains, rivers, caves, forests, weather, waves and the sound under your boots are all worked out by the game. New game draws a whole new island every time. A soldier with a rifle and a pistol is there if you want him. So is the horde: waves of the dead that run, climb, swim and close in, up to two hundred at once.
+Mountains, rivers, caves, forests, weather, waves and the sound under your boots are all worked out by the game. New game draws a whole new island every time. A soldier with a rifle and a pistol is there if you want him. So is the horde: waves of the dead that run, climb, swim and close in, up to 280 at once.
 
 ![The soldier](docs/soldier.jpg)
 
