@@ -383,6 +383,29 @@ int main(int argc,char**argv){@autoreleasepool{
   sprintf(t,"camp stands %.0f m from the stone, %.1f m above the sea, slope %.2f",len(camp.x-ruby.x,camp.z-ruby.z),camp.y,slopeAt(camp.x,camp.z));say_(camp.y>.6f&&camp.y<7&&slopeAt(camp.x,camp.z)<.4f,t);sprintf(t,"the stone stands in the cave, %.0f m from the middle of the map, %d groups about",len(ruby.x,ruby.z),(int)dens.size());say_(hollows::stand(ruby.x,ruby.z,ruby.y+2).under&&dens.size()>40,t);
   auto stand=[&](V3 q,V3 at){player.x=q.x;player.z=q.z;resetMotion();V3 d=at-V3{q.x,eyeHeight,q.z};player.yaw=atan2(d.x,-d.z);player.pitch=atan2(d.y,len(d.x,d.z));};
   for(int w=0;w<armed::gunsN;w++){if(!armed::there(w))continue;{V3 g=atCamp({lying[w].x,0,lying[w].z+1.1f});stand(g,pegPose(w).p);}run(.1f);sprintf(t,"the %s can be reached",armed::guns[w].called);say_(prompt()==w,t);keyEvent('E',true);keyEvent('E',false);run(.60f);say_(armed::pickup<=0&&armed::act==armed::Rest,"draw complete within 600 ms");run(1.f);say_(armed::have[w]&&armed::on&&armed::now==w&&armed::act==armed::Rest,"and is in his hands");}
+  {
+   hush();say(Go1,false);radio(.02f);radio(.02f,true);
+   say_(saying<0&&queued==0,"a surge cuts off Rao");
+   say(Heart1,false);radio(.02f,true);say_(saying==Heart1,"the stone can still speak");hush();
+   auto saved=director;phase=Crossing;director.armed=true;
+   for(int i=0;i<3;i++){
+    auto&p=route.posts[i];say_(p.present,"dry reachable stop");
+    stand(p.pos,p.pos+V3{0,1,-5});director.start(Calm,42);crossing(.01f);
+    say_(route.stand==i&&director.beat==Build,"walking into a stop calls a stand");
+    director.start(Surge,40);route.held=17.95f;route.targets=horde::killed-6;crossing(.1f);
+    say_(p.won&&route.choice==i,"held the line, choice available");
+    for(int key='1';key<='2';key++){
+     unsigned before=armed::inscribed;float light=armed::runePower;
+     keyEvent(key,true);keyEvent(key,false);
+     say_(p.reward==i*2+key-'1'&&armed::rune(p.reward)&&route.choice<0,"number key binds one rune");
+     if(key=='1'){p.reward=-1;route.choice=i;armed::runePower=light;armed::inscribed=before;}
+    }
+   }
+   float b=route.belief;harm(21,me()+V3{1,0,0});say_(route.belief<b,"damage weakens belief");
+   b=route.belief;horde::heads++;crossing(.01f);say_(route.belief>b,"headshots restore belief");
+   route=CrossingState();armed::reloadRate=1;armed::inscribed=0;armed::runePower=0;
+   horde::health=100;director=saved;phase=Camp;hush();
+  }
   // Alone with one of each, quiet and loud.
   auto place_=[&](float d,bool caller=false){horde::clear();for(auto&q:dens)q.n=0;V3 p=atCamp({0,0,3.f+d});if(waterAt(p.x,p.z)-ground(p.x,p.z)>.3f)p=camp*2.f-p;player.x=p.x+d*(float)cos(campYaw);player.z=p.z+d*(float)sin(campYaw);resetMotion();player.yaw=atan2(p.x-player.x,player.z-p.z);player.pitch=0;Zed*k=spawn(p.x,p.z,caller);k->pace=3;k->limp=0;k->mind.t=99;return k;};
   armed::swap(0);run(1);Zed*k=place_(7);run(6);sprintf(t,"standing still seven metres away, it does not know (mood %d)",(int)k->mind.mood);say_(lives(*k)&&k->mind.mood==horde::Rest,t);
@@ -392,7 +415,16 @@ int main(int argc,char**argv){@autoreleasepool{
   // Every sound of numbers, for a while, in the thick of it.
   {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
   raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);player.x=ruby.x+9;player.z=ruby.z+2;startBelow=true;resetMotion();run(1);sprintf(t,"in the great hall the story moves on (phase %d, eye %.1f over the floor)",(int)phase,eyeHeight-ruby.y);say_(phase==raid::Heart,t);
-  {int shots=0;for(int s=0;s<3;s++){while(seamHp[s]>0&&shots<400){horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
+  {int shots=0;for(int s=0;s<3;s++){
+    if(route.limit>0){
+     float start=seamHp[s];hitSeam(s,ruby,{0,1,0},5000);
+     say_(seamHp[s]==start&&!cine,"last seam rejects an early finishing blow");
+     int peak=0;
+     for(int j=0;j<60*61;j++){horde::health=100;if(director.grab>0)raid::use();::tick(1.f/60);peak=std::max(peak,hunting);}
+     sprintf(t,"hall held, peak %d hunters, %.1f seconds left",peak,route.limit);
+     say_(route.limit==0&&peak>=60,t);
+    }
+    while(seamHp[s]>0&&shots<400){horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
   float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(!simulate&&(i==60*9||i==60*5))save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
   raid::leave();say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
 #ifdef VEYRA_RAKT

@@ -9,6 +9,7 @@ static void report(float gain,float rate){
   else if(forest(x,z)>.36f)room=foley::Woodland;
   else if(feet>5||mx(ground(x+70,z),ground(x-70,z))>feet+14||mx(ground(x,z+70),ground(x,z-70))>feet+14)room=foley::Valley;
  }
+ if(rune(1))gain*=.55f;
  foley::report(now==0?foley::ShotRifle:now==1?foley::ShotPistol:foley::ShotAk+now-2,gain,rate,room);
 } // each weapon's own shot
 static void caseSound(){if(foley::mission.load()){

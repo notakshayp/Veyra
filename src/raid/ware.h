@@ -3,7 +3,7 @@
 #include "../armed/soldier.h"
 namespace ware{
 using armed::V3;using armed::Q;using armed::Vert;using armed::unit;using armed::cross;using armed::dot;
-enum{Ruby=4};constexpr int most=2,wideT=8,unitWare=67,unitWareWas=68;struct Body{std::vector<Vert> v[1];std::vector<unsigned> t[1];};
+enum{Ruby=4};constexpr int most=4,wideT=8,unitWare=67,unitWareWas=68;struct Body{std::vector<Vert> v[1];std::vector<unsigned> t[1];};
 static U prog,rowsT[2];static V3 anchor,anchorWas;static bool ready=false;
 static void thorn(Body&B,int bone,V3 a,V3 dir,float len,float r,int stuff,float curve=0,V3 bow={0,-1,0},int top=0,int sides=6){ // a tooth, a claw or a crystal
  dir=unit(dir);V3 x=unit(cross(absf(dir.y)<.9f?V3{0,1,0}:V3{1,0,0},dir)),y=cross(dir,x);bool gem=stuff==Ruby;const int rings=gem?3:4;for(int l=0;l<1;l++){auto&V=B.v[l];auto&T=B.t[l];int n=l==0?sides:gem?sides:4;unsigned base=(unsigned)V.size();

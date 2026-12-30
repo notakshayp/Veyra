@@ -5,6 +5,8 @@
 #include "rig.h"
 namespace armed{
 static float pickup=0,exertion=0,reloadRate=1;static bool inspect=false;
+static unsigned inscribed=0;
+static bool rune(int i){return (inscribed&(1u<<i))!=0;}
 static float stained=0,belief=0,runePower=0;
 static bool on=false;           // weapons drawn; the peaceful walk never sees any of this
 static bool armed_have(int);static bool wantFire,wantAim;   // the two mouse buttons

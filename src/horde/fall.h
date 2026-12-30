@@ -73,22 +73,24 @@ static void wound(Zed&z,int bone,V3 at_,float r){V3 l=z.b[bone].q.back().turn(at
 // comes back with how far it got before the world, or a body, stopped it.
 static float shot(V3 o,V3 d,float reach_,bool rifle){
  if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q))h[n++]=q;}if(!n)return reach_;
- std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=rifle?3:1;
+ std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(armed::rune(0)?2:0);
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*.030f);}F.calm=0;}continue;}
   z.hp-=left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);lastKill=false;V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?11:9.f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
   if(z.mind.on){
    if(q.head)z.hp=0;
+   if(armed::rune(4))z.mind.burn=1.7f;
    float mass=z.mind.heavy?.68f:1.f;
    float force=armed::now==3?2.6f:armed::now==2?1.38f:armed::now==1?.68f:.95f;
    if(q.bone>=LThigh){z.mind.knee=.5f;z.stun=mx(z.stun,.44f);}
+   if(armed::rune(2)){force+=3.3f;z.stun=mx(z.stun,.37f);}
    z.v=z.v+d*(force*left*mass);
    z.flinch.hit({-l.z*force,(q.at.x-z.p.x)*force*5,-l.x*force});
    if(z.hp>0&&speak)speak(5,z,1);
    foley::send(q.head?foley::Stone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
    if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);
   }
-  if(z.hp<=0){if(q.head)heads++,burst(z,d);lastKill=true;drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=.62f;}
+  if(z.hp<=0){if(q.head)heads++,burst(z,d);lastKill=true;drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f));if(speak&&dice.next()<.6f)speak(2,z,1);}left*=armed::rune(0)?.86f:.62f;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back
  if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=60;V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}

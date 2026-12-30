@@ -12,10 +12,21 @@ std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
 for(int f=0;f<1320;f++)@autoreleasepool{
- if(f==2)raid::react(0,1);
+ if(f==2)raid::say(raid::Boat4,false);
  if(f==34&&!raid::use())fail("weapon out of reach");
- if(f==126){raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;dd.start(raid::Build,3);dd.big=true;lampOn=true;}
- if(f>295)steady(f,6.8f,true);
+ if(f==144||f==308||f==472){
+  int index=(f-144)/164;auto&p=raid::route.posts[index];
+  if(!p.present)fail("missing stop in film");
+  horde::clear();raid::phase=raid::Crossing;
+  player.x=p.pos.x+6;player.z=p.pos.z+8;resetMotion();player.yaw=atan2(-6.f,8.f);
+  player.pitch=atan2(p.pos.y+.9f-eyeHeight,10.f);lampOn=true;
+  dd.start(raid::Calm,40);raid::route.stand=-1;
+ }
+ // Jump in time for the film only. The mission test separately holds each stand.
+ if(f==558){dd.start(raid::Surge,42);raid::route.held=18;raid::route.targets=horde::killed-6;}
+ if(f==664)raid::chooseRune('1');
+ if(f==720){raid::phase=raid::Crossing;arrive(3);player.hour=17.6f;dd.start(raid::Surge,42);dd.big=true;lampOn=true;}
+ if(f>735)steady(f,6.8f,true);
  if(dd.grab>0)raid::use();
  horde::health=100;
  tick(1.f/60);short samples[1600]={};sound(samples,800);fieldMix(samples,800);bootsMix(samples,800);

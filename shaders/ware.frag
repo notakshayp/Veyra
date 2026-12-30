@@ -1,5 +1,5 @@
 // Dark crystal, lit from within and by the sky.
-in vec3 world,nrm,gone,cast_,sewn;in float glow_,shade_;out vec4 color;
+in vec3 world,nrm,gone,cast_,sewn;in float glow_,shade_,kind_;out vec4 color;
 void main(){
  if(pass>1.5){color=vec4(0.);return;}vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,N=normalize(cross(dFdx(world),dFdy(world)));if(dot(N,V)<0.)N=-N;vec3 face=N,base=vec3(.055,.0015,.006);
@@ -8,6 +8,20 @@ void main(){
  vec3 dx=dFdx(N),dy=dFdy(N);float spread=min(.18,.30*(dot(dx,dx)+dot(dy,dy)));rough=sqrt(sat(rough*rough+spread));float film=sqrt(.015+spread);
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=3;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.5?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);
+ if(kind_>.5){
+  float weather=lump(sewn*3.1)*.68+lump(sewn*14.3)*.32;
+  float fine=lump(sewn*vec3(66.,196.,24.));
+  vec3 wood=mix(vec3(.047,.023,.014),vec3(.19,.103,.053),fine*.65+weather*.35);
+  vec3 fabric=mix(vec3(.22,.042,.012),vec3(.46,.165,.032),weather);
+  vec3 stone=mix(vec3(.053,.064,.07),vec3(.25,.25,.24),weather*weather+.13*fine);
+  vec3 paint=shade_<.25?wood:shade_<.45?vec3(.033,.041,.038):shade_<.63?fabric:shade_<.82?stone:vec3(.55,.48,.32);
+  paint*=.63+.48*weather+.14*fine;
+  vec3 fill=ambient()*(.35+.39*sat(N.y+.25))+.015;
+  vec3 light=dir*vis*sat(nl);
+  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);fill+=e*.55*sat(dot(l,N));}
+  if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);fill+=e*sat(dot(l,N));}
+  color=vec4(air(paint*(fill+light),v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));return;
+ }
  vec3 H=normalize(V+L);float nv=max(dot(N,V),.03),nh=sat(dot(N,H)),n1=sat(nl),F=.04+.96*pow(1.-sat(dot(V,H)),5.),a=rough*rough,d=nh*nh*(a*a-1.)+1.,k=(rough+1.);k=k*k*.125;float s1=a*a/(d*d)*F/max(4.*(n1*(1.-k)+k)*(nv*(1.-k)+k),.02)*n1,b=film*film+.0009,e2=nh*nh*(b-1.)+1.,s2=min(b/(e2*e2)*F*.25,24.)*n1*shade_;
  vec3 direct=(base*n1+base*vec3(1.05,.46,.34)*(sat(.36-abs(nl-.02))*.55+.54*pow(sat(dot(v,L)*.5+.5),3.))+vec3(s1+s2))*dir*vis;
  float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);

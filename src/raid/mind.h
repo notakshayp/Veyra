@@ -84,6 +84,14 @@ static int pack(int n,bool rise=false,bool drift=false){
 }
 static void think(Zed&z,float dt){
  auto&m=z.mind;const float S=z.tall;V3 to=me()-z.p;float flat=len(to.x,to.z),d=size(to);m.t-=dt;m.since+=dt;m.wake=mx(0,m.wake-dt*(m.mood==horde::Hunt?.05f:.14f));if(m.rise>0)m.rise=mx(0,m.rise-dt*.9f);bool there=raidLives();
+ if(m.burn>0){
+  if(int(m.burn*9)!=int((m.burn-dt)*9)){
+   auto&c=armed::bit(2,z.b[horde::Chest].p,{any(-.3f,.3f),any(.5f,2),any(-.3f,.3f)},.33f,.018f);
+   c.r=2;c.g=.44f;c.b=.02f;c.glow=c.a=1;
+  }
+  z.hp-=19.f*mn(dt,m.burn);m.burn-=dt;
+  if(z.hp<=0){horde::drop(int(&z-zed),z.b[horde::Chest].p,{0,-1,0},.8f);return;}
+ }
  if(!m.sleeper)m.prone=mx(0,m.prone-dt*1.6f);
  if(m.warning>=0)m.warning+=dt;
  if(there&&d<1.7f&&m.mood<=horde::Listen)rouse(z,me(),1.4f); // it felt you
@@ -157,7 +165,7 @@ static void people_(float dt){
   }
  }
  int room=int(D.cap)-hunting;
- if(D.armed&&D.pack<=0&&D.beat!=Relief&&room>0){
+ if(D.armed&&D.pack<=0&&(D.beat!=Relief||D.stand>0)&&room>0){
   D.pack=D.hall?.36f:D.beat==Surge?.55f:2.4f;
   int need=D.goal-hunting;
   if(need>0){

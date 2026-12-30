@@ -2,7 +2,7 @@
 // What stands about in this story: the ruby under the hill, a new one every time.
 namespace raid{
 using ware::Vert;using ware::Body;
-enum Thing_{RubyT,things_};
+enum Thing_{RubyT,Post0,Post1,Post2,things_};
 struct Thing{bool here=false;V3 p;Q q;float glow=0;int first=0,n=0;V3 where;};static Thing thing[things_];static std::vector<Vert> tv;static std::vector<unsigned> ti;static U tva=0,tvb,tib,trow;static bool dirty=false;
 // Where he lands: the weapons lie on the ground before him, each on its side.
 static const V3 lying[armed::gunsN]={{-.10f,0,-1.55f},{.62f,0,-1.05f},{.95f,0,-1.75f},{-1.05f,0,-1.45f},{-.55f,0,-.95f}};static const float askew[armed::gunsN]={.12f,.9f,-.35f,.42f,-.55f};

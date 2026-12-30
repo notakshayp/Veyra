@@ -331,6 +331,46 @@ static void drawRaid(){
  veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-(point+5)*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),point,c,t);y+=point+5;}}
  if(raid::phase==raid::Boat){Type k=sans(.5f);type(cx,34,"Space to land",12.5f,fade(soft,.7f),k);return;}
+ if(raid::raidLives()&&raid::holds()&&raid::phase!=raid::Quiet_){
+  auto&r=raid::route;
+  Type k=sans(.5f,1);k.halo=7;k.around={0,0,0,.72f};
+  Type h=serif(0,.5f);h.halo=8;h.around=k.around;
+  char b[144]={};
+  if(r.limit>0){
+   bool here=raid::director.hall&&armed::size(raid::ruby-raid::me())<36;
+   snprintf(b,sizeof b,"%s   %02d",here?"Hold the hall":"Return to the stone",int(ceilf(r.limit)));
+  }else if(raid::phase==raid::Heart){
+   snprintf(b,sizeof b,raid::seamsLeft==1?"Break the last seam":"Break the seams    %d / 3",3-raid::seamsLeft);
+  }else if(r.choice>=0){
+   int i=r.choice;
+   type(cx,40,raid::stopNames[i],19,cream,h);
+   snprintf(b,sizeof b,"1    %s         2    %s",raid::runes[i*2],raid::runes[i*2+1]);
+  }else if(r.stand>=0){
+   auto&p=r.posts[r.stand];
+   if(armed::size(p.pos-raid::me())>28)snprintf(b,sizeof b,"Return to %s",raid::stopNames[r.stand]);
+   else if(raid::director.beat!=raid::Surge)snprintf(b,sizeof b,"%s    /    Get ready",raid::stopNames[r.stand]);
+   else{
+    int need=int(mx(0,6-horde::killed+r.targets));
+    if(need)snprintf(b,sizeof b,"Hold for %d s    /    %d more kills to shorten the stand",int(ceilf(mx(0,32-r.held))),need);
+    else snprintf(b,sizeof b,"Hold your ground    %d s",int(ceilf(mx(0,18-r.held))));
+   }
+  }else if(raid::phase==raid::Crossing&&!raid::director.hall){
+   float near=650;
+   for(int i=0;i<3;i++){
+    auto&p=r.posts[i];if(!p.present||p.reward>=0)continue;
+    auto d=p.pos-raid::me();float distance=len(d.x,d.z);if(distance>near)continue;near=distance;
+    float a=armed::man::round_(atan2(d.x,-d.z)-player.yaw);
+    const char*way=absf(a)>2.5f?"Behind":absf(a)<.19f?"Ahead":a<0?"Left":"Right";
+    snprintf(b,sizeof b,"%s   /   %s    %.0f m",p.won?"Choose a rune":raid::stopNames[i],way,distance);
+   }
+  }
+  if(*b)type(cx,r.choice>=0?69:39,b,14,cream,k);
+  if(raid::director.grab>0)type(cx,uy*.5f+44,"E    Break free",20,cream,h);
+  Type t=sans(0,1.3f);t.halo=7;t.around=k.around;
+  type(33,uy-42,"BELIEF",11.5f,cream,t);
+  rule(34,uy-28,144,uy-28,1.4f,{0,0,0,.53f});
+  rule(34,uy-28,34+110*r.belief,uy-28,1.1f,{.94f,.62f,.31f,.94f});
+ }
  int w=raid::prompt();if(w>=0){char a[48];sprintf(a,"E   take the %s",armed::guns[w].called);Type t=serif(0,.5f);t.halo=7;t.around={0,0,0,.55f};type(cx,uy*.5f+66,a,20,cream,t);}
  if(horde::lastHit<.16f){float cy=uy*.5f,f=1-horde::lastHit/.16f;Color c=horde::lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
 }

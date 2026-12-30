@@ -45,5 +45,12 @@ void main(){
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}
  if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.34*(.3+.7*occ);}
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
+ // A small pair of cuts in the receiver. The cut stays fixed in mesh space.
+ if(cloth==0&&marksOn.y>0.){
+  vec2 a=abs(fract(uv*8.+vec2(.013*marksOn.w,.19))-.5);
+  float line=min(abs(a.x+.6*a.y-.12),a.x+max(0.,a.y-.24));
+  float mark=(1.-smoothstep(.004,.014+min(.03,fwidth(line)),line))*(1.-smoothstep(.18,.25,a.y));
+  c+=vec3(1.,.29,.055)*mark*(.04+marksOn.y*marksOn.y)*(.08+marksOn.z)*(.2+.8*metal);
+ }
  color=vec4(min(c,vec3(40.)),1.);
 }
