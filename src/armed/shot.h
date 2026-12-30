@@ -46,7 +46,7 @@ static void shoot(){
  float steady=mix(1.f,.58f,aim),side_=any(-1,1);float opening=heat<.12f?1.22f:1; // the first round finds the shoulder loose
  steady*=opening;kickAt.hit(V3{side_*.07f,.12f*(side()?1.6f:1),g.push*1.35f}*steady);shoved.v+=(side()?.30f:.24f)*mix(1.f,.8f,aim)*opening*any(.85f,1.15f);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
  heat=mn(1,heat+(side()?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
- punch=1;report(side()?.82f:now==3?.95f:.84f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
+ punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));if(s.stuff!=Air&&s.far<70)sound(9,.42f/(1+s.far*.05f),s.stuff==Wood?.8f:s.stuff==Stone?1.25f:1);
 }
 static void butt(){if(strike_)strike_();}
 static void fly(float dt){

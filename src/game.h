@@ -333,7 +333,7 @@ void keyEvent(int k,bool down){
 }
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
- float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
+ float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling()*(raid::on?brood::clinging:1.f);
  player.yaw+=dx*player.sensitivity*slow;
  player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
 }

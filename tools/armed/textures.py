@@ -13,7 +13,7 @@ for k,(n,z) in enumerate(sets):
 for k,(d,b,z) in {5:('pistol','Mat_0',2048),6:('carbine','arms',2048),8:('ak',None,2048),9:('shotgun',None,2048),10:('smg',None,2048)}.items():
     if b is None:
         import glob
-        f=[x for x in glob.glob(SRC+'/%s/textures/*_baseColor.*'%d) if 'arms' not in os.path.basename(x)]
+        f=[x for x in glob.glob(SRC+'/%s/textures/*_baseColor.*'%d) if not os.path.basename(x).startswith(('arms','material'))]
         if not f:continue
         b=os.path.basename(f[0]).split('_baseColor')[0]
     p=SRC+'/%s/textures/%s_'%(d,b);c,w=load(p+'baseColor.png',z);print('SET',b,'source',w);save(c,'s%d_a.jpg'%k,92);nm,_=load(p+'normal.png',z);save(nm,'s%d_n.jpg'%k,95);r,_=load(p+'metallicRoughness.png',z);q=r.copy();q[...,0]=r[...,1];q[...,1]=r[...,2];q[...,2]=0;save(q,'s%d_m.jpg'%k,92)

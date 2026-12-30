@@ -14,7 +14,7 @@ static void stain(Beast&z,int b,V3 world,float r){int k=z.stains<6?z.stains++:in
 struct Meet{int who=-1,bone=0;float far=1e9f;V3 at;};
 static bool meets(const Beast&z,V3 o,V3 d,float most_,float fat,Meet&h){
  auto&B=bodies[z.body];V3 c=z.b[0].p;float t=dot(c-o,d),R=B.high*z.tall*1.25f+.4f;if(t<-R||t>most_+R||size(o+d*mx(0,t)-c)>R)return false;bool got=false;float f;
- for(auto&q:B.flesh){if(q.cut||mx(q.r0,q.r1)<.009f||lost(z,q.bone))continue;Pose P=z.b[q.bone];V3 J=B.J[q.bone];float w=mx(q.flat.x,q.flat.y);if(horde::ball(o,d,P.at((q.a-J)*z.tall),P.at((q.b-J)*z.tall),(.5f*(q.r0+q.r1)*mn(w,1.15f)+q.swell*.5f)*z.tall+fat+mn(.03f,.0012f*mx(0,t)),f)&&f<most_&&f<h.far){h.far=f;h.bone=q.bone;got=true;}}
+ for(auto&q:B.flesh){if(q.cut||mx(q.r0,q.r1)<.009f||lost(z,q.bone))continue;Pose P=z.b[q.bone];V3 J=B.J[q.bone];float w=mx(q.flat.x,q.flat.y);if(horde::ball(o,d,P.at((q.a-J)*z.tall),P.at((q.b-J)*z.tall),(.5f*(q.r0+q.r1)*mn(w,1.15f)+q.swell*.5f)*z.tall+fat+.012f+mn(.09f,.0032f*mx(0,t)),f)&&f<most_&&f<h.far){h.far=f;h.bone=q.bone;got=true;}}
  if(got)h.at=o+d*h.far;return got;}
 // ---- Blood in the air ----
 static void drop_(V3 p,V3 v,float s){Bit&b=bit(1,p,v,any(.9f,1.9f),s);b.fall=9.8f;b.drag=.35f;b.length=clamp(size(v)*.016f,.012f,.085f);b.r=.115f;b.g=.0045f;b.b=.0035f;b.a=.96f;b.spin=7;} // spin 7 marks what may stain the ground
@@ -35,14 +35,18 @@ static void spray(V3 p,V3 d,float much,int not_){ // out along the shot, some of
 // ---- What comes off ----
 static int loose_(const Beast&z,int c,int e,V3 v,V3 turn){int k=-1;for(int i=0;i<most;i++)if(!beast[i].here){k=i;break;}if(k<0)for(int i=0;i<most;i++)if(beast[i].piece&&(k<0||beast[i].age>beast[k].age))k=i;if(k<0)return -1;Beast&q=beast[k];if(q.here)alive--;q=z;alive++;q.piece=true;q.keepA=c;q.keepB=e;q.cuts=0;q.v=v;q.turning=turn;q.age=0;q.fresh=true;q.rests=false;q.dead=true;q.fall=-1;q.pump=0;q.root=bodies[z.body].J[c];return k;}
 static void cry_(int kind,V3 p,float gain,float rate){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
-static float voiceOf(const Beast&z){static const float r[]={1.55f,1.15f,.92f,.80f,.62f};return r[bodies[z.body].kind]*(.92f+.16f*((z.luck>>5&255)/255.f));}
+static float voiceOf(const Beast&z){return .84f*(.88f+.28f*((z.luck>>5&255)/255.f));}
 static void sever(Beast&z,int c,V3 d,float force,bool flies=true){
  auto&B=bodies[z.body];int e=endOf(B,c);if(lost(z,c)||z.cuts>=5)return;V3 at=z.b[c].p;cry_(foley::Rip,at,.62f,any(.85f,1.15f));if(flies){V3 w=d*(force*any(.7f,1.3f))+V3{any(-.8f,.8f),any(1.2f,3.2f),any(-.8f,.8f)}+z.v*.6f;loose_(z,c,e,w,V3{any(-1,1),any(-1,1),any(-1,1)}*any(5,13));}
- z.cut[z.cuts++]={c,e};z.pump=mx(z.pump,B.kind==Skitter?.4f:2.6f);z.pumpAt=c;spray(at,unit(d+V3{0,.35f,0}),1.3f,int(&z-beast));}
+ z.cut[z.cuts++]={c,e};z.pump=mx(z.pump,2.6f);z.pumpAt=c;spray(at,unit(d+V3{0,.35f,0}),1.3f,int(&z-beast));}
 static void burst(Beast&z,V3 d){ // the head
- auto&B=bodies[z.body];int c=B.head;if(lost(z,c))return;cry_(foley::Rip,z.b[c].p,.75f,.8f);V3 at=z.b[c].p+z.b[c].q.turn({0,(B.over?-.06f:.06f)*z.tall,.02f});if(B.jaw>=0&&any(0,1)<.75f)loose_(z,B.jaw,B.jaw+1,d*any(1,3)+V3{any(-1.5f,1.5f),any(1.5f,3.5f),any(-1.5f,1.5f)},V3{any(-1,1),any(-1,1),any(-1,1)}*14);
- z.cut[int(mn(4,z.cuts))]={c,endOf(B,c)};z.cuts=mn(5,z.cuts+1);z.pump=B.kind==Skitter?.5f:3.4f;z.pumpAt=c;spray(at,d,2.4f,int(&z-beast));spray(at,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.2f,int(&z-beast));
+ auto&B=bodies[z.body];int c=B.head;if(lost(z,c))return;cry_(foley::Rip,z.b[c].p,.75f,.8f);V3 at=z.b[c].p+z.b[c].q.turn({0,.06f*z.tall,.02f});if(B.jaw>=0&&any(0,1)<.75f)loose_(z,B.jaw,B.jaw+1,d*any(1,3)+V3{any(-1.5f,1.5f),any(1.5f,3.5f),any(-1.5f,1.5f)},V3{any(-1,1),any(-1,1),any(-1,1)}*14);
+ z.cut[int(mn(4,z.cuts))]={c,endOf(B,c)};z.cuts=mn(5,z.cuts+1);z.pump=3.4f;z.pumpAt=c;spray(at,d,2.4f,int(&z-beast));spray(at,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.2f,int(&z-beast));
  for(int i=0;i<16;i++){Bit&b=bit(2,at,d*any(.5f,5)+V3{any(-3,3),any(.5f,4.5f),any(-3,3)},any(1,2.2f),any(.010f,.028f));b.fall=9.8f;b.spin=any(-11,11);bool bone_=i%3==0;b.r=bone_?.42f:.13f;b.g=bone_?.33f:.010f;b.b=bone_?.24f:.010f;b.a=1;}}
+// The view slows a little as it passes over one: on a trackpad that is the
+// difference between hunting for them and hitting them.
+static float clinging=1;static void feel(float dt){float a=cos(player.yaw),b=sin(player.yaw),e=cos(player.pitch),f=sin(player.pitch),best=9;V3 d{b*e,f,-a*e},o{player.x,eyeHeight,player.z};for(auto&z:beast){if(!z.here||z.dead||z.piece||z.away>48)continue;auto&B=bodies[z.body];for(int k:{B.head,B.spine[B.spineN-1],0}){V3 t=z.b[k].p-o;float l=mx(.5f,size(t)),c=clamp(dot(t,d)/l,-1,1);best=mn(best,__builtin_sqrtf(mx(0,1-c*c))*l*(c>0?1:9)-0);}}
+ float want=best<.60f?mix(.50f,1.f,sm(.10f,.60f,best)):1;clinging+=(want-clinging)*(1-exp(-dt*18));}
 // ---- Falling: every joint a weight, every bone a rope ----
 constexpr int fallsN=28,ptsN=boneMax+12;struct Tie{unsigned char a,b;float l;bool only;};struct Fall{bool on=false;int who=-1,n=0,pts=0;float t=0,calm=0;V3 p[ptsN],o[ptsN],rest[ptsN];unsigned char of[ptsN];short main_[boneMax],second[boneMax];bool in_[boneMax];Tie tie[ptsN*4];Q local[boneMax];float h[ptsN],r[ptsN];};
 static Fall falling[fallsN];
@@ -53,7 +57,7 @@ static void fell(int who,V3 at,V3 d,float force){
  for(int i=0;i<B.nb;i++)if(F.in_[i]){float r=.012f;for(auto&q:B.flesh)if(!q.cut&&q.bone==i)r=mx(r,.80f*mx(q.r0,q.r1));at_[i]=put(i,B.J[i],z.b[i].p,r);}
  auto tie=[&](int a,int b,bool only,float k=1){if(a<0||b<0||F.n>=ptsN*4)return;F.tie[F.n++]={(unsigned char)a,(unsigned char)b,size(F.rest[a]-F.rest[b])*S*k,only};};
  for(int i=0;i<B.nb;i++)if(F.in_[i]){int kids[8],n=0;for(int j=i+1;j<B.nb&&n<8;j++)if(F.in_[j]&&B.parent[j]==i)kids[n++]=j;
-   if(!n){V3 tip=B.J[i]+(i==B.head?V3{0,B.over?-.13f:.13f,.02f}:unit(B.J[i]-B.J[B.parent[i]>0?B.parent[i]:0])*.07f);for(auto&l:B.limbs)if(l.b[2]==i)tip=l.tip;F.main_[i]=(short)put(i,tip,z.b[i].at((tip-B.J[i])*S),i==B.head?.07f:.012f);tie(at_[i],F.main_[i],false);}
+   if(!n){V3 tip=B.J[i]+(i==B.head?V3{0,.13f,.02f}:unit(B.J[i]-B.J[B.parent[i]>0?B.parent[i]:0])*.07f);for(auto&l:B.limbs)if(l.b[2]==i)tip=l.tip;F.main_[i]=(short)put(i,tip,z.b[i].at((tip-B.J[i])*S),i==B.head?.07f:.012f);tie(at_[i],F.main_[i],false);}
    for(int a=0;a<n;a++){tie(at_[i],at_[kids[a]],false);for(int b=0;b<a;b++)tie(at_[kids[a]],at_[kids[b]],false);}
    if(n){int best=0;for(int a=1;a<n;a++)if(size(B.J[kids[a]]-B.J[i])>size(B.J[kids[best]]-B.J[i]))best=a;F.main_[i]=(short)at_[kids[best]];float w=0;for(int a=0;a<n;a++)if(a!=best){float c=size(cross(unit(B.J[kids[a]]-B.J[i]),unit(B.J[kids[best]]-B.J[i])));if(c>w)w=c,F.second[i]=(short)at_[kids[a]];}if(w<.35f)F.second[i]=-1;}
    int g=i?B.parent[i]:-1;if(g>=0&&F.main_[i]>=0)tie(at_[g],F.main_[i],true,(i==B.neck[0]||i==B.neck[1]||i==B.head)?.80f:.52f);}
@@ -66,7 +70,7 @@ static void bodiesFall(float dt){
   float move=0;for(int i=0;i<F.pts;i++)move=mx(move,size(F.p[i]-F.o[i])/h);F.calm=move<.25f?F.calm+dt:0;
   int at_[boneMax];for(int i=0;i<B.nb;i++)at_[i]=-1;for(int i=0;i<F.pts;i++)if(at_[F.of[i]]<0)at_[F.of[i]]=i;
   for(int i=0;i<B.nb;i++){int p=B.parent[i];Q from=i?z.b[p].q*F.local[i]:z.b[0].q;V3 here=i?z.b[p].at((B.J[i]-B.J[p])*S):F.p[at_[0]];if(!F.in_[i]){z.b[i]={here,from};continue;}int m=F.main_[i],w=F.second[i];here=F.p[at_[i]];V3 r1=unit(F.rest[m]-B.J[i]),d1=unit(F.p[m]-here);Q q;if(w>=0){V3 r2=unit(cross(r1,F.rest[w]-B.J[i])),d2=unit(cross(d1,F.p[w]-here));q=armed::man::fromAxes(d1,d2,cross(d1,d2))*armed::man::fromAxes(r1,r2,cross(r1,r2)).back();}else q=armed::man::arc(from.turn(r1),d1)*from;z.b[i]={here,q};}
-  z.p=z.b[0].p;z.p.y=F.h[at_[0]];if((F.calm>.4f&&F.t>.9f)||F.t>5){F.on=false;z.fall=-1;z.rests=true;z.away=0;{V3 c=(z.b[0].p+z.b[B.spine[B.spineN-1]].p)*.5f;c.y=standOn(c.x,c.z,c.y);splat(c,leaning(c),.12f,B.kind==Skitter?.24f:any(.80f,1.25f)*(B.kind==Caller?1.4f:1));for(int k=0;k<z.cuts;k++){V3 q=z.b[B.parent[z.cut[k].from]].p;q.y=standOn(q.x,q.z,q.y);splat(q,leaning(q),.08f,any(.35f,.7f));}}}}
+  z.p=z.b[0].p;z.p.y=F.h[at_[0]];if((F.calm>.4f&&F.t>.9f)||F.t>5){F.on=false;z.fall=-1;z.rests=true;z.away=0;{V3 c=(z.b[0].p+z.b[B.spine[B.spineN-1]].p)*.5f;c.y=standOn(c.x,c.z,c.y);splat(c,leaning(c),.12f,any(.80f,1.25f));for(int k=0;k<z.cuts;k++){V3 q=z.b[B.parent[z.cut[k].from]].p;q.y=standOn(q.x,q.z,q.y);splat(q,leaning(q),.08f,any(.35f,.7f));}}}}
  for(auto&z:beast)if(z.here&&z.piece&&!z.rests){z.v.y-=9.8f*dt;float turn=size(z.turning);V3 c=z.b[z.keepA].p,mid;int n=0;for(int i=z.keepA;i<z.keepB;i++)mid=mid+z.b[i].p,n++;mid=mid*(1.f/n);Q dq=turn>.01f?spin(z.turning,turn*dt):Q();V3 shift=z.v*dt;float low=9;for(int i=z.keepA;i<z.keepB;i++){z.b[i].p=mid+dq.turn(z.b[i].p-mid)+shift;z.b[i].q=dq*z.b[i].q;low=mn(low,z.b[i].p.y-.018f-standOn(z.b[i].p.x,z.b[i].p.z,z.b[i].p.y));}(void)c;if(z.age<1.2f&&any(0,1)<dt*30)drop_(z.b[z.keepA].p,z.v*.4f+V3{any(-.6f,.6f),any(0,.8f),any(-.6f,.6f)},any(.002f,.005f));
    if(low<0){for(int i=z.keepA;i<z.keepB;i++)z.b[i].p.y-=low;if(z.v.y<-1.2f)splat(z.b[z.keepA].p,leaning(z.b[z.keepA].p),any(.05f,.11f));z.v={z.v.x*.55f,z.v.y<-1?-z.v.y*.22f:0,z.v.z*.55f};z.turning=z.turning*.45f;if(size(z.v)<.35f&&turn<1.4f)z.rests=true;}z.p=z.b[z.keepA].p;}
  // Necks and stumps go on for a while, in beats, weaker each time.
@@ -78,15 +82,15 @@ static void bodiesFall(float dt){
 // Drops that reach the ground stay there.
 static void landed(){for(size_t i=0;i<armed::bits.size();){Bit&b=armed::bits[i];if(b.kind==1&&b.spin==7&&b.v.y<0){float g=ground(b.p.x,b.p.z);if(b.p.y<g+.01f){if(waterAt(b.p.x,b.p.z)<=g&&any(0,1)<.5f)splat({b.p.x,g,b.p.z},leaning(b.p),b.size*any(5.f,13.f));armed::bits[i]=armed::bits.back();armed::bits.pop_back();continue;}}i++;}}
 // ---- A round ----
-static float toughness(Kind k){static const float hp[]={34,95,150,280,460};return hp[k];}
 static int killed=0;static float lastHit=9;static bool lastKill=false;static void (*noticed)(V3,float)=nullptr;
 static float shot(V3 o,V3 d,float reach_,bool rifle){
  static Meet h[10];int n=0;for(int i=0;i<most&&n<10;i++){Beast&z=beast[i];if(!z.here||z.piece)continue;Meet q;q.far=reach_;if(meets(z,o,d,reach_,0,q)){q.who=i;h[n++]=q;}}if(!n)return reach_;std::sort(h,h+n,[](const Meet&a,const Meet&b){return a.far<b.far;});float left=rifle?1:.8f;int pass=mn(n,rifle?3:1);
  for(int i=0;i<pass;i++){Beast&z=beast[h[i].who];auto&B=bodies[z.body];int b=h[i].bone;V3 at=h[i].at;float base=armed::harmNow*left;bool head=b==B.head||b==B.jaw,limb=false;int c=b;
-  if(z.holes<4||true){int k=z.holes<4?z.holes++:int(z.dice()*3.99f);z.hole[k]={inside_(z,b,at),(B.kind==Skitter?.018f:.034f)*any(.8f,1.35f)};}stain(z,b,at,any(.09f,.16f)*(B.kind==Skitter?.5f:1));
+  if(z.holes<4||true){int k=z.holes<4?z.holes++:int(z.dice()*3.99f);z.hole[k]={inside_(z,b,at),.034f*any(.8f,1.35f)};}stain(z,b,at,any(.09f,.16f)*1);
+  z.joltAt=inside_(z,b,at);z.jolt=.030f*(head?1.1f:1);z.joltT=0;{V3 l=yawQ(z.yaw).back().turn(d);float k=(armed::harmNow/54)*left;z.flinch.hit(V3{-l.z*4.2f,any(-1,1)*2.4f+(at.x>z.p.x?1.f:-1.f)*1.2f,l.x*3.6f}*k);}
   spray(at,d,(head?1.5f:1.f)*(.75f+.25f*left),h[i].who);cry_(foley::Flesh,at,.48f,1);if(!z.dead&&any(0,1)<.5f)cry_(foley::PaleHurt,at,.55f,voiceOf(z));lastHit=0;lastKill=false;
   while(c>0&&B.finger[c])c=B.parent[c];if(c==B.arm[0]-1||c==B.arm[1]-1)c++;bool spine_=c==0||c==B.head||c==B.jaw;for(int k=0;k<B.spineN;k++)spine_|=c==B.spine[k];for(int k=0;k<B.neckN;k++)spine_|=c==B.neck[k];limb=!spine_;
-  if(limb){z.worn[c]+=base*any(.8f,1.25f);float holds=B.kind==Skitter?20:B.kind==Springer?62:c==B.arm[0]+2||c==B.arm[1]+2?50:88;if(z.worn[c]>holds)sever(z,c,d,any(1.5f,4.f)*left);}
+  if(limb){z.worn[c]+=base*any(.8f,1.25f);float holds=c==B.arm[0]+2||c==B.arm[1]+2?50:88;if(z.worn[c]>holds)sever(z,c,d,any(1.5f,4.f)*left);}
   if(z.dead){if(z.fall>=0){Fall&F=falling[z.fall];for(int k=0;k<F.pts;k++)F.o[k]=F.o[k]-d*(exp(-sq(size(F.p[k]-at)/.22f))*left*.035f);F.calm=0;}else if(z.rests){fell(h[i].who,at,d,2.2f*left);}if(head&&any(0,1)<.6f)burst(z,d);left*=.62f;continue;}
   z.hp-=base*(head?4.2f:limb?.55f:1);z.stun=mx(z.stun,rifle?.20f:.14f);z.v=z.v*.45f+V3{d.x,0,d.z}*(left*.9f);z.jerk={any(-.5f,.5f),any(-.6f,.6f),any(-.6f,.6f)};z.jerkFor=.12f;z.jerkIn=-1;
   int legs=0;for(auto&l:B.limbs)legs+=lost(z,l.b[0])||lost(z,l.b[1]);if(B.limbs.size()<=2){if(legs&&z.crawl<=0&&z.hp>0){z.crawl=1;z.crawlFor=0;z.hp=mx(z.hp,90);z.pump=3;}}else if(legs>=(B.limbs.size()>4?4:2))z.hp=mn(z.hp,0);

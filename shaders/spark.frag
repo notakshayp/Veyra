@@ -7,6 +7,7 @@ void main(){
  }else if(k<1.5){float w=1.-abs(local.x);a=w*w*smoothstep(-1.,-.2,local.y)*(1.-.35*smoothstep(.8,1.,local.y));if(behind<-.02)a=0.;}
  else if(k<2.5){float n=textureLod(grain,local*.02+vec2(kind_.y),0.).r;a=smoothstep(.95,.75,max(abs(local.x)*(.7+.9*n),abs(local.y)));if(behind<-.02)a=0.;}
  else if(k<3.5){float n=textureLod(grain,local*.05+vec2(kind_.y*.7),0.).r;float hole=smoothstep(.30,.20,r),ring=smoothstep(1.,.25,r+(n-.5)*.9);a=max(hole,ring*.55);c*=mix(.9,.12,hole);if(abs(behind)>.10+.02*z)a=0.;}
+ else if(k>5.5){float w=1.-abs(local.x);a=w*w*(3.-2.*w)*smoothstep(-1.,-.97,local.y)*smoothstep(1.,.2,local.y);if(behind<-.5)a=0.;}
  else if(k>4.5){ // blood soaked into the ground, laid over whatever is really there: stones, sand, grass
   vec3 n=normalize(lies),at=eye+(seen-eye)*((behind+z)/max(z,.01))-core;float s_=kind_.w,off=dot(at,n);vec2 u=vec2(at.x,at.z)/s_;r=length(u);if(abs(off)>.10+.10*s_||r>1.)discard;
   float t=atan(u.y,u.x),w=textureLod(grain,vec2(cos(t),sin(t))*.050+vec2(kind_.y*.7,kind_.y*.3),0.).r,m=textureLod(grain,at.xz*.55+kind_.y,0.).b,f=textureLod(grain,at.xz*1.9,0.).r,edge=.30+.66*w+.16*(f-.5)+.14*(textureLod(grain,at.xz*(.9/max(s_,.08))+kind_.y,0.).r-.5);

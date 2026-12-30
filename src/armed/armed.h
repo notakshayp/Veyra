@@ -11,13 +11,13 @@ static void trigger(bool down){wantFire=down;if(down)pulled=true;}
 static bool endless=false;      // never reload at all
 struct Cut{float a,b,rate;};    // a stretch of the recording, in its own frames, 30 a second
 struct Gun{const char*name;float rpm;bool automatic;int mag;Cut idle,fire,reload[2],empty,hide,draw,hit;
- V3 hip,muzzle,port,sight;float sightBack;V3 hipTurn,show,showTurn;float climb,push,flip,spread,zoom,range;const char*parts="m4.";int pellets=1;float harm=54,lockAt=0,lockBack=0;const char*called="M4";};
+ V3 hip,muzzle,port,sight;float sightBack;V3 hipTurn,show,showTurn;float climb,push,flip,spread,zoom,range;const char*parts="m4.";int pellets=1;float harm=54,lockAt=0,lockBack=0;const char*called="M4";bool shells=false;}; // shells: loaded one at a time, and the wait can be cut short
 // Points are given in the weapon's own frame: x left, y up, z forward.
 static Gun guns[gunsN]={
  {"M4A1",820,true,30,{178,205,30},{0,8,46},{{69,104,41},{59,69,38}},{9,69,39},{135,143,40},{143,177,33},{206,222,30},{.098f,-.184f,-.238f},{0,.084f,.548f},{-.022f,.088f,.105f},{.0008f,.1528f,.200f},.168f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0092f,1.25f,2.5f,.0085f,.78f,420,"m4.",1,54,55,-.072f,"M4"},
  {"Pistol",480,false,17,{179,204,30},{0,9,44},{{65,100,41},{57,64,36}},{9,64,38},{131,142,42},{142,177,34},{205,224,32},{.075f,-.140f,-.400f},{0,.0535f,.236f},{-.012f,.060f,.055f},{0,.0758f,-.030f},.31f,{0,.012f,0},{-.015f,.030f,-.02f},{0,0,0},.0165f,1.15f,4.6f,.0110f,.88f,160,"pistol.",1,43,50,-.047f,"pistol"},
- {"AK-74",640,true,30,{180,206,30},{0,6,40},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,30},{.098f,-.190f,-.250f},{0,.050f,.500f},{-.022f,.055f,.050f},{0,.110f,.050f},.20f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0125f,1.60f,3.1f,.0098f,.80f,420,"ak.",1,68,0,0,"AK"},
- {"Shotgun",72,false,7,{180,206,30},{0,20,30},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,30},{.098f,-.190f,-.250f},{0,.050f,.500f},{-.022f,.055f,.050f},{0,.110f,.050f},.20f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0420f,3.20f,7.5f,.0300f,.86f,70,"shotgun.",9,30,0,0,"shotgun"},
+ {"AK-74",640,true,30,{198,222,30},{0,6,40},{{99,153,40},{0,0,0}},{6,96,42},{153,166,42},{168,198,33},{222,243,30},{.092f,-.176f,-.280f},{0,.0664f,.622f},{-.020f,.080f,.090f},{0,.1105f,.210f},.37f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0125f,1.60f,3.1f,.0098f,.80f,420,"ak.",1,68,0,0,"AK"},
+ {"Shotgun",72,false,7,{128,159,30},{0,34,40},{{34,48,38},{48,77,44}},{77,89,38},{89,101,38},{101,128,30},{159,180,30},{.092f,-.176f,-.300f},{0,.0800f,.676f},{-.019f,.070f,.150f},{0,.1105f,.220f},.40f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0420f,3.20f,7.5f,.0300f,.86f,70,"shotgun.",9,30,0,0,"shotgun",true},
  {"SMG",720,true,32,{180,212,30},{0,6,48},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,32},{.092f,-.176f,-.300f},{0,.0645f,.335f},{-.020f,.066f,.110f},{0,.1262f,-.010f},.215f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0062f,.85f,1.9f,.0105f,.82f,220,"smg.",1,38,0,0,"SMG"}};
 static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0;}
 static int now=0,next_=0;static int rounds[gunsN]={30,17,30,7,32};static bool locked[gunsN];static bool side(){return now==1;} // the one held in a pistol's way
@@ -33,6 +33,7 @@ static void rest(float over=.16f){play({guns[now].idle},Rest,over);head_=mix(gun
 static void sound(int kind,float gain,float rate=1);static void report(float gain,float rate);static void butt();static void shoot();
 static bool grabbing();static void swap(int to){if(!armed_have(to)||grabbing())return;if(act==Hiding){next_=to;return;}if(to==now)return;lastHeld=now;next_=to;play({guns[now].hide},Hiding,.05f);sound(3,.30f);}
 static void reload(){auto&g=guns[now];if(endless||act==Reloading||act==Hiding||act==Drawing||rounds[now]>=g.mag+1||(rounds[now]>=g.mag&&locked[now]))return;
+ if(g.shells){bool empty_=rounds[now]<=0;play({g.reload[0]},Reloading,.12f);for(int i=rounds[now];i<g.mag;i++)queue_.push_back(g.reload[1]);queue_.push_back(g.empty);if(empty_)queue_.push_back({14,34,34});return;}
  bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else if(g.reload[1].b>0)play({g.reload[0],g.reload[1]},Reloading,.12f);else play({g.reload[0]},Reloading,.12f);sound(4,.55f);}
 static void strike(){if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
@@ -40,19 +41,21 @@ static void bring(bool yes){ // take the weapons out, or put them away
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
 static bool have[gunsN]={true,true,true,true,true};static float grabT=-1,checks=0;static int grabWhat=0;static Pose grabWhere;extern bool gunHidden_;static bool grabbing(){return grabT>=0||checks>0;}
+static void take(int w);
 static bool busy(){return act==Hiding||act==Drawing||act==Reloading||act==Striking||grabT>=0||checks>0;}
-static bool armed_have(int w){return there(w)&&have[w];}bool gunHidden_=false;
+static bool armed_have(int w){return there(w)&&have[w];}
+static void take(int w){if(!there(w))return;have[w]=true;rounds[w]=guns[w].mag;locked[w]=false;first[w]=false;if(!on){next_=w;bring(true);return;}swap(w);}bool gunHidden_=false;
 static void grab(int w,Pose where){if(grabbing())return;grabWhat=w;grabWhere=where;grabT=0;wantFire=wantAim=pulled=false;aim=0;if(!on)aimZoom=1;on=true;now=next_=w;rounds[w]=guns[w].mag;locked[w]=false;first[w]=true;gunHidden_=true;rigs[w].sample(guns[w].idle.a,pose);memcpy(from,pose,sizeof pose);queue_.assign({guns[w].idle});head_=guns[w].idle.a;act=Rest;fade=1;sound(3,.30f,.9f);}
 // ---- One frame ------------------------------------------------------------------
 static void cue(float was,float is); // sounds that belong to moments of the recording
 static void advance(float dt){
  float left=dt;int guard=0;
- while(left>0&&guard++<8){Cut&c=queue_[0];float was=head_,to=c.b,can=(to-head_)/c.rate,d=mn(can,left);head_+=d*c.rate;left-=d;if(act==Reloading||act==Drawing||act==Hiding)cue(was,head_);if(head_<to-1e-3f)break;
-  if(queue_.size()>1){bool again=act==Reloading;memcpy(from,pose,sizeof pose);fade=0;fadeFor=again?.14f:.1f;queue_.erase(queue_.begin());head_=queue_[0].a;continue;}
+ while(left>0&&guard++<8){Cut&c=queue_[0];float was=head_,to=c.b,can=(to-head_)/c.rate,d=mn(can,left);head_+=d*c.rate;left-=d;if(act==Reloading||act==Drawing||act==Hiding||(act==Firing&&guns[now].shells))cue(was,head_);if(head_<to-1e-3f)break;
+  if(queue_.size()>1){bool again=act==Reloading;auto&s_=guns[now];if(again&&s_.shells){if(c.a==s_.reload[1].a){rounds[now]=int(mn(s_.mag,rounds[now]+1));locked[now]=false;}bool joined=queue_[1].a==c.b||c.a==s_.reload[1].a;queue_.erase(queue_.begin());head_=queue_[0].a;if(!joined){memcpy(from,pose,sizeof pose);fade=0;fadeFor=.12f;}continue;}memcpy(from,pose,sizeof pose);fade=0;fadeFor=again?.14f:.1f;queue_.erase(queue_.begin());head_=queue_[0].a;continue;}
   switch(act){
   case Rest:head_=c.a;memcpy(from,pose,sizeof pose);fade=0;fadeFor=.25f;break;
   case Hiding:{now=next_;auto&g=guns[now];rigs[now].sample(g.draw.a+6,pose);bool slow=first[now];first[now]=false;Cut quick{g.draw.a+3,g.draw.a+8.5f,30};if(slow)play({Cut{g.draw.a+3,g.draw.b,g.draw.rate*1.1f}},Drawing,.001f);else play({quick},Drawing,.001f);sound(3,.36f,1.1f);break;}
-  case Reloading:rounds[now]=guns[now].mag+(rounds[now]>0?1:0);locked[now]=false;rest(.18f);break;
+  case Reloading:if(!guns[now].shells)rounds[now]=guns[now].mag+(rounds[now]>0?1:0);locked[now]=false;rest(.18f);break;
   default:rest(act==Drawing?.20f:act==Striking?.18f:.09f);}
  }
  fade=mn(1,fade+dt/fadeFor);
@@ -76,21 +79,22 @@ static void tick(float dt){
  aim=clamp(aim+(trying?dt/.135f:-dt/.14f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?24:9)));} // a sprint ends the moment there is something to shoot
  // Pulling the trigger. A click a moment too early still counts.
  static float early=0;early-=dt;if(pulled)early=.14f;bool pull=g.automatic?wantFire||pulled:early>0;pulled=false;
+ if(pull&&g.shells&&act==Reloading&&rounds[now]>0&&cool<=0)rest(.10f);
  if(pull&&cool<=0&&!busy()&&run<.5f&&submerged<.4f){if(rounds[now]>0||endless){early=0;shoot();}else if(sinceShot>.12f){if(early>-1&&!locked[now]){sound(7,.5f);locked[now]=true;}early=0;reload();}}
  if(rounds[now]<=0&&!endless&&act==Rest&&sinceShot>.22f)reload();
  advance(dt);
  heat=mx(0,heat-dt*(sinceShot>.13f?5.5f:1.2f));
  // The view climbs with each shot, and settles most of the way back.
  {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*11.f));climbTo-=d;}}
- kickAt.go({0,0,0},19,.55f,dt);kickTurn.go({0,0,0},17,.50f,dt);
+ kickAt.go({0,0,0},21,.74f,dt);kickTurn.go({0,0,0},20,.72f,dt);
  shoved.go(0,20,.42f,dt);rolled.go(0,16,.40f,dt);p.pitch=clamp(p.pitch+shoved.x-shoveWas,-1.48f,1.48f);shoveWas=shoved.x;
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(1.f,.22f,aim);
- lag.go({clamp(dy/mx(dt,.004f)*.028f,-.15f,.15f)*loose,clamp(dp/mx(dt,.004f)*.024f,-.12f,.12f)*loose,0},9.5f,.62f,dt);
+ lag.go({clamp(dy/mx(dt,.004f)*.0135f,-.070f,.070f)*loose,clamp(dp/mx(dt,.004f)*.0120f,-.060f,.060f)*loose,0},17,.92f,dt);
  float side_=vx*cos(p.yaw)+vz*sin(p.yaw),speed=len(vx,vz);tilt.go({side_*.010f*loose,0,-side_*.0125f*loose},9,.8f,dt);
  static bool air=false;static float fall=0;if(airborne){air=true;fall=mn(fall,lift_);}else if(air){air=false;dip.v-=clamp(-fall*.085f,.05f,.9f);fall=0;}dip.go(airborne?.012f:0,15,.55f,dt);
  // Steps: down and out with each foot, a figure of eight in the hands.
- float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0062f*amp*w,-absf((float)cos(gait))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
+ float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0044f*amp*w,-absf((float)cos(gait))*.0050f*amp*w+.0025f*w,0};step_.go(s,30,1,dt);
  elapsedIdle+=dt;float br=mix(1.f,.30f,aim);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
  V3 l=lag.at(),t=tilt.at(),k=kickAt.at(),kt=kickTurn.at(),st=step_.at();
  // Where the weapon should be: at the hip, across the chest at a run, or with

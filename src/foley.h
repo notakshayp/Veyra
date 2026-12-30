@@ -133,19 +133,20 @@ static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the gro
 struct Bag{unsigned char left[takes];int n,last;
  int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
 static Bag bags[Kinds];
-struct Voice{const Take*t;double p;float rate,gain,k,z,zz,room;place::Spatial ear;float side,front;};
+struct Voice{const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1;bool shot=false;place::Spatial ear;float side,front;};
 struct Player{
  Voice v[30];RNG r;bool seeded;float g;
  void render(short*dst,int n){
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){Event e=line[t%Q];t++;Voice*b=&v[0];double most=-1;for(auto&q:v){if(!q.t){b=&q;break;}double d=q.p/mx(1,q.t->size());if(d>most){most=d;b=&q;}}
-   *b=Voice();{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=realOf(e.kind)>=0;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&e.kind<Kinds&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[realOf(e.kind)][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(e.kind>=PaleBreath&&e.kind<ShotAk){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
+   if(realOf(e.kind)>=0)for(auto&q:v)if(q.t&&q.shot)q.duckTo=.22f; // the echo of the last shot steps back for the next
+   *b=Voice();b->shot=realOf(e.kind)>=0;{int take=e.kind>=Kinds?0:bags[e.kind].draw(r);bool gun=realOf(e.kind)>=0;b->t=e.kind>=Kinds?(spokenReady[e.kind-Kinds].load(std::memory_order_acquire)?&spoken[e.kind-Kinds]:nullptr):e.kind>=PaleBreath&&e.kind<Kinds&&ownN[e.kind-PaleBreath].load(std::memory_order_acquire)>0?&own_[e.kind-PaleBreath][take%ownN[e.kind-PaleBreath].load()]:gun&&armedReal.load(std::memory_order_acquire)?&real[realOf(e.kind)][take]:&bank[e.kind][take];}b->rate=e.rate*(.93f+.14f*r.next());b->gain=e.gain*(.82f+.30f*r.next())/(1+.10f*e.far);b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}else if(b->shot){b->k=1;b->room=.18f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());}else if(e.kind>=PaleBreath&&e.kind<ShotAk){b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);if(e.kind==PaleCall||e.kind>=Thunder)b->gain=e.gain;}}
   tail.store(t,std::memory_order_release);
   for(auto&q:v)if(q.t)q.ear.aim(q.side,q.front,1,n);
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
   for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
-   for(auto&q:v){if(!q.t)continue;size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain/32768.f);q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
+   for(auto&q:v){if(!q.t)continue;size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
    if(i<4096)place::send[i]+=s_;
    if(L!=0||R!=0){auto knee=[](float x){float a=absf(x);return a<.6f?x:(x<0?-1:1)*(.6f+.38f*tanhf((a-.6f)/.38f));};L=knee(L);R=knee(R); // a burst leans on the ceiling, it does not hit it
     dst[2*i]=soundscape::engine.quantize(dst[2*i]/32767.f+L*g);dst[2*i+1]=soundscape::engine.quantize(dst[2*i+1]/32767.f+R*g);}}
