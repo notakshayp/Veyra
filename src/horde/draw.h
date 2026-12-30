@@ -26,7 +26,10 @@ static void prepare(){
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
  glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsNow);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,wideT,most,GL_RGBA,GL_FLOAT,rowsWas);glActiveTexture(GL_TEXTURE0);
  static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();trianglesDrawn=0;
- for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<5.5f&&i<10?0:d<17&&i<60?1:d<44?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][l>2?l:2].push_back(k.k);if(k.d<27)sort_[2][who][d<7?1:2].push_back(k.k);if(k.d>16&&k.d<100)sort_[3][who][3].push_back(k.k);}
+ // Keep close faces sharp. Reduce the cost of distant silhouettes, reflections
+ // and shadows before losing attackers, especially as the GPU warms up.
+ bool busy=easeTop<1&&ease<.75f&&!photoHold&&m>45;
+ for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<5.5f&&i<10?0:d<(busy?12:17)&&i<(busy?32:60)?1:d<(busy?30:44)?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<100)sort_[3][who][3].push_back(k.k);}
  order.clear();for(int q=0;q<4;q++)for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};order.insert(order.end(),v.begin(),v.end());}
  glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,mx(4,order.size()*4),order.data(),GL_STREAM_DRAW);}
 static void draw(int list){

@@ -7,10 +7,10 @@ python3 bake.py
 if command -v glslc >/dev/null; then sh shadercheck.sh || exit 1; else echo 'glslc unavailable. The app still compiles all GLSL on launch.'; fi
 fail=0; O="-O3 -std=c++17 -ffp-contract=off -I."
 for t in bootstest fieldtest soundtest foleytest falltest waterwalk divetest grasscheck rocktest overlooktest crowncheck hollowtest src/survey; do
- clang++ $O "$t.cpp" -o "build/final/$(basename "$t")" & done
-clang++ -O2 -std=c++17 lamptest.cpp -framework OpenGL -o build/final/lamptest &
-clang++ -O2 -std=c++17 metertest.cpp -framework OpenGL -o build/final/metertest &
-wait
+ clang++ $O "$t.cpp" -o "build/final/$(basename "$t")" || exit 1
+done
+clang++ -O2 -std=c++17 lamptest.cpp -framework OpenGL -o build/final/lamptest || exit 1
+clang++ -O2 -std=c++17 metertest.cpp -framework OpenGL -o build/final/metertest || exit 1
 run(){ log="build/final/$1.log"; shift; "$@" > "$log" 2>&1; echo "exit $?" >> "$log"; }
 for n in 7321 42 420; do
  ( run "survey-$n" build/final/survey "$n" full; run "hollowtest-$n" build/final/hollowtest "$n"

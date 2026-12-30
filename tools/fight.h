@@ -6,6 +6,7 @@ static bool fightFrame(double clock,float dt){
  static int f=0,peak=0,runners=0,shots=0,windows=0;
  static std::vector<float> gaps,gpuTimes;
  if(!started){
+  record(@"Balanced with adaptive detail, scripted play. Silent output after mixing.");
   menu=0;firstWalk=false;player.quality=1;raid::quick=true;raid::begin();raid::quick=false;
   if(!raid::on){record(@"FAIL mission did not start");return true;}
   armed::take(0);raid::phase=raid::Crossing;arrive(3);player.quality=1;

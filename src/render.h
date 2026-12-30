@@ -358,7 +358,7 @@ auto&p=player;
 #endif
  
   // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
-  const float least=p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  const float least=easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
   if(span>.45f&&shown>9&&late>.5f*shown&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__
@@ -379,8 +379,12 @@ auto&p=player;
  float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)/width);
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
  int w=mx(4,width*scale),h=mx(4,height*scale);
- if(rw!=w||rh!=h||oldQ!=p.quality||retune){
-  oldQ=p.quality;rw=w;rh=h;sw=oldQ==2?2048:oldQ==1?1536:1024;light::sm=sw;
+ // A 1536 square shadow tile still costs full price at 719 scene pixels.
+ // Reduce only the mission's shadow atlas under sustained GPU pressure.
+ int shadowSize=p.quality==2?2048:p.quality==1?1536:1024;
+ if(easeTop<1&&!photoHold&&p.quality==1)shadowSize=ease<=.68f?1024:ease<=.78f?1280:1536;
+ if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
+  oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
   float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?1840.f:2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
   mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
   frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);

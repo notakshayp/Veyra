@@ -34,7 +34,12 @@ void fail(const char*m){
  NSAlert *a=[NSAlert new];[a setMessageText:@"Veyra could not start the renderer"];[a setInformativeText:s];[a runModal];exit(1);
 }
 static void queueAudio(void*, AudioQueueRef q,AudioQueueBufferRef b){
- sound((short*)b->mAudioData,1024);fieldMix((short*)b->mAudioData,1024);bootsMix((short*)b->mAudioData,1024);b->mAudioDataByteSize=4096;AudioQueueEnqueueBuffer(q,b,0,0);
+ sound((short*)b->mAudioData,1024);fieldMix((short*)b->mAudioData,1024);bootsMix((short*)b->mAudioData,1024);b->mAudioDataByteSize=4096;
+#ifdef FIGHT_TEST
+ // Keep the unattended benchmark inaudible, after it has done all the mixing.
+ memset(b->mAudioData,0,4096);
+#endif
+ AudioQueueEnqueueBuffer(q,b,0,0);
 }
 void startAudio(){
  AudioStreamBasicDescription fmt={48000,kAudioFormatLinearPCM,kAudioFormatFlagIsSignedInteger|kAudioFormatFlagIsPacked,4,1,4,2,16,0};
@@ -154,6 +159,9 @@ static CAMetalDisplayLink* glassLink;
 #endif
  static double last=CACurrentMediaTime();
  health::start();health::wanted=stats==2;
+#ifdef FIGHT_TEST
+ health::wanted=true;
+#endif
  if(quitGame){[mainWin close];return;}
 #ifndef FIELD_TEST
  if(!mainWin.keyWindow||mainWin.isMiniaturized||!(mainWin.occlusionState&NSWindowOcclusionStateVisible)){cursor(false);last=CACurrentMediaTime();return;}
@@ -362,6 +370,8 @@ static CAMetalDisplayLink* glassLink;
  {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}
 #ifndef FIGHT_TEST
  raid::prepareSpeech(dataFolder);
+#else
+ raid::loadStudio([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"]);
 #endif
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
