@@ -158,6 +158,6 @@ Still missing in RAKT: finding each other over the internet. On the same Wi-Fi i
 
 1. The kick, the hands and the body. Done.
 2. The creatures, their minds and what shots do to them. Done.
-3. Landing, five weapons, the light, ruby, ending, radio. Done, with stand-in voices and noises.
-4. Runes that can be seen on the guns; a marksman rifle and a crossbow.
+3. Landing, five weapons, light, ruby and ending are playable. The radio has partial voice coverage.
+4. The six rune choices are playable. A marksman rifle and a crossbow remain ideas.
 5. Two to four players.
