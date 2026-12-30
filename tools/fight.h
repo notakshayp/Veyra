@@ -17,6 +17,7 @@ static bool fightFrame(double clock,float dt){
  if(D.grab>0)raid::use();
  if(player.hour>18.32f)lampOn=true;
  horde::health=100;steady(f++,7,true);
+ if(armed::charge==armed::fullCharge&&raid::tide.cool<=0)raid::releaseWave();
  gpu::readAt=CACurrentMediaTime();tick(dt);display();
  if(last>0){gaps.push_back((clock-last)*1000);gpuTimes.push_back(gpu::gpuMs);}
  last=clock;peak=std::max(peak,raid::hunting);

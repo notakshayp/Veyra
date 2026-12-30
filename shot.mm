@@ -422,6 +422,25 @@ int main(int argc,char**argv){@autoreleasepool{
   player.pitch=.9f;armed::trigger(true);run(.1f);armed::trigger(false);run(.2f);say_(k->mind.mood==horde::Hunt,"one shot and it comes");float hp=horde::health,low_=100;for(int i=0;i<420;i++){::tick(1/60.f);low_=mn(low_,horde::health);}sprintf(t,"and reaches you: health %.0f, at the lowest %.0f",hp,low_);say_(low_<hp||phase==raid::Dead,t);
   if(phase==raid::Dead){raid::again();run(.5f);}horde::health=100;k=place_(30,true);rouse(*k,me(),2);run(4.f);sprintf(t,"the one that screams brings %d out of the ground",alive_()-1);say_(alive_()>=3,t);horde::health=1000;
   {horde::health=100;k=place_(7);rouse(*k,me(),2);float got=armed::harmNow;for(int i=0;i<8&&k->crawl<=0;i++){horde::hurt_(*k,horde::LCalf,k->b[horde::LCalf].p,{0,0,1},1,true);}(void)got;V3 was=k->p;float d0=size(was-me());run(3.f);sprintf(t,"without a leg it still comes, %.1f m in 3 s",d0-size(k->p-me()));say_(k->crawl>0&&d0-size(k->p-me())>.8f,t);say_((int)horde::pools.size()>4,"and leaves a road of blood");int n0=horde::killed;k->mind.sees=true;V3 e{player.x,eyeHeight,player.z};horde::shot(e,unit(k->b[horde::Head].p+k->b[horde::Head].q.turn({0,.06f,0})-e),60,true);say_(horde::killed==n0+1,"and one round to its head ends it");}
+  {
+   horde::Response mix;mix.hit(true,true);mix.hit(false,false);
+   say_(mix.heads==1&&mix.kills==1&&mix.count==2,"a pellet cannot erase a preceding headshot");
+   mix.finish(.02f);say_(mix.count==0,"one response per volley");
+   // A death in the preceding encounter restarts at the empty beach.
+   armed::take(0);k=place_(3);phase=Crossing;armed::charge=0;
+   say_(armed::on&&holds(),"wave test has a weapon equipped");
+   say_(!releaseWave(),"Breakwater needs a full rune");
+   for(int a=0;a<3;a++){mix.hit(true,true);mix.finish(.1f);}
+   say_(armed::charge==armed::fullCharge&&mix.best>=3,"three quick headshots arm Breakwater");
+   auto salvo=tide.casts;keyEvent('X',true);keyEvent('X',false);
+   printf("wave casts %d charge %d hit %d stun %.3f target y %.1f feet %.1f state %d menu %d armed %d holds %d\n",tide.casts,armed::charge,tide.struck,k->stun,k->p.y,feet,int(k->s),menu,armed::on,holds());
+   say_(tide.casts==salvo+1&&armed::charge==0&&k->stun>.5f,"X stuns a nearby hunter and spends the charge");
+   armed::charge=armed::fullCharge;say_(!releaseWave(),"cooldown prevents immediate reuse");
+   mix.finish(2.6f);mix.hit(true,false);say_(mix.chain==1,"chain decays without a HUD timer");
+   say_(subtitleSize<0,"no captions by default");
+   say_(armed::dispersion(4,3,false,0,0)<armed::dispersion(0,3,false,0,0)&&
+     armed::dispersion(0,0,false,0,0)<armed::dispersion(0,0,false,0,1),"SMG moving accuracy and controlled rifle bursts");
+  }
   // Every sound of numbers, for a while, in the thick of it.
   {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
   raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);player.x=ruby.x+9;player.z=ruby.z+2;startBelow=true;resetMotion();run(1);sprintf(t,"in the great hall the story moves on (phase %d, eye %.1f over the floor)",(int)phase,eyeHeight-ruby.y);say_(phase==raid::Heart,t);

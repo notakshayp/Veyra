@@ -75,7 +75,7 @@ enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQui
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,rowCount};
 static bool hordeOn();
 enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix};
-static int subtitleSize=1;
+static int subtitleSize=-1;
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
 struct World{char name[28];State s;};
@@ -272,7 +272,7 @@ void cycle(int i,int d){
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
  case RowGore:horde::goreLevel=(horde::goreLevel+3+d)%3;
   if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
- case RowText:subtitleSize=(subtitleSize+3+d)%3;break;
+ case RowText:subtitleSize=(subtitleSize+5+d)%4-1;break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;
  case RowWorlds:turnTo(PageWorlds);break;
@@ -320,6 +320,7 @@ void keyEvent(int k,bool down){
  }
  if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}
+ if(raid::on&&k=='X'){raid::releaseWave();return;}
  if(raid::on&&raid::chooseRune(k))return;
  if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}

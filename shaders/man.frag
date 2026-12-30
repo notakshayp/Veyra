@@ -8,6 +8,9 @@ vec3 lobe(vec3 N,vec3 V,vec3 L,vec3 f0,vec3 a,float rough,float metal){
  vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),vh=sat(dot(V,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,D=q/(3.14159*d*d),k=(rough+1.);k=k*k*.125;
  float G=nl*nv/((nl*(1.-k)+k)*(nv*(1.-k)+k));vec3 F=f0+(1.-f0)*pow(1.-vh,5.);return (a*(1.-metal)*(1.-F)+3.14159*D*G*F/max(4.*nl*nv,.02))*nl;}
 void main(){
+ // Backpedalling and strafing can move the pack through the lens. The
+ // first-person torso belongs below the eye. Keep full geometry in mirrors.
+ if(manIs.w>.5 && (world.y>eye.y-.27 || dot(world-eye,world-eye)<.10))discard;
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u); // resolve.frag follows him by this
  vec3 base,N=normalize(nrm);float rough,metal=0.,occ=1.;
  if(manIs.x>1.5){base=vec3(.012);rough=.09;}

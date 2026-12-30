@@ -116,6 +116,6 @@ static void radio(float dt,bool busy=false){
   if(saying>=0&&lines[saying].who!='X'){saying=-1;left_=0;foley::radioEpoch.fetch_add(1);}
   int keep=0;for(int i=0;i<queued;i++)if(lines[queue_[i]].who=='X')queue_[keep++]=queue_[i];queued=keep;
  }
- if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;left_=reading(saying)+.05f;foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:.80f);}}
+ if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;if(subtitleSize<0&&lengthOf&&lengthOf(saying)<=0){saying=-1;return;}left_=reading(saying)+.05f;foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:.80f);}}
 static bool talking(){return saying>=0||queued;}
 }

@@ -1,4 +1,5 @@
 // Dark crystal, lit from within and by the sky.
+uniform vec4 veins[3];
 in vec3 world,nrm,gone,cast_,sewn;in float glow_,shade_,kind_;out vec4 color;
 void main(){
  if(pass>1.5){color=vec4(0.);return;}vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
@@ -20,7 +21,21 @@ void main(){
   vec3 light=dir*vis*sat(nl);
   if(torchAt.w>.003){vec3 l,e=torchOn(world,l);fill+=e*.55*sat(dot(l,N));}
   if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);fill+=e*sat(dot(l,N));}
-  color=vec4(air(paint*(fill+light),v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));return;
+  float ember=1.-smoothstep(.018,.060,abs(weather-.64+.18*(fine-.5)));
+  vec3 embers=vec3(1.,.36,.038)*glow_*ember*step(.41,shade_);
+  color=vec4(air(paint*(fill+light)+embers,v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));return;
+ }
+ // Local space matches the three hit capsules in raid::shot.
+ for(int i=0;i<3;i++){
+  vec3 a=veins[i].xyz;
+  vec3 axis=vec3(-a.x,0.,-a.z)*.6;
+  vec3 offset=sewn-a;
+  vec3 diff=offset-axis*clamp(dot(offset,axis)/max(.001,dot(axis,axis)),0.,1.);
+  float radius=length(diff);
+  float crack=abs(diff.y+.135*sin(11.*diff.x+5.*diff.z)+.12*(lump(sewn*23.)-.5));
+  float thin=1.-smoothstep(.018,.057,crack);
+  float edge=1.-smoothstep(.36,.62,radius);
+  lit+=veins[i].w*edge*(vec3(.40,.046,.004)+vec3(2.5,.96,.24)*(thin+.4*exp(-9.*crack)));
  }
  vec3 H=normalize(V+L);float nv=max(dot(N,V),.03),nh=sat(dot(N,H)),n1=sat(nl),F=.04+.96*pow(1.-sat(dot(V,H)),5.),a=rough*rough,d=nh*nh*(a*a-1.)+1.,k=(rough+1.);k=k*k*.125;float s1=a*a/(d*d)*F/max(4.*(n1*(1.-k)+k)*(nv*(1.-k)+k),.02)*n1,b=film*film+.0009,e2=nh*nh*(b-1.)+1.,s2=min(b/(e2*e2)*F*.25,24.)*n1*shade_;
  vec3 direct=(base*n1+base*vec3(1.05,.46,.34)*(sat(.36-abs(nl-.02))*.55+.54*pow(sat(dot(v,L)*.5+.5),3.))+vec3(s1+s2))*dir*vis;

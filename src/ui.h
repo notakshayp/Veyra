@@ -86,9 +86,10 @@ static bool slider(int i){return (i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSoun
 static bool stepper(int i){return i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
 static const char* sectionOf(int i){return i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
 constexpr float slideX=104,slideW=112;
-static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1  2","E","Cmd F","Esc"},
- *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Rifle or pistol","Strike","Full screen","Menu"};
-constexpr int keyLines=18;static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
+static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","X","Camp","Wreck","Circle","Cmd F","Esc"},
+ *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Breakwater when blue","1 Pierce    2 Quiet","1 Shove    2 Quick reload","1 Fire         2 Vitality","Full screen","Menu"};
+constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
+static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
 static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
@@ -114,7 +115,7 @@ static const char* valueOf(int i,char*a){
  case RowDetail:return budgets[p.quality];
  case RowStats:return meters[stats];
  case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
- case RowText:return subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
+ case RowText:return subtitleSize<0?"Off":subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
  case RowGore:return horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
@@ -325,61 +326,10 @@ static void drawStats(){
  for(int i=0;i<k;i++){float y=Y+128+i*22;type(X+20,y,n[i],13.5f,soft);type(X+W-20,y,a[i],13.5f,hot[i]?bad:cream,sans(1));}
  drawPlace(Y+H-32);
 }
-// The radio's words, what a hand could take, and the small cross of a hit.
-static void drawRaid(){
+// Optional accessibility captions. All combat information lives in the scene.
+static void drawCaptions(){
  veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-(point+5)*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),point,c,t);y+=point+5;}}
- if(raid::phase==raid::Boat){Type k=sans(.5f);type(cx,34,"Space to land",12.5f,fade(soft,.7f),k);return;}
- if(raid::raidLives()&&raid::holds()&&raid::phase!=raid::Quiet_){
-  auto&r=raid::route;
-  Type k=sans(.5f,1);k.halo=7;k.around={0,0,0,.72f};
-  Type h=serif(0,.5f);h.halo=8;h.around=k.around;
-  char b[144]={};
-  if(r.limit>0){
-   bool here=raid::director.hall&&armed::size(raid::ruby-raid::me())<36;
-   snprintf(b,sizeof b,"%s   %02d",here?"Hold the hall":"Return to the stone",int(ceilf(r.limit)));
-  }else if(raid::phase==raid::Heart){
-   snprintf(b,sizeof b,raid::seamsLeft==1?"Break the last seam":"Break the seams    %d / 3",3-raid::seamsLeft);
-  }else if(r.choice>=0){
-   int i=r.choice;
-   type(cx,40,raid::stopNames[i],19,cream,h);
-   snprintf(b,sizeof b,"1    %s         2    %s",raid::runes[i*2],raid::runes[i*2+1]);
-  }else if(r.stand>=0){
-   auto&p=r.posts[r.stand];
-   if(armed::size(p.pos-raid::me())>28)snprintf(b,sizeof b,"Return to %s",raid::stopNames[r.stand]);
-   else if(raid::director.beat!=raid::Surge)snprintf(b,sizeof b,"%s    /    Get ready",raid::stopNames[r.stand]);
-   else{
-    int need=int(mx(0,6-horde::killed+r.targets));
-    if(need)snprintf(b,sizeof b,"Hold for %d s    /    %d more kills to shorten the stand",int(ceilf(mx(0,32-r.held))),need);
-    else snprintf(b,sizeof b,"Hold your ground    %d s",int(ceilf(mx(0,18-r.held))));
-   }
-  }else if(raid::phase==raid::Crossing&&!raid::director.hall){
-   float near=650;
-   for(int i=0;i<3;i++){
-    auto&p=r.posts[i];if(!p.present||p.reward>=0)continue;
-    auto d=p.pos-raid::me();float distance=len(d.x,d.z);if(distance>near)continue;near=distance;
-    float a=armed::man::round_(atan2(d.x,-d.z)-player.yaw);
-    const char*way=absf(a)>2.5f?"Behind":absf(a)<.19f?"Ahead":a<0?"Left":"Right";
-    snprintf(b,sizeof b,"%s   /   %s    %.0f m",p.won?"Choose a rune":raid::stopNames[i],way,distance);
-   }
-  }
-  if(*b)type(cx,r.choice>=0?69:39,b,14,cream,k);
-  if(raid::director.grab>0)type(cx,uy*.5f+44,"E    Break free",20,cream,h);
-  // Belief is visible in the receiver inlay. Keep the horizon clear.
- }
- int w=raid::prompt();if(w>=0){char a[48];sprintf(a,"E   take the %s",armed::guns[w].called);Type t=serif(0,.5f);t.halo=7;t.around={0,0,0,.55f};type(cx,uy*.5f+66,a,20,cream,t);}
- if(horde::lastHit<.16f){float cy=uy*.5f,f=1-horde::lastHit/.16f;Color c=horde::lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
-}
-static void drawHorde(){ // how it stands, in few words
- using namespace horde;if(phase==Fallen)return;veilA=1;shiftX=shiftY=0;Type t=serif(0),k=sans(0);t.halo=7;k.halo=6;t.around=k.around={0,0,0,.45f};char a[40];if(wave){sprintf(a,"Wave %d",wave);type(34,uy-34,a,24,cream,t);int n=phase==Wave_?int(mx(0,left_-(killed-shotsAt))):0;if(n)sprintf(a,"%d left",n);else sprintf(a,"%d down",killed);type(35,uy-64,a,13.5f,soft,k);}
- if(lastHit<.16f){float cx=ux*.5f,cy=uy*.5f,f=1-lastHit/.16f;Color c=lastKill?Color{.98f,.42f,.32f,f}:Color{1,1,.96f,f*.9f};for(int i=0;i<4;i++){float s=i&1?1.f:-1.f,q=i&2?1.f:-1.f;rule(cx+s*7,cy+q*7,cx+s*13,cy+q*13,1.5f,c);}}
-}
-// Aiming marks that open with every shot, and what is left in the magazine.
-static void drawArms(){
- using namespace armed;veilA=1;shiftX=shiftY=0;float cx=ux*.5f,cy=uy*.5f,gone=mx(aim*1.6f,mx(run*1.3f,act==Reloading||act==Hiding||act==Striking?.75f:0));
- if(gone<1){veilA=1-gone;float px=uy*.5f/lensNow(),g_=4+cross_*px*.9f,l=8.5f;const Color dark{0,0,0,.42f},pale{.97f,.97f,.93f,.92f};for(int s=0;s<2;s++){float w=s?.85f:1.9f;Color c=s?pale:dark;float e=s?0:.9f;rule(cx-g_-l-e,cy,cx-g_+e,cy,w,c);rule(cx+g_-e,cy,cx+g_+l+e,cy,w,c);rule(cx,cy+g_-e,cx,cy+g_+l+e,w,c);if(s||true)rule(cx,cy-g_-l-e,cx,cy-g_+e,w,c);}disc(cx,cy,1.7f,dark);disc(cx,cy,1.0f,pale);}
- veilA=1;char m[24];sprintf(m,"%d",rounds[now]);bool low=!endless&&rounds[now]<=guns[now].mag/4;Color c=low?Color{.98f,.55f,.40f,1}:cream;Type t=serif(0,1);t.halo=7;t.around={0,0,0,.45f};float x=ux-34,y=uy-34;
- if(endless){rule(x-26,y-9,x,y-9,1.2f,cream);}else type(x,y,m,38,c,t);Type k=sans(1);k.halo=6;k.around={0,0,0,.45f};type(x-(endless?36:measure(m,38,1)+12),y-1,guns[now].name,13.5f,soft,k);
 }
 static void drawPhotoBar(){
  veilA=barE.at();shiftX=0;shiftY=barE.slide(10);char a[6][40];auto&p=player;
@@ -526,16 +476,19 @@ void drawUI(){
  if(hintLife>0&&!menu&&!showMap&&!photo){hintLife-=dt;if(foot-hintFoot>7)hintLife=mn(hintLife,1);}
  bool bar=photo&&photoIdle<4&&ttl<=0;
  if(ttl>0)memcpy(toastText,notification,sizeof toastText);
- menuE.run(menu,dt);mapE.run(showMap,dt);toastE.run(ttl>0&&!menu&&!showMap,dt);hintE.run(hintLife>.5f&&!menu&&!showMap&&!photo,dt);barE.run(bar,dt);statE.run(stats&&!photo,dt);
- if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(armed::on&&!photo)){wasMap=false;return;}
+ // No text, toast blur or prompts over play. The pause menu remains available.
+ if(raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
+    (subtitleSize<0||raid::saying<0)){wasMap=false;return;}
+ menuE.run(menu,dt);mapE.run(showMap,dt);toastE.run(!raid::on&&ttl>0&&!menu&&!showMap,dt);hintE.run(!raid::on&&hintLife>.5f&&!menu&&!showMap&&!photo,dt);barE.run(bar,dt);statE.run(!raid::on&&stats&&!photo,dt);
+ if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
  if(mapE.v>0){moveChart(dt);engraveChart();}
  countM=0;
  if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
- if(armed::on&&!armed::gunHidden_&&!raid::cine&&!photo&&!menu&&!showMap&&!islandAsked)drawArms();if(raid::on&&!photo&&!menu)drawRaid();
- if(statE.v>0)drawStats();
+ if(raid::on&&subtitleSize>=0&&!photo&&!menu&&!showMap)drawCaptions();
+ if(!raid::on&&statE.v>0)drawStats();
  if(barE.v>0)drawPhotoBar();
- if(hintE.v>0)drawHint();
- if(toastE.v>0)drawToast();
+ if(!raid::on&&hintE.v>0)drawHint();
+ if(!raid::on&&toastE.v>0)drawToast();
  if(menuE.v>0)drawMenu(dt);
  if(mapE.v>0){drawMap();wasMap=true;}else wasMap=false;
  if(islandAsked){

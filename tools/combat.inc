@@ -14,16 +14,20 @@ auto&dd=raid::director;std::vector<float> times;int peak=0,visible=0,runPeak=0;
 std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
-for(int f=0;f<1620;f++)@autoreleasepool{
+for(int f=0;f<(contact?1860:1620);f++)@autoreleasepool{
  if(f==2){raid::say(raid::Boat4,false);raid::say(raid::Boat5,false);dd.start(raid::Calm,35);}
  if(f==34&&!raid::use())fail("weapon out of reach");
  if(f==35){raid::phase=raid::Crossing;player.pitch=-.08f;player.yaw=atan2(raid::ruby.x-player.x,player.z-raid::ruby.z);}
  if(contact){
-  if(f==360){
+  if(f==510){
    horde::clear();raid::hush();raid::phase=raid::Crossing;arrive(3);
    player.hour=17.6f;dd.start(raid::Surge,42);dd.big=true;lampOn=true;
   }
-  if(f>375)steady(f,7.5f,true);
+  if(f>526)steady(f,7.5f,true);
+  if(armed::charge==armed::fullCharge&&raid::tide.cool<=0){
+   int close=0;for(auto&z:horde::zed)close+=raid::lives(z)&&z.away<5;
+   if(close>=3&&raid::releaseWave())printf("Breakwater %.2f hit %d, charge %d\n",f/60.f,raid::tide.struck,armed::charge);
+  }
  }else{
  if(f==480){
   horde::clear();raid::hush();raid::phase=raid::Crossing;
@@ -58,7 +62,7 @@ for(int f=0;f<1620;f++)@autoreleasepool{
  if(f%180==0)printf("time %d, active %d, seen %d, shot %d\n",f/60,raid::hunting,seen,armed::shots);
 }
 fclose(pic);fclose(snd);std::sort(times.begin(),times.end());
-printf("headshots %d, rounds %d\n",horde::heads,armed::shots);
+printf("best chain %d, releases %d, headshots %d, rounds %d\n",horde::response.best,raid::tide.casts,horde::heads,armed::shots);
 printf("peak hunting %d, sight cone %d, running in cone %d, killed %d\n",peak,visible,runPeak,horde::killed);
 if(!times.empty())printf("GPU median %.2f p95 %.2f ms\n",times[times.size()/2],times[times.size()*95/100]);
 puts("CAPTURE COMPLETE");return 0;

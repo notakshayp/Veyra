@@ -31,12 +31,20 @@ static void puff(V3 p,V3 n,Stuff s){
 static float (*struck)(V3,V3,float,bool)=nullptr;static void (*strike_)()=nullptr;static void (*stains)(std::vector<float>&)=nullptr,(*sparks)(std::vector<float>&)=nullptr; // bodies in the way, when there are any: see horde/fall.h
 static float harmNow=54; // what this round does to flesh
 static int lastStuff=0;static float lastFar=0;
+// Evaluate at trigger time, after movement. Short bursts stay tight, a
+// shoulder stock reins in sustained fire and the SMG tolerates strafing.
+static float dispersion(int w,float speed,bool air,float scope,float bloom){
+ float motion=mn(1,speed/3.f)*(w==4?.39f:w==1?.66f:w==3?.76f:1.12f);
+ float error=guns[w].spread*(.49f+motion+(air?1.38f:0))+
+             (w==4?.008f:w==2?.016f:.011f)*bloom*bloom;
+ return .00055f+error*mix(1,.046f,sm(.05f,.97f,scope));
+}
 static void shoot(){
  auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/g.rpm;sinceShot=0;shots++;if(!endless)rounds[now]--;
  memcpy(from,pose,sizeof pose);queue_.assign({g.fire});head_=g.fire.a;act=Firing;fade=0;fadeFor=.018f;
  // Down the middle of the view, a little off when moving or firing long.
- float open=cross_*.62f+.0007f,q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
- for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.026f+open*.3f)*__builtin_sqrtf(dice.next());V3 e=unit(toWorld({b*(float)cos(a),b*(float)sin(a),-1}));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
+ float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
+ for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.024f+open*.38f)*__builtin_sqrtf(dice.next());V3 e=unit(toWorld({b*(float)cos(a),b*(float)sin(a),-1}));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
  V3 mz=onWeapon(g.muzzle);if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
  {V3 to=s.p-mz;float L=size(to);if(L>5){Bit&t=bit(1,mz+unit(to)*2.2f,unit(to)*mn(420,L/.045f),mn(.16f,(L-2)/420),.0075f);t.length=mn(9,L*.4f);t.glow=1;bool hot=!side()&&shots%3==0;t.r=hot?34:7;t.g=hot?17:4.6f;t.b=hot?6:2.8f;t.a=hot?.95f:.40f;}}
  // Flash, smoke, brass.
@@ -44,8 +52,12 @@ static void shoot(){
  for(int i=0;i<2;i++){Bit&m=bit(0,mz+d*any(.02f,.12f),d*any(.8f,2.4f)+V3{any(-.2f,.2f),any(.05f,.35f),any(-.2f,.2f)}+V3{vx,0,vz}*.8f,any(.45f,1.1f),any(.018f,.035f));m.grow=any(.22f,.42f);m.drag=5;m.fall=-.25f;m.r=m.g=m.b=.42f;m.a=any(.07f,.15f)*(1-.5f*aim);m.spin=any(-1,1);}
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
- float steady=mix(1.f,.58f,aim),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*1.35f}*steady);kickTurn.hit({g.flip*.92f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
- heat=mn(1,heat+(side()?.34f:.115f));float grow=1+.35f*mn(1,heat);climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.8f,1.2f);p.yaw+=(side_*.6f+.25f*(float)sin(shots*.42f))*g.climb*.42f*mix(1.f,.7f,aim);
+ float steady=mix(1.f,.58f,aim),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*1.63f}*steady);kickTurn.hit({g.flip*1.14f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
+ float ramp=sm(.10f,.80f,heat);
+ heat=mn(1,heat+(side()?.24f:now==2?.19f:now==4?.128f:.15f));
+ float grow=side()||now==3?1.f:.78f+.56f*ramp;
+ climbTo+=g.climb*grow*mix(1.f,.72f,aim)*any(.94f,1.06f);
+ p.yaw+=(side_*(.13f+.28f*ramp)+.23f*ramp*sinf(heat*8.f))*g.climb*.39f*mix(1.f,.7f,aim);
  punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));impactSound(s);
 }
 static void butt(){if(strike_)strike_();}

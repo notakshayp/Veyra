@@ -1,24 +1,60 @@
-# The Pale Shore
+# Veyra · The Pale Shore
 
-## Playing 0.32.0
+## Playing 0.32.1
 
-Start a walk and select **The Pale Shore** from the pause menu. Listen in the dark or press Space to land. Aim at a weapon on the sand and press E. You can move through the draw. E also strikes or breaks a grab. Q returns to the previous weapon. Switch on the lamp with L. The dead can hear you running, firing and using the lamp.
+You are Four. Reach the red beam, find the stone beneath it, and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
-The pistol wakes a group within 23 m. The M4 reaches 72 m, and can turn heads as far as 160 m away. A caller can bring in the next group. Listen behind you and keep space to turn. Standing your ground and landing headshots restore belief. Hits drain it and weaken your shots.
+Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. Pick up more than one if you like. The briefing, pickups and fights play without a HUD. The M4 aiming mark lives in the optic. Radio captions are optional and start off.
 
-| Optional stop | 1 | 2 |
+### The crossing
+
+Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. Follow the red beam and listen for the voice of the stone as the weather and light change. You can cross straight to the cave or fight at the three landmarks along the way.
+
+The infected hunt by sound. Walking, sprinting, landing, reloading, gunfire and callers give away a position. Move after firing. A pack closing on the last sound may run past you. Callers can wake reinforcements. Heavies resist the shockwave. A missing leg can turn an attacker into a crawler. The director cycles through quiet, warning, surge and relief, using terrain, health and recent fighting to adjust pressure. When the frame time climbs, the game lowers the budget for new arrivals. Balanced allows up to 110 active hunters.
+
+### Five weapons, one inexhaustible supply
+
+Click to fire. Hold right click for the sights. **R** reloads early. An empty weapon reloads automatically. **1–5** select weapons you have picked up and **Q** swaps back. **E** also strikes or throws off a grab.
+
+| Weapon | How to use it | Wakes nearby groups | Can turn heads out to |
+| --- | --- | ---: | ---: |
+| M4A1 | Short controlled bursts through the optic | 72 m | 160 m |
+| Pistol | Pick off a caller before the pack answers | 23 m | 70 m |
+| AK-74 | Space the shots to let the heavier kick settle | 80 m | 175 m |
+| Pump shotgun | Wait for several attackers to close the gap | 94 m | 190 m |
+| SMG | Keep firing on the move while circling a pack | 45 m | 120 m |
+
+Those are the base hearing ranges. The Quiet blessing reduces the reach of the report.
+
+**Read the steel.** The engravings shape belief into fresh ammunition. As the magazine drains the cuts go dark and the remaining light turns red. The light sweeps through the metal on reload. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
+
+**Read the impact.** Look for the flinch, the head snapping back or the leg folding. Listen for a distinct close impact under the gun report. Rapid kills earn a bolt accent every third kill, with the chain dropping after 2.45 seconds. There is no visible chain counter. Blood can stay on the gun while ground traces fade. When you are hurt, use breathing, pain and the direction of the blow to decide when to back off. After 3.2 seconds without a hit, health recovers.
+
+**Breakwater.** Three headshot kills, six ordinary kills or a mix of both charge the rear knot. Charge survives a pause between kills. When the knot pulses blue, press **X** to break a grab or shove and stun exposed attackers within nine metres, even mid-reload. Wounded enemies may die. The wave cannot recharge itself. It makes noise out to 88 metres and needs a fresh charge and nine seconds before the next release. Save it for the point when you need a gap.
+
+### Three optional stands
+
+Enter within 22 metres of a site to draw a rush. Stay within 28 metres during the surge for 18 seconds and kill six enemies, or survive 32 seconds. Going beyond 48 metres abandons the attempt. Winning restores up to 35 health and strengthens belief. The landmark brightens and chimes. Go within 16 metres of the cleared site and choose one inscription. An unclaimed choice waits for you if you leave. The choice keys temporarily take priority over weapon selection. Each blessing lasts for this run across all weapons.
+
+| Site | Press 1 | Press 2 |
 | --- | --- | --- |
-| Signal camp | Pierce | Quiet |
-| The Petrel | Shove | Quick reload |
-| Stone circle | Incendiary | Vitality |
+| Signal camp | Pierce carries shots through more targets | Quiet reduces the sound of shots |
+| The Petrel wreck | Shove adds force and a short stun | Quick reload speeds the reload animation by 30% |
+| Stone circle | Incendiary sets targets alight | Vitality restores health and cuts incoming damage by 24% |
 
-Stay within 28 m during the attack. Hold for 18 seconds with six kills or survive 32 seconds. Get within 16 m to choose. An earned choice waits for your return. Each successful stand also restores up to 35 health.
+### The ruby
 
-Follow the still red beam to the cave. Break two seams, then stay within 36 m of the ruby underground for one minute. Leaving pauses the clock. The final seam opens when the minute ends.
+Enter the cave and find the crystal. Aim at its hot fractures. Each break calls more hunters. After two breaks, the remaining fracture dims. Hold the underground chamber within 36 metres of the stone for a minute. Stepping away pauses the hold. When the chime sounds and the fracture returns, break it to send a wave across the island. Dawn returns. If you die, retry from the beach. Leaving restores your quiet walk. The landing, enemy groups, sites and shape of the ruby vary between runs.
 
-**Esc → Mission settings** adjusts gunfire, creatures, speech, ambience, gore and subtitles during this session. Both modes play without a background score. The glowing metal on the gun shows belief. The radio loses signal near the cave. The Stone speaks through that silence. Of 90 cues, 59 have generated performances. Missing takes still show the speaker and words. Personal recordings take precedence from the next launch.
+### Audio and access
 
-**Scope of the design notes below** — These are the original story and design intentions. The current build is single player. Some narrative and art ideas below remain proposals.
+**Esc → Mission settings** adjusts guns, creatures, speech, ambience, gore and subtitles. Both modes play without a background score. Interference increases near the cave. The Stone speaks through it. The cast performs 59 of 90 cues. The remaining 31 are available with captions enabled and skipped with captions off. A personal recording can take precedence on the next launch.
+
+### Future co-op
+
+The current build is single-player. The proposed first multiplayer version lets one person host a private LAN game. The host would own the island seed, packs, hits, rune rewards, revives and the shared ruby. Each player would get immediate recoil, audio and hand motion locally. A friend could draw a pack away with gunfire while someone else reloads or reaches a downed teammate. Internet discovery and relay support would come after testing those interactions on LAN.
+
+The following story notes preserve the earlier concepts and draft dialogue. Some of the story and art still differ from the playable build. The audio archive contains the current script.
 
 ## The pitch
 

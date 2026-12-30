@@ -1,7 +1,7 @@
 // Metal, polymer, cloth and leather at arm's length, under the same sun, sky,
 // cave light, headlamp and muzzle flash as everything else on the island.
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
-uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 marksOn,flashHeld; // flash in the camera's space
+uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
 float ownShade(vec3 p,vec3 n){
  vec4 q=vec4(p+n*.0022,1.);vec3 s=vec3(dot(sunX,q),dot(sunY,q),dot(sunZ,q))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;
@@ -15,6 +15,10 @@ vec3 around(vec3 R,float rough,vec3 dir,float open){
 vec3 lobe(vec3 N,vec3 V,vec3 L,vec3 f0,vec3 a,float rough,float metal){
  vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),vh=sat(dot(V,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,D=q/(3.14159*d*d),k=(rough+1.);k=k*k*.125;
  float G=nl*nv/((nl*(1.-k)+k)*(nv*(1.-k)+k));vec3 F=f0+(1.-f0)*pow(1.-vh,5.);return (a*(1.-metal)*(1.-F)+3.14159*D*G*F/max(4.*nl*nv,.02))*nl;}
+float cutStroke(vec2 p,vec2 a,vec2 b){
+ vec2 v=b-a;
+ return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
+}
 void main(){
  vec3 base,N=normalize(nrm);float rough,metal,packed_=1.;
  if(cloth==2){base=vec3(.78,.50,.20);rough=.24;metal=1.;}
@@ -47,10 +51,57 @@ void main(){
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
  // A small pair of cuts in the receiver. The cut stays fixed in mesh space.
  if(cloth==0&&marksOn.y>0.){
-  vec2 a=abs(fract(uv*8.+vec2(.013*marksOn.w,.19))-.5);
-  float line=min(abs(a.x+.6*a.y-.12),a.x+max(0.,a.y-.24));
-  float mark=(1.-smoothstep(.004,.014+min(.03,fwidth(line)),line))*(1.-smoothstep(.18,.25,a.y));
-  c+=vec3(1.,.29,.055)*mark*(.009+.44*marksOn.y*marksOn.y)*(.32+.54*marksOn.z)*(.2+.8*metal);
+  vec4 v=vec4(sewn,1.);
+  vec3 pos=vec3(dot(receiver[0],v),dot(receiver[1],v),dot(receiver[2],v));
+  // Narrow longitudinal cut on the stock, side plates and upper rail.
+  float pistol=step(.5,marksOn.w)*(1.-step(1.5,marksOn.w));
+  float smg=step(3.5,marksOn.w),pump=step(2.5,marksOn.w)*(1.-smg);
+  float center=mix(.067,.052,pistol)-.012*pump;
+  float z0=mix(-.153,-.041,max(pistol,pump));
+  float spacing=mix(.036,.026,pistol);
+  float along=(pos.z-z0)/spacing;
+  float cell=floor(along);
+  float rail=1.-smoothstep(.005,.011,abs(pos.x));
+  float sideband=(pos.y-center)/spacing;
+  float topband=pos.x/spacing;
+  float topFace=step(center+.017,pos.y)*rail;
+  float band=mix(sideband,topband,topFace);
+  vec2 p=vec2(fract(along)-.5,band);
+  vec2 q=abs(p);
+  // A fork, a pair of strokes around a spine, and a closed diamond.
+  float d=cutStroke(q,vec2(.0,.05),vec2(.25,.28));
+  float spine=cutStroke(p,vec2(0.,-.35),vec2(0.,.35));
+  float diamond=cutStroke(q,vec2(0.,.34),vec2(.24,0.));
+  float style=mod(cell+marksOn.w,3.);
+  d=style<1.?min(d,spine):style<2.?min(diamond,spine):min(diamond,d);
+  // Bind each optional blessing to its own notch in the engraving.
+  float unlocked=mod(floor(runeTime.z/exp2(clamp(cell-1.,0.,5.))),2.)*step(1.,cell)*(1.-step(7.,cell));
+  if(unlocked>.5)d=min(d,cutStroke(q,vec2(.17,.03),vec2(.38,.27)));
+  float aa=clamp(fwidth(d)*.55,.009,.062);
+  float field=step(0.,cell)*(1.-step(8.,cell))*(1.-smoothstep(.35,.46,q.y))*(1.-smoothstep(.118,.132,pos.y));
+  float ink=field*(1.-smoothstep(.032-aa,.043+aa,d));
+  float glow=field*exp(-13.*d);
+  float supply=smoothstep(cell,cell+1.,runeState.x*8.);
+  float wave=1.-smoothstep(0.,1.2,abs(cell-(1.-runeState.y)*10.+1.));
+  float low=1.-smoothstep(.08,.29,runeState.x);
+  float flash=runeState.z;
+  vec3 gold=mix(vec3(1.,.36,.067),vec3(1.,.065,.012),low);
+  float energy=(.34+marksOn.y*.74+marksOn.z*.22)*supply;
+  vec3 heat=gold*(energy+wave*runeState.y*2.6)+vec3(1.5,.91,.45)*flash;
+  // Frost gathers on the rear etching as Breakwater charges. The entire
+  // inlay turns sea-blue for half a second when the wave is released.
+  float ready=step(.999,runeState.w);
+  float frost=smoothstep(.08,.98,runeState.w)*(.32+ready*(.9+.25*runeTime.y));
+  float rear=1.-smoothstep(.0,1.,cell);
+  heat+=vec3(.10,.83,1.65)*(frost*rear+1.9*runeTime.x);
+  c=mix(c,c*.18+vec3(.032,.018,.010),ink*.93)+heat*(ink*.85+glow*.36);
+  // A separate split knot on the very back of the receiver, visible from
+  // the shoulder even when the rifle hides the longitudinal lettering.
+  vec2 knot=abs(vec2(pos.x,pos.y-center)/(.026-.007*pistol));
+  float back=(1.-smoothstep(-.011,.032,pos.z))*smoothstep(z0-.12,z0-.06,pos.z);
+  float kd=min(cutStroke(knot,vec2(.07,.53),vec2(.38,0.)),cutStroke(knot,vec2(.05,.03),vec2(.49,.38)));
+  float line=1.-smoothstep(.045,.115,kd);
+  c+=back*vec3(.07,.82,1.62)*(line+.29*exp(-9.*kd))*(frost+2.*runeTime.x);
  }
  color=vec4(min(c,vec3(40.)),1.);
 }

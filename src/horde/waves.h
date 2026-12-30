@@ -6,7 +6,7 @@ namespace horde{
 enum Phase{Off,Coming,Wave_,Lull,Fallen};static Phase phase=Off;static int wave=0,left_=0,sent=0,shotsAt=0;static float clock_=0,health=100,sinceHurt=9,hurt=0,sting=0,gasp=0,fade=0,drip=0;static ::State before;static V3 hurtFrom;
 static float zone(){return mn(1,.25f+.09f*wave);}
 static int wanted_(){int most_=player.quality==0?120:player.quality==1?210:280;return mn(most_,30+20*wave);}
-static void clear(){for(auto&z:zed)z=Zed();for(auto&f:fall)f=Fall();alive=0;}
+static void clear(){response=Response();lastHit=9;for(auto&z:zed)z=Zed();for(auto&f:fall)f=Fall();alive=0;}
 static void voice(int kind,const Zed&z,float gain){ // where it is, seen from the ears
  float x=z.p.x-player.x,y=z.p.z-player.z,c=cos(player.yaw),s=sin(player.yaw),side_=c*x+s*y,front=s*x-c*y,d=len(x,y);static float last=0;
  if(z.mind.on){
@@ -49,7 +49,7 @@ static void tick(float dt){
    foley::send(k,z.tint&1?.19f:.12f,z.tint&1?.94f:1.14f,s,f,foley::Dead,1);
    if(z.going>4&&z.away<8)foley::send(foley::Cloth,.21f,1,s,f,foley::Dead,0);
   }else if(k>=0)foley::send(k,.17f,any(.8f,1.1f),cos(player.yaw)*(z.p.x-player.x)+sin(player.yaw)*(z.p.z-player.z),sin(player.yaw)*(z.p.x-player.x)-cos(player.yaw)*(z.p.z-player.z));}}
- bodies(d);bled(d);feel(dt);{static float told=9;if(lastHit<told){foley::send(lastKill?foley::Pick:foley::Tick,lastKill?.34f:.26f,lastKill?.72f:1.5f);}told=lastHit;}lastHit+=dt;sinceHurt+=dt;hurt=mx(0,hurt-dt*(health<35?.18f:.55f));sting=mx(0,sting-dt*4);if(phase!=Fallen&&sinceHurt>3.2f)health=mn(100,health+dt*18);
+ bodies(d);bled(d);feel(dt);response.finish(dt);lastHit+=dt;sinceHurt+=dt;hurt=mx(0,hurt-dt*(health<35?.18f:.55f));sting=mx(0,sting-dt*4);if(phase!=Fallen&&sinceHurt>3.2f)health=mn(100,health+dt*18);
  hurtNow[0]=mx(hurt,sm(55,8,health)*.8f);hurtNow[1]=sting;hurtNow[2]=fade;
  switch(phase){
  case Coming:if(clock_>2.4f)newWave();break;

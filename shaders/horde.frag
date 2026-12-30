@@ -2,6 +2,8 @@
 in vec3 world,nrm,tng,gone,cast_,sewn,fit;in vec2 uv;in float flip_,row_,shade_,raw_;out vec4 color;
 uniform sampler2D skinA,skinN,herd;uniform vec4 herdIs; // x: 1 for hair, which has holes; y: 1 far away, where wounds and slopes no longer show; z: which of the seven
 void main(){
+ // Hands, loose fragments and collapsing bodies can sweep behind the muzzle.
+ if(pass<.5 && dot(world-eye,world-eye)<.038)discard;
  vec4 a4=texture(skinA,uv);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead

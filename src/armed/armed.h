@@ -8,6 +8,9 @@ static float pickup=0,exertion=0,reloadRate=1;static bool inspect=false;
 static unsigned inscribed=0;
 static bool rune(int i){return (inscribed&(1u<<i))!=0;}
 static float stained=0,belief=0,runePower=0;
+static float runeFlash=0,refill=0,waveGlow=0;
+static int charge=0;static bool waveBlocked=false;
+constexpr int fullCharge=6;
 static bool on=false;           // weapons drawn; the peaceful walk never sees any of this
 static bool armed_have(int);static bool wantFire,wantAim;   // the two mouse buttons
 static bool pulled;             // a press since the last frame, however short
@@ -27,7 +30,7 @@ static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0;}
 static int now=0,next_=0;static int rounds[gunsN]={30,17,30,7,32};static bool locked[gunsN];static bool side(){return now==1;} // the one held in a pistol's way
 enum Act{Rest,Firing,Reloading,Hiding,Drawing,Striking};static Act act=Rest;
 static std::vector<Cut> queue_;static float head_=0;static Pose pose[52],from[52];static float fade=1,fadeFor=.1f;static bool first[gunsN]={true,true,true,true,true};static int lastHeld=1;
-static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0,cross_=0,hitLight=0;static int shots=0;static float punch=0;
+static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0;static int shots=0;static float punch=0;
 static Spring3 kickAt,kickTurn,lag,step_,tilt;static Spring dip,lift,sunk;static V3 runAt[2]={{0,-.032f,-.060f},{-.02f,-.02f,.02f}},runTurn[2]={{-.10f,.62f,.25f},{-.10f,.22f,.10f}};/* across the chest at a run */static Pose root;static float bones[56*12];
 static RNG dice{0x2545F491};static float any(float a,float b){return a+(b-a)*dice.next();}
 static void play(std::initializer_list<Cut> c,Act a,float over){memcpy(from,pose,sizeof pose);fade=0;fadeFor=mx(.001f,over);queue_.assign(c);head_=queue_[0].a;act=a;}
@@ -41,7 +44,8 @@ static void reload(){auto&g=guns[now];if(endless||act==Reloading||act==Hiding||a
  bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else if(g.reload[1].b>0)play({g.reload[0],g.reload[1]},Reloading,.12f);else play({g.reload[0]},Reloading,.12f);sound(4,.55f);}
 static void strike(){if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
- if(yes==on)return;if(yes&&!loaded)return;on=yes;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
+ if(yes==on)return;if(yes&&!loaded)return;on=yes;
+ heat=climbed=climbTo=punch=refill=runeFlash=waveGlow=0;charge=0;waveBlocked=false;sinceShot=9;cool=0;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
 static bool have[gunsN]={true,true,true,true,true};static float grabT=-1,checks=0;static int grabWhat=0;static Pose grabWhere;extern bool gunHidden_;static bool grabbing(){return grabT>=0||checks>0;}
@@ -55,11 +59,11 @@ static void cue(float was,float is); // sounds that belong to moments of the rec
 static void advance(float dt){
  float left=dt;int guard=0;
  while(left>0&&guard++<8){Cut&c=queue_[0];float was=head_,to=c.b,can=(to-head_)/c.rate,d=mn(can,left);head_+=d*c.rate;left-=d;if(act==Reloading||act==Drawing||act==Hiding||(act==Firing&&guns[now].shells))cue(was,head_);if(head_<to-1e-3f)break;
-  if(queue_.size()>1){bool again=act==Reloading;auto&s_=guns[now];if(again&&s_.shells){if(c.a==s_.reload[1].a){rounds[now]=int(mn(s_.mag,rounds[now]+1));locked[now]=false;}bool joined=queue_[1].a==c.b||c.a==s_.reload[1].a;queue_.erase(queue_.begin());head_=queue_[0].a;if(!joined){memcpy(from,pose,sizeof pose);fade=0;fadeFor=.12f;}continue;}memcpy(from,pose,sizeof pose);fade=0;fadeFor=again?.14f:.1f;queue_.erase(queue_.begin());head_=queue_[0].a;continue;}
+  if(queue_.size()>1){bool again=act==Reloading;auto&s_=guns[now];if(again&&s_.shells){if(c.a==s_.reload[1].a){refill=1;rounds[now]=int(mn(s_.mag,rounds[now]+1));locked[now]=false;}bool joined=queue_[1].a==c.b||c.a==s_.reload[1].a;queue_.erase(queue_.begin());head_=queue_[0].a;if(!joined){memcpy(from,pose,sizeof pose);fade=0;fadeFor=.12f;}continue;}memcpy(from,pose,sizeof pose);fade=0;fadeFor=again?.14f:.1f;queue_.erase(queue_.begin());head_=queue_[0].a;continue;}
   switch(act){
   case Rest:head_=c.a;memcpy(from,pose,sizeof pose);fade=0;fadeFor=.25f;break;
-  case Hiding:{now=next_;auto&g=guns[now];rigs[now].sample(g.draw.a+6,pose);bool slow=first[now];first[now]=false;Cut quick{g.draw.a+3,g.draw.a+8.5f,30};if(slow)play({Cut{g.draw.a+3,g.draw.b,g.draw.rate*1.1f}},Drawing,.001f);else play({quick},Drawing,.001f);sound(3,.36f,1.1f);break;}
-  case Reloading:if(!guns[now].shells)rounds[now]=guns[now].mag+(rounds[now]>0?1:0);locked[now]=false;rest(.18f);break;
+  case Hiding:{heat=refill=0;now=next_;auto&g=guns[now];rigs[now].sample(g.draw.a+6,pose);bool slow=first[now];first[now]=false;Cut quick{g.draw.a+3,g.draw.a+8.5f,30};if(slow)play({Cut{g.draw.a+3,g.draw.b,g.draw.rate*1.1f}},Drawing,.001f);else play({quick},Drawing,.001f);sound(3,.36f,1.1f);break;}
+  case Reloading:if(!guns[now].shells){refill=1;rounds[now]=guns[now].mag+(rounds[now]>0?1:0);}locked[now]=false;rest(.18f);break;
   default:rest(act==Drawing?.20f:act==Striking?.18f:.09f);}
  }
  fade=mn(1,fade+dt/fadeFor);
@@ -80,17 +84,20 @@ static float armZoom();static Pose reachFor(Pose D,Pose,float dt){ // the weapon
 static void tick(float dt){
  if(!on||still)return;auto&p=player;auto&g=guns[now];dt=mn(dt,.05f);sinceShot+=dt;cool-=dt;{static float hit=0;static Act last=Rest;if(act==Striking&&last!=Striking)hit=.17f;last=act;if(hit>0){hit-=dt;if(hit<=0)butt();}}
  bool trying=wantAim&&act!=Reloading&&act!=Hiding&&act!=Drawing&&act!=Striking&&submerged<.4f;bool running=keys[16]&&len(vx,vz)>2.6f&&!wantFire&&!trying&&!airborne;
- aim=clamp(aim+(trying?dt/.135f:-dt/.14f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?24:9)));} // a sprint ends the moment there is something to shoot
+ float raise=side()?.096f:now==4?.105f:now==3?.168f:now==2?.150f:.127f;
+ aim=clamp(aim+(trying?dt/raise:-dt/.122f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?24:9)));} // a sprint ends the moment there is something to shoot
  // Pulling the trigger. A click a moment too early still counts.
  static float early=0;early-=dt;if(pulled)early=.14f;bool pull=g.automatic?wantFire||pulled:early>0;pulled=false;
  if(pull&&g.shells&&act==Reloading&&rounds[now]>0&&cool<=0)rest(.10f);
  if(pull&&cool<=0&&!busy()&&run<.5f&&submerged<.4f){if(rounds[now]>0||endless){early=0;shoot();}else if(sinceShot>.12f){if(early>-1&&!locked[now]){sound(7,.5f);locked[now]=true;}early=0;reload();}}
  if(rounds[now]<=0&&!endless&&act==Rest&&sinceShot>.22f)reload();
  advance(act==Reloading?dt*reloadRate:dt);
- heat=mx(0,heat-dt*(sinceShot>.13f?5.5f:1.2f));
+ heat=mx(0,heat-dt*(sinceShot>.125f?(side()?6.4f:now==2?3.0f:4.8f):.82f));
+ refill=mx(0,refill-dt*2.35f);runeFlash=mx(0,runeFlash-dt*3.8f);waveGlow=mx(0,waveGlow-dt*1.85f);
  // The view climbs with each shot, and settles most of the way back.
- {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*11.f));climbTo-=d;}}
- kickAt.go({0,0,0},24,.52f,dt);kickTurn.go({0,0,0},21,.46f,dt);
+ {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*(side()?17.f:now==3?8.6f:now==2?11.f:14.f)));climbTo-=d;}}
+ float settle=now==3?20.f:now==2?24.f:side()?32.f:now==4?34.f:28.f;
+ kickAt.go({0,0,0},settle,.61f,dt);kickTurn.go({0,0,0},settle*.90f,.56f,dt);
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(1.f,.22f,aim);
  lag.go({clamp(dy/mx(dt,.004f)*.020f,-.11f,.11f)*loose,clamp(dp/mx(dt,.004f)*.018f,-.09f,.09f)*loose,0},13,.72f,dt);
@@ -130,7 +137,7 @@ static void tick(float dt){
  }
  if(grabT>=0)D=reachFor(D,G,dt);
  root=shake*D*G.back();
- punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-.016f*punch*punch);cross_=mix(g.spread*(1+1.2f*mn(1,speed/2.f)+(airborne?1.6f:0))+heat*.020f,0.f,a);hitLight=mx(0,hitLight-dt*5);
+ punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-(now==3?.017f:.006f)*punch*punch);
 }
 static V3 toWorld(V3 v){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};return sd*v.x+u*v.y-fr*v.z;}
 static V3 eyeAt(){return{player.x,eyeHeight,player.z};}

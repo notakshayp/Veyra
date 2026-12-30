@@ -13,9 +13,11 @@ Keep these with every copy of Veyra.
 | Lettering | Liberation Sans, Noto Serif | SIL Open Font License | drawn into `assets/text.bin` by `fonts.mm` |
 | Engine | RAKT | MIT | [rakt/kit/LICENSE](rakt/kit/LICENSE) |
 
-## The Pale Shore · 0.32.0
+## The Pale Shore · 0.32.1
 
 The source, mission writing, procedural score, radio processing, procedural props, shaders and tests are part of [Veyra by notakshayp](https://github.com/notakshayp/Veyra) under the [MIT licence](LICENSE). The earlier recordings and all model and animation attributions remain in the files above. There are no new third-party models or motion clips in this pass.
+
+The procedural score is available in the listening archive only. The mission and the walk use environmental sound without a backing track. The receiver engravings, Breakwater, crystal fissures and new combat camera are original work for Veyra.
 
 The WAV files in the list below are AI-generated game audio made with [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) for Veyra. Their source terms are the [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/). These files are separate from the CC0 libraries. The performances use fictional voices. The Stone shares Rao’s voice with layered, pitch-shifted reflections. Timing and edits are documented in [takes.json](tools/takes.json) and [split_takes.py](tools/split_takes.py).
 
