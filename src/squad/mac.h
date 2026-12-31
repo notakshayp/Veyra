@@ -78,11 +78,15 @@ static void setupMac(){
  };
  pasteText=[](){
   NSString* text=[NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
-  return text.length&&text.length<128?std::string(text.UTF8String):std::string();
+  return text.length&&text.length<=(forwardHost()?272:127)?std::string(text.UTF8String):std::string();
  };
 }
 static bool keyDown(NSEvent* e){
- if(!menu||page!=PageSquad||connected())return false;
+ if(!menu||page!=PageSquad)return false;
+ if(forwardHost()&&!muting&&e.keyCode==9&&(e.modifierFlags&NSEventModifierFlagCommand)){
+  selectRow(RowTarget);return true;
+ }
+ if(connected())return false;
  if(editingName){
   if(e.modifierFlags&NSEventModifierFlagCommand){
    if(e.keyCode==9){if(pasteText)typeName(pasteText());return true;}

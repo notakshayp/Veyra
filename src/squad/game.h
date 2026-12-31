@@ -1,6 +1,7 @@
 #pragma once
 #include "audio.h"
 #include "gateway.h"
+#include "forward.h"
 #include "rewind.h"
 #include "score.h"
 namespace squad {
@@ -9,6 +10,8 @@ using armed::Pose;
 using armed::Q;
 static Link link;
 static Gateway gateway;
+static ForwardTarget forwardTarget;
+static bool forwardHost(){return link.forwarded;}
 static Radio radio;
 static Scores scores;
 static bool panelRequested=false;
@@ -409,7 +412,7 @@ static void enter(){
 }
 static void leave(const char* reason=nullptr){
  if(hostActivity)hostActivity(false);
- gateway.stop();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
+ gateway.stop();forwardTarget.reset();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
  horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
@@ -424,9 +427,9 @@ static void restore(){
  player=home;startBelow=player.fixed&2;player.fixed&=1;firstWalk=savedFirst;
  resetMotion();returningHome=false;sel=firstWalk?RowNew:RowWalk;
 }
-static bool host(bool internet,bool tailnet=false){
- if(tailnet)internet=false;
- leave();if(!link.open(nullptr,!internet,tailnet)){notice=link.error;return false;}
+static bool host(bool internet,bool tailnet=false,bool forwarded=false){
+ if(tailnet||forwarded)internet=false;
+ leave();if(!link.open(nullptr,!internet&&!forwarded,tailnet,forwarded)){notice=link.error;return false;}
  if(hostActivity)hostActivity(true);
  online=internet;if(internet)gateway.start(link.port);
  radio.active=radio.init();return true;
@@ -504,6 +507,7 @@ static void pollSession(){
  if(!connected())return;
  bool waitingForHost=link.waiting;
  gateway.pollGateway();
+ if(forwardHost())forwardTarget.poll();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
    scores.resetSlot(i);radio.reset(i);players[i]={};gifts::linkGrace[i]=false;if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}

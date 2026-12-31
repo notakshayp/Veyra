@@ -76,7 +76,7 @@ inline Address interfaceAddress(bool ipv6){
  }
  freeifaddrs(list);return a;
 }
-constexpr uint16_t tailPort=47831;
+constexpr uint16_t tailPort=47831,forwardPort=47832;
 struct Invite {
  Address target;
  Ticket pass{};
@@ -146,7 +146,7 @@ struct Peer {
 struct WelcomeBody{Key guest,host;Byte slot;};
 struct Link {
  int fd=-1,slot=-1;
- bool server=false,lanOnly=false,waiting=false,tailnet=false;
+ bool server=false,lanOnly=false,waiting=false,tailnet=false,forwarded=false;
  TailInterface tunnel{};
  SendClock ticker;
  PublicLookup lookup;
@@ -243,8 +243,8 @@ struct Link {
   crypto_secretbox_easy(p.cipher,(Byte*)&m,9+n,p.nonce,key.data());
   sockaddr_in v4{};
   const sockaddr* dst=(const sockaddr*)&to.addr;socklen_t len=sizeof to.addr;
-  if(tailnet){
-   if(!to.tail())return;
+  if(tailnet||forwarded){
+   if((tailnet&&!to.tail())||(forwarded&&to.v4()!=INADDR_LOOPBACK))return;
    v4=to.socket4();dst=(const sockaddr*)&v4;len=sizeof v4;
   }
   if(paced>=0)ticker.stage(fd,paced,dst,len,&p,Packet::overhead+n);
@@ -262,16 +262,26 @@ struct Link {
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
-  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=false;tunnel={};
+  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=forwarded=false;tunnel={};
   for(auto& c:calls)c=Call{};
   for(auto& r:requests)r={};
   requireApproval=awaitingApproval=false;missingSince=nextCheck=0;
  }
- bool open(const Invite* join=nullptr,bool local=false,bool useTailnet=false){
+ bool open(const Invite* join=nullptr,bool local=false,bool useTailnet=false,bool forward=false){
   stop();if(join&&join->reverse){error="Choose Host online to accept a friend code.";return false;}
   if(sodium_init()<0){error="Network encryption unavailable";return false;}
   tailnet=join?join->tailnet:useTailnet;
-  if(tailnet){
+  if(forward){
+   if(join||local||tailnet){stop("Invalid tunnel mode.");return false;}
+   sockaddr_in bound{};
+   bound.sin_family=AF_INET;bound.sin_len=sizeof bound;
+   bound.sin_addr.s_addr=htonl(INADDR_LOOPBACK);bound.sin_port=htons(forwardPort);
+   fd=socket(AF_INET,SOCK_DGRAM,0);
+   if(fd<0||fcntl(fd,F_SETFL,O_NONBLOCK)<0||bind(fd,(sockaddr*)&bound,sizeof bound)){
+    stop("Cannot bind local tunnel port 47832.");return false;
+   }
+   forwarded=true;port=bound.sin_port;
+  }else if(tailnet){
    tunnel=TailInterface::current();nextCheck=seconds()+2;
    if(!tunnel.valid()||(join&&!join->target.tail())){
     stop("Connect Tailscale on this Mac, then retry.");return false;
@@ -299,8 +309,8 @@ struct Link {
    port=bindTo.addr.sin6_port;
   }
   int buf=512*1024;setsockopt(fd,SOL_SOCKET,SO_RCVBUF,&buf,sizeof buf);
-  opened=seconds();helloAt=0;server=!join;lanOnly=local||tailnet;
-  requireApproval=server&&tailnet;
+  opened=seconds();helloAt=0;server=!join;lanOnly=local||tailnet||forwarded;
+  requireApproval=server&&(tailnet||forwarded);
   if(join){ // The invite supplies the remote endpoint, never our bind address.
    ticket=join->pass;auto& p=peers[0];p.addr=join->target;p.used=true;
    crypto_kx_keypair(p.pub.data(),secret.data());
@@ -330,6 +340,7 @@ struct Link {
  }
  std::string code(Address addr)const{
   if(!server&&!waiting)return {};
+  if(forwarded&&(!addr.valid()||addr.local()||!IN6_IS_ADDR_V4MAPPED(&addr.addr.sin6_addr)))return {};
   if(tailnet){addr.ip4(tunnel.ip.s_addr);addr.addr.sin6_port=port;}
   if(!addr.addr.sin6_port)addr.addr.sin6_port=port;
   return Invite{addr,ticket,waiting,tailnet}.encode();
@@ -377,12 +388,13 @@ struct Link {
   for(int k=0;k<384;k++){
    Packet packet;Address from;socklen_t len=sizeof from.addr;
    sockaddr_in v4{};
-   sockaddr* source=tailnet?(sockaddr*)&v4:(sockaddr*)&from.addr;
-   if(tailnet)len=sizeof v4;
+   bool ipv4Only=tailnet||forwarded;
+   sockaddr* source=ipv4Only?(sockaddr*)&v4:(sockaddr*)&from.addr;
+   if(ipv4Only)len=sizeof v4;
    auto count=recvfrom(fd,&packet,sizeof packet,0,source,&len);
-   if(count>=0&&tailnet){
+   if(count>=0&&ipv4Only){
     from.ip4(v4.sin_addr.s_addr);from.addr.sin6_port=v4.sin_port;
-    if(!from.tail())continue;
+    if((tailnet&&!from.tail())||(forwarded&&from.v4()!=INADDR_LOOPBACK))continue;
    }
    if(count<0)break;
    if(lookup.enabled&&IN6_IS_ADDR_V4MAPPED(&from.addr.sin6_addr)&&

@@ -136,11 +136,13 @@ static const char* valueOf(int i,char*a){
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
  case RowMute0:case RowMute1:case RowMute2:case RowMute3:return squad::friendState(i-RowMute0);
  case RowListen:return squad::radio.listening?"On":"Off";
+ case RowTarget:return squad::forwardTarget.dns?"Checking...":squad::forwardTarget.endpoint.valid()?"Set":"Host and port";
  case RowLookup:case RowReply:
   if(squad::link.observed().valid())return "Found";
   return squad::link.lookup.enabled?"Checking...":"Optional";
  case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"Unavailable";
  case RowCopy:
+  if(squad::forwardHost())return squad::forwardTarget.endpoint.valid()?"Ready":"Needs address";
   if(!squad::inviteCode().empty()){
    if(!squad::online)return "Ready";
    return squad::gateway.mapped.valid()?"Mapped":squad::link.observed().valid()?"Unverified":"IPv6";
@@ -590,7 +592,8 @@ void drawUI(){
  if(auto* req=squad::link.request();req&&!islandAsked){
   char ip[INET_ADDRSTRLEN]{},line[96];auto peer=req->addr.socket4();
   inet_ntop(AF_INET,&peer.sin_addr,ip,sizeof ip);
-  snprintf(line,sizeof line,"Join request from %s",ip);
+  if(squad::forwardHost())snprintf(line,sizeof line,"Join request via game tunnel");
+  else snprintf(line,sizeof line,"Join request from %s",ip);
   veilA=1;shiftX=shiftY=0;
   glass(ux-344,28,316,85,12);
   type(ux-326,57,line,15,cream);

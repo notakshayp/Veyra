@@ -43,6 +43,7 @@ static void pasteCode(){
 }
 static std::string inviteCode(bool alt=false){
  if(!link.server&&!link.waiting)return {};
+ if(forwardHost())return link.code(forwardTarget.endpoint);
  if(!online)return localCode;
  if(alt)return gateway.ipv6.valid()?link.code(gateway.ipv6):std::string();
  if(gateway.mapped.valid())return link.code(gateway.mapped);
@@ -73,6 +74,15 @@ static void selectRow(int i,int direction=1){
   if(!connected()){editingName=true;nameDraft=scores.mine.text;replaceName=!nameDraft.empty();sel=RowCallsign;}
   break;
  case RowSquad:muting=false;turnTo(PageSquad);break;
+ case RowForward:
+  if(host(false,false,true)){localCode.clear();sel=RowTarget;copiedUntil=0;}
+  break;
+ case RowTarget:
+  if(forwardHost()&&!forwardTarget.dns){
+   copiedUntil=0;forwardTarget.paste(pasteText?pasteText():"");
+   if(!forwardTarget.error)sel=RowCopy;
+  }
+  break;
  case RowTailnet:case RowOnline:case RowLan:
   if(host(i==RowOnline,i==RowTailnet)){
    localCode=link.code(link.tailnet?Address{}:interfaceAddress(false));sel=RowCopy;copiedUntil=0;
@@ -103,13 +113,15 @@ static void selectRow(int i,int direction=1){
  case RowCopy:case RowAlternate:{
   auto code=inviteCode(i==RowAlternate);
   if(code.empty()){
-   if(!online)notice="No local address here.";
+   if(forwardHost())sel=RowTarget;
+   else if(!online)notice="No local address here.";
    else if(i==RowCopy&&gateway.reason)sel=RowLookup;
    break;
   }
   copyInvite(code);
   break;}
  case RowStart:
+  if(forwardHost()&&inviteCode().empty()&&count()==1){sel=RowTarget;break;}
   if(online&&inviteCode().empty()&&count()==1){
    sel=RowLookup;break;
   }
@@ -147,6 +159,8 @@ static const char* label(int i){
   return names[slot];
  }
  case RowOnline:return "Host online";
+ case RowForward:return "Host via UDP tunnel";
+ case RowTarget:return "Paste tunnel address";
  case RowLookup:return link.observed().valid()?"Stop address check":link.lookup.failure?"Retry address check":"Check public IPv4";
  case RowReply:return link.replyCode().empty()?"Get reply code":"Copy reply code";
  case RowLan:return "Host on Wi-Fi";
@@ -154,7 +168,7 @@ static const char* label(int i){
  case RowJoin:return "Join game";
  case RowReceive:return "Create friend code";
  case RowDial:return "Paste friend code";
- case RowCopy:return link.tailnet?"Copy Tailscale code":link.waiting?"Copy friend code":online?"Copy internet code":"Copy Wi-Fi code";
+ case RowCopy:return forwardHost()?"Copy internet code":link.tailnet?"Copy Tailscale code":link.waiting?"Copy friend code":online?"Copy internet code":"Copy Wi-Fi code";
  case RowAlternate:return "Copy IPv6 code";
  case RowStart:return "Start the mission";
  case RowVoice:return "Microphone";
@@ -169,6 +183,12 @@ static const char* status(char* line,size_t cap){
  if(!connected())return "Paste a code or host for up to 3 friends.";
  if(muting)return "Choose whose radio you hear.";
  if(copyNotice&&copiedUntil>seconds()&&(link.server||link.waiting||link.replying))return copyNotice;
+ if(forwardHost()){
+  if(forwardTarget.dns)return "Looking up the tunnel address...";
+  if(forwardTarget.error)return forwardTarget.error;
+  if(!forwardTarget.endpoint.valid())return "Forward UDP to 127.0.0.1:47832 on this Mac.";
+  if(count()==1)return "Tunnel address set. Waiting for a join.";
+ }
  if(link.server)for(auto& c:link.calls)if(c.until>seconds())return "Connecting to your friend...";
  if(link.dialFailed)return "Friend unreachable. Check both networks.";
  if(link.waiting&&!inviteCode().empty())return "Send your friend code to the host.";
@@ -193,16 +213,21 @@ static const char* status(char* line,size_t cap){
   return gateway.reason;
  }
  int n=__builtin_popcount(standings(seconds()).mask);
- snprintf(line,cap,"%d / 4    %s",n,link.tailnet?(guest()?"Connected via Tailscale":"Hosting via Tailscale"):guest()?"Connected to host":online?"Hosting online":"On this Wi-Fi only");
+ snprintf(line,cap,"%d / 4    %s",n,forwardHost()?"UDP tunnel":link.tailnet?(guest()?"Connected via Tailscale":"Hosting via Tailscale"):guest()?"Connected to host":online?"Hosting online":"On this Wi-Fi only");
  return line;
 }
 static const char* detail(){
  if(editingName)return "Up to 16 characters. Leave blank for a default name.";
  if(muting)return "Muting a player only changes your audio.";
  if(!connected()&&sel==RowCallsign)return "Your squad will see this name in game.";
+ if(!connected()&&sel==RowForward)return "Run a game tunnel like Playit on this Mac only.";
+ if(micIssue)return micIssue;
+ if(forwardHost()){
+  if(!forwardTarget.endpoint.valid())return "Paste the public address with port, e.g. game.net:12345.";
+  return "Keep the helper open. Approve each guest with Y.";
+ }
  if(!connected()&&sel==RowTailnet)return "Connect everyone to Tailscale first. No router setup.";
  if(!connected())return "Host online asks your router for a temporary port.";
- if(micIssue)return micIssue;
  if(sel==RowLookup||sel==RowReply){
   if(link.replying&&link.observed().valid())return "Host picks Paste friend code. Keep connecting.";
   if(!link.lookup.enabled)return "Optional Cloudflare STUN check. No game data sent.";

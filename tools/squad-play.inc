@@ -65,13 +65,28 @@ if(simulate&&getenv("SQUAD_TEST")){
  };
  check(!strcmp(squad::scores.mine.text,server?"North Star":"Raven_2"),"set squad name before joining");
  bool reverse=getenv("REVERSE_INVITE");
+ bool forward=getenv("FORWARDED_INVITE")&&!reverse;
+ if(forward&&server){
+  cycle(RowForward,1);
+  check(squad::forwardHost()&&squad::link.requireApproval&&!squad::gateway.ref,"tunnel menu binds only to loopback");
+  squad::pasteText=[](){return std::string("203.0.113.73:31101");};
+  cycle(RowTarget,1);squad::Invite test;
+  check(test.decode(squad::inviteCode())&&test.target.v4()==0xcb007149&&ntohs(test.target.addr.sin6_port)==31101,
+        "host uses forwarded address and public port");
+ }
  if(server!=reverse){
   if(reverse){
    check(squad::link.waitForHost(),"guest listens for callback");
    squad::online=true;squad::radio.active=squad::radio.init();
-  }else{cycle(RowLan,1);check(squad::link.server,"host menu opens local socket");}
+  }else if(!forward){cycle(RowLan,1);check(squad::link.server,"host menu opens local socket");}
   squad::Address addr;addr.ip4(htonl(INADDR_LOOPBACK));
   std::string code=squad::link.code(addr);
+  if(forward){
+   // Simulate the helper's local hop. The separate four-person test
+   // also forwards datagrams through a per-guest proxy.
+   squad::Invite endpoint;check(endpoint.decode(squad::inviteCode()),"forwarded invite");
+   addr.addr.sin6_port=squad::link.port;endpoint.target=addr;code=endpoint.encode();
+  }
   FILE* out=fopen(path,"w");if(!out)return 3;fputs(code.c_str(),out);fclose(out);
  }else{
   std::string raw;
@@ -98,6 +113,10 @@ if(simulate&&getenv("SQUAD_TEST")){
  long energy=0;int target=-1;U firstRun=0;
  float wave[960];for(int j=0;j<960;j++)wave[j]=.21f*sinf(j*.1f);
  while(squad::seconds()-start<30){
+  if(forward&&server&&squad::link.request()){
+   check(!squad::link.peers[1].live,"no guest admitted without approval");
+   keyEvent('Y',true);keyEvent('Y',false);
+  }
   if(!lobby&&squad::link.live()&&named(squad::standings(squad::seconds()))){
    keyEvent(9,true);check(squad::scores.held&&!showMap,"hold Tab in lobby with both player names");keyEvent(9,false);
    check(!squad::scores.held,"release Tab closes the board");lobby=true;lobbyAt=squad::seconds();

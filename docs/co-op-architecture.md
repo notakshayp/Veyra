@@ -26,6 +26,18 @@ Veyra binds the game and voice socket to the Mac's Tailscale IPv4 address and in
 
 Tailscale handles connectivity and can [relay traffic](https://tailscale.com/docs/reference/connection-types) when a direct route is unavailable. A relayed path can add latency. The game host remains your Mac. The invitation contains a private room secret, the host's Tailscale address and the game port. It grants no Tailscale access on its own.
 
+## Host through one UDP tunnel
+
+Use this when friends cannot reach your home router. Only the host runs a helper. All players need matching Veyra builds. Veyra does not sign in to a service, install a helper or publish a port automatically in this mode.
+
+1. On the host Mac, set up a [game tunnel](https://playit.gg/download/macos) with **Custom UDP**, one port, destination `127.0.0.1:47832`. Leave PROXY protocol off. The provider must preserve a separate UDP flow per guest. Keep the helper running.
+2. Choose **Play co-op → Host via UDP tunnel**. Copy the public hostname with its assigned port from your helper. Paste it into **Paste tunnel address** using Command + V. The public port can differ from 47832. Use a hostname with an IPv4 address or a public IPv4 literal. An address with no port is incomplete.
+3. Select **Copy internet code**. Share the same private Veyra invite with up to three friends. Never share a helper account link or login. Each friend chooses **Play co-op**, presses Command + V and selects **Join game**. Friends do not need the helper or Tailscale.
+4. Approve each expected request with **Y** or decline with **N**. The game only sees a local tunnel connection. The request cannot identify the friend. Approve friends one at a time and verify who joined with Tab.
+5. Choose **Start the mission**. When finished, end the session and stop the helper or disable the provider tunnel. Rehosting creates a fresh code. Paste the endpoint again if its public address changes.
+
+The game binds only to IPv4 loopback in this mode. No router configuration or STUN lookup is requested. Veyra resolves the supplied hostname into a numeric IPv4 and puts that endpoint in the invitation. This does not verify the provider tunnel is active. The helper carries encrypted gameplay and audio and can observe connection metadata. The host still runs the simulation.
+
 ## Other connection options
 
 Choose **Host on Wi-Fi** for local play. **Host online** and **Create friend code** use the existing public network flow below. These modes retain their original code-based admission.
@@ -90,11 +102,11 @@ If both ends reject inbound traffic, direct play can fail. This public connectio
 
 | Question | Answer |
 | --- | --- |
-| Who gets in? | Tailscale joins require network access, the code and host approval. Other modes accept anyone reachable with the code. The game does not verify a name or account. Do not post the code publicly. End the session and rehost if it leaks. |
+| Who gets in? | Tailscale and forwarded joins require network access, the code and host approval. Direct and Wi-Fi modes accept reachable players with the code. The game does not verify a name or account. Do not post the code publicly. End the session and rehost if it leaks. |
 | What crosses the internet? | The greeting uses an invitation-derived key. Each host–guest pair then uses libsodium key exchange to derive separate send and receive keys. Authenticated encryption covers game and voice packets. Sequence checks reject duplicates and stale session traffic. |
 | Who can hear the radio? | The mic starts off. Hold V or enable automatic voice after granting permission. Transmission pauses in menus and on focus loss. The host receives and forwards compressed voice to other guests, with encryption on each link. The host can hear the squad. Radio static is added on playback. |
 | What remains exposed? | Peers see the address they connect to. Encryption does not hide network metadata or guarantee availability. An IP address identifies a connection. Confirm it with your friend. |
-| What has been checked? | Two game processes passed direct and reverse joins, combat, voice, upgrades, a five-second interruption, restart and exit. The Tailscale socket test used a loopback stand-in, admitted three guests concurrently and refused a fifth player. The router test used simulated responses. A real Tailscale route, physical microphones and minimized hosting still need live verification. |
+| What has been checked? | Two game processes passed direct and reverse joins, combat, voice, upgrades, a five-second interruption, restart and exit. The Tailscale socket test used a loopback stand-in, admitted three guests concurrently and refused a fifth player. A local UDP forwarder test used one shared invite, three approved guests, encrypted input, voice and scene packets, then disconnected the room and rehosted. Router and STUN replies were simulated. External routes, physical microphones and minimized hosting still need live verification. |
 
 ## Local verification
 
@@ -108,8 +120,11 @@ sh tools/tailnet-test.sh
 sh tools/squad-build.sh
 sh tools/squad-play.sh --built
 REVERSE_INVITE=1 sh tools/squad-play.sh --built
+FORWARDED_INVITE=1 sh tools/squad-play.sh --built
 SQUAD_BLIP=1 sh tools/squad-play.sh --built
 ```
+
+Run the tests in order. The forwarded simulator and the UDP forwarder test both need exclusive access to loopback UDP 47832. Close any tunnel playtest before running them.
 
 To inspect the layout on a Metal-capable Mac without recording the screen, run `SQUAD_BOARD=1 build/squad-check build/board --selftest --size 1600x900`. It renders the actual menu and board offscreen with example players and stats.
 
