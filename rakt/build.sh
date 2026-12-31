@@ -11,4 +11,10 @@ blood test
 stage=$(mktemp -d "$PWD/build/archive.XXXXXX"); trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/rakt"; cp -R workspace.blood veyra "$stage/"; cp -R rakt/kit "$stage/rakt/"
 sed -i '' '/macos: Link/d' "$stage/rakt/kit/package.blood"
+sed -i '' 's/macos: Link { c_sources: \["messages.c"\] }//' "$stage/veyra/package.blood"
 (cd "$stage" && blood build veyra --release --opt 3 --emit staticlib --emit-header ../veyra.h -o ../veyra.a)
+for c in rakt/kit/platform/messages.c veyra/messages.c; do
+ o="$stage/$(echo "$c" | tr / _).o"; clang -c -O2 -arch arm64 -mmacosx-version-min=15.0 "$c" -o "$o"; ar -rs build/veyra.a "$o" 2>/dev/null
+done
+# Only those two, and the crash handler Blood puts into every program, may call it by its own name.
+[ "$(nm -u build/veyra.a 2>/dev/null | grep -c '_objc_msgSend$')" = 3 ] || { echo "the engine calls objc_msgSend directly again: see veyra/messages.c" >&2; exit 1; }

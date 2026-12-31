@@ -51,6 +51,21 @@ jobs:
         run: '[ -f build/squad-deps/prefix/COPYING ] || sh rakt/squad-deps.sh'
       - name: Game
         run: sh rakt/app.sh build/Veyra.app
+      - name: Start it
+        # A build that compiles can still fall over before its first window.
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          CFFIXED_USER_HOME="$RUNNER_TEMP/home" build/Veyra.app/Contents/MacOS/Veyra > "$RUNNER_TEMP/start.log" 2>&1 &
+          pid=$!
+          for i in $(seq 25); do
+            sleep 1
+            if ! kill -0 $pid 2>/dev/null; then
+              code=0; wait $pid || code=$?
+              echo "Veyra stopped after $i seconds with code $code"; cat "$RUNNER_TEMP/start.log"
+              cat ~/Library/Logs/DiagnosticReports/Veyra*.ips 2>/dev/null | head -c 6000; exit 1
+            fi
+          done
+          kill $pid; echo "Still running after 25 seconds"; find "$RUNNER_TEMP/home" -name "runtime.log" -exec tail -5 {} +
       - name: Rune rules and invite tests
         run: |
           clang++ -std=c++17 -O2 tools/deck-test.cpp -o build/deck-test

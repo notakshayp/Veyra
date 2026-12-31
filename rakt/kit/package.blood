@@ -6,7 +6,7 @@ Package {
             "copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:","drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:","drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:",
             "registryID","NSProcessInfo","processInfo","operatingSystemVersionString","hash","NSURL","fileURLWithPath:","NSArray","arrayWithObject:","MTLBinaryArchiveDescriptor","setUrl:","newBinaryArchiveWithDescriptor:error:","addRenderPipelineFunctionsWithDescriptor:error:","serializeToURL:error:","setBinaryArchives:","newRenderPipelineStateWithDescriptor:options:reflection:error:",
             "occlusionState","activateIgnoringOtherApps:",
-            "objc_msgSend","MTLCreateSystemDefaultDevice","CACurrentMediaTime","presentedTime","setFramebufferOnly:","framebufferOnly","blitCommandEncoder","copyFromTexture:toTexture:","objc_getClass","sel_registerName",
+            "rakt_msg_seconds","rakt_msg_indexed_draw","rakt_msg_frame_view","rakt_msg_upload","rakt_msg_read_row","rakt_msg_write_row","rakt_msg_blit_level","rakt_msg_depth_value","rakt_msg_two","rakt_msg_three","rakt_msg_texture_desc","rakt_msg_source","rakt_msg_pixel_data","rakt_msg_send","rakt_msg_one","rakt_msg_window","rakt_msg_volume","rakt_msg_size","rakt_msg_text","rakt_msg_event","rakt_msg_bytes","rakt_msg_key","rakt_msg_family","rakt_msg_flag","rakt_msg_send2","rakt_msg_one2","rakt_msg_two2","rakt_msg_flag2","rakt_msg_three2","rakt_msg_state","rakt_msg_source2","MTLCreateSystemDefaultDevice","CACurrentMediaTime","presentedTime","setFramebufferOnly:","framebufferOnly","blitCommandEncoder","copyFromTexture:toTexture:","objc_getClass","sel_registerName",
             "poll","objc_autoreleasePoolPush","objc_autoreleasePoolPop","alloc",
             "name","length","characterAtIndex:","currentAllocatedSize",
             "NSString","stringWithUTF8String:","release","getBytes:bytesPerRow:fromRegion:mipmapLevel:",
@@ -37,6 +37,6 @@ Package {
             "sendEvent:","updateWindows","isVisible","isKeyWindow","activateIgnoringOtherApps:",
             "setFragmentBuffer:offset:atIndex:","setFragmentTexture:atIndex:","replaceRegion:mipmapLevel:withBytes:bytesPerRow:","mipmapLevelCount","setMipmapLevelCount:","copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"
         ]
-        macos: Link { frameworks: ["AppKit","Foundation","Metal","QuartzCore"] }
+        macos: Link { c_sources: ["platform/messages.c"], frameworks: ["AppKit","Foundation","Metal","QuartzCore"] }
     }
 }

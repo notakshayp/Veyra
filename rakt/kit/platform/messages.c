@@ -1,0 +1,37 @@
+// Every way the engine calls a Cocoa object has a name of its own here, and all
+// of them go straight on to objc_msgSend. Blood 0.0.19 keeps one signature for
+// each symbol, and which one it keeps can differ from machine to machine: a
+// build on a small Mac read an object's address from a floating point register
+// and crashed before the first window.
+#define SEND(name) __asm__(".text\n.p2align 2\n.globl _" #name "\n_" #name ": b _objc_msgSend\n");
+SEND(rakt_msg_seconds)
+SEND(rakt_msg_indexed_draw)
+SEND(rakt_msg_frame_view)
+SEND(rakt_msg_upload)
+SEND(rakt_msg_read_row)
+SEND(rakt_msg_write_row)
+SEND(rakt_msg_blit_level)
+SEND(rakt_msg_depth_value)
+SEND(rakt_msg_two)
+SEND(rakt_msg_three)
+SEND(rakt_msg_texture_desc)
+SEND(rakt_msg_source)
+SEND(rakt_msg_pixel_data)
+SEND(rakt_msg_send)
+SEND(rakt_msg_one)
+SEND(rakt_msg_window)
+SEND(rakt_msg_volume)
+SEND(rakt_msg_size)
+SEND(rakt_msg_text)
+SEND(rakt_msg_event)
+SEND(rakt_msg_bytes)
+SEND(rakt_msg_key)
+SEND(rakt_msg_family)
+SEND(rakt_msg_flag)
+SEND(rakt_msg_send2)
+SEND(rakt_msg_one2)
+SEND(rakt_msg_two2)
+SEND(rakt_msg_flag2)
+SEND(rakt_msg_three2)
+SEND(rakt_msg_state)
+SEND(rakt_msg_source2)

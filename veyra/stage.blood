@@ -21,13 +21,13 @@ struct Scissor { x:u64, y:u64, w:u64, h:u64 }
 
 extern service Encoder {
     // Darwin arm64 passes these records by reference.
-    fn viewport(obj:u64, selector:u64, mut v:Viewport) = "objc_msgSend"
-    fn scissor(obj:u64, selector:u64, mut r:Scissor) = "objc_msgSend"
-    fn tint(obj:u64, selector:u64, r:f32, g:f32, b:f32, a:f32) = "objc_msgSend"
-    fn draw(obj:u64, selector:u64, kind:u64, first:u64, count:u64, instances:u64) = "objc_msgSend"
-    fn indexed(obj:u64, selector:u64, kind:u64, count:u64, format:u64, buffer:u64, offset:u64, instances:u64) = "objc_msgSend"
+    fn viewport(obj:u64, selector:u64, mut v:Viewport) = "veyra_msg_viewport"
+    fn scissor(obj:u64, selector:u64, mut r:Scissor) = "veyra_msg_scissor"
+    fn tint(obj:u64, selector:u64, r:f32, g:f32, b:f32, a:f32) = "veyra_msg_tint"
+    fn draw(obj:u64, selector:u64, kind:u64, first:u64, count:u64, instances:u64) = "veyra_msg_draw"
+    fn indexed(obj:u64, selector:u64, kind:u64, count:u64, format:u64, buffer:u64, offset:u64, instances:u64) = "veyra_msg_indexed"
     fn read_back(obj:u64, selector:u64, src:u64, slice:u64, level:u64, mut origin:rakt.mac.MetalTriple,
-        mut size:rakt.mac.MetalTriple, dst:u64, offset:u64, row:u64, image:u64) = "objc_msgSend"
+        mut size:rakt.mac.MetalTriple, dst:u64, offset:u64, row:u64, image:u64) = "veyra_msg_read_back"
 }
 
 // RAKT configures its indexed route from two named functions. The game brings
