@@ -26,7 +26,7 @@
     float s60,s120;cam::dial[cam::Shutter]=4;s60=cam::open(1/60.f)/60;s120=cam::open(1/120.f)/120;say_(absf(s60-1/125.f)<1e-5f&&absf(s120-1/125.f)<1e-5f,"the shutter stays open as long at any frame rate");
     say_(dialsText().find("Shutter speed 1/125")!=std::string::npos&&dialsText().find("Film grain")!=std::string::npos,"the numbers can be copied out");memcpy(cam::dial,keep,sizeof keep);
    }
-   {float was=comicWanted;cycle(RowComic,1);bool flips=comicWanted!=was&&strcmp(valueOf(RowComic,(char*)std::string(64,0).data()),was>0?"Anime (preview)":"Realistic")!=0;cycle(RowComic,1);say_(flips&&comicWanted==was,"the art style switches there and back");}
+   {float was=comicWanted;cycle(RowComic,1);bool flips=comicWanted!=was&&strcmp(valueOf(RowComic,(char*)std::string(64,0).data()),was>0?"Anime":"Realistic")!=0;cycle(RowComic,1);say_(flips&&comicWanted==was,"the art style switches there and back");}
    {bool all=true;for(int w=0;w<armed::gunsN;w++)if(w!=armed::flame)all&=armed::armed_have(w)&&armed::nth(w)==w;say_(all,"every gun is carried, each on its own number");say_(armed::armed_have(armed::flame)==gifts::wild,"the flamethrower waits for its trial switch");}
    { // marks are taken with a pointer
     auto save=gifts::self();auto hand_=raid::hand;auto& b=gifts::self();b.pending=true;b.option[0]=0;b.option[1]=1;b.option[2]=2;int n=b.offered();float s,g,y;spread_(s,g,y);bool right=n>1;for(int i=0;i<n;i++)right&=markAt(ux*.5f+(i-(n-1)*.5f)*g,y)==i;

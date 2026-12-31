@@ -455,9 +455,14 @@ void main(){later=uvec4(0u);
  float ao=(1.-.45*crack*(1.-snow))*(f.r*(1.12-.23*rock)+.048)*clamp(1.-hollow*.62+(geo.a-.5)*.30,.55,1.15);
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  ao*=mix(1.,pit,(1.-share)*(1.-rock))*mix(1.,crowns.b*crowns.b,upland);
+ if(drawn>.5){ // big simple shapes: cliffs in a few planes, meadows in a few greens
+  vec3 broad_=normalize(mix(normalize(N),broadN,.35));norm=normalize(mix(broad_,norm,.30*rock));vec3 q=floor(norm*3.5+.5);norm=normalize(mix(norm,normalize(q+1e-4),.62*rock*(1.-snow)));ao=mix(1.,smoothstep(.25,.8,ao),.30);
+  float l_=dot(base,vec3(.2126,.7152,.0722));vec3 rock_=mix(vec3(.205,.195,.200),vec3(.300,.270,.245),smoothstep(.40,.62,textureLod(grain,world.xz*.0031+world.y*.0043,1.).r)),turf_=mix(vec3(.082,.150,.036),vec3(.150,.215,.052),smoothstep(.38,.64,textureLod(grain,p*.0165,2.).g))*mix(.78,1.18,smoothstep(.45,.55,textureLod(grain,p*.061,2.).b));
+  base=mix(mix(mix(base,turf_,.72*(1.-share)),rock_,.75*rock),vec3(.86,.90,.96),smoothstep(.42,.58,snow));
+ }
  vec3 lit=illuminate(base,norm,world,ao,vis,mix(.006,.024,rock)+.30*wetness*(1.-snow)*mix(.35,1.,max(rock,share)));
  // Moss and turf are velvet: their tips catch light when seen from the side.
- if(velvet>.01){float side_=pow(1.-sat(dot(normalize(eye-world),norm)),3.);lit+=base*(ambient()*1.1+solar()*vis*skyShade(world)*.55)*side_*velvet*(1.-share)*(1.-rock)*(1.-snow)*.85;}
+ if(velvet>.01&&drawn<.5){float side_=pow(1.-sat(dot(normalize(eye-world),norm)),3.);lit+=base*(ambient()*1.1+solar()*vis*skyShade(world)*.55)*side_*velvet*(1.-share)*(1.-rock)*(1.-snow)*.85;}
  // Wet porous ground absorbs light before a reflective film collects.
  if(pass<.5&&wetness>.012&&dist<245.&&coast>-.15&&!below(normalize(world-eye))){
    vec3 V=normalize(world-eye);

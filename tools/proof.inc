@@ -1,7 +1,7 @@
 // Scenes for judging the fighting by eye. The real game runs at 60 Hz with a
 // fixed seed; the frames come from its own framebuffer and their times are
 // printed. PROOF=name[,name] picks scenes. No window, no screen, no microphone.
-if(const char* wanted=getenv("PROOF")){
+if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
  using namespace raid;namespace g=gifts;
  int cell=getenv("CELL")?atoi(getenv("CELL")):800;float hour=getenv("HOUR")?atof(getenv("HOUR")):15.3f;
  auto enter=[&](int gun){base(1);quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;horde::clear();for(auto& d:dens)d.n=0;armed::have[gun]=true;armed::next_=gun;armed::take(gun);armed::now=armed::next_=gun;armed::rest(.001f);armed::fade=1;armed::man::placed=false;

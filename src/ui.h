@@ -122,7 +122,7 @@ static const char* valueOf(int i,char*a){
  case RowMode:return wayNames[wayChosen];
  case RowBlur:return smear?"On":"Off";
  case RowWorn:return cam::wanted?"Body camera":"Clear";
- case RowComic:return comicWanted>0?"Anime (preview)":"Realistic";
+ case RowComic:return comicWanted>0?"Anime":"Realistic";
  case RowRig:return "";
  case RowWild:return wildWanted?"On":"Off";
  case RowMotion:return calmPaper||uiCalm?"Calm":"Full";

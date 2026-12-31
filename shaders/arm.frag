@@ -110,6 +110,15 @@ void main(){
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}
  if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.07*(.3+.7*occ);}
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
+ if(drawn>.5){
+  float t=smoothstep(.0,.05,dot(N,Ls)+.04)*mix(1.,smoothstep(.2,.5,vis),1.-.85*clouds);vec3 b=flatPaint(mix(base,vec3(dot(base,vec3(.333))),.35)*mix(1.25,.85,metal)+.006);
+  c=b*(ambient()*mix(vec3(.62,.66,.92),vec3(1.16,1.12,1.06),t)*inside*mix(.6,1.,smoothstep(.25,.5,occ))+dir*t*.85*step(.001,vis));
+  c+=(b*.8+.05)*ambient()*smoothstep(.80,.86,dot(W,normalize(vec3(.25,.85,.1)-front*.35)))*metal*inside; // one clean glint along the top of the steel
+  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);c+=b*e*smoothstep(.0,.1,dot(W,l));}
+  if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);c+=b*e*.10*t;}
+  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=b*vec3(1.,.62,.28)*flashHeld.w*.016/(d2+.006)*smoothstep(.05,.15,dot(N,l));}
+  c*=1.-.9*smoothstep(.24,.14,nv);
+ }
  if(uv.x>9.5&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
  color=vec4(min(c,vec3(40.)),1.);
 }

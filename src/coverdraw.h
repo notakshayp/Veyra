@@ -65,6 +65,7 @@ static size_t drawnTris[2][All];
 static void batch(int program,int from,int to){
  bool ready=false;
  for(int m=from;m<=to;m++)if(held[m]){
+  if(comicWanted>0&&(m<=BladeLow||m==BladeMid||m==BladeFar||m==Litter))continue; // nobody draws every blade
 #ifdef COUNTING
   const char* skip=trial::skip;if(skip&&(((m==Fern||m==FernFar)&&strchr(skip,'f'))||((m<=BladeLow||m==BladeMid||m==BladeFar)&&strchr(skip,'b'))||(m==Tuft&&strchr(skip,'t'))||(m==Litter&&strchr(skip,'l'))||((m==Dome||m==DomeFar||m==Shrub||m==Sprig)&&strchr(skip,'d'))||(m>=Stick&&m<Meshes&&strchr(skip,'s'))))continue;
 #endif

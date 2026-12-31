@@ -4,12 +4,12 @@ uniform sampler2D skinA,skinN,herd;uniform vec4 herdEye,herdIs; // w: 1 for whol
 void main(){
  // Hands, loose fragments and collapsing bodies can sweep behind the muzzle.
  if(pass<.5 && dot(world-eye,world-eye)<.038)discard;
- vec4 a4=texture(skinA,uv);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
+ vec4 a4=texture(skinA,uv);vec3 crisp_=a4.rgb;if(drawn>.5&&herdIs.x<.5)a4=vec4(texture(skinA,uv,3.2).rgb,a4.a);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
  vec4 n4=texture(skinN,uv);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own
  vec3 N=face,base=pow(a4.rgb,vec3(2.2));float rough=n4.z,gloss_=0.,stain=0.,hole_=0.;
- if(herdIs.y<.5){vec3 n;n.xy=(n4.xy*2.-1.)*(herdIs.w>.5?1.65:1.);n.xy*=min(1.,.93/max(length(n.xy),1e-3));n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
+ if(herdIs.y<.5&&drawn<.5){vec3 n;n.xy=(n4.xy*2.-1.)*(herdIs.w>.5?1.65:1.);n.xy*=min(1.,.93/max(length(n.xy),1e-3));n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  vec4 person=texelFetch(herd,ivec2(47,y),0);float over=sewn.y-texelFetch(herd,ivec2(52,y),0).z;
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
  bool human_=herdIs.w>.5,cloth=herdIs.x<.5&&(human_?a4.a>.5:herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12);float l=dot(base,vec3(.2126,.7152,.0722));
@@ -172,6 +172,15 @@ void main(){
   float socket=(1.-smoothstep(reach_,reach_*2.3,r))*.045,lid=smoothstep(reach_*.95,reach_*.25,q.y),face_=smoothstep(.05,.45,dot(face,V));
   float amb_=dot(ambient(),vec3(.2126,.7152,.0722)),mood=(human_?.16:1.)*(.15+.17*amb_)*(1.-.85*st.x)*mix(1.,.35,st.y);
   own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
+ }
+ if(drawn>.5&&!ally){ // brows, eyes, nostrils and mouth are what is darker than the skin round it
+  float hi=dot(crisp_,vec3(.33)),lo=dot(texture(skinA,uv,3.2).rgb,vec3(.33)),mark=smoothstep(.90,.70,hi/max(lo,.02))*(1.-smoothstep(9.,26.,dist))*(herdIs.x>.5?.35:cloth?.55:1.);
+  float t=smoothstep(-.02,.045,nl+.05)*mix(1.,smoothstep(.22,.48,vis),1.-.85*clouds);vec3 b=flatPaint(herdIs.x>.5?base*vec3(1.25,1.08,.80)+vec3(.010,.007,.004):base*(cloth?1.7:1.55)+(cloth?.012:0.));
+  vec3 fill=ambient()*mix(vec3(.84,.85,1.10),vec3(1.22,1.17,1.08),t)*inside*mix(.80,1.,smoothstep(.0,.5,sewn.y));soft=b*fill;direct=b*dir*t*.92*step(.001,vis);
+  soft+=b*ambient()*.75*smoothstep(.34,.26,nv)*smoothstep(-.1,.4,N.y)*inside;
+  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e/(1.+.4*max(e.r,max(e.g,e.b)))*b*smoothstep(.02,.10,dot(N,l2));}
+  if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);soft+=e*b*smoothstep(.02,.10,dot(N,l2));}
+  soft*=1.-.88*mark;direct*=1.-.88*mark;
  }
  sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);color=vec4(air(min(soft+direct+own,vec3(40.)),v,dist,world.y),sunShare);
 }

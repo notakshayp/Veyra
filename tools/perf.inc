@@ -11,6 +11,7 @@ if(getenv("SPOT")){using namespace raid;base(0);struct C{float s,x,z;};std::vect
 // LOOK=1: the picture a player gets at the size the mission draws, from fixed
 // spots, so that two versions can be laid side by side.
 if(getenv("LOOK")){
+ if(getenv("COMIC"))comicWanted=1;
  using namespace raid;namespace g=gifts;struct Spot{const char* name;float x,z,yaw,pitch,hour;};const Spot spots[]={{"field",-170.9f,509,-.6f,-.04f,17.4f},{"feet",-170.9f,509,-.6f,-.42f,15.5f},{"beach",coveX,coveZ,.096f,-.06f,17.35f},{"beach2",coveX,coveZ,1.7f,-.10f,17.35f},{"beach3",coveX-18,coveZ+4,3.0f,-.08f,17.35f},{"old1",-345,1816,.042f,-.06f,17.35f},{"old2",-345,1816,1.6f,-.08f,17.35f},{"old3",-345,1816,3.1f,-.08f,17.35f},{"old4",-345,1816,-1.5f,-.08f,17.35f},{"high",-810.4f,53.9f,-.9f,-.10f,16.5f},{"dusk",-1127.2f,-90.f,.7f,-.05f,18.4f}};
  for(auto&c:spots){base(1);quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;horde::clear();for(auto& d:dens)d.n=0;armed::take(0);armed::rest(.001f);director=Director();director.start(Calm,900);memset(said,1,sizeof said);horde::dice.v=hash1(71);player.hour=c.hour;lampOn=false;player.x=c.x;player.z=c.z;startBelow=false;resetMotion();player.yaw=c.yaw;player.pitch=c.pitch;
   for(int i=0;i<46;i++){ease=easeTop=getenv("EASE")?atof(getenv("EASE")):.87f;g::self().hp=horde::health=100;g::self().pending=0;player.x=c.x;player.z=c.z;player.yaw=c.yaw;player.pitch=c.pitch;player.hour=c.hour;if(i>38)uiBare=true;step();glFinish();}uiBare=false;save(std::string(c.name));}

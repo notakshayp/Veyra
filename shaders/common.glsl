@@ -1,4 +1,5 @@
-#define pic(m,uv) texture(soils,vec3(uv,m))
+uniform float drawn; // 1: the island as somebody would draw it. Flat paint, two tones of light, ink
+#define pic(m,uv) texture(soils,vec3(uv,m),drawn*4.5)
 uniform sampler2D geoMap,detailMap,elev,biomes,grain,mirrorTex,sceneTex,leaves,shadows,glyph;
 // Six photographs of the ground share one unit: rock, turf and gravel, each
 // with its relief.
@@ -6,8 +7,8 @@ uniform sampler2DArray soils;
 // The camera the reflection was drawn with, which may be a frame old.
 uniform vec3 seenFront,seenSide,seenUp;uniform float seenLens;
 const float stoneMap=0.,stoneN=1.,sodMap=2.,sodN=3.,shingle=4.,shingleN=5.;
-vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){float a=dot(dx,dx),b=dot(dy,dy);return textureLod(soils,vec3(uv,m),max(0.,.5*log2(max(min(a,b),max(a,b)*.04)*1048576.)));}
-vec4 picLod(float m,vec2 uv,float l){return textureLod(soils,vec3(uv,m),l);}
+vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){float a=dot(dx,dx),b=dot(dy,dy);return textureLod(soils,vec3(uv,m),max(0.,.5*log2(max(min(a,b),max(a,b)*.04)*1048576.))+drawn*4.5);}
+vec4 picLod(float m,vec2 uv,float l){return textureLod(soils,vec3(uv,m),l+drawn*4.5);}
 uniform vec3 eye,side,up,front,sun;
 uniform vec4 viewp,weather,params,other,dive;
 uniform sampler2D depthTex;
@@ -347,6 +348,9 @@ float shadow(vec3 p){
  }
  return 1.;
 }
+// Brightness in steps, with an edge just soft enough not to crawl.
+vec3 steps_(vec3 c,float n){float l=max(dot(c,vec3(.2126,.7152,.0722)),1e-4),x=log2(l)*n,q=(floor(x)+smoothstep(.36,.64,fract(x))-.5)/n;return c*(exp2(q)/l);}
+vec3 flatPaint(vec3 a){float l=dot(a,vec3(.2126,.7152,.0722));return steps_(max(mix(vec3(l),a,1.38),0.),1.15);}
 // Wrap softens the terminator on thin, scattering foliage. Transmission
 // lets sunlight through needles and blades when the eye faces the sun.
 vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float trans){
@@ -376,6 +380,13 @@ vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float
   amb+=dir*(1.-.9*clouds)*s.w*.16/(d2+9.)*(.35+.65*sat(dot(N,b)/sqrt(d2+.1)))*smoothstep(.001,.014,roofed.x)*(1.-open_);}}
  amb*=occ;if(roomN>.5)amb*=roomAt_(p);
  float lit=open>.004?open*shadow(p+N*min(.05,.012+.0006*dist)):0.;
+ if(drawn>.5){ // one tone in the light and one out of it, and the colour itself in a few flat patches
+  a=flatPaint(a);amb=ambient()*(dot(amb,vec3(1.))/max(dot(ambient(),vec3(1.)),1e-4));float leafy=smoothstep(.12,.4,wrap),t=smoothstep(-.03,.05,mix(nl,.35*nl+.30,leafy)+.04)*mix(1.,smoothstep(.30,.52,lit),smoothstep(.004,.02,open)*step(.004,open)+step(open,.004)*(1.-clouds));
+  vec3 fill=mix(amb,vec3(dot(amb,vec3(.333)))*vec3(.94,1.,1.10),.25)*mix(vec3(.60,.66,.90),vec3(1.16,1.12,1.04),t),c=a*(fill+dir*t*.92);
+  if(torchAt.w>.003&&dist<lampLimit+.2){vec3 l,e=torchOn(p,l);c+=a*e*smoothstep(.02,.10,dot(N,l)+wrap*.5);}
+  if(abs(flashAt.w)>.001){vec3 l,e=flashOn(p,l);c+=a*e*smoothstep(.02,.10,dot(N,l)+wrap*.5);}
+  sunShare=t*.6;return air(c,v,dist,p.y);
+ }
  float spec=pow(sat(dot(N,normalize(L-v))),32.)*gloss;
  float through=trans*(.85*pow(sat(dot(v,L)),5.)+.18*sat(-nl))*occ;
  vec3 direct=(a*(key+through)+spec)*dir*lit,sky=a*amb;

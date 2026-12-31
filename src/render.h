@@ -19,6 +19,7 @@ static U ldrTex,ldrF;
 static U screenF;
 static float ownShare=0; // how much of the time the graphics chip works on this game
 static float frameWork=0;static int thermal=0; // million GPU cycles a frame, and how hot macOS says it is, 0 to 3
+static float comicWanted=0; // the drawn look
 static float ease=1,patience=14,easeTop=1; // share of the full picture size drawn now
 static float prevCam[9],shutterOpen;
 static U tex[14],worldF,reflectF,shadowF,depth1,depth2;
@@ -235,7 +236,7 @@ void use(U id){
  glUniform4f(glGetUniformLocation(id,"weather"),p.cloud,p.rain,p.wet,p.mist);
  glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,worn()?10.f:float(p.grade));
  glUniform4f(glGetUniformLocation(id,"other"),p.hour,1.f/rw,1.f/rh,id==sea?mirrorHeight:eyeHeight);
- light::uniforms(id,(int)passId,cascadeId);
+ light::uniforms(id,(int)passId,cascadeId);glUniform1f(glGetUniformLocation(id,"drawn"),comicWanted);
 #ifdef __APPLE__
 #endif
 }
@@ -346,7 +347,7 @@ static std::atomic<int> worldBusy{0}; // 1 while a new world is being drawn on i
 static float worldSince=0;
 #include "armed/armed.h"
 void drawUI();
-static float comicWanted=0;static bool worn();static void bend(float&,float&,float&);
+static bool worn();static void bend(float&,float&,float&);
 #include "chest.h"
 void display(){
 auto&p=player;
@@ -395,7 +396,7 @@ auto&p=player;
  // Tape resolves about 760 points across. Drawing much more under it is
  // wasted, so the camcorder look pays for itself.
  static bool taped;bool retune=taped!=(p.grade==7);taped=p.grade==7;
- float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)/width);
+ float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
  int w=mx(4,width*scale),h=mx(4,height*scale);
  // A 1536 square shadow tile still costs full price at 719 scene pixels.
@@ -519,7 +520,7 @@ auto&p=player;
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
 
- glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,cam::dial[cam::Squeeze],cam::dial[cam::Grain],cam::dial[cam::Sharp]);
+ glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,comicWanted>0?0.f:cam::dial[cam::Squeeze],comicWanted>0?0.f:cam::dial[cam::Grain],cam::dial[cam::Sharp]);
  quad(present);
 #ifdef __APPLE__
 #endif

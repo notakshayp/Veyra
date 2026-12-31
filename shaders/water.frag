@@ -458,5 +458,6 @@ void main(){
  if(edge<1.){ivec2 here=ivec2(gl_FragCoord.xy);c=mix(sunk(texelFetch(rawTex,here,0),texelFetch(noteTex,here,0),p).rgb,c,edge);}
  // A drop of water on the lens line: the meniscus as the eye goes under.
  gl_FragDepth=clamp(.5*(1.000015-.150001/max(.075,z))+.5,0.,1.);
+ if(drawn>.5){float l=dot(c,vec3(.2126,.7152,.0722));c=steps_(max(mix(vec3(l),c,1.4),0.),2.6);}
  color=vec4(max(c,0.),1.);
 }

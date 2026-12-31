@@ -29,6 +29,15 @@ void main(){
  }
  float share=clamp(raw.a,0.,1.);
  float ao=occ.x;
+ if(drawn>.5)ao=mix(1.,smoothstep(.30,.75,ao),.40);
  vec3 lit=raw.rgb*mix(ao,occ.y*mix(1.,ao,.22),share);
+ if(drawn>.5){ // Ink, laid before the frames are gathered, so that it is as smooth and as still as the rest
+  ivec2 top=textureSize(depthTex,0)-1;float w=1./z,e=0.,who=0.;bool me=k.w==2u,leaf=(k.w&1u)==1u;
+  for(int i=0;i<4;i++){ivec2 d=i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1);ivec2 q=clamp(p+d,ivec2(0),top);
+   float n=max(1.000015-(2.*texelFetch(depthTex,q,0).r-1.),1e-7)/.150001;e+=n-w;bool other=texelFetch(noteTex,q,0).w==2u;if(other!=me||(me&&abs(n-w)>.10*w))who=max(who,smoothstep(.02,.07,abs(n-w)/max(n,w)));if(z<16.){q=clamp(p+d*2,ivec2(0),top);n=max(1.000015-(2.*texelFetch(depthTex,q,0).r-1.),1e-7)/.150001;if((texelFetch(noteTex,q,0).w==2u)!=me)who=max(who,smoothstep(.02,.07,abs(n-w)/max(n,w)));}}
+  float line=smoothstep(leaf?.55:.16,leaf?1.4:.42,abs(e)*z)*(1.-.75*smoothstep(150.,1800.,z))*(leaf?1.-smoothstep(25.,90.,z):1.);
+  line=max(line,who*(1.-smoothstep(70.,170.,z)));
+  lit=mix(lit,vec3(.010,.008,.014)*dot(ambient(),vec3(1.)),line*.94);
+ }
  color=vec4(valleyAir(lit,normalize(ray),z*length(ray)),1.);
 }

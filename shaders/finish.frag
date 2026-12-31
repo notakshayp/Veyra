@@ -67,14 +67,6 @@ vec4 beads(vec2 a,float much,float seed,float slide,float t){
  return r;
 }
 uniform float comic; // a drawn look, for trying out
-float farOf(vec2 p){return .150001/max(1.000015-(2.*textureLod(depthTex,clamp(p,.001,.999),0.).r-1.),1e-7);}
-// The flattest of four neighbouring patches: paint, with its edges kept.
-vec3 paint_(vec2 p,vec2 s,bool gun){
- vec3 best=vec3(0.);float least=1e9;
- for(int k=0;k<4;k++){vec2 d=vec2((k&1)==0?-1.:1.,k<2?-1.:1.);vec3 m=vec3(0.);float a=0.,b=0.;
-  for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec2 q=p+d*vec2(float(i),float(j))*s;vec3 c=gun?textureLod(armTex,q,0.).rgb:world_(q);float l=log2(luminance(c)+.004);m+=c;a+=l;b+=l*l;}
-  m/=16.;a/=16.;float v=b/16.-a*a;if(v<least){least=v;best=m;}}
- return best;}
 void main(){
  bool field=grade==5.,chest=body.w>.5;
  bool film=grade==6.,fuji=grade==8.,wide=grade==9.;
@@ -111,7 +103,7 @@ void main(){
  vel+=ray*dot(ray,ray)*.035*dream.z;if(chest)vel*=.70+.95*r2; // what is at the rim crosses more of the glass
  float span=length(vel/px);
  vec3 c=base;
- if(span>.75&&zf>.5){
+ if(span>.75&&zf>.5&&comic<.5){
   vel*=min(1.,34.*pixelX/max(length(vel),1e-6));
   // Only the world smears. The gun moves with the head and stays sharp.
   vec3 sum=world_(p);
@@ -130,7 +122,6 @@ void main(){
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
  }
- if(comic>.5){vec4 g_=textureLod(armTex,p,0.);c=paint_(p,px*1.9,false);vec3 gun2=min(g_.rgb,vec3(64.));if(g_.a>.6)gun2=mix(min(paint_(p,px*1.5,true),vec3(64.)),gun2,smoothstep(1.8,2.8,g_.r/(max(g_.g,g_.b)+.03)));c=c*(1.-g_.a)+gun2;base=c;}
  if(rain_.z>.01){ // a bead gathers the whole view upside down, bright at its foot
   vec3 in_=textureLod(sceneTex,clamp(.5-(p-.5)*.55+rain_.xy*.16,.002,.998),3.).rgb;c=mix(c,mix(c,in_,.42)*(1.+.55*sat(-rain_.y))+in_*.10,rain_.z*.75);c*=1.-.34*rain_.w*rain_.z*sat(.4+rain_.y);}
  if(field){
@@ -272,15 +263,8 @@ void main(){
   // The barrel of the lens, seen only in the far corners.
   float rr=sqrt(r2);c*=1.-min(1.,.80*lensIs.z)*smoothstep(mix(.90,.78,sat(lensIs.z-1.)),1.10,rr);
  }
- if(comic>.5){
-  l=max(luminance(c),1e-4);float far_=farOf(p),steps_=far_>4000.?9.:5.,x=pow(l,.80)*steps_,f=fract(x),q=(floor(x)+smoothstep(.40,.60,f)+.18)/steps_;vec3 tone_=c/l;
-  tone_=mix(vec3(1.),tone_,1.42);c=clamp(tone_*pow(clamp(q,0.,1.),1.10)*1.10,0.,1.);c=mix(c,c*vec3(.86,.90,1.14),1.-smoothstep(.10,.42,l));
-  // Ink where one thing ends and another begins, thinner with distance.
-  vec2 w=px*mix(2.1,1.1,smoothstep(6.,120.,far_));float z=1./far_,e=0.;e=abs(1./farOf(p+vec2(w.x,0.))+1./farOf(p-vec2(w.x,0.))-2.*z)+abs(1./farOf(p+vec2(0.,w.y))+1./farOf(p-vec2(0.,w.y))-2.*z);
-  float ink_=smoothstep(mix(.42,.16,smoothstep(20.,200.,far_)),mix(.95,.42,smoothstep(20.,200.,far_)),e/z)*(1.-smoothstep(500.,2600.,far_)*.7);
-  float a0=textureLod(armTex,p,0.).a;if(armOn>.5){vec2 o=px*2.2;float ax=textureLod(armTex,p+vec2(o.x,0.),0.).a+textureLod(armTex,p-vec2(o.x,0.),0.).a+textureLod(armTex,p+vec2(0.,o.y),0.).a+textureLod(armTex,p-vec2(0.,o.y),0.).a;ink_=max(ink_*(1.-a0),smoothstep(.15,.6,abs(ax*.25-a0)));
-   if(a0>.5){vec2 t=px*1.6;float lx=log2(luminance(textureLod(armTex,p+vec2(t.x,0.),0.).rgb)+.002)-log2(luminance(textureLod(armTex,p-vec2(t.x,0.),0.).rgb)+.002),ly=log2(luminance(textureLod(armTex,p+vec2(0.,t.y),0.).rgb)+.002)-log2(luminance(textureLod(armTex,p-vec2(0.,t.y),0.).rgb)+.002);ink_=max(ink_,smoothstep(1.5,2.8,length(vec2(lx,ly)))*.85);}}
-  c=mix(c,vec3(.035,.030,.050),ink_*.92);
+ if(comic>.5){l=luminance(c);c=clamp(mix(vec3(l),c,1.10),0.,1.);c=mix(c,c*c*(3.-2.*c),.18);
+  if(armOn>.5){float a0=textureLod(armTex,p,0.).a;vec2 o=px*1.7;float ax=.25*(textureLod(armTex,p+vec2(o.x,0.),0.).a+textureLod(armTex,p-vec2(o.x,0.),0.).a+textureLod(armTex,p+vec2(0.,o.y),0.).a+textureLod(armTex,p-vec2(0.,o.y),0.).a);c=mix(c,vec3(.030,.026,.042),smoothstep(.12,.45,abs(ax-a0))*step(.02,max(a0,ax))*.94);}
  }
  if(gore_.z>.01){ // blood on it: thin at the edge and red, nearly black where it stands thick
   float thick=smoothstep(.30,1.,gore_.z);vec3 stain_=c*vec3(.62,.030,.022);vec3 deep=mix(vec3(.30,.010,.007),vec3(.085,.003,.003),thick);

@@ -138,5 +138,6 @@ void main(){later=uvec4(0u);
  }
  if(stormEye.w>.001&&d.y>.006&&stormEye.y>eye.y)sky=stormOver(sky,d);
  float murky=foggy*(.30+.62*smoothr(.38,.0,d.y));
- color=vec4(mix(sky,horizon(d),murky),1.);
+ sky=mix(sky,horizon(d),murky);if(drawn>.5){float l=dot(sky,vec3(.2126,.7152,.0722));sky=mix(steps_(max(mix(vec3(l),sky,1.45),0.),2.3),sky,smoothstep(3.,9.,l));}
+ color=vec4(sky,1.);
 }
