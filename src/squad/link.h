@@ -80,6 +80,9 @@ inline Address interfaceAddress(bool ipv6){
  freeifaddrs(list);return a;
 }
 constexpr uint16_t tailPort=47831,forwardPort=47832;
+// Every kind of code carries the same generation. It goes up whenever a packet
+// changes shape, so that two builds that would misread each other never meet.
+constexpr char inviteAge='7';
 struct Invite {
  Address target;
  Ticket pass{};
@@ -90,12 +93,13 @@ struct Invite {
   memcpy(raw,pass.data(),16);memcpy(raw+16,&target.addr.sin6_port,2);
   memcpy(raw+18,target.addr.sin6_addr.s6_addr+(four?12:0),four?4:16);
   char out[60];sodium_bin2base64(out,sizeof out,raw,four?22:34,sodium_base64_VARIANT_URLSAFE_NO_PADDING);
-  return std::string(tailnet?"VT7-":reverse?"VG7-":"VS7-")+out;
+  return std::string("V")+(tailnet?'T':reverse?'G':'S')+inviteAge+'-'+out;
  }
  bool decode(const std::string& s){
-  tailnet=s.compare(0,4,"VT7-")==0;
-  reverse=s.compare(0,4,"VG7-")==0;
-  if((s.size()!=34&&s.size()!=50)||(!tailnet&&!reverse&&s.compare(0,4,"VS7-")))return false;
+  auto kind=[&](char k){return s.size()>4&&s[0]=='V'&&s[1]==k&&s[2]==inviteAge&&s[3]=='-';};
+  tailnet=kind('T');
+  reverse=kind('G');
+  if((s.size()!=34&&s.size()!=50)||(!tailnet&&!reverse&&!kind('S')))return false;
   Byte raw[34];size_t n;
   if(sodium_base642bin(raw,sizeof raw,s.data()+4,s.size()-4,nullptr,&n,nullptr,sodium_base64_VARIANT_URLSAFE_NO_PADDING)||!(n==22||n==34))return false;
   memcpy(pass.data(),raw,16);memcpy(&target.addr.sin6_port,raw+16,2);
