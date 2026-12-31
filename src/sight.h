@@ -36,6 +36,7 @@ static void drawCombat(){
   if(fmodf(elapsed,1.6f)<1.05f)disc(39,39,4.6f,{.92f,.13f,.10f,.88f});Type b=sans(0,.9f);b.halo=7;b.around=a.around;type(51,44,"REC",14,ink,b);
  }
 #ifdef COUNTING
+ if(!strcmp(trial::off,"icon")){box(-20,-20,ux+40,uy+40,0,{0,0,0,1});float s_=uy*.98f;auto&m=put(13,(ux-s_)*.5f,(uy-s_)*.5f,s_,s_,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=7.3f;m.a=.8f;return;}
  if(!strcmp(trial::off,"runes")){for(int o=0;o<gifts::Count+gifts::Fusions;o++){int c=o%11,r=o/11;drawMark(o,1,o>=gifts::Count?4:int(gifts::cards[o].gate),ux*(.055f+.089f*c),uy*(.075f+.163f*r),uy*.088f,1,1,0);}return;}
 #endif
  auto&r=raid::route;auto&D=raid::director;

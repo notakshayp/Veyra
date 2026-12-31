@@ -1,12 +1,14 @@
 # Veyra · The Pale Shore
 
-## Playing 0.41.0
+## Playing 0.42.0
 
 You are Four. Follow the drifting red light to the cave. Find the stone inside and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
 Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
-The camera moves because the body under it does: breath, each boot coming down, weight in a turn, a stop that runs on a little, the shove of a shot a moment after the hands feel it. The gun is held apart from it. The mouse moves the hands first and the chest follows, so rounds go where the barrel points, not to the middle of the picture. Close to rock or a trunk the gun comes back into the body. **Settings, Body camera set-up** has a slider from 0 to 200% for each part: lens curve, body movement, free aim, weapon weight, dirt on the glass, light bleed, colour fringes, dark corners, motion blur, exposure strain, grain, signal loss and colour grade. **N** goes back to a clear view. The code is in `src/chest.h`, `shaders/finish.frag` and `shaders/present.frag`.
+The camera moves because the body under it does: breath, each boot coming down, weight in a turn, a stop that runs on a little, the shove of a shot a moment after the hands feel it. The gun is held apart from it. The mouse moves the hands first and the chest follows, so rounds go where the barrel points, not to the middle of the picture. Close to rock or a trunk the gun comes back into the body. The picture is a clean one, sharp to the rim of a very wide lens, with flares from the sun and the muzzle and, rarely, a slice of signal lost.
+
+**Settings, Advanced camera** opens every number of it. **Look** switches between 4K stream, Clean, Cinema and Raw body camera. **Lens and light** holds field of view, fisheye, flare, glow, colour fringes, dark corners, soft edges and dirt. **Picture and signal** holds resolution, sharpness, exposure, shutter speed, grain, contrast, colour, white balance, glitches and static. Changes show at once behind the menu. **Copy my settings** puts all the numbers on the clipboard. **N** goes back to a clear view. The code is in `src/chest.h`, `shaders/finish.frag` and `shaders/present.frag`; the numbers are in `src/world.h`.
 
 ### The crossing
 

@@ -27,11 +27,14 @@ static void drawMark(int option,int rank_,int tier,float x,float y,float size,fl
  type(x,y+size*.66f,name,big,{mix(ink.r,1,.45f),mix(ink.g,1,.45f),mix(ink.b,1,.45f),words},t);
  carved(f?pairs[option-Count].hint:cards[option].hint[std::max(1,rank_)-1],x,y+size*.80f,size*.054f,size*1.02f,{.90f,.88f,.84f,1},words);
 }
+static void spread_(float&size,float&gap,float&y){size=mn(uy*.40f,ux*.235f);gap=mn(size*1.30f,(ux-size*1.2f)*.5f);y=uy*.43f;}
+// Which mark the pointer is on, its name and words included. -1: none.
+static int markAt(float px,float py){int n=gifts::self().offered();float s,g,y;spread_(s,g,y);if(py<y-s*.66f||py>y+s*1.02f)return -1;for(int i=0;i<n;i++)if(absf(px-ux*.5f-(i-(n-1)*.5f)*g)<mn(s*.62f,g*.5f))return i;return -1;}
 static void drawCards(){
  using namespace gifts;auto& b=self();auto& h=raid::hand;veilA=1;
  if(down()&&!raid::visionOpen()){type(ux*.5f,uy*.64f,"Regrouping",16,cream,serif(.5f,.5f));return;}
  bool leaving=h.soak<1.1f&&h.taken>=0;if(!raid::visionOpen()&&!leaving)return;
- float size=mn(uy*.40f,ux*.235f),gap=mn(size*1.30f,(ux-size*1.2f)*.5f),y=uy*.43f;
+ float size,gap,y;spread_(size,gap,y);
  auto at=[&](int i,int n){return ux*.5f+(i-(n-1)*.5f)*gap;};
  static float glow_[3];
  if(leaving&&!b.pending){for(int i=0;i<h.count;i++){if(h.others[i]==none)continue;bool mine=i==h.from,f=h.others[i]>=Count;float gone=mine?sm(.45f,1.1f,h.soak):sm(0,.45f,h.soak);
@@ -39,7 +42,7 @@ static void drawCards(){
  else if(b.pending&&h.in>.01f){int n=b.offered();
   for(int i=0;i<n;i++){int o=b.option[i];float want=h.sent>=0?float(h.sent==i):float(h.focus==i);glow_[i]+=(want-glow_[i])*(uiInstant?1:1-expf(-opticalDT*9));
    drawMark(o,o<Count?b.rank(o)+1:0,b.tierOf(o),at(i,n),y,size,clamp(h.in*1.5f-i*.17f),glow_[i],0);}
-  if(h.seen<2&&h.t>1.6f){float a=sm(1.6f,2.6f,h.t);Type t=serif(1.6f,.5f);t.halo=7;t.around={0,0,0,.8f*a};type(ux*.5f,uy*.925f,"LOOK TO ONE. TAKE IT.",12.5f,{.86f,.82f,.76f,.8f*a},t);}
+  if(h.seen<2&&h.t>1.6f){float a=sm(1.6f,2.6f,h.t);Type t=serif(1.6f,.5f);t.halo=7;t.around={0,0,0,.8f*a};type(ux*.5f,uy*.925f,"POINT TO ONE. TAKE IT.",12.5f,{.86f,.82f,.76f,.8f*a},t);}
  }else if(raid::holding()&&!b.pending&&raid::still>.6f){Type t=serif(1.6f,.5f);t.halo=7;t.around={0,0,0,.8f};type(ux*.5f,uy*.62f,"THE OTHERS ARE STILL SEEING",12.5f,{.86f,.82f,.76f,.75f},t);}
 }
 // On request only: what you carry, what it shut, and what it could become.

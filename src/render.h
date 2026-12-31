@@ -346,7 +346,7 @@ static std::atomic<int> worldBusy{0}; // 1 while a new world is being drawn on i
 static float worldSince=0;
 #include "armed/armed.h"
 void drawUI();
-static bool worn();
+static float comicWanted=0;static bool worn();static void bend(float&,float&,float&);
 #include "chest.h"
 void display(){
 auto&p=player;
@@ -377,7 +377,7 @@ auto&p=player;
 #endif
  
   // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
-  const float least=easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  const float least=worn()?.66f:easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
   if(span>.45f&&shown>9&&late>.5f*shown&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__
@@ -395,7 +395,7 @@ auto&p=player;
  // Tape resolves about 760 points across. Drawing much more under it is
  // wasted, so the camcorder look pays for itself.
  static bool taped;bool retune=taped!=(p.grade==7);taped=p.grade==7;
- float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)/width);
+ float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)/width);
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
  int w=mx(4,width*scale),h=mx(4,height*scale);
  // A 1536 square shadow tile still costs full price at 719 scene pixels.
@@ -415,7 +415,7 @@ auto&p=player;
  }
  if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
   oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
-  float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?1840.f:2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
+  float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?(worn()?2200.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
   mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
   frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
   light::resize(tex[4],worldF);
@@ -510,16 +510,16 @@ auto&p=player;
   glUniform3f(glGetUniformLocation(post,"prevFront"),was[0],was[1],was[2]);
   glUniform3f(glGetUniformLocation(post,"prevSide"),was[3],was[4],was[5]);
   glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);
-  glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?.46f*cam::dial[cam::Blur]:easeTop<1?.20f:.5f));
+  glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?cam::open(opticalDT):easeTop<1?.20f:.5f));
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
-  if(worn())cam::carry(opticalDT);cam::lens(post);
+  if(worn())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
   quad(post);
   memcpy(prevCam,now,sizeof now);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
 
- glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,cam::haste,cam::dial[cam::Grain],0);
+ glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,cam::dial[cam::Squeeze],cam::dial[cam::Grain],cam::dial[cam::Sharp]);
  quad(present);
 #ifdef __APPLE__
 #endif

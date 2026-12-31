@@ -97,7 +97,10 @@ if(const char* wanted=getenv("PROOF")){
    put_(-355,1816.2f,-.06f,-.03f,16.f);for(int i=0;i<12;i++){look(46,-6);go_(1);}save("strap-turn");go_(9);save("strap-settle");
    put_(-355,1816.2f,-.06f,-.03f,16.f);armed::wantAim=true;go_(9);save("strap-raise");go_(22);armed::wantFire=true;go_(3);save("strap-shot");go_(4);save("strap-shot-2");armed::wantFire=armed::wantAim=false;
    {const Trunk* t=nullptr;float d=1e9f;for(int i=1;i<=trunkCount;i++){float q=len(trunks[i].x+345,trunks[i].z-1816);if(q<d&&trunks[i].r>.12f)d=q,t=&trunks[i];}if(t){put_(t->x,t->z+t->r+.95f,0,.0f,15.5f);go_(30);save("strap-trunk");printf("trunk %.1f m away, room taken %.2f\n",d,armed::closeTo);}}
-   put_(-355,1816.2f,-.06f,-.03f,16.f);menu=1;turnTo(PageCamera);for(int k=0;k<4;k++){step();++frameNo;}save("strap-page");turnTo(PageSettings);for(int k=0;k<4;k++){step();++frameNo;}save("strap-settings");menu=0;
+   put_(-355,1816.2f,-.06f,-.03f,16.f);menu=1;for(int q:{PageCamera,PageLens,PagePicture}){turnTo(q);for(int k=0;k<4;k++){step();++frameNo;}save(q==PageCamera?"strap-page":q==PageLens?"strap-lens":"strap-picture");}turnTo(PageSettings);for(int k=0;k<4;k++){step();++frameNo;}save("strap-settings");menu=0;
+   for(int k=0;k<3;k++){enter(0);armed::curtain=false;float h_=k==2?10.2f:16.2f,q=(h_-6)*PI/12,X=cosf(q),Y=.7846f*sinf(q),Z=.62f*sinf(q);player.preset=1;player.cloud=.05f;player.fixed=1;put_(-355,1816.2f,atan2f(X,-Z)+(k==1?.42f:0),asinf(Y)-(k==1?.36f:.10f),h_);player.cloud=.05f;for(int i=0;i<30;i++){player.cloud=.05f;player.hour=h_;step();++frameNo;}save(k==0?"flare-sun":k==1?"flare-side":"flare-noon");}
+   enter(0);armed::curtain=false;put_(-355,1816.2f,-.06f,-.03f,18.9f);armed::wantFire=true;go_(2);save("flare-muzzle");armed::wantFire=false;
+   if(getenv("LOOKS"))for(int k=1;k<cam::Looks;k++){cam::wear(k);put_(-355,1816.2f,-.06f,-.03f,17.35f);save(k==1?"look-clean":k==2?"look-cinema":"look-raw");cam::wear(0);}
    }
   if(n=="worn"){ // the camera on the chest: landing, a fight, blood, rain, a bad link, and the sights
    auto still=[&](const char* w,int frames){for(int i=0;i<frames;i++){step();++frameNo;}save(w);};
@@ -111,6 +114,15 @@ if(const char* wanted=getenv("PROOF")){
    cam::wet=0;for(int i=0;i<4;i++){hold_();cam::fuzz=.42f;step();}save("worn-static");horde::hurtNow[1]=0;cam::fuzz=0;
    for(int i=0;i<50;i++){hold_();armed::wantAim=true;armed::stained=.0f;step();}save("worn-aim");armed::wantAim=false;
    player.hour=21.4f;lampOn=true;for(int i=0;i<50;i++){hold_();player.hour=21.4f;step();}save("worn-night");lampOn=false;}
+  if(n=="anime"){ // the same scenes, as they are and as they could be drawn
+   for(int k=0;k<2;k++){comicWanted=k;std::string e=k?"-drawn":"-real";gifts::wild=wildWanted=false;enter(0);armed::curtain=false;player.x=-355;player.z=1816.2f;player.yaw=-.06f;player.pitch=-.03f;player.hour=16.f;resetMotion();for(int i=0;i<40;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-land"+e).c_str());
+    for(int i=0;i<4;i++)body(ahead(3.4f+1.3f*i,-1.7f+1.1f*i),i%3,i*5+2);for(int i=0;i<9;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-people"+e).c_str());
+    armed::wantAim=true;for(int i=0;i<22;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-aim"+e).c_str());armed::wantAim=false;}comicWanted=0;}
+  if(n=="menus"){ // every page of the menu, the three marks, and the icon's own mark on black
+   enter(0);cam::wanted=true;player.hour=17.35f;player.x=-355;player.z=1816.2f;resetMotion();step();menu=1;for(int q:{PagePause,PageSettings,PageControls,PageCamera,PageLens,PagePicture,PageMix}){turnTo(q);step();step();save(("menu-"+std::to_string(q)).c_str());}
+   rootPage=PageStart;turnTo(PageStart);step();step();save("menu-start");turnTo(PageCamera);rootPage=PagePause;menu=0;
+   trial::off="icon";for(int k=0;k<12;k++)step();save("icon");trial::off="";
+  }
   if(n=="runes"){enter(0);player.hour=19.4f;field();step();iris();settle_(20);trial::off="runes";step();save("runes");trial::off="";}
   if(n=="everybody"){ // everybody there is, eight at a time
    for(int t=0;t<3;t++){enter(0);player.hour=14.5f;lampOn=false;field(4.5f,3);armed::curtain=true;for(int k=0;k<8;k++){V3 p=ahead(k%2?3.5f:2.9f,(k-3.5f)*.72f);horde::dice.v=hash1(177+k*13+t*91);auto* z=raid::spawn(p.x,p.z);if(!z)continue;z->who=(t*8+k)%horde::castN;{auto save=horde::dice;horde::dice.v=hash1(z->tint);horde::vary(*z);horde::dice=save;}z->mind.mood=horde::Rest;z->mind.t=99;z->mind.sees=true;}step();iris();for(int i=0;i<40;i++){for(auto& z:horde::zed)if(raid::lives(z)){z.yaw=atan2(player.x-z.p.x,z.p.z-player.z);z.v={};z.stun=1;}player.pitch=-.12f;frame(false);}save("cast-"+std::to_string(t));}armed::curtain=false;}

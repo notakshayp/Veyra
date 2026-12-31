@@ -18,7 +18,7 @@ Keep these with every copy of Veyra.
 | Lettering in the visions | UnifrakturCook, j. 'mach' wust and Peter Wiegel | SIL Open Font License 1.1 | [assets/source/fonts/unifrakturcook-OFL.txt](assets/source/fonts/unifrakturcook-OFL.txt) |
 | Engine | RAKT | MIT | [rakt/kit/LICENSE](rakt/kit/LICENSE) |
 
-## The Pale Shore · 0.41.0
+## The Pale Shore · 0.42.0
 
 The source, mission writing, procedural score, radio processing, procedural props, shaders and tests are part of [Veyra by notakshayp](https://github.com/notakshayp/Veyra) under the [MIT licence](LICENSE). The earlier recordings and all model and animation attributions remain in the files above. There are no new third-party models or motion clips in this pass.
 

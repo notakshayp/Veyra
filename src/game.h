@@ -125,7 +125,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -137,16 +137,22 @@ static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWante
 static bool developer(){static const bool d=getenv("VEYRA_DEVELOPER")!=nullptr;return d;} // unseen worlds stay behind this for now
 static void writeChoices(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
- unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2};fwrite(v,sizeof v,1,f);fclose(f);
+ unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2|unsigned(comicWanted>0)<<3};fwrite(v,sizeof v,1,f);fclose(f);
 }
 // How the body camera is set up, apart from the rest: one number for each part.
-static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".camera").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
-static void readDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb");if(!f)return;float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=0&&v[i]<=2)cam::dial[i]=v[i];fclose(f);}
+static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".lens").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
+static void readDials(){if(!savePath||!*savePath)return;
+ if(FILE*f=fopen((std::string(savePath)+".lens").c_str(),"rb")){float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=cam::knob[i].lo-.001f&&v[i]<=cam::knob[i].hi+.001f)cam::dial[i]=v[i];fclose(f);return;}
+ // Set in 0.41: how it moves is kept, how it looked is not.
+ if(FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb")){float v[4];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<3;i++)if(v[i+1]>=0&&v[i+1]<=2)cam::dial[i]=v[i+1];fclose(f);}}
+static void(*toClipboard)(const char*)=nullptr; // belongs to the platform
+static float dialsCopied=-9;
+static std::string dialsText(){std::string t=std::string("Veyra camera: ")+cam::lookName[cam::lookNow()]+"\n";char a[96],v[32];for(int i=0;i<cam::Dials;i++){cam::say(i,v);snprintf(a,sizeof a,"%s %s\n",cam::knob[i].name,v);t+=a;}return t;}
 static void readChoices(){
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
- if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);if(!developer())wayChosen=PaleShore;}fclose(f);
+ if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);comicWanted=float(v[5]>>3&1);if(!developer())wayChosen=PaleShore;}fclose(f);
 }
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera,PageLens,PagePicture};
 static int subtitleSize=1; // the story is read as well as heard
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
@@ -191,19 +197,21 @@ static const std::vector<int>& rowsOf(int k){
  static const std::vector<int> plain={RowWalk,RowSettings,RowControls,RowQuit};if(k==PageStart&&!developer())return plain;
  static const std::vector<int> first={RowWalk,RowMode,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowMode,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowLamp,RowScreen,RowWorn,RowRig,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
+  {RowLamp,RowScreen,RowWorn,RowComic,RowRig,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
  static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,RowBack};
  if(k==PageMix)return audioPage;
- if(k==PageCamera){static std::vector<int> r;if(r.empty()){for(int i=0;i<cam::Dials;i++)r.push_back(RowTune+i);r.push_back(RowTuneReset);r.push_back(RowBack);}return r;}
+ if(k==PageCamera||k==PageLens||k==PagePicture){static std::vector<int> r[3];if(r[0].empty()){
+   r[0]={RowWorn,RowComic,RowCamLook,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
+   for(int i=cam::Fov;i<cam::Detail;i++)r[1].push_back(RowTune+i);for(int i=cam::Detail;i<cam::Dials;i++)r[2].push_back(RowTune+i);r[1].push_back(RowBack);r[2].push_back(RowBack);}return r[k-PageCamera];}
  if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return k==PageStart&&firstWalk?first:all[k];
 }
 static void suggest();
 static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
- sel=from==PageCamera&&k==rootPage?RowRig:from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
+ sel=from==PageLens&&k==PageCamera?RowCamLens:from==PagePicture&&k==PageCamera?RowCamPicture:from==PageCamera&&k==rootPage?RowRig:from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
 void beginHint();
@@ -400,11 +408,12 @@ void cycle(int i,int d){
  }
 #endif
  auto&p=player;
- if(i>=RowTune&&i<=RowTuneEnd){float&v=cam::dial[i-RowTune];v=clamp(fl(v*10+.5f)/10+d*.1f,0.f,2.f);writeDials();return;}
+ if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;cam::dial[n]=cam::snap(n,cam::dial[n]+d*cam::knob[n].step);writeDials();return;}
  switch(i){
  case RowWalk:if(rootPage==PageStart){if(wayChosen==PaleShore&&!hordeOn()){closeMenu();showMap=0;hintLater=false;startRaid();}else startWalk();return;}showMap=0;closeMenu();return;
  case RowMode:wayChosen^=1;writeChoices();break;
  case RowBlur:smear=!smear;writeChoices();break;
+ case RowComic:comicWanted=1-comicWanted;writeChoices();return;
  case RowWorn:cam::wanted=!cam::wanted;writeChoices();if(!menu)announce(cam::wanted?"Body camera":"Clear view");break;
  case RowWild:wildWanted=!wildWanted;writeChoices();if(raid::on)announce("From the next landing on");break;
  case RowMotion:calmPaper=!calmPaper;raid::lowMotion=calmPaper;writeChoices();break;
@@ -427,7 +436,11 @@ void cycle(int i,int d){
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
  case RowRig:turnTo(PageCamera);return;
- case RowTuneReset:for(float&v:cam::dial)v=1;writeDials();return;
+ case RowTuneReset:cam::wear(0);for(int n=0;n<3;n++)cam::dial[n]=1;writeDials();return;
+ case RowTuneCopy:if(toClipboard)toClipboard(dialsText().c_str());dialsCopied=elapsed;return;
+ case RowCamLook:{int n=cam::lookNow();n=n==cam::Looks?(d>0?0:cam::Looks-1):(n+d+cam::Looks)%cam::Looks;cam::wear(n);writeDials();return;}
+ case RowCamLens:turnTo(PageLens);return;
+ case RowCamPicture:turnTo(PagePicture);return;
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
  case RowGore:horde::goreLevel=(horde::goreLevel+4+d)%4;writeChoices();
   if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
@@ -438,7 +451,7 @@ void cycle(int i,int d){
  case RowRename:renaming=true;turnTo(PageName);if(!worlds.empty())snprintf(typed,sizeof typed,"%s",worlds[0].name);break;
  case RowCreate:createWorld();return;
  case RowShuffle:typed[0]=0;suggest();break;
- case RowBack:if(page==PageName&&renaming){renaming=false;turnTo(PageWorlds);}else turnTo(rootPage);break;
+ case RowBack:if(page==PageName&&renaming){renaming=false;turnTo(PageWorlds);}else turnTo(page==PageLens||page==PagePicture?PageCamera:rootPage);break;
  case RowNew:newGame();return;
  default:if(i>=RowWorld&&i<RowRename)chooseWorld(i-RowWorld);break;
  }

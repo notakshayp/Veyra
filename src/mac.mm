@@ -60,6 +60,7 @@ static int vk(NSEvent* e){
 // The first movement after the mouse is taken can carry the whole way it had
 // come across the desk, and would throw the view at the sky.
 static double lookAfter=0;static void turnBy(double x,double y){if(CACurrentMediaTime()<lookAfter)return;look(std::max(-420.,std::min(420.,x)),std::max(-420.,std::min(420.,y)));}
+#include "pointer.h"
 static void cursor(bool hide){
  if(grabbed==hide)return;
  grabbed=hide;lookAfter=CACurrentMediaTime()+.20;
@@ -129,6 +130,7 @@ static CAMetalDisplayLink* glassLink;
 #define SHOW [self.openGLContext flushBuffer]
 #endif
 - (BOOL)acceptsFirstResponder{return YES;}
+- (void)resetCursorRects{[self addCursorRect:self.bounds cursor:stonePointer()];}
 - (void)keyDown:(NSEvent*)e{
 #ifdef VEYRA_SQUAD
  if(squad::keyDown(e))return;
@@ -198,7 +200,9 @@ static CAMetalDisplayLink* glassLink;
  background=false;
 #endif
  if(background){cursor(false);last=CACurrentMediaTime();return;}
- cursor(!menu&&!showMap);fullScreen=mainWin.styleMask&NSWindowStyleMaskFullScreen;
+ {bool marks=raid::on&&raid::choosing();static bool were=false; // the marks are taken by hand: give the pointer back, in the middle
+  if(marks&&!were&&!menu){cursor(false);NSRect r=[mainWin convertRectToScreen:mainWin.contentView.frame];CGWarpMouseCursorPosition(CGPointMake(NSMidX(r),NSMaxY(NSScreen.screens[0].frame)-(NSMinY(r)+r.size.height*.30)));CGAssociateMouseAndMouseCursorPosition(true);[stonePointer() set];}
+  were=marks;cursor(!menu&&!showMap&&!marks);}fullScreen=mainWin.styleMask&NSWindowStyleMaskFullScreen;
 #endif
 #ifdef VEYRA_RAKT
  double now=gpu::dueAt;float dt=now-last; // from one picture's moment on screen to the next
@@ -229,8 +233,14 @@ static CAMetalDisplayLink* glassLink;
  { // the real start, from the title to the first shots, with what is on the screen written beside the save
   static int n=0;static double t0=0;n++;auto shot_=[&](const char*w){std::vector<unsigned char> b(size_t(width)*height*4),f(b.size());glBindFramebuffer(GL_READ_FRAMEBUFFER,0);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,b.data());for(int j=0;j<height;j++)memcpy(&f[size_t(j)*width*4],&b[size_t(height-1-j)*width*4],width*4);CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();CGContextRef c=CGBitmapContextCreate(f.data(),width,height,8,width*4,cs,kCGImageAlphaNoneSkipLast);CGImageRef im=CGBitmapContextCreateImage(c);NSURL*u=[NSURL fileURLWithPath:[dataFolder stringByAppendingFormat:@"/start-%s.jpg",w]];CGImageDestinationRef d=CGImageDestinationCreateWithURL((__bridge CFURLRef)u,CFSTR("public.jpeg"),1,0);CGImageDestinationAddImage(d,im,0);CGImageDestinationFinalize(d);CFRelease(d);CGImageRelease(im);CGContextRelease(c);CGColorSpaceRelease(cs);
    int spoken_=0;for(auto&r:foley::spokenReady)spoken_+=r.load();FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"%-8s t %.1f key %u raid on %d phase %d at %.1f %.1f %.1f hour %.1f pitch %.2f | guns loaded %d out %d now %d hidden %d curtain %d act %d rounds %d shots %d shown %d | gun frames %u | voices ready %d mission sound %d volumes %.2f %.2f %.2f %.2f master %.2f saying %d | horde ready %d cast %d gore %d menu %d\n",w,CACurrentMediaTime()-t0,player.key,raid::on,int(raid::phase),player.x,feet,player.z,player.hour,player.pitch,armed::loaded,armed::on,armed::now,armed::gunHidden_,armed::curtain,int(armed::act),armed::rounds[0],armed::shots,armed::shown(),armed::layersDrawn,spoken_,int(foley::mission.load()),foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),player.volume,raid::saying,horde::ready,horde::castN,horde::goreLevel,menu);fclose(o);};
-  if(n==1)t0=CACurrentMediaTime();double t=CACurrentMediaTime()-t0;static int stage=0;
-  if(stage==0&&t>5){shot_("title");cycle(RowWalk,1);stage=1;}else if(stage==1&&t>8){shot_("land");stage=2;}else if(stage==2&&t>14){shot_("beach");armed::wantFire=true;stage=3;}else if(stage==3&&t>14.25){shot_("firing");stage=4;}else if(stage==4&&t>15){armed::wantFire=false;player.yaw+=1.6f;stage=5;}else if(stage==5&&t>20){shot_("around");player.yaw+=1.6f;stage=6;}else if(stage==6&&t>25){shot_("sea");stage=7;[NSApp terminate:nil];return;}
+  if(n==1)t0=CACurrentMediaTime();double t=CACurrentMediaTime()-t0;static int stage=0;static bool g_dealt=false;if(menu&&stage>1&&stage<9)closeMenu(); /* another window came to the front */if(raid::on&&raid::phase!=raid::Dead){gifts::self().hp=horde::health=100;}
+  if(stage==0&&t>5){shot_("title");cycle(RowWalk,1);stage=1;}else if(stage==1&&t>8){shot_("land");stage=2;}else if(stage==2&&t>14){shot_("beach");armed::wantFire=true;stage=3;}else if(stage==3&&t>14.25){shot_("firing");stage=4;}else if(stage==4&&t>15){armed::wantFire=false;player.yaw+=1.6f;stage=5;}else if(stage==5&&t>20){shot_("around");player.yaw+=1.6f;stage=6;}else if(stage==6&&t>25){shot_("sea");g_dealt=gifts::self().deal();stage=7;}
+  else if(stage==7&&(raid::hand.ready()||t>60)){static double t7=0;if(!t7)t7=t; // the pointer is given back over the marks, moves the light, takes one by a click, and is put away again
+   static int had=0;static float q=0;if(!q){q=1;had=gifts::self().level;float s_,g_,y_;spread_(s_,g_,y_);int k=gifts::self().offered();float x=ux*.5f+(0-(k-1)*.5f)*g_;uiPointer(x/ux,y_/uy,PointMove);bool lit=raid::hand.focus==0;bool ours=NSCursor.currentCursor==stonePointer();
+    FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"runes    dealt %d choosing %d pointer free %d stone %d first lit %d\n",g_dealt,raid::choosing(),!grabbed,ours,lit);fclose(o);}
+   if(t>t7+1){shot_("runes");float s_,g_,y_;spread_(s_,g_,y_);int k=gifts::self().offered();uiPointer((ux*.5f-(k-1)*.5f*g_)/ux,y_/uy,PointDown);FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"taken    pending %d level %d to %d\n",int(gifts::self().pending),had,int(gifts::self().level));fclose(o);t0=CACurrentMediaTime()-29;stage=8;}}
+  else if(stage==8&&t>32&&(!raid::choosing()||t>60)){FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"after    choosing %d pointer free %d\n",raid::choosing(),!grabbed);fclose(o);shot_("after");t0=CACurrentMediaTime()-32;stage=9;menu=1;turnTo(PageCamera);}
+  else if(stage==9&&t>34){shot_("camera");[NSApp terminate:nil];return;}
  }
 #endif
 #ifdef FIELD_TEST
@@ -385,9 +395,9 @@ static CAMetalDisplayLink* glassLink;
  mainWin.title=@"Veyra on RAKT";
 #ifdef VEYRA_SQUAD
 #ifdef VEYRA_COOP_PLAYTEST
- mainWin.title=@"Veyra 0.41.0  ·  Co-op playtest";
+ mainWin.title=@"Veyra 0.42.0  ·  Co-op playtest";
 #else
- mainWin.title=@"Veyra 0.41.0  ·  The Pale Shore";
+ mainWin.title=@"Veyra 0.42.0  ·  The Pale Shore";
 #endif
  // Keep the session alive when a display link stops while the host copies a code.
  [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){
@@ -427,6 +437,7 @@ static CAMetalDisplayLink* glassLink;
  [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*n){uiCalm=NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;}];
  record([NSString stringWithFormat:@"GPU %s, %s",glGetString(GL_RENDERER),glGetString(GL_VERSION)]);
  strcpy(fullPath,[[dataFolder stringByAppendingPathComponent:@"walk.bin"]fileSystemRepresentation]);
+ toClipboard=[](const char* t){NSPasteboard* b=NSPasteboard.generalPasteboard;[b clearContents];[b setString:@(t) forType:NSPasteboardTypeString];};
 #ifdef FIELD_TEST
  boot("");savePath=nullptr;
 #else

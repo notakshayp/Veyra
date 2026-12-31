@@ -18,7 +18,7 @@ for flag in "$@"; do
 done
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
-<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.41.0</string><key>CFBundleVersion</key><string>49</string>
+<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.42.0</string><key>CFBundleVersion</key><string>50</string>
 <key>NSMicrophoneUsageDescription</key><string>Speak to the friends in your Veyra squad using push-to-talk or automatic voice.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Host or join a private game and ask your router for a temporary internet connection when hosting online or creating a friend code.</string><key>CFBundleIconFile</key><string>Veyra</string><key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/><key>NSPrincipalClass</key><string>NSApplication</string></dict></plist>
 PLIST

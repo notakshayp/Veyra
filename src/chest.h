@@ -62,8 +62,10 @@ static void lens(U post){ // everything the last pass has to know about the glas
  bool on=worn();if(on&&!dirtT)soil();static armed::V3 was;armed::V3 at=armed::root.at({0,0,-.35f});armed::V3 d=at-was;was=at;if(armed::size(d)>.25f)d={};float z=armed::armZoom(),dep=.55f;
  auto u4=[&](const char*n,float a,float b,float c,float e){glUniform4f(glGetUniformLocation(post,n),a,b,c,e);};
  u4("body",roll,x,y,on);u4("glass",blood,wet,seed,fmodf(elapsed,600));glUniform2f(glGetUniformLocation(post,"jelly"),clamp(b_.spin*.0085f,-.040f,.040f)*mn(1,loose()),shock*mn(1,loose()));
- u4("lensIs",clamp(dial[Curve],0,1.35f),dial[Fringe],dial[Rim],zoom);u4("sensor",dial[Grease],dial[Glow],dial[Range],dial[Tone]);
- u4("armMove",clamp(d.x/(z*dep)*.5f*height/width,-.020f,.020f)*dial[Blur],clamp(d.y/(z*dep)*.5f,-.020f,.020f)*dial[Blur],armed::aim,dial[Blur]);
+ {float a_,b_1,c_;bend(a_,b_1,c_);u4("bent",a_,b_1,c_,dial[Soft]);}u4("lensIs",dial[Flare],dial[Fringe],dial[Rim],zoom);u4("sensor",dial[Grease],dial[Glow],dial[Contrast],dial[Tone]);
+ {float w=clamp((dial[White]-6500)/3000,-1.f,1.f);glUniform4f(glGetUniformLocation(post,"balance"),1+.135f*w,1+.012f*w,1-.150f*w,dial[Expose]);}
+ {armed::V3 m=(armed::root*armed::pose[0]).at(armed::guns[armed::now].muzzle);float far_=-m.z;bool lit=on&&armed::on&&armed::flashNow>.03f&&far_>.05f;u4("spark_",lit?.5f+.5f*m.x*height/(far_*z*width):.5f,lit?.5f+.5f*m.y/(far_*z):.5f,lit?armed::flashNow:0,0);}
+ u4("armMove",clamp(d.x/(z*dep)*.5f*height/width,-.020f,.020f)*open(opticalDT),clamp(d.y/(z*dep)*.5f,-.020f,.020f)*open(opticalDT),armed::aim,dial[Soft]);
  glUniform1i(glGetUniformLocation(post,"dirtTex"),unitDirt);if(dirtT){glActiveTexture(GL_TEXTURE0+unitDirt);glBindTexture(GL_TEXTURE_2D,dirtT);glActiveTexture(GL_TEXTURE0);}
 }
 }

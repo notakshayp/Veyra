@@ -11,9 +11,40 @@ case "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" in *
 stage=$(mktemp -d "$PWD/build/dmg.XXXXXX"); trap 'rm -rf "$stage"' EXIT
 ditto --norsrc --noextattr "$app" "$stage/Veyra.app"
 ln -s /Applications "$stage/Applications"
-cp rakt/friends.txt "$stage/Read me first.txt"
-{ cat assets/Surfaces.txt; printf '\n\n'; cat assets/field/credits.txt; printf '\n\n'; cat assets/field/boots-credits.txt; printf '\n\n'; cat assets/armed/credits.txt; printf '\n\n'; cat assets/horde/credits.txt; printf '\n\n'; cat assets/horde/ROCKETBOX-LICENSE.txt; printf '\n\nRAKT engine\n\n'; cat rakt/kit/LICENSE; } > "$stage/Credits.txt"
+more="$stage/Help and credits"; mkdir "$more" "$stage/.background"
+cp rakt/friends.txt "$more/Read me first.txt"; cp assets/installer.png "$stage/.background/installer.png"
+{ cat assets/Surfaces.txt; printf '\n\n'; cat assets/field/credits.txt; printf '\n\n'; cat assets/field/boots-credits.txt; printf '\n\n'; cat assets/armed/credits.txt; printf '\n\n'; cat assets/horde/credits.txt; printf '\n\n'; cat assets/horde/ROCKETBOX-LICENSE.txt; printf '\n\nRAKT engine\n\n'; cat rakt/kit/LICENSE; } > "$more/Credits.txt"
 out="build/Veyra-$v.dmg"; rm -f "$out"
-hdiutil create -quiet -volname "Veyra $v" -srcfolder "$stage" -fs HFS+ -format ULFO "$out"
+# Finder lays the window out once, on a copy that can be written to.
+work="$stage.rw.dmg"; hdiutil create -quiet -volname "Veyra $v" -srcfolder "$stage" -fs HFS+ -format UDRW "$work"
+at=$(hdiutil attach -readwrite -noverify -noautoopen "$work" | awk -F'\t' '/\/Volumes\//{print $NF}'); trap 'hdiutil detach -quiet "$at" 2>/dev/null || true; rm -rf "$stage" "$work"' EXIT
+cp assets/Veyra.icns "$at/.VolumeIcon.icns"; SetFile -a C "$at" 2>/dev/null || true
+osascript - "$(basename "$at")" <<'LAYOUT'
+on run argv
+ tell application "Finder"
+  tell disk (item 1 of argv)
+   open
+   set w to container window
+   set current view of w to icon view
+   set toolbar visible of w to false
+   set statusbar visible of w to false
+   set bounds of w to {220, 140, 940, 628}
+   set o to icon view options of w
+   set arrangement of o to not arranged
+   set icon size of o to 104
+   set text size of o to 13
+   set background picture of o to file ".background:installer.png"
+   set position of item "Veyra.app" of w to {195, 320}
+   set position of item "Applications" of w to {525, 320}
+   set position of item "Help and credits" of w to {360, 700}
+   update without registering applications
+   delay 1
+   close
+  end tell
+ end tell
+end run
+LAYOUT
+sync; test -s "$at/.DS_Store"; hdiutil detach -quiet "$at" || { sleep 2; hdiutil detach -quiet "$at"; }
+hdiutil convert -quiet "$work" -format ULFO -o "$out"
 hdiutil verify -quiet "$out"
 ls -lh "$out"; shasum -a 256 "$out"

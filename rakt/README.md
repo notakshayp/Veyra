@@ -10,7 +10,7 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.41.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
+Veyra 0.42.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
 [c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
 The earlier 494406a snapshot already had the quality controller. The only
 changed kit source was `engine/interface_draw.blood` for text fitting.

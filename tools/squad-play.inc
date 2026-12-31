@@ -1,5 +1,8 @@
 // Offscreen layout check with a simulated roster. No desktop capture.
 if(selftest&&!simulate&&getenv("SQUAD_BOARD")){
+ // Rows of the camera keep their own names in the build that friends play.
+ {bool named=true;for(int q:{PageCamera,PageLens,PagePicture})for(int i:rowsOf(q))if(i!=RowBack)named&=strcmp(labelOf(i,false),"Back")!=0;for(int i=0;i<cam::Dials;i++)named&=!strcmp(labelOf(RowTune+i,false),cam::knob[i].name);puts(named?"PASS camera rows keep their names":"FAIL camera rows keep their names");if(!named)return 1;}
+
  setup("start");turnTo(PageSquad);squad::selectRow(RowCallsign);
  squad::typeName("Akshay");uiInstant=true;
  for(int i=0;i<4;i++)step();

@@ -19,7 +19,7 @@ if(getenv("LOOK")){
 }
 if(getenv("PERF")){
  using namespace raid;namespace g=gifts;const char* only=getenv("ONLY");
- struct Case_{const char* name;int crowd;float hour;int gun;bool moves,cave;};const Case_ cases[]={{"empty",0,17.4f,0,true,false},{"crowd",200,17.4f,0,false,false},{"night",200,21.f,0,false,false},{"fire",120,18.2f,5,false,false},{"hall",60,17.8f,0,false,true}};
+ if(getenv("COMIC"))comicWanted=1;struct Case_{const char* name;int crowd;float hour;int gun;bool moves,cave;};const Case_ cases[]={{"empty",0,17.4f,0,true,false},{"crowd",200,17.4f,0,false,false},{"night",200,21.f,0,false,false},{"fire",120,18.2f,5,false,false},{"hall",60,17.8f,0,false,true}};
  for(auto& c:cases){if(only&&!strstr(only,c.name))continue;
   base(1);quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;horde::clear();for(auto& d:dens)d.n=0;armed::have[c.gun]=true;armed::take(c.gun);armed::now=armed::next_=c.gun;armed::rest(.001f);director=Director();director.start(Calm,900);memset(said,1,sizeof said);horde::dice.v=armed::dice.v=hash1(71);
   player.hour=c.hour;lampOn=c.hour>19||c.cave;if(c.cave){V3 in=ruby+V3{9,0,5};player.x=in.x;player.z=in.z;startBelow=true;}else{player.x=-170.9f;player.z=489+20;startBelow=false;}resetMotion();player.yaw=-.6f;player.pitch=-.04f;

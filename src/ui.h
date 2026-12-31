@@ -5,8 +5,8 @@
 struct Color{float r,g,b,a;};
 static Color fade(Color c,float a){c.a*=a;return c;}
 static Color blend(Color a,Color b,float t){return {mix(a.r,b.r,t),mix(a.g,b.g,t),mix(a.b,b.b,t),mix(a.a,b.a,t)};}
-const Color cream{.976f,.969f,.929f,1},soft{.842f,.853f,.794f,1},ink{.070f,.106f,.094f,1},accent{.862f,.914f,.690f,1},
- smoke{.066f,.080f,.072f,1},paperC{.965f,.948f,.892f,1},sepiaC{.215f,.165f,.125f,1},rust{.690f,.220f,.115f,1},ember{.945f,.390f,.120f,1};
+const Color cream{.976f,.969f,.929f,1},soft{.842f,.853f,.794f,1},ink{.070f,.106f,.094f,1},accent{.965f,.780f,.560f,1},
+ smoke{.060f,.052f,.055f,1},paperC{.965f,.948f,.892f,1},sepiaC{.215f,.165f,.125f,1},rust{.690f,.220f,.115f,1},ember{.945f,.390f,.120f,1};
 struct Mark{float x,y,w,h,a,b,c,d;Color fill,edge;float kind,p,q,r;};
 static Mark marks[7000];static int countM;static U uiVA,uiVB,glassP,glassT[2],glassF[2],chartT,chartF;static float chartKey[6];
 static float ux=1280,uy=768,unitPx=2;
@@ -75,6 +75,7 @@ static float type(float x,float y,const char*s,float size,Color c,Type t={}){
  return w;
 }
 static Type serif(float track=0,float align=0){Type t;t.face=1;t.track=track;t.align=align;return t;}
+static Type letters(float align=0){Type t;t.face=2;t.align=align;return t;} // the letters the marks are named in
 static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track;return t;}
 
 // ---- Menu -------------------------------------------------------------
@@ -83,10 +84,11 @@ static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track
 struct Plate{float x,y,w,h;};
 static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
 static bool slider(int i){return (i>=RowTune&&i<=RowTuneEnd)||(i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook;}
-static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
+static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowCamLook||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
 static const char* sectionOf(int i){return i==RowMode?"PLAY":i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
-#define slideX (page==PageCamera?164.f:104.f) // these names are longer
-#define slideW (page==PageCamera?62.f:112.f)
+static bool camPage(){return page==PageCamera||page==PageLens||page==PagePicture;}
+#define slideX (camPage()?150.f:104.f) // these names are longer
+#define slideW (camPage()?72.f:112.f)
 static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","F","Tab","1 – 3","Hold C","N","Cmd F","Esc"},
  *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand",
 #ifdef VEYRA_SQUAD
@@ -94,31 +96,33 @@ static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O
 #else
  "Map while walking",
 #endif
- "Take a card, once open","Quiet steps","Body camera or clear view","Full screen","Menu"};
+ "Take a rune, or click it","Quiet steps","Body camera or clear view","Full screen","Menu"};
 constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
-static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd)return cam::dial[i-RowTune]*.5f;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
-static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){cam::dial[i-RowTune]=absf(t-.5f)<.02f?1.f:t*2;writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
+static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];return (cam::dial[n]-k.lo)/(k.hi-k.lo);}if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
+static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];cam::dial[n]=cam::snap(n,mix(k.lo,k.hi,t));writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
 static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide;}
 static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
  bool band=rootPage==PageStart;menuX=band?0:34;menuW=wideMenu()?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
- bool small=page==PageSettings||page==PageMix||page==PageCamera;float y=headOf(),row_=page==PageSettings?clamp((uy-318)/17.f,19,31):page==PageCamera?clamp((uy-230)/16.f,19,31):31.f;
+ bool small=page==PageSettings||page==PageMix||camPage();float y=headOf(),row_=page==PageSettings?clamp((uy-318)/17.f,19,31):camPage()?clamp((uy-230)/13.f,22,31):31.f;
  if(page==PageControls)y+=keyLines*keyStep()+12;
  for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=page==PageSettings?mn(29,row_*.86f):29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?row_:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
 }
 static const char* valueOf(int i,char*a){
- if(i>=RowTune&&i<=RowTuneEnd){sprintf(a,"%d%%",int(cam::dial[i-RowTune]*100+.5f));return a;}
+ if(i>=RowTune&&i<=RowTuneEnd){cam::say(i-RowTune,a);return a;}
+ if(i==RowCamLook)return cam::lookName[cam::lookNow()];if(i==RowCamLens||i==RowCamPicture)return "";if(i==RowTuneCopy)return elapsed-dialsCopied<2.5f&&elapsed>=dialsCopied?"Copied":"";if(i==RowTuneReset)return "";
  auto&p=player;int t=(int)(p.hour*60);
  switch(i){
  case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
  case RowMode:return wayNames[wayChosen];
  case RowBlur:return smear?"On":"Off";
  case RowWorn:return cam::wanted?"Body camera":"Clear";
+ case RowComic:return comicWanted>0?"Anime (preview)":"Realistic";
  case RowRig:return "";
  case RowWild:return wildWanted?"On":"Off";
  case RowMotion:return calmPaper||uiCalm?"Calm":"Full";
@@ -166,7 +170,7 @@ static const char* valueOf(int i,char*a){
 static const char* labelOf(int i,bool band){
  static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Look speed","The Pale Shore","Again","Mission settings","Guns","Horde","Radio","Ambience","Gore","Subtitles"};
 #ifdef VEYRA_SQUAD
- if(i>=RowSquad)return squad::label(i);
+ if(i>=RowSquad&&i<RowTune)return squad::label(i);
  if(i==RowHorde&&squad::inMission)return squad::guest()?"Disconnect":"End co-op";
  if(i==RowAgain&&squad::inMission)return "Restart together";
 #endif
@@ -175,9 +179,11 @@ static const char* labelOf(int i,bool band){
  if(i==RowMode)return "Play";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
- if(i==RowRig)return "Body camera set-up";
- if(i>=RowTune&&i<=RowTuneEnd)return cam::dialName[i-RowTune];
- if(i==RowTuneReset)return "Back to the usual";
+ if(i==RowComic)return "Art style";
+ if(i==RowRig)return "Advanced camera";
+ if(i==RowCamLook)return "Look";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
+ if(i>=RowTune&&i<=RowTuneEnd)return cam::knob[i-RowTune].name;
+ if(i==RowTuneReset)return "Reset the camera";
  if(i==RowWild)return "Fire and lightning (trial)";
  if(i==RowMotion)return "Paper motion";
  if(i==RowFlash)return "Storm flashes";
@@ -190,7 +196,7 @@ static float markY,markH=41,fromY,fromH=41,markT=1,goalY=-1;static int markPage=
 #ifdef VEYRA_SQUAD
 static float helpX(Plate q){return q.x+q.w-24;}
 static void drawTunnelGuide(float x,float y,float right){
- type(x-1,y+51,"Host with Playit",34,cream,serif(-.2f));
+ type(x-1,y+51,"Host with Playit",36,cream,letters());
  type(x,y+81,"Only you need Playit. Friends just need Veyra.",15,soft);
  rule(x,y+101,right,y+101,1,fade(soft,.35f));
  auto step=[&](int n,const char* title,const char* line,const char* extra){
@@ -215,21 +221,21 @@ static void drawMenu(float dt){
  layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
- if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,wayLines[wayChosen],15.5f,soft,serif());}
+ if(page==PageStart){{auto&m=put(13,L+184,Y-34,150,150,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=fmodf(elapsed,600);m.a=.45f;m.b=0;}type(L-3,Y+72,"Veyra",82,cream,letters());type(L+1,Y+104,wayLines[wayChosen],mn(14.5f,14.5f*(menuW-menuPad-22)/mx(1,measure(wayLines[wayChosen],14.5f,1))),soft,serif());}
 #ifdef VEYRA_SQUAD
  else if(page==PageTunnelGuide)drawTunnelGuide(L,Y,X+menuW-menuPad);
  else if(page==PageSquad){
   char line[110];
-  type(L-1,Y+51,squad::muting?"Mute players":squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
+  type(L-1,Y+51,squad::muting?"Mute players":squad::connected()?"Your squad":"Play co-op",36,cream,letters());
   const char* status=squad::status(line,sizeof line);
   type(L,Y+83,status,mn(15,15.f*(menuW-2*menuPad)/mx(1,measure(status,15))),cream);
   const char* text=squad::detail();float size=mn(13.5f,13.5f*(menuW-2*menuPad)/mx(1,measure(text,13.5f)));
   type(L,Y+107,text,size,soft);
   rule(L,Y+126,X+menuW-menuPad,Y+126,1,fade(soft,.35f));
  }
- else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",31,cream,serif());
+ else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",34,cream,letters());
 #endif
- else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Body camera":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
+ else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
  if(page==PageSettings)type(X+menuW-menuPad,Y+53,"",12.5f,soft,sans(1));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
@@ -243,14 +249,17 @@ static void drawMenu(float dt){
  if(markPage!=page+8*rootPage){markPage=page+8*rootPage;markY=fromY=goalY=to.y;markH=fromH=to.h;markT=1;}
  if(to.y!=goalY){fromY=markY;fromH=markH;goalY=to.y;markT=0;}
  markT=uiInstant||uiCalm?1:mn(1,markT+dt/.18f);{float k=1-markT;k=1-k*k*k;markY=mix(fromY,to.y,k);markH=mix(fromH,to.h,k);}
- box(to.x,markY,to.w,markH,9,accent);
+ // An ember lies behind the chosen row, and burns at its edge.
+ box(to.x,markY,to.w,markH,4,{.50f,.085f,.040f,.50f},{1.f,.36f,.16f,.42f},1);box(to.x,markY,3,markH,1.5f,{1.f,.42f,.18f,1});
  for(int i:rowsOf(page)){
   Plate q=rowAt_[i];float on=clamp(1-absf(markY+markH*.5f-q.y-q.h*.5f)/q.h),R=q.x+q.w-14,mid=q.y+q.h*.5f;bool big=q.h>35;
-  Color main=blend(cream,ink,on),side_=blend(soft,ink,on);
+  Color main=blend(blend(cream,soft,.35f),Color{1,.965f,.90f,1},on),side_=blend(soft,accent,on);
   if(page==PageSettings&&sectionOf(i))type(L,q.y-8,sectionOf(i),10,soft,sans(0,1.7f));
   const char*name=labelOf(i,band);float size=big?18.5f:15.5f;
   if(i>=RowWorld&&i<RowRename)size=mn(size,size*(q.w-28-(i-RowWorld+worldTop?0:50))/mx(1,measure(name,size,1)));
-  type(L,mid+(big?6.2f:5.2f),name,size,main,big?serif():sans());
+  if(big&&!(i>=RowWorld&&i<RowRename)){char caps[64];size_t n_=0;for(;name[n_]&&n_<63;n_++)caps[n_]=name[n_]>='a'&&name[n_]<='z'?char(name[n_]-32):name[n_];caps[n_]=0; // cut in stone
+   const char*v_=valueOf(i,a);float room=q.w-34-(*v_?measure(v_,14)+16:0),s_=15;s_=mn(s_,s_*room/mx(1,measure(caps,s_,1,1.5f)));type(L,mid+5.4f,caps,s_,main,serif(1.5f*s_/15));}
+  else type(L,mid+(big?6.2f:5.2f),name,big?size:size-.5f,main,serif());
   const char*v=valueOf(i,a);bool steps=stepper(i);float shove=steps?10*on:0,w=measure(v,14);
 #ifdef VEYRA_SQUAD
   if(squad::hasGuide(i)){
@@ -260,14 +269,14 @@ static void drawMenu(float dt){
    shove=33;
   }
   if(i==RowCallsign&&squad::editingName&&squad::replaceName)
-   box(R-w-4,mid-11,w+8,22,3,fade(ink,.16f));
+   box(R-w-4,mid-11,w+8,22,3,fade(accent,.20f));
 #endif
   type(R-shove,mid+5.2f,v,14,side_,sans(1));
 #ifdef VEYRA_SQUAD
   if(i==RowCallsign&&squad::editingName&&!squad::replaceName&&(uiInstant||fract(float(caretClock()))<.6f))
    rule(R+3,mid-8,R+3,mid+9,.8f,main);
 #endif
-  if(steps&&on>.05f){type(R-shove-w-7,mid+4.7f,"\xE2\x80\xB9",16,fade(ink,on),sans(1));type(R+3,mid+4.7f,"\xE2\x80\xBA",16,fade(ink,on),sans(1));}
+  if(steps&&on>.05f){type(R-shove-w-7,mid+4.7f,"\xE2\x80\xB9",16,fade(accent,on),sans(1));type(R+3,mid+4.7f,"\xE2\x80\xBA",16,fade(accent,on),sans(1));}
   if(slider(i)){
    float x=L+slideX,k=slideAt(i);rule(x,mid,x+slideW,mid,1.1f,fade(main,.30f));
    if(i!=RowHour)rule(x,mid,x+slideW*k,mid,1.1f,main);
@@ -467,9 +476,11 @@ static bool uiMoving(){return menuE.busy()||mapE.busy()||markT<1||(showMap&&(cha
 static float downX,downY,downCX,downCZ;static int dragRow=-1;static bool moved;
 static int rowAt(float x,float y){for(int i:rowsOf(page)){auto&r=rowAt_[i];if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<r.y+r.h)return i;}return -1;}
 enum{PointMove,PointDown,PointDrag,PointUp};
+static int markAt(float px,float py);
 static void uiPointer(float fx,float fy,int phase){
  float x=pointX=fx*ux,y=pointY=fy*uy;
  if(photo||islandAsked)return;
+ if(!menu&&!showMap&&raid::on&&raid::choosing()){int i=markAt(x,y);if(phase==PointMove||phase==PointDrag)raid::pointAt(i);else if(phase==PointDown&&i>=0){raid::pointAt(i);raid::take(i);}return;}
 #ifdef VEYRA_SQUAD
  if(menu&&squad::scores.held)return;
  if(menu&&squad::link.request()&&x>=ux-228&&x<=ux-28&&y>=72&&y<=113){

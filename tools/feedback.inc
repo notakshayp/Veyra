@@ -19,6 +19,20 @@
    horde::shot(origin,d,120,true);hit.finish(.016f);
    say_(hit.marker==Result::Headshot&&!lives(*target),"confirmed headshot at 100 m");
    {bool was=cam::wanted;cam::wanted=false;countM=0;drawSight();say_(countM==idleMarks+16,"gold split hit marker drawn in the clear view");cam::wanted=was;}
+   { // every number of the camera, and what a look is
+    bool fits=true;for(int k=0;k<cam::Looks;k++)for(int i=0;i<cam::Dials;i++)fits&=cam::look_[k][i]>=cam::knob[i].lo-1e-4f&&cam::look_[k][i]<=cam::knob[i].hi+1e-4f&&absf(cam::snap(i,cam::look_[k][i])-cam::look_[k][i])<cam::knob[i].step*.3f;say_(fits,"every look can be reached with its sliders");
+    float keep[cam::Dials];memcpy(keep,cam::dial,sizeof keep);bool named=true;for(int k=0;k<cam::Looks;k++){cam::wear(k);named&=cam::lookNow()==k;}cam::dial[cam::Flare]=1.9f;named&=cam::lookNow()==cam::Looks;say_(named,"a look knows its name, and one changed is your own");
+    bool wide_=true;for(float c:{0.f,1.f,2.f}){cam::dial[cam::Curve]=c;cam::dial[cam::Fov]=100;float a,b,d;bend(a,b,d);float r=float(width)/height,q=r*r/(1+r*r),seen=atanf(camLens()*r*(a+b*q+d*q*q))*360/PI;wide_&=absf(seen-100)<.6f;}say_(wide_,"the field of view is what it says at any curve");
+    float s60,s120;cam::dial[cam::Shutter]=4;s60=cam::open(1/60.f)/60;s120=cam::open(1/120.f)/120;say_(absf(s60-1/125.f)<1e-5f&&absf(s120-1/125.f)<1e-5f,"the shutter stays open as long at any frame rate");
+    say_(dialsText().find("Shutter speed 1/125")!=std::string::npos&&dialsText().find("Film grain")!=std::string::npos,"the numbers can be copied out");memcpy(cam::dial,keep,sizeof keep);
+   }
+   {float was=comicWanted;cycle(RowComic,1);bool flips=comicWanted!=was&&strcmp(valueOf(RowComic,(char*)std::string(64,0).data()),was>0?"Anime (preview)":"Realistic")!=0;cycle(RowComic,1);say_(flips&&comicWanted==was,"the art style switches there and back");}
+   { // marks are taken with a pointer
+    auto save=gifts::self();auto hand_=raid::hand;auto& b=gifts::self();b.pending=true;b.option[0]=0;b.option[1]=1;b.option[2]=2;int n=b.offered();float s,g,y;spread_(s,g,y);bool right=n>1;for(int i=0;i<n;i++)right&=markAt(ux*.5f+(i-(n-1)*.5f)*g,y)==i;
+    right&=markAt(4,y)==-1&&markAt(ux*.5f,uy-3)==-1;say_(right,"the pointer finds each mark and nothing between them and the rim");
+    raid::hand.sent=-1;raid::pointAt(n-1);int f=int(clamp((raid::hand.lean*.5f+.5f)*n,0,n-.01f));say_(raid::hand.focus==n-1&&f==n-1,"the mark under the pointer is the one lit");raid::pointAt(-1);say_(raid::hand.focus==n-1,"leaving a mark forgets nothing");
+    gifts::self()=save;raid::hand=hand_;
+   }
    { // the hands lead and the chest follows
     bool was=cam::wanted;float ease_=easeTop,yaw_=player.yaw,pitch_=player.pitch;easeTop=mn(easeTop,.9f);cam::wanted=true;cam::freeX=cam::freeY=0;bool menu_=menu;menu=0;
     if(worn()){countM=0;int m=countM;drawSight();say_(countM==m,"nothing drawn over the body view when a round lands");}

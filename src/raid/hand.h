@@ -28,6 +28,8 @@ static bool take(int n){
  return true;
 }
 static void visionLook(float dx){if(hand.ready())hand.lean=clamp(hand.lean+dx*.0052f,-1.f,1.f);}
+static bool choosing(){return holding()&&still>.3f&&gifts::self().pending;} // a pointer is wanted
+static void pointAt(int i){int n=gifts::self().offered();if(i>=0&&i<n&&hand.sent<0){hand.focus=i;hand.lean=(i+.5f)*2/n-1;}}
 static bool visionClick(){if(still<.5f)return visionOpen();take(hand.focus);return true;}
 static void visionTick(float dt){
  auto& b=gifts::self();auto& h=hand;bool on_=holding();
