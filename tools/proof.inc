@@ -119,8 +119,20 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
     for(int i=0;i<4;i++)body(ahead(3.4f+1.3f*i,-1.7f+1.1f*i),i%3,i*5+2);for(int i=0;i<9;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-people"+e).c_str());
     armed::wantAim=true;for(int i=0;i<22;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-aim"+e).c_str());armed::wantAim=false;}comicWanted=0;}
   if(n=="menus"){ // every page of the menu, the three marks, and the icon's own mark on black
-   enter(0);cam::wanted=true;player.hour=17.35f;player.x=-355;player.z=1816.2f;resetMotion();step();menu=1;for(int q:{PagePause,PageSettings,PageControls,PageCamera,PageLens,PagePicture,PageMix}){turnTo(q);step();step();save(("menu-"+std::to_string(q)).c_str());}
-   rootPage=PageStart;turnTo(PageStart);step();step();save("menu-start");turnTo(PageCredits);step();step();save("menu-credits");turnTo(PageCamera);rootPage=PagePause;menu=0;
+   enter(0);cam::wanted=true;player.hour=17.35f;player.x=-355;player.z=1816.2f;resetMotion();step();menu=1;auto show_=[&](const char* as){for(int i=0;i<3;i++)step();save(as);};turnTo(PagePause);show_("menu-pause");turnTo(PageSettings);for(int i=0;i<tabsN;i++){tab=tabAt(i);sel=rowsOf(PageSettings)[0];show_((std::string("menu-set-")+tabNames[tab]).c_str());}
+   for(int q:{PageCamera,PageLens,PagePicture,PageMission}){turnTo(q);show_(("menu-"+std::to_string(q)).c_str());}
+   {auto& b=gifts::self();b.total=64;b.heads=21;b.damageDealt=9120;raid::director.time=512;raid::director.fired=310;raid::director.landed=171;raid::phase=raid::Dead;turnTo(PageFallen);show_("menu-results");raid::phase=raid::Camp;}
+   raid::leave();rootPage=PageStart;turnTo(PageStart);show_("menu-start");turnTo(PageCredits);show_("menu-credits");
+#ifdef VEYRA_SQUAD
+   turnTo(PageJoin);squad::typedCode="KRT7";sel=RowCode;show_("menu-join");squad::notice="No game with that code. Check it with your host.";show_("menu-join-wrong");squad::notice=nullptr;
+   if(squad::link.open(nullptr,true)){auto now_=squad::seconds();const char* who_[]={"Akshay","Pavan","Mira","Dev"};squad::scores.mine=squad::Callsign::from(who_[0]);
+    squad::room.state=squad::Room::Open;squad::room.hosting=true;squad::room.code="KRT7QM";
+    for(int n_=1;n_<=4;n_+=n_==1?1:2){for(int i=1;i<n_;i++){auto& p=squad::link.peers[i];p.used=p.live=true;p.last=p.measuredAt=now_+99;p.rtt=.05*i;squad::scores.names[i]=squad::Callsign::from(who_[i]);}
+     turnTo(PageLobby);squad::setStage();squad::readyMine=n_>1;squad::readyMask=n_>1?1|2:0;for(int i=0;i<24;i++){for(auto& p:squad::link.peers)p.last=p.measuredAt=squad::seconds();squad::poseStage(1/60.f);frame(false);}
+     if(n_==4)squad::countLeft=2.4f;show_(("menu-lobby-"+std::to_string(n_)).c_str());}
+    squad::link.fd>=0?(void)close(squad::link.fd):(void)0;squad::link.fd=-1;for(auto& p:squad::link.peers)p=squad::Peer();squad::link.slot=-1;squad::strikeStage();squad::closeRoom();}
+#endif
+   turnTo(PageStart);menu=0;enter(0);
    trial::off="icon";for(int k=0;k<12;k++)step();save("icon");trial::off="";
   }
   if(n=="runes"){enter(0);player.hour=19.4f;field();step();iris();settle_(20);trial::off="runes";step();save("runes");trial::off="";}

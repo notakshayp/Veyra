@@ -26,7 +26,7 @@ static void forgetVotes(){readyMine=false;readyMask=0;countLeft=-1;gathered.read
 static bool staged=false;static State stageBefore{};static bool stageLamp=false,stageArmed=false,stageCurtain=false;
 static V3 stand(int i){
  // The first two places are the middle ones, so that a pair stands together.
- static const float side[]={.15f,1.42f,-1.12f,2.69f},far_[]={4.0f,4.15f,4.45f,4.6f};
+ static const float side[]={.72f,1.74f,-.24f,2.98f},far_[]={4.1f,4.25f,4.65f,4.75f};
  float s=sinf(player.yaw),c=cosf(player.yaw),r=side[i],d=far_[i];
  V3 p{player.x+s*d+c*r,0,player.z-c*d+s*r};p.y=ground(p.x,p.z);return p;
 }

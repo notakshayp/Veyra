@@ -228,7 +228,7 @@ static const char* labelOf(int i,bool band){
  if(i>=RowSquad&&i<RowTune)return squad::label(i);
  if(i==RowHorde&&squad::inMission)return squad::guest()?"Disconnect":"End co-op";
  if(i>=RowRemove1&&i<=RowRemove3){static char who[3][40];int k=i-RowRemove1;snprintf(who[k],40,"Remove %s",squad::standings(squad::seconds()).label(k+1));return who[k];}
- if(i==RowReady)return squad::readyMine?"Not ready":"Ready";
+ if(i==RowReady)return squad::readyMine?"Wait, not yet":"Ready";
 #endif
  if(i==RowHorde&&hordeOn())return "Leave the mission";
  if(i>=RowBind&&i<=RowBindEnd)return binds[i-RowBind].name;
@@ -685,7 +685,7 @@ static void drawResults(){
  int best=0;for(int i=1;i<n;i++)if(l[i].kills>l[best].kills)best=i;
  float H=166+n*50+58,Y=(uy-H)*.5f;glass(X,Y,W,H,18);char a[80];int s_=int(t);
  type(X+30,Y+54,won?"You broke the stone":"The island kept you",32,cream,letters());
- snprintf(a,sizeof a,"%s, %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"normal":rules::now.size==rules::Huge?"huge":"smaller");type(X+30,Y+82,a,15,soft);
+ snprintf(a,sizeof a,"%s difficulty, %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"normal":rules::now.size==rules::Huge?"huge":"smaller");type(X+30,Y+82,a,15,soft);
  snprintf(a,sizeof a,"%d:%02d",s_/60,s_%60);type(X+W-30,Y+54,a,28,cream,sans(1));type(X+W-30,Y+82,"survived",14,soft,sans(1));
  float right=X+W-30,step=mn(108,(W-230)/4);const char*const head[]={"Kills","Headshots","Damage","Runes"};
  for(int k=0;k<4;k++)type(right-step*(3-k),Y+124,head[k],13.5f,soft,sans(1));rule(X+30,Y+136,right,Y+136,.6f,fade(soft,.35f));
