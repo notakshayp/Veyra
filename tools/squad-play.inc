@@ -4,6 +4,39 @@ if(simulate&&getenv("SQUAD_TEST")){
  auto check=[](bool good,const char* reason){if(!good){fprintf(stderr,"FAIL %s\n",reason);exit(2);}printf("PASS %s\n",reason);};
  setbuf(stdout,nullptr);
  auto initial=player;
+ if(server){
+  // Test the same control path used by the menu without asking the OS
+  // for a router mapping, a microphone, or a live network.
+  if(!squad::TailInterface::current().valid()){
+   menu=1;turnTo(PageSquad);cycle(RowTailnet,1);
+   check(!squad::connected()&&!squad::online&&!squad::gateway.ref&&squad::notice,
+         "missing Tailscale stays offline without router mapping");
+  }
+  squad::Person friend_;friend_.present=true;friend_.updated=10;
+  check(!friend_.interrupted(10.2)&&friend_.interrupted(10.5)&&friend_.interrupted(15.0)&&
+        !friend_.interrupted(15.4),"bounded five second input grace");
+  friend_.updated=15.5;
+  check(!friend_.interrupted(15.5)&&!friend_.interrupted(16.2),"resume and cooldown");
+  auto& z=horde::zed[0];auto before=z;
+  z=horde::Zed{};z.s=horde::Chase;z.gen=77;
+  for(auto& bone:z.b)bone.p={0,0,-8};
+  z.b[horde::Head].p.y=1.7f;z.b[horde::Neck].p.y=1.5f;z.b[horde::Chest].p.y=1.1f;
+  squad::history.record(100);
+  for(auto& bone:z.b)bone.p.x+=2.f;
+  armed::V3 from{0,1.78f,0},dir{0,0,-1};
+  horde::Hit h{};
+  check(!horde::through(z,from,dir,12,h),"moving target has left the original aim point");
+  {
+   squad::GuestTrace trace(100.14,.08,true);
+   check(horde::shotPose&&horde::shotPose(0)&&horde::through(z,from,dir,12,h,horde::shotPose(0))&&h.head&&h.at.x>1.9f,
+         "rewound headshot attaches to the moving zombie");
+   check(!horde::through(z,from,dir,4,h,horde::shotPose(0)),"nearer terrain still blocks the shot");
+   z.gen++;
+   check(!horde::shotPose(0),"never reuse an earlier spawn");
+  }
+  check(!horde::shotPose&&!squad::history.select(100.19,.21),"180 ms limit and restored host aim");
+  z=before;squad::history.reset();
+ }
  menu=1;turnTo(PageStart);cycle(RowSquad,1);check(page==PageSquad,"co-op page");
  bool reverse=getenv("REVERSE_INVITE");
  if(server!=reverse){
@@ -31,6 +64,8 @@ if(simulate&&getenv("SQUAD_TEST")){
  auto& radio=squad::radio;
  radio.focused=true;radio.mode=squad::Mode::Hold;radio.pressed=true;
  bool verified=false,paired=false;int restarted=0;
+ bool interrupt=getenv("SQUAD_BLIP"),paused=false,shielded=false,resumed=false;
+ uint64_t priorSeq=0;float priorHp=0;
  bool started=false,met=false,alive=false,moved=false,hit=false,fired=false,second=false;
  armed::V3 origin{};float movedBy=0;int age=0,other=server?1:0;auto start=squad::seconds();
  long energy=0;int target=-1;U firstRun=0;
@@ -47,9 +82,19 @@ if(simulate&&getenv("SQUAD_TEST")){
     origin=squad::players[other].latest.at;met=true;printf("slot %d map %u, camp %.1f %.1f\n",squad::link.slot,seed,raid::camp.x,raid::camp.z);
     check(squad::link.slot==(server?0:1),"assigned slot");
     check(armed::man::squadmates[other].visible,"teammate visible");
+    squad::selectRow(RowFriends);
+    squad::selectRow(RowMute0+other);
+    check(squad::muting&&radio.speakers[other].muted&&!radio.speakers[squad::link.slot].muted,
+          "mute one teammate");
+    squad::selectRow(RowMute0+other);squad::selectRow(RowBack);closeMenu();
+    check(!squad::muting&&!radio.speakers[other].muted,"restore local audio");
     if(server){
      armed::V3 pos=raid::atCamp({-1.35f,0,-6.f});auto* z=raid::spawn(pos.x,pos.z);
      check(raid::director.soldiers==2,"crowd scales as guest enters play");
+     auto hp=gifts::party[1].hp;
+     gifts::linkGrace[1]=true;gifts::hurt(1,50);
+     check(gifts::party[1].hp==hp&&gifts::nearestPlayer(gifts::party[1].at)!=1,"grace protects only the missing guest");
+     gifts::linkGrace[1]=false;
      check(z,"spawn target");target=int(z-horde::zed);
      z->hp=8;for(int k=0;k<18;k++)gifts::party[1].gain(gifts::unitKill); // the next one earns the first page
      z->mind.t=30;z->mind.mood=horde::Rest;z->mind.roams=false;
@@ -100,11 +145,27 @@ if(simulate&&getenv("SQUAD_TEST")){
     if(!server)check(squad::fxTop>0,"guest received host VFX");
     printf("remote travel %.2f metres\n",movedBy);check(moved,"remote movement");check(paired,"they were shown at the same moment");verified=true;
    }
+   if(interrupt&&verified&&!server&&!paused){
+    paused=true;auto seat=squad::link.slot;auto run=squad::mission;
+    usleep(5000000);
+    check(seat==squad::link.slot&&run==squad::mission,"guest held position for a five-second interruption");
+   }
+   if(interrupt&&server&&gifts::linkGrace[1]&&!shielded){
+    shielded=true;priorSeq=squad::players[1].seq;priorHp=gifts::party[1].hp;
+    gifts::hurt(1,200);
+    check(squad::link.peers[1].live&&gifts::party[1].hp==priorHp,"protected guest from lethal hit during interruption");
+   }
+   if(shielded&&!resumed&&squad::players[1].seq>priorSeq){
+    resumed=true;
+    check(!gifts::linkGrace[1]&&squad::link.peers[1].live&&gifts::party[1].hp>=priorHp&&
+          gifts::party[1].level==1,"same slot and upgrade after resuming, grace removed");
+   }
    if(!server&&verified)keys['C']=true;
    if(server&&verified&&squad::players[1].latest.quiet)squad::beginHost(seed);
   }
   usleep(19500);
  }
+ if(interrupt)check(server?shielded&&resumed:paused,"interrupted session continued");
  check(met&&second,"joint restart");check(!gifts::party[1].level&&!gifts::party[1].distinct()&&!gifts::party[1].progress,"fresh deck on restart");squad::leave();squad::restore();
  check(!raid::on&&!squad::connected()&&player.key==initial.key&&player.x==initial.x,"exit restores solo");
  return 0;

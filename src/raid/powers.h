@@ -39,10 +39,13 @@ static void (*farHit)(int,bool)=nullptr;               // a guest's shot landed 
 static void remoteHit(int who,bool dead){if(farHit)farHit(who,dead);}
 static int living(){int n=0;for(auto& b:party)n+=b.active&&b.hp>0;return n;}
 static int members(){int n=0;for(auto& b:party)n+=b.active;return n;}
+// Separate from card and respawn grace. The session clears this on
+// the first valid input, slot replacement or leaving multiplayer.
+static bool linkGrace[4]{};
 static int nearestPlayer(V3 at,bool hide=true){
  float best=1e9f;int id=-1;
  for(int i=0;i<4;i++){
-  auto& b=party[i];if(!b.active||b.hp<=0||(hide&&(b.ghost>0||(b.phase>0&&b.sprinting))))continue;
+  auto& b=party[i];if(!b.active||b.hp<=0||linkGrace[i]||(hide&&(b.ghost>0||(b.phase>0&&b.sprinting))))continue;
   float d=size((i==local?raid::me():b.at)-at);if(d<best){best=d;id=i;}
  }
  return id;
@@ -330,7 +333,7 @@ static void finish(int gun,bool empty){
 }
 static void hurt(int id,float damage_){
  if(id<0)return;
- auto& b=party[id];if(b.grace>0||b.hp<=0)return;
+ auto& b=party[id];if(linkGrace[id]||b.grace>0||b.hp<=0)return;
  Scope sc(begin_(),1,id);damage_*=1-mn(.45f,b.val(IronSkin)+(last(b)?b.alt(LastStand):0));
  if(b.has(IronSkin)&&id==local)foley::send(foley::HitWood,.20f,.7f,0,.2f,foley::Dead,2);
  float absorb=mn(b.shield,damage_);if(absorb>0){b.shield-=absorb;if(b.shield<=0){b.shield=0;emit(Shed,b.at+V3{0,1.1f,0},{},Sanctuary);if(b.has(Sanctuary))b.barrier=b.alt(Sanctuary);}}

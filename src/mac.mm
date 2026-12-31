@@ -360,7 +360,10 @@ static CAMetalDisplayLink* glassLink;
 #ifdef VEYRA_SQUAD
  squad::setupMac();
 #endif
-#ifdef FIELD_TEST
+#if defined(VEYRA_COOP_PLAYTEST)
+ dataFolder=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Veyra Co-op Playtest"];
+ [[NSFileManager defaultManager] createDirectoryAtPath:dataFolder withIntermediateDirectories:YES attributes:nil error:nil];
+#elif defined(FIELD_TEST)
  dataFolder=[[[NSBundle mainBundle] bundlePath]stringByDeletingLastPathComponent];
 #else
  dataFolder=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Veyra"];
@@ -381,7 +384,11 @@ static CAMetalDisplayLink* glassLink;
 #ifdef VEYRA_RAKT
  mainWin.title=@"Veyra on RAKT";
 #ifdef VEYRA_SQUAD
+#ifdef VEYRA_COOP_PLAYTEST
+ mainWin.title=@"Veyra 0.40.0  ·  Co-op playtest";
+#else
  mainWin.title=@"Veyra 0.40.0  ·  The Pale Shore";
+#endif
  // Keep the session alive when a display link stops while the host copies a code.
  [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){
   if(ready&&squad::connected()&&(!mainWin.keyWindow||mainWin.isMiniaturized||
@@ -470,7 +477,7 @@ static CAMetalDisplayLink* glassLink;
  [glassLink invalidate];gpu::linked=true;gpu::onGlass=nullptr;
 #endif
 #ifdef VEYRA_SQUAD
- squad::stopMic();squad::gateway.stop();squad::link.stop();
+ squad::hosting(false);squad::stopMic();squad::gateway.stop();squad::link.stop();
 #endif
 if(ready){saveGame();}if(aq)AudioQueueDispose(aq,true);
 #ifdef VEYRA_RAKT

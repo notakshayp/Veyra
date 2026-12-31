@@ -1,6 +1,9 @@
 #pragma once
 // Direct, ephemeral, host-owned UDP room. No directory, discovery service or relay.
 // All wire integers are little endian (the shipped client is arm64 macOS).
+#include "tailnet.h"
+#include "send-clock.h"
+#include <bitset>
 #include <sodium.h>
 #include <arpa/inet.h>
 #include <net/if.h>
@@ -31,6 +34,11 @@ struct Address {
   a[10]=a[11]=255;memcpy(a+12,&be,4);
  }
  uint32_t v4()const{uint32_t x;memcpy(&x,addr.sin6_addr.s6_addr+12,4);return ntohl(x);}
+ bool tail()const{return IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr)&&tailIPv4(v4());}
+ sockaddr_in socket4()const{
+  sockaddr_in v{};v.sin_len=sizeof v;v.sin_family=AF_INET;
+  v.sin_addr.s_addr=htonl(v4());v.sin_port=addr.sin6_port;return v;
+ }
  bool local()const{
   if(!IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr))return !global6();
   auto x=v4();return (x>>24)==10||(x>>24)==127||(x>>20)==0xac1||(x>>16)==0xc0a8||
@@ -64,21 +72,23 @@ inline Address interfaceAddress(bool ipv6){
  }
  freeifaddrs(list);return a;
 }
+constexpr uint16_t tailPort=47831;
 struct Invite {
  Address target;
  Ticket pass{};
- bool reverse=false;
+ bool reverse=false,tailnet=false;
  std::string encode() const{
-  if(!target.valid())return {};
+  if(!target.valid()||(tailnet&&(!target.tail()||reverse||target.addr.sin6_port!=htons(tailPort))))return {};
   Byte raw[34];bool four=IN6_IS_ADDR_V4MAPPED(&target.addr.sin6_addr);
   memcpy(raw,pass.data(),16);memcpy(raw+16,&target.addr.sin6_port,2);
   memcpy(raw+18,target.addr.sin6_addr.s6_addr+(four?12:0),four?4:16);
   char out[60];sodium_bin2base64(out,sizeof out,raw,four?22:34,sodium_base64_VARIANT_URLSAFE_NO_PADDING);
-  return std::string(reverse?"VG6-":"VS6-")+out;
+  return std::string(tailnet?"VT7-":reverse?"VG7-":"VS7-")+out;
  }
  bool decode(const std::string& s){
-  reverse=s.compare(0,4,"VG6-")==0;
-  if((s.size()!=34&&s.size()!=50)||(!reverse&&s.compare(0,4,"VS6-")))return false;
+  tailnet=s.compare(0,4,"VT7-")==0;
+  reverse=s.compare(0,4,"VG7-")==0;
+  if((s.size()!=34&&s.size()!=50)||(!tailnet&&!reverse&&s.compare(0,4,"VS7-")))return false;
   Byte raw[34];size_t n;
   if(sodium_base642bin(raw,sizeof raw,s.data()+4,s.size()-4,nullptr,&n,nullptr,sodium_base64_VARIANT_URLSAFE_NO_PADDING)||!(n==22||n==34))return false;
   memcpy(pass.data(),raw,16);memcpy(&target.addr.sin6_port,raw+16,2);
@@ -87,7 +97,7 @@ struct Invite {
   return target.valid()&&encode()==s;
  }
 };
-enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock};
+enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock, Waiting, Declined};
 constexpr int payload=1100;
 struct Message {
  uint64_t seq;
@@ -109,67 +119,141 @@ struct Peer {
  bool used=false,live=false;
  double last=0,pulse=0,quotaAt=0;
  int quota=0;
- uint64_t sent=0,top=0,mask=0;
+ uint64_t sent=0,top=0;
+ std::bitset<1024> seen{};
+ double probeAt=0,rtt=0;
+ uint64_t probe=0;
  bool fresh(uint64_t seq){
   if(!seq)return false;
-  if(seq>top){uint64_t d=seq-top;mask=d>=64?0:mask<<d;top=seq;}
-  if(top-seq>=64)return false;
-  uint64_t bit=uint64_t(1)<<(top-seq);
-  if(mask&bit)return false;mask|=bit;return true;
+  if(seq>top){seen<<=std::min<uint64_t>(seq-top,seen.size());top=seq;}
+  auto age=top-seq;
+  if(age>=seen.size()||seen[age])return false;
+  seen.set(age);return true;
+ }
+ void echo(uint64_t token,double now){
+  if(!probe||token!=probe)return;
+  probe=0;
+  double elapsed=now-probeAt;
+  if(elapsed<=0||elapsed>.8)return;
+  rtt=rtt>0?rtt*.8+elapsed*.2:elapsed;
  }
 };
 struct WelcomeBody{Key guest,host;Byte slot;};
 struct Link {
  int fd=-1,slot=-1;
- bool server=false,lanOnly=false,waiting=false;
+ bool server=false,lanOnly=false,waiting=false,tailnet=false;
+ TailInterface tunnel{};
+ SendClock ticker;
+
  // A reachable guest can ask the host to send first. Slot zero still runs the game.
  struct Call { Address to;Key key{};double until=0,next=0; } calls[3];
  bool dialFailed=false;
+ // Keep requests outside the roster until approved. The guest still has
+ // to complete the normal encrypted welcome exchange afterwards.
+ struct Request{Address addr;Key guest{};double until=0;};
+ Request requests[3]{};
+ bool requireApproval=false,awaitingApproval=false;
+ const Request* request()const{
+  double now=seconds();
+  for(auto& r:requests)if(r.until>now)return &r;
+  return nullptr;
+ }
+ void review(const Address& addr,const Key& guest,double now){
+  Request* empty=nullptr;
+  for(auto& r:requests){
+   if(r.until<=now){if(!empty)empty=&r;continue;}
+   if(r.addr==addr){
+    if(r.guest==guest)send(addr,entry,Waiting,0,guest.data(),32);
+    return;
+   }
+  }
+  if(!empty){send(addr,entry,Full,0,guest.data(),32);return;}
+  *empty={addr,guest,now+30};
+  send(addr,entry,Waiting,0,guest.data(),32);
+ }
+ void decide(bool approve){
+  auto* r=request();if(!r)return;
+  Request copy=*r;
+  for(auto& pending:requests)if(&pending==r)pending={};
+  if(approve)accept(copy.addr,copy.guest,seconds(),true);
+  else send(copy.addr,entry,Declined,0,copy.guest.data(),32);
+ }
  uint16_t port=0;
  Peer peers[4]{};
  Key entry{},secret{};
  Ticket ticket{};
- double opened=0,helloAt=0;
+ double opened=0,helloAt=0,nextCheck=0,missingSince=0;
  const char* error=nullptr;
  Link()=default;
  Link(const Link&)=delete;
  ~Link(){stop();}
  bool live()const{return fd>=0&&slot>=0;}
- void send(const Address& to,const Key& key,Type kind,uint64_t seq,const void* data,int n){
+ void send(const Address& to,const Key& key,Type kind,uint64_t seq,const void* data,int n,int paced=-1){
   if(fd<0||n<0||n>payload)return;
   Message m;m.seq=seq;m.kind=kind;if(n)memcpy(m.data,data,n);
   Packet p;randombytes_buf(p.nonce,sizeof p.nonce);
   crypto_secretbox_easy(p.cipher,(Byte*)&m,9+n,p.nonce,key.data());
-  sendto(fd,&p,Packet::overhead+n,0,(const sockaddr*)&to.addr,sizeof to.addr);
+  sockaddr_in v4{};
+  const sockaddr* dst=(const sockaddr*)&to.addr;socklen_t len=sizeof to.addr;
+  if(tailnet){
+   if(!to.tail())return;
+   v4=to.socket4();dst=(const sockaddr*)&v4;len=sizeof v4;
+  }
+  if(paced>=0)ticker.stage(fd,paced,dst,len,&p,Packet::overhead+n);
+  else sendto(fd,&p,Packet::overhead+n,0,dst,len);
  }
  void sendTo(int i,Type kind,const void* data=nullptr,int n=0){
-  auto& p=peers[i];if(p.used)send(p.addr,p.tx,kind,++p.sent,data,n);
+  auto& p=peers[i];if(p.used)send(p.addr,p.tx,kind,++p.sent,data,n,(kind==Input||kind==Scene)?i:-1);
  }
  template<class T>void put(int i,Type kind,const T& d){
   static_assert(sizeof d<=payload&&std::is_trivially_copyable<T>::value);
   sendTo(i,kind,&d,sizeof d);
  }
  void stop(const char* why=nullptr){
+  ticker.stop();
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
-  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=false;
+  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=false;tunnel={};
   for(auto& c:calls)c=Call{};
+  for(auto& r:requests)r={};
+  requireApproval=awaitingApproval=false;missingSince=nextCheck=0;
  }
- bool open(const Invite* join=nullptr,bool local=false){
+ bool open(const Invite* join=nullptr,bool local=false,bool useTailnet=false){
   stop();if(join&&join->reverse){error="Choose Host online to accept a friend code.";return false;}
   if(sodium_init()<0){error="Network encryption unavailable";return false;}
-  fd=socket(AF_INET6,SOCK_DGRAM,0);int dual=0,buf=512*1024;
-  Address bindTo;
-  socklen_t len=sizeof bindTo.addr;
-  if(fd<0||setsockopt(fd,IPPROTO_IPV6,IPV6_V6ONLY,&dual,sizeof dual)||
-    fcntl(fd,F_SETFL,O_NONBLOCK)<0||::bind(fd,(sockaddr*)&bindTo.addr,len)||
-    getsockname(fd,(sockaddr*)&bindTo.addr,&len)){
+  tailnet=join?join->tailnet:useTailnet;
+  if(tailnet){
+   tunnel=TailInterface::current();nextCheck=seconds()+2;
+   if(!tunnel.valid()||(join&&!join->target.tail())){
+    stop("Connect Tailscale on this Mac, then retry.");return false;
+   }
+   // Never fall back to a wildcard socket or another network.
+   sockaddr_in bindTo{};bindTo.sin_family=AF_INET;bindTo.sin_len=sizeof bindTo;
+   bindTo.sin_addr=tunnel.ip;bindTo.sin_port=join?0:htons(tailPort);
+   socklen_t len=sizeof bindTo;
+   fd=socket(AF_INET,SOCK_DGRAM,0);
+   if(fd<0||setsockopt(fd,IPPROTO_IP,IP_BOUND_IF,&tunnel.index,sizeof tunnel.index)||
+      fcntl(fd,F_SETFL,O_NONBLOCK)<0||::bind(fd,(sockaddr*)&bindTo,len)||
+      getsockname(fd,(sockaddr*)&bindTo,&len)){
+    stop("Cannot open the Tailscale game port.");return false;
+   }
+   port=bindTo.sin_port;
+  }else{
+   fd=socket(AF_INET6,SOCK_DGRAM,0);int dual=0;
+   Address bindTo;
+   socklen_t len=sizeof bindTo.addr;
+   if(fd<0||setsockopt(fd,IPPROTO_IPV6,IPV6_V6ONLY,&dual,sizeof dual)||
+      fcntl(fd,F_SETFL,O_NONBLOCK)<0||::bind(fd,(sockaddr*)&bindTo.addr,len)||
+      getsockname(fd,(sockaddr*)&bindTo.addr,&len)){
     stop("Could not start the game socket");return false;
+   }
+   port=bindTo.addr.sin6_port;
   }
-  setsockopt(fd,SOL_SOCKET,SO_RCVBUF,&buf,sizeof buf);
-  port=bindTo.addr.sin6_port;opened=seconds();helloAt=0;server=!join;lanOnly=local;
-  if(join){
+  int buf=512*1024;setsockopt(fd,SOL_SOCKET,SO_RCVBUF,&buf,sizeof buf);
+  opened=seconds();helloAt=0;server=!join;lanOnly=local||tailnet;
+  requireApproval=server&&tailnet;
+  if(join){ // The invite supplies the remote endpoint, never our bind address.
    ticket=join->pass;auto& p=peers[0];p.addr=join->target;p.used=true;
    crypto_kx_keypair(p.pub.data(),secret.data());
   }else{randombytes_buf(ticket.data(),ticket.size());slot=0;}
@@ -197,10 +281,12 @@ struct Link {
   return true;
  }
  std::string code(Address addr)const{
-  if(!server&&!waiting)return {};if(!addr.addr.sin6_port)addr.addr.sin6_port=port;
-  return Invite{addr,ticket,waiting}.encode();
+  if(!server&&!waiting)return {};
+  if(tailnet){addr.ip4(tunnel.ip.s_addr);addr.addr.sin6_port=port;}
+  if(!addr.addr.sin6_port)addr.addr.sin6_port=port;
+  return Invite{addr,ticket,waiting,tailnet}.encode();
  }
- void accept(const Address& from,const Key& guest,double now){
+ void accept(const Address& from,const Key& guest,double now,bool approved=false){
   int free=0;
   for(int i=3;i>=1;i--){
    auto& p=peers[i];if(!p.used)free=i;
@@ -211,6 +297,7 @@ struct Link {
   if(!free){send(from,entry,Full,0,guest.data(),32);return;}
   auto& p=peers[free];
   if(!p.used){
+   if(requireApproval&&!approved){review(from,guest,now);return;}
    Key sk;crypto_kx_keypair(p.pub.data(),sk.data());
    int err=crypto_kx_server_session_keys(p.rx.data(),p.tx.data(),p.pub.data(),sk.data(),guest.data());
    sodium_memzero(sk.data(),sk.size());if(err)return;
@@ -221,6 +308,16 @@ struct Link {
  template<class Handler>void pump(Handler handle){
   if(fd<0)return;
   double now=seconds();
+  if(tailnet&&now>=nextCheck){
+   nextCheck=now+2;
+   auto active=TailInterface::current();
+   if(active.index==tunnel.index&&active.ip.s_addr==tunnel.ip.s_addr)missingSince=0;
+   else if(!missingSince)missingSince=now;
+   else if(now-missingSince>=6){stop("Tailscale changed. Reconnect and rehost.");return;}
+  }
+  if(requireApproval)for(auto& r:requests)if(r.until&&now>=r.until){
+   send(r.addr,entry,Declined,0,r.guest.data(),32);r={};
+  }
   if(server)for(auto& c:calls)if(c.until){
    if(now>=c.until){c=Call{};dialFailed=true;continue;}
    if(now>=c.next){send(c.to,c.key,Knock,0,ticket.data(),ticket.size());c.next=now+.4;}
@@ -230,7 +327,14 @@ struct Link {
   }
   for(int k=0;k<384;k++){
    Packet packet;Address from;socklen_t len=sizeof from.addr;
-   auto count=recvfrom(fd,&packet,sizeof packet,0,(sockaddr*)&from.addr,&len);
+   sockaddr_in v4{};
+   sockaddr* source=tailnet?(sockaddr*)&v4:(sockaddr*)&from.addr;
+   if(tailnet)len=sizeof v4;
+   auto count=recvfrom(fd,&packet,sizeof packet,0,source,&len);
+   if(count>=0&&tailnet){
+    from.ip4(v4.sin_addr.s_addr);from.addr.sin6_port=v4.sin_port;
+    if(!from.tail())continue;
+   }
    if(count<0)break;
    if(count<Packet::overhead||(lanOnly&&!from.local()))continue;
    int n=int(count)-Packet::overhead,i=0;
@@ -253,30 +357,43 @@ struct Link {
     p.last=now;
     if(msg.kind==Bye){
      if(!server){stop("The host ended the game");return;}
-     p=Peer();handle(i,Bye,msg,0);continue;
+     ticker.clear(i);p=Peer();handle(i,Bye,msg,0);continue;
     }
     if(!p.live){p.live=true;for(auto& c:calls)if(c.to==from)c=Call{};handle(i,Welcome,msg,0);}
+    if(msg.kind==Ping&&n==sizeof(uint64_t)){
+     uint64_t token;memcpy(&token,msg.data,sizeof token);
+     if(server)p.echo(token,now);
+     else put(0,Ping,token);
+    }
     if(msg.kind>=Input&&msg.kind<=Effects)handle(i,Type(msg.kind),msg,n);
    }else if((i==4||!p.live)&&unlock(entry)){
     if(server&&msg.kind==Hello&&n==32){
      Key guest;memcpy(guest.data(),msg.data,32);accept(from,guest,now);
     }else if(!server&&slot<0){
+     if(n==32&&!sodium_memcmp(peers[0].pub.data(),msg.data,32)){
+      if(msg.kind==Waiting){awaitingApproval=true;continue;}
+      if(msg.kind==Declined){stop("The host declined the request.");return;}
+     }
      if(msg.kind==Full&&n==32&&!sodium_memcmp(peers[0].pub.data(),msg.data,32)){stop("Squad full (4 players)");return;}
      WelcomeBody w;
      if(msg.kind==Welcome&&msg.read(w,n)&&w.guest==p.pub&&w.slot>=1&&w.slot<=3&&
         !crypto_kx_client_session_keys(p.rx.data(),p.tx.data(),p.pub.data(),secret.data(),w.host.data())){
-      sodium_memzero(secret.data(),secret.size());slot=w.slot;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
+      sodium_memzero(secret.data(),secret.size());slot=w.slot;awaitingApproval=false;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
      }
     }
    }
   }
-  if(!waiting&&slot<0&&now-opened>12){stop("Host unreachable. Check the invite and network.");return;}
+  if(!waiting&&slot<0&&now-opened>(awaitingApproval?31:12)){stop(awaitingApproval?"Host approval timed out.":tailnet?"Check Tailscale access to the host.":"Host unreachable. Check the invite and network.");return;}
   for(int i=0;i<4;i++){
    auto& p=peers[i];if(!p.used||slot<0)continue;
    if(now-p.last>(p.live?12:4)){
     if(!server){stop("Lost connection to host");return;}
-    p=Peer();Message msg{};handle(i,Bye,msg,0);
-   }else if(p.live&&now>p.pulse){p.pulse=now+.8;sendTo(i,Ping);}
+    ticker.clear(i);p=Peer();Message msg{};handle(i,Bye,msg,0);
+   }else if(p.live&&now>p.pulse){
+    p.pulse=now+.8;
+    if(server){p.probe=p.sent+1;p.probeAt=now;put(i,Ping,p.probe);}
+    else sendTo(i,Ping);
+   }
   }
  }
 };

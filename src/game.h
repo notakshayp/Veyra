@@ -17,7 +17,7 @@ static bool firstWalk;
 #ifdef VEYRA_SQUAD
 namespace squad {
  static bool connected(),guest(),linkWaiting();
- static bool online=false,inMission=false,pending=false,returningHome=false;
+ static bool muting=false,online=false,inMission=false,pending=false,returningHome=false;
  static bool temporary(){return pending||inMission||returningHome;}
 }
 #endif
@@ -124,7 +124,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -155,17 +155,19 @@ static const std::vector<int>& rowsOf(int k){
  static const std::vector<int> solo={RowWalk,RowMode,RowSquad,RowSettings,RowControls,RowQuit},
   home={RowWalk,RowMode,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
   pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  host={RowCopy,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowLeave},
-  lan={RowCopy,RowStart,RowVoice,RowListen,RowLeave},
+  host={RowCopy,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
+  lan={RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
-  ready={RowOnline,RowLan,RowPaste,RowJoin,RowReceive,RowBack},
+  voices={RowMute0,RowMute1,RowMute2,RowMute3,RowBack},
+  ready={RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowReceive,RowBack},
   end={RowAgain,RowSquad,RowHorde},visitor={RowSquad,RowHorde},
-  accepting={RowCopy,RowAlternate,RowLeave},waiting={RowVoice,RowListen,RowLeave},talk={RowVoice,RowListen,RowLeave,RowBack},
-  server={RowCopy,RowAlternate,RowDial,RowVoice,RowListen,RowLeave,RowBack},
-  serverLan={RowCopy,RowVoice,RowListen,RowLeave,RowBack};
+  accepting={RowCopy,RowAlternate,RowLeave},waiting={RowVoice,RowListen,RowFriends,RowLeave},talk={RowVoice,RowListen,RowFriends,RowLeave,RowBack},
+  server={RowCopy,RowAlternate,RowDial,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
+  serverLan={RowCopy,RowVoice,RowListen,RowFriends,RowLeave,RowBack};
  if(k==PageSquad){
   if(!squad::connected())return ready;
   if(squad::linkWaiting())return accepting;
+  if(squad::muting)return voices;
   if(squad::guest())return squad::inMission?talk:waiting;
   if(squad::inMission)return squad::online?server:serverLan;
   return squad::online?host:lan;
@@ -432,6 +434,7 @@ static int armedHint=2;
 void keyEvent(int k,bool down){
  if(k<0||k>255)return;
 #ifdef VEYRA_SQUAD
+ if(down&&squad::requestKey(k))return;
  if(k=='V'&&squad::connected()){squad::radio.pressed=down&&!menu;return;}
  if(down&&menu&&page==PageSquad&&k==27){squad::selectRow(RowBack);return;}
  if(down&&squad::connected()&&k=='O')return;

@@ -127,6 +127,7 @@ static const char* valueOf(int i,char*a){
  case RowPaste:if(squad::typedInvite.empty())return "Cmd + V";
   snprintf(a,48,"...%s",squad::typedInvite.substr(squad::typedInvite.size()>8?squad::typedInvite.size()-8:0).c_str());return a;
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
+ case RowMute0:case RowMute1:case RowMute2:case RowMute3:return squad::friendState(i-RowMute0);
  case RowListen:return squad::radio.listening?"On":"Off";
  case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"No public IPv6";
  case RowCopy:
@@ -171,7 +172,7 @@ static void drawMenu(float dt){
 #ifdef VEYRA_SQUAD
  else if(page==PageSquad){
   char line[110];
-  type(L-1,Y+51,squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
+  type(L-1,Y+51,squad::muting?"Mute players":squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
   const char* status=squad::status(line,sizeof line);
   type(L,Y+83,status,mn(15,15.f*(menuW-2*menuPad)/mx(1,measure(status,15))),cream);
   const char* text=squad::detail();float size=mn(13.5f,13.5f*(menuW-2*menuPad)/mx(1,measure(text,13.5f)));
@@ -407,6 +408,12 @@ enum{PointMove,PointDown,PointDrag,PointUp};
 static void uiPointer(float fx,float fy,int phase){
  float x=pointX=fx*ux,y=pointY=fy*uy;
  if(photo||islandAsked)return;
+#ifdef VEYRA_SQUAD
+ if(menu&&squad::link.request()&&x>=ux-228&&x<=ux-28&&y>=72&&y<=113){
+  if(phase==PointDown)squad::link.decide(x<ux-128);
+  return;
+ }
+#endif
  if(menu){
   layoutMenu();int r=rowAt(x,y);
   if(phase==PointMove){if(r>=0)sel=r;return;}
@@ -520,11 +527,15 @@ void drawUI(){
  if(hintLife>0&&!menu&&!showMap&&!photo){hintLife-=dt;if(foot-hintFoot>7)hintLife=mn(hintLife,1);}
  bool bar=photo&&photoIdle<4&&ttl<=0;
  if(ttl>0)memcpy(toastText,notification,sizeof toastText);
+ bool deciding=false;
+#ifdef VEYRA_SQUAD
+ deciding=squad::link.request()!=nullptr;
+#endif
  bool combat=combatCue()&&arriving<=0&&photoBlink<=0&&menuE.v<=0&&mapE.v<=0;
- if(!combat&&raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
+ if(!deciding&&!combat&&raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
     (subtitleSize<0||raid::saying<0)){wasMap=false;return;}
  menuE.run(menu,dt);mapE.run(showMap,dt);toastE.run(!raid::on&&ttl>0&&!menu&&!showMap,dt);hintE.run(!raid::on&&hintLife>.5f&&!menu&&!showMap&&!photo,dt);barE.run(bar,dt);statE.run(!raid::on&&stats&&!photo,dt);
- if(!combat&&menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
+ if(!deciding&&!combat&&menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
  if(mapE.v>0){moveChart(dt);engraveChart();}
  countM=0;
  if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
@@ -545,6 +556,19 @@ void drawUI(){
   const float half=92;rule(x-half,y+54,x+half,y+54,.9f,fade(cream,.22f));float at=uiCalm?0:-(float)cos(worldSince*1.7f)*(half-20);rule(x+at-20,y+54,x+at+20,y+54,1.2f,accent);
  }
  if(arriving>0){veilA=1;shiftX=shiftY=0;float d=mn(1.f,arriving*1.35f);box(0,0,ux,uy,0,{.012f,.014f,.013f,d*d*(3-2*d)});}
+#ifdef VEYRA_SQUAD
+ if(auto* req=squad::link.request();req&&!islandAsked){
+  char ip[INET_ADDRSTRLEN]{},line[96];auto peer=req->addr.socket4();
+  inet_ntop(AF_INET,&peer.sin_addr,ip,sizeof ip);
+  snprintf(line,sizeof line,"Join request from %s",ip);
+  veilA=1;shiftX=shiftY=0;
+  glass(ux-344,28,316,85,12);
+  type(ux-326,57,line,15,cream);
+  rule(ux-326,69,ux-46,69,1,fade(soft,.35f));
+  type(ux-212,96,"Y  Approve",14,cream);
+  type(ux-119,96,"N  Decline",14,soft);
+ }
+#endif
  if(photoBlink>0){veilA=1;shiftX=shiftY=0;box(0,0,ux,uy,0,{0,0,0,.8f*photoBlink});}
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_DEPTH_TEST);
  use(ui);glUniform4f(glGetUniformLocation(ui,"panel"),ux,uy,unitPx,chartE/mx(1,sheetS));

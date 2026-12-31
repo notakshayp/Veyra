@@ -1,6 +1,7 @@
 #pragma once
 #include "audio.h"
 #include "gateway.h"
+#include "rewind.h"
 namespace squad {
 using armed::V3;
 using armed::Pose;
@@ -9,10 +10,11 @@ static Link link;
 static Gateway gateway;
 static Radio radio;
 static bool panelRequested=false;
+static void (*hostActivity)(bool)=nullptr;
 static U island=0,mission=0;
 static const char* notice=nullptr;
 static const char* fatal=nullptr;
-static double nextState=0,nextCrowd=0,lastScene=0;
+static double nextEffects=0,nextCrowd=0,lastScene=0;
 static bool connected(){return link.fd>=0;}
 static bool linkWaiting(){return link.waiting;}
 static bool guest(){return connected()&&!link.server;}
@@ -86,7 +88,15 @@ struct Person{
  Result result{};
  uint64_t seq=0;
  U fired=0,signal=0,choose=0,wave=0;
- double updated=0,nextFire=0;
+ double updated=0,nextFire=0,protectedUntil=0,eligibleAt=0;
+ bool interrupted(double now){
+  if(!present||now-updated<.35){protectedUntil=0;return false;}
+  if(!protectedUntil&&updated>=eligibleAt){
+   protectedUntil=updated+5.35;
+   eligibleAt=protectedUntil+10;
+  }
+  return now<protectedUntil;
+ }
  int primary=0,secondary=1;
  int ammo[armed::gunsN]={30,17,30,7,32,60};
  double lastShot[armed::gunsN]{},refed[armed::gunsN]{};
@@ -153,7 +163,7 @@ static int combatants(){
  return n;
 }
 static void fire(V3 o,V3 d,int gun){
- U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun,armed::rounds[gun]};nextState=0;
+ U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun,armed::rounds[gun]};
 }
 static void remoteShot(Person& p,const Round& shot){
  if(!raid::raidLives()||shot.gun<0||shot.gun>=armed::gunsN||!armed::there(shot.gun)||!point(shot.origin)||
@@ -182,6 +192,7 @@ static void remoteShot(Person& p,const Round& shot){
  raid::director.salvo=armed::shots;
  raid::reportAt(shot.origin,shot.gun,1);
  raid::director.fired++;
+ GuestTrace trace(now,link.peers[idx].rtt,shot.gun!=armed::flame);
  for(int j=0;j<gun.pellets;j++){
   auto d=shot.dir;
   if(j){V3 x=armed::unit(armed::cross(d,absf(d.y)>.9f?V3{1,0,0}:V3{0,1,0})),y=armed::cross(x,d);float a=armed::any(0,6.28f),q=(.024f+gun.spread*.30f)*__builtin_sqrtf(armed::dice.next());d=armed::unit(d+x*(q*cosf(a))+y*(q*sinf(a)));} // the same fan as in shoot()
@@ -210,7 +221,7 @@ static void command(int index,const Command& cmd,uint64_t seq){
   if(armed::size(s.at-raid::pegPose(s.gun).p)>3.5f)return;
   (s.gun==1||s.gun==4?p.secondary:p.primary)=s.gun;p.ammo[s.gun]=armed::guns[s.gun].mag;
  }
- p.seq=seq;p.update(s);
+ p.seq=seq;p.update(s);p.protectedUntil=0;gifts::linkGrace[index]=false;
  b.active=true;b.at=s.at;b.gun=s.gun;b.air=s.air;b.sprinting=s.run>.46f;
  if(b.hp<=0)return;
  if(cmd.ticket)b.choose(cmd.ticket,cmd.choice);
@@ -311,7 +322,9 @@ static void resetRun(){
  for(auto& p:players)p=Person{};
  for(auto& g:ghosts)g=Replica{};
  for(auto& c:armed::man::squadmates)c={};
- input={};sentFx=fxTop=0;fxSeen=0;roster=0;nextState=nextCrowd=0;
+ link.ticker.clear(-1);history.reset();
+ for(auto& protected_:gifts::linkGrace)protected_=false;
+ input={};sentFx=fxTop=0;fxSeen=0;roster=0;nextEffects=nextCrowd=0;
 }
 static bool savedFirst=false;
 static State home{};
@@ -351,7 +364,8 @@ static void enter(){
  input.runId=mission;input.soldier=mine();lastScene=seconds();raid::say(raid::Camp1);
 }
 static void leave(const char* reason=nullptr){
- gateway.stop();link.stop();radio.end();online=false;notice=reason;fatal=nullptr;
+ if(hostActivity)hostActivity(false);
+ gateway.stop();link.stop();radio.end();muting=online=false;notice=reason;fatal=nullptr;
  horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
@@ -366,8 +380,10 @@ static void restore(){
  player=home;startBelow=player.fixed&2;player.fixed&=1;firstWalk=savedFirst;
  resetMotion();returningHome=false;sel=firstWalk?RowNew:RowWalk;
 }
-static bool host(bool internet){
- leave();if(!link.open(nullptr,!internet)){notice=link.error;return false;}
+static bool host(bool internet,bool tailnet=false){
+ if(tailnet)internet=false;
+ leave();if(!link.open(nullptr,!internet,tailnet)){notice=link.error;return false;}
+ if(hostActivity)hostActivity(true);
  online=internet;if(internet)gateway.start(link.port);
  radio.active=radio.init();return true;
 }
@@ -446,7 +462,7 @@ static void pollSession(){
  gateway.pollGateway();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
-   radio.reset(i);players[i]={};if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
+   radio.reset(i);players[i]={};gifts::linkGrace[i]=false;if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
    if(inMission)announce(type==Welcome?"A soldier joined":"A soldier left");
   }else if(type==Voice)radio.receive(link,i,msg,n);
   else if(link.server&&type==Input&&inMission){
@@ -467,18 +483,26 @@ static void pollSession(){
  if(!connected()){leave(link.error);return;}
  if(waitingForHost&&!link.waiting){sel=RowVoice;online=false;notice=nullptr;}
  if(fatal){leave(fatal);return;}
- if(link.server&&inMission)raid::director.soldiers=combatants();
- radio.send(link);
+ if(link.server&&inMission){
+  raid::director.soldiers=combatants();
+  double now=seconds();
+  for(int i=1;i<4;i++)gifts::linkGrace[i]=link.peers[i].live&&players[i].interrupted(now);
+ }
+ radio.flushGaps(link);radio.send(link);
 }
 static void publish(float dt){
  if(!inMission||!link.live())return;
  for(int i=0;i<4;i++)players[i].animate(i,dt);
  double now=seconds();gifts::relayed=link.server&&count()>1;
  if(guest()&&now-lastScene>12){leave("Host stopped sending the mission.");return;}
- if(now>=nextState){
-  nextState=now+1./30-.002;
-  if(link.server){
-   auto w=snapshot();broadcast(Scene,&w,sizeof w);
+ // Stage the freshest state every tick. The socket worker paces Scene
+ // and Input independently of rendering. Voice and effects stay separate.
+ if(link.server){
+  if(count()==1)return;
+  history.record(now);
+  auto w=snapshot();broadcast(Scene,&w,sizeof w);
+  if(now>=nextEffects){
+   nextEffects=now+1./30;
    // Everything new, with the last few again in case that packet was lost.
    for(int packet=0;packet<3&&gifts::emitted>sentFx;packet++){
     static Bursts pack;pack.runId=mission;pack.count=0;
@@ -486,16 +510,21 @@ static void publish(float dt){
     U j=start;for(;j<=gifts::emitted&&pack.count<burstMost;j++)pack.events[pack.count++]=gifts::outgoing[j%gifts::ringN];
     broadcast(Effects,&pack,offsetof(Bursts,events)+pack.count*sizeof(gifts::Event));sentFx=j-1;gifts::sentUpTo=sentFx;
    }
-  }else{
-   if(raid::hand.sent>=0&&!input.ticket&&gifts::self().pending){input.choice=raid::hand.sent;input.ticket=gifts::self().serial;}
-   input.soldier=mine();link.put(0,Input,input);}
+  }
+  if(now>=nextCrowd){
+   nextCrowd+=1./16;
+   if(nextCrowd<=now)nextCrowd=now+1./16;
+   sendCrowd();
+  }
+ }else{
+  if(raid::hand.sent>=0&&!input.ticket&&gifts::self().pending){input.choice=raid::hand.sent;input.ticket=gifts::self().serial;}
+  input.soldier=mine();link.put(0,Input,input);
  }
- if(link.server&&count()>1&&now>=nextCrowd){nextCrowd=now+.063;sendCrowd();}
 }
 static bool action(int k){
  if(!guest()||!inMission)return false;
  if(k=='F')++input.signal;
  else return false;
- nextState=0;return true;
+ return true;
 }
 }

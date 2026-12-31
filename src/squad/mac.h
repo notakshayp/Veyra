@@ -53,7 +53,18 @@ static bool microphoneMode(Mode mode){
  if(AudioQueueStart(microphone,nullptr))return unavailable();
  return true;
 }
+static void hosting(bool on){
+ static id<NSObject> assertion=nil;
+ NSProcessInfo* process=[NSProcessInfo processInfo];
+ if(on&&!assertion){
+  assertion=[process beginActivityWithOptions:NSActivityUserInitiated | NSActivityIdleSystemSleepDisabled
+                                      reason:@"Hosting a Veyra co-op session"];
+ }else if(!on&&assertion){
+  [process endActivity:assertion];assertion=nil;
+ }
+}
 static void setupMac(){
+ hostActivity=hosting;
  setMode=microphoneMode;
  copyText=[](const std::string& s){
   NSPasteboard* board=NSPasteboard.generalPasteboard;

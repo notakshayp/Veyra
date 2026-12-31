@@ -94,13 +94,19 @@ struct Hit{int who,bone;float far;V3 at,n;float worth;bool head;};
 static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a rounded rod
  V3 u=b-a,w=o-a;float uu=dot(u,u),du=dot(d,u),dw=dot(d,w),uw=dot(u,w),D=mx(1e-6f,uu-du*du),s=clamp((uw-du*dw)/D,0,1),t=mx(0,dot(a+u*s-o,d));V3 c=o+d*t-(a+u*s);float q=dot(c,c);if(q>r*r)return false;far=mx(0,t-__builtin_sqrtf(r*r-q));return true;}
 static void burst(Zed&,V3);static void hurt_(Zed&,int,V3,V3,float,bool);
-static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
- V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(lost(z,bone))return;if(ball(o,d,a,b,r*s+mn(.045f,.0018f*t),f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
- rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);float chest=mx(1,z.sh.shoulders),waist=mx(1,z.sh.hips)+z.sh.belly+3.f*mx(0,z.sh.fat[0]);chest+=2.2f*mx(0,z.sh.fat[1]);
- rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f*chest,1,false);
- rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f*waist,.9f,false);
- for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
- if(got){h.at=o+d*h.far;h.n=d*-1;}return got;}
+// Only guest hitscan queries can supply earlier bone transforms. Damage,
+// severed limbs and effects still belong to the current zombie.
+static const Pose* (*shotPose)(int)=nullptr;
+static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h,const Pose* prior=nullptr){
+ const Pose* pose=prior?prior:z.b;
+ V3 mid=(pose[Hips].p+pose[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(lost(z,bone))return;if(ball(o,d,a,b,r*s+mn(.045f,.0018f*t),f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
+ rod(Head,pose[Head].p+pose[Head].q.turn({0,.03f,.01f}),pose[Head].p+pose[Head].q.turn({0,.10f*z.tall,.025f*z.tall}),.115f,9,true);rod(Neck,pose[Neck].p,pose[Head].p,.065f,2.2f,false);float chest=mx(1,z.sh.shoulders),waist=mx(1,z.sh.hips)+z.sh.belly+3.f*mx(0,z.sh.fat[0]);chest+=2.2f*mx(0,z.sh.fat[1]);
+ rod(Chest,pose[Chest].p,(pose[LUp].p+pose[RUp].p)*.5f,.165f*chest,1,false);
+ rod(Hips,pose[Hips].p,pose[Chest].p,.145f*waist,.9f,false);
+ for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,pose[a].p,pose[a+1].p,.058f,.5f,false);rod(a+1,pose[a+1].p,pose[a+2].p,.045f,.4f,false);rod(t_,pose[t_].p,pose[t_+1].p,.085f,.6f,false);rod(t_+1,pose[t_+1].p,pose[t_+2].p,.060f,.5f,false);}
+ if(got){h.at=o+d*h.far;h.n=d*-1;
+  if(prior)h.at=z.b[h.bone].p+z.b[h.bone].q.turn(pose[h.bone].q.back().turn(h.at-pose[h.bone].p));
+ }return got;}
 static int heads=0;static float lastHit=9;
 // Aggregate pellets and penetrations until the sound pass. A subsequent
 // body hit from the same shot must not erase a headshot.
@@ -147,7 +153,7 @@ z.w[z.wounds<4?z.wounds:int(dice.next()*3.99f)]={l,r};if(z.wounds<4)z.wounds++;}
 // A shot along d. It goes on through the first bodies, weaker each time, and
 // comes back with how far it got before the world, or a body, stopped it.
 static float shot(V3 o,V3 d,float reach_,bool rifle){
- if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece||z.mind.friendId>=0)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q))h[n++]=q;}if(!n)return reach_;
+ if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece||z.mind.friendId>=0)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q,shotPose?shotPose(i):nullptr))h[n++]=q;}if(!n)return reach_;
  std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(gifts::running?int(gifts::party[gifts::owner].val(gifts::Piercing)):0);
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*F.previousStep*2.2f);}F.calm=0;}if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);continue;}

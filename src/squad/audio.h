@@ -30,7 +30,7 @@ struct Speaker {
  uint32_t last=0;
  int cursor=samples,delayed=0;
  bool playing=false,missing=false;
- std::atomic<bool> flush{false};
+ std::atomic<bool> flush{false},muted{false};
  ~Speaker(){if(decoder)opus_decoder_destroy(decoder);}
  void next(){
   cursor=0;Block b;
@@ -49,9 +49,11 @@ struct Speaker {
  void mix(int16_t* out,int frames){
   if(!decoder)return;
   if(flush.exchange(false)){
+   last=0;
    inbox.discard();cursor=samples;playing=false;missing=false;delayed=0;
    fx.filter(pcm,false,true);opus_decoder_ctl(decoder,OPUS_RESET_STATE);return;
   }
+  if(muted)return;
   for(int i=0;i<frames;i++){
    if(cursor>=samples)next();
    int v=int(pcm[cursor++]*18400);
@@ -89,7 +91,26 @@ struct Radio {
   b.size=opus_encode_float(encoder,pcm,samples,b.frame.opus,voiceBytes);
   if(b.size>0&&outbox.count()<5){outbox.push(b);meter=1;}
  }
- void reset(int i){heard[i]=0;speakers[i].flush=true;}
+ // Hold a short gap for one Opus block, on the game thread only.
+ struct Gap{Block block{};double until=0;};
+ Gap gaps[4]{};
+ void mute(int i,bool value){
+  speakers[i].muted=value;speakers[i].flush=true;
+ }
+ void reset(int i){heard[i]=0;gaps[i]={};mute(i,false);}
+ void deliver(Link& link,int i,const Block& b){
+  heard[i]=b.frame.number;
+  if(ready&&listening&&!speakers[i].muted)speakers[i].inbox.push(b);
+  if(link.server)route(link,b.frame,b.size);
+ }
+ void drain(Link& link,int i){
+  auto& g=gaps[i];
+  if(g.until){deliver(link,i,g.block);g={};}
+ }
+ void flushGaps(Link& link){
+  double now=seconds();
+  for(int i=0;i<4;i++)if(gaps[i].until&&now>=gaps[i].until)drain(link,i);
+ }
  void end(){
   mode=Mode::Muted;pressed=false;active=false;outbox.discard();meter=0;
   for(int i=0;i<4;i++)reset(i);
@@ -109,8 +130,14 @@ struct Radio {
   int i=b.frame.speaker;
   if(i>=4||i==link.slot||b.frame.number<=heard[i]||
      opus_packet_get_nb_samples(b.frame.opus,b.size,48000)!=samples)return;
-  heard[i]=b.frame.number;if(ready&&listening)speakers[i].inbox.push(b);
-  if(link.server)route(link,b.frame,b.size);
+  auto& g=gaps[i];
+  if(g.until){
+   if(b.frame.number==g.block.frame.number)return;
+   if(b.frame.number<g.block.frame.number){deliver(link,i,b);drain(link,i);return;}
+   drain(link,i);
+  }
+  if(heard[i]&&b.frame.number-heard[i]==2){g={b,seconds()+.020};return;}
+  deliver(link,i,b);
  }
  void mix(int16_t* out,int n){
   if(active&&ready&&listening)for(auto& s:speakers)s.mix(out,n);

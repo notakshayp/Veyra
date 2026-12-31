@@ -21,13 +21,26 @@ static std::string inviteCode(bool alt=false){
  if(alt)return gateway.ipv6.valid()?link.code(gateway.ipv6):std::string();
  return gateway.mapped.valid()?link.code(gateway.mapped):inviteCode(true);
 }
+static bool canMute(int i){
+ if(i==link.slot||!link.live())return false;
+ return link.server?link.peers[i].live:i==0||players[i].present||radio.heard[i];
+}
+static const char* friendState(int i){
+ if(link.slot==i)return "You";
+ if(!canMute(i))return "Offline";
+ return radio.speakers[i].muted?"Muted":"On";
+}
+static bool requestKey(int k){
+ if(!link.request()||(k!='Y'&&k!='N'))return false;
+ link.decide(k=='Y');return true;
+}
 static void selectRow(int i,int direction=1){
  notice=nullptr;
  switch(i){
- case RowSquad:turnTo(PageSquad);break;
- case RowOnline:case RowLan:
-  if(host(i==RowOnline)){
-   localCode=link.code(interfaceAddress(false));sel=RowCopy;copiedUntil=0;
+ case RowSquad:muting=false;turnTo(PageSquad);break;
+ case RowTailnet:case RowOnline:case RowLan:
+  if(host(i==RowOnline,i==RowTailnet)){
+   localCode=link.code(link.tailnet?Address{}:interfaceAddress(false));sel=RowCopy;copiedUntil=0;
   }break;
  case RowReceive:
   if(receiveHost()){sel=RowCopy;copiedUntil=0;}break;
@@ -53,6 +66,11 @@ static void selectRow(int i,int direction=1){
    break;
   }
   beginHost();break;
+ case RowFriends:muting=true;turnTo(PageSquad);break;
+ case RowMute0:case RowMute1:case RowMute2:case RowMute3:{
+  int index=i-RowMute0;
+  if(canMute(index))radio.mute(index,!radio.speakers[index].muted);
+  break;}
  case RowListen:
   radio.listening=!radio.listening.load();
   for(auto& s:radio.speakers)s.flush=true;break;
@@ -62,6 +80,7 @@ static void selectRow(int i,int direction=1){
   break;}
  case RowLeave:if(setMode)setMode(Mode::Muted);leave();typedInvite.clear();localCode.clear();turnTo(PageSquad);break;
  case RowBack:
+  if(muting){muting=false;turnTo(PageSquad);sel=RowFriends;break;}
   if(connected()&&!inMission){leave();turnTo(PageSquad);}
   else{typedInvite.clear();turnTo(rootPage);sel=RowSquad;}
   break;
@@ -70,13 +89,19 @@ static void selectRow(int i,int direction=1){
 static const char* label(int i){
  switch(i){
  case RowSquad:return inMission?"Squad and voice":"Play co-op";
+ case RowTailnet:return "Host via Tailscale";
+ case RowFriends:return "Mute players";
+ case RowMute0:return "Host";
+ case RowMute1:return "Player 2";
+ case RowMute2:return "Player 3";
+ case RowMute3:return "Player 4";
  case RowOnline:return "Host online";
  case RowLan:return "Host on Wi-Fi";
  case RowPaste:return "Paste invite";
  case RowJoin:return "Join game";
  case RowReceive:return "Create friend code";
  case RowDial:return "Paste friend code";
- case RowCopy:return link.waiting?"Copy friend code":online?"Copy internet code":"Copy Wi-Fi code";
+ case RowCopy:return link.tailnet?"Copy Tailscale code":link.waiting?"Copy friend code":online?"Copy internet code":"Copy Wi-Fi code";
  case RowAlternate:return "Copy IPv6 code";
  case RowStart:return "Start the mission";
  case RowVoice:return "Microphone";
@@ -88,10 +113,12 @@ static const char* label(int i){
 static const char* status(char* line,size_t cap){
  if(notice)return notice;
  if(!connected())return "Paste a code or host for up to 3 friends.";
+ if(muting)return "Choose whose radio you hear.";
  if(copiedUntil>seconds())return "Copied. Share privately with your squad.";
  if(link.server)for(auto& c:link.calls)if(c.until>seconds())return "Connecting to your friend...";
  if(link.dialFailed)return "Friend unreachable. Check both networks.";
  if(link.waiting&&!inviteCode().empty())return "Send your friend code to the host.";
+ if(link.awaitingApproval)return "Waiting for the host to approve...";
  if(guest()&&!link.waiting&&!link.live())return "Connecting directly to the host...";
  if(guest()&&!link.waiting&&!inMission)return "Connected. Waiting for the host to start.";
  if(online&&!gateway.mapped.valid()&&count()==1){
@@ -100,10 +127,12 @@ static const char* status(char* line,size_t cap){
   return gateway.reason;
  }
  int n=link.server?count():__builtin_popcount(roster);
- snprintf(line,cap,"%d / 4    %s",n,guest()?"Connected to host":online?"Hosting online":"On this Wi-Fi only");
+ snprintf(line,cap,"%d / 4    %s",n,link.tailnet?(guest()?"Connected via Tailscale":"Hosting via Tailscale"):guest()?"Connected to host":online?"Hosting online":"On this Wi-Fi only");
  return line;
 }
 static const char* detail(){
+ if(muting)return "Muting a player only changes your audio.";
+ if(!connected()&&sel==RowTailnet)return "Connect everyone to Tailscale first. No router setup.";
  if(!connected())return "Hosting online or creating a friend code asks for a temporary port.";
  if(micIssue)return micIssue;
  if(link.waiting)return inviteCode().empty()?"The friend code needs a reachable network too.":"Stay here while the host uses Paste friend code.";
@@ -111,6 +140,7 @@ static const char* detail(){
   return "Ask a friend to choose Create friend code, then paste it.";
  if(radio.mode==Mode::Hold)return "Hold V to talk during play. Release to mute.";
  if(radio.mode==Mode::Automatic)return "Voice activated while playing. Use headphones.";
+ if(link.server&&link.tailnet)return "Share your code with friends who can reach this Mac on Tailscale.";
  if(link.server&&online)return "Friends can join after you start. Reachability varies.";
  return "Your microphone is off. You can still listen.";
 }
