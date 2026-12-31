@@ -109,7 +109,7 @@ static void underTrees(float dt){float q=0;int a=int(fl(player.x/8)),b=int(fl(pl
 // A gun has weight. It is slow to come up out of a run, and whoever is firing
 // one stands their ground: small guns let you move, long ones hardly do.
 static float burden=0;
-static float tread_(){static const float hold_[gunsN]={.60f,.88f,.55f,.57f,.76f,.62f},sight_[gunsN]={.80f,.93f,.77f,.78f,.88f,.80f};
+static float tread_(){static const float hold_[gunsN]={.60f,.88f,.55f,.57f,.76f,.62f},sight_[gunsN]={.84f,.93f,.81f,.82f,.88f,.84f};
  return mix(1.32f,sight_[now],aim)*mix(1.f,hold_[now],burden);}
 static void tick(float dt){
  underTrees(dt);

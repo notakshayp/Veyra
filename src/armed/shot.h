@@ -93,9 +93,9 @@ static void shoot(){
  for(int i=0,m=now==3?5:3;i<m;i++){Bit&q_=bit(0,mz+d*loosely(.05f,.35f),d*loosely(.8f,now==3?6.f:3.4f)+V3{loosely(-.25f,.25f),loosely(.05f,.40f),loosely(-.25f,.25f)}+V3{vx,0,vz}*.8f,loosely(.55f,1.5f),loosely(.030f,.055f)*(now==3?1.6f:1));q_.grow=loosely(.24f,.50f);q_.drag=4.2f;q_.fall=-.22f;q_.r=q_.g=q_.b=.50f;q_.a=loosely(.07f,.14f)*(1-.62f*aim)*(1-.7f*player.rain);q_.spin=loosely(-1,1);}
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
- float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*2.95f}*steady);kickTurn.hit({g.flip*1.62f*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
+ float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*(now==3?2.35f:2.65f)}*steady);kickTurn.hit({g.flip*(now==3?1.38f:1.62f)*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
  // The head feels it too: a sharp nod and a tilt that are gone in a tenth of a second.
- jolt.hit({(now==3?.86f:now==2?.42f:side()?.30f:.29f)*(raid_soft()?.35f:1),any(-1,1)*(now==3?.30f:.13f)*(raid_soft()?.35f:1)*gifts::kick(),0});
+ jolt.hit({(now==3?.62f:now==2?.42f:side()?.30f:.29f)*(raid_soft()?.35f:1),any(-1,1)*(now==3?.30f:.13f)*(raid_soft()?.35f:1)*gifts::kick(),0});
  float ramp=sm(.10f,.80f,heat);
  heat=mn(1,heat+(side()?.24f:now==2?.19f:now==4?.128f:.15f));
  float grow=side()||now==3?1.f:.58f+.63f*ramp;

@@ -317,9 +317,9 @@ static void crowd(float dt){
   // steer in the air: step aside and it lands on its face.
   m.leapRest-=dt;
   if(m.leap>=0){m.leap+=dt;
-   if(m.leap<.36f){go=go*.12f;quickly=14;if(m.leap+dt>=.36f){m.leapTo=unit(V3{to.x,0,to.z});z.lift=3.5f;z.p.y+=.02f;m.struck=false;z.flinch.hit({-7.5f,0,0});}}
-   else if(z.lift!=0&&m.leap<1.5f){go=m.leapTo*9.6f;quickly=40;z.grab=1;
-    if(!m.struck&&d<1.45f&&absf(rise)<1.7f&&z.stun<=0){m.struck=true;if(bite)bite(any(9,13)*strikeScale(z.body),z.p);if(knocked)knocked(z,m.leapTo);}}
+   if(m.leap<.36f){go=go*.12f;quickly=14;if(m.leap+dt>=.36f){m.leapTo=unit(V3{to.x,0,to.z})*clamp((d+.5f)/.56f,8.4f,12.f);z.lift=3.5f+2.3f*clamp(rise,0,1.2f);z.p.y+=.02f;m.struck=false;z.flinch.hit({-7.5f,0,0});}}
+   else if(m.leap<1.6f&&(z.lift!=0||(!m.struck&&d<1.8f&&m.leap<1.5f))){go=z.lift!=0?m.leapTo:go;quickly=z.lift!=0?40.f:9.f;z.grab=1;if(z.lift==0)m.leap=mx(m.leap,1.46f);
+    if(!m.struck&&d<(z.lift==0?1.8f:1.45f)&&absf(rise)<1.7f&&z.stun<=0){m.struck=true;if(bite)bite(any(9,13)*strikeScale(z.body),z.p);if(knocked)knocked(z,unit(m.leapTo));}}
    else{m.leap=-1;m.leapRest=any(6,11);if(!m.struck){z.stun=mx(z.stun,.75f);z.flinch.hit({-8,1,2});}}}
   if(z.s==Climb)go=want*1.1f;if(z.s==Swipe){
    go=go*.35f;
