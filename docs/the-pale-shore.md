@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.42.2
+## Playing 0.43.0
 
 You are Four. Follow the drifting red light to the cave. Find the stone inside and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
