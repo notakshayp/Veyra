@@ -33,6 +33,7 @@ struct Standing {
  Callsign name{};
  uint16_t ping=0; // Zero means no recent measurement. Slot zero is the host.
  uint32_t kills=0,damage=0;
+ uint16_t heads=0,runes=0,rounds=0,hits=0;
 };
 struct Scoreboard {
  uint32_t run=0,mask=0;
@@ -60,7 +61,7 @@ struct Scores {
  }
  void resetRun(uint32_t run){
   latest.run=run;
-  for(auto& row:latest.rows)row.kills=row.damage=0;
+  for(auto& row:latest.rows){row.kills=row.damage=0;row.heads=row.runes=row.rounds=row.hits=0;}
   next=0;
  }
  void resetSlot(int slot){

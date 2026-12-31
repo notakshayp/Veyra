@@ -1,0 +1,14 @@
+{
+  // Matches a short room code to the Mac that is hosting. No game data passes through.
+  "name": "veyra-rooms",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [
+    { "name": "JOINS", "namespace_id": "7301", "simple": { "limit": 12, "period": 60 } },
+    { "name": "HOSTS", "namespace_id": "7302", "simple": { "limit": 12, "period": 60 } }
+  ]
+}

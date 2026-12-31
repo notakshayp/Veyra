@@ -25,6 +25,9 @@
 #import <ImageIO/ImageIO.h>
 #include "src/health.h"
 #include "src/game.h"
+#ifdef VEYRA_SQUAD
+#include "src/squad/line.h"
+#endif
 #include "src/fieldaudio.h"
 #include "src/boots.h"
 #include "src/music.h" // Offline score previews only
@@ -314,6 +317,7 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
 #include "tools/proof.inc"
 #ifdef VEYRA_SQUAD
 #include "tools/model-proof.inc"
+#include "tools/squad-room.inc"
 #include "tools/squad-play.inc"
 #endif
  auto shoot=[&](const std::string& name){step();iris();for(int i=1;i<settle;i++)step();save(name);

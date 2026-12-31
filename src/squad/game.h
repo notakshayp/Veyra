@@ -17,6 +17,11 @@ static Scores scores;
 static bool panelRequested=false;
 static void (*hostActivity)(bool)=nullptr;
 static U island=0,mission=0;
+static double startedAt=0,endedAt=0;static bool leaveMission=false,removed=false;
+// Who a guest is, for as long as their game stays open: a dropped connection
+// gives back the runes and the score that went with it.
+struct Who{Callsign name;uint64_t token;};static uint64_t myToken=0,tokens[4]{};
+struct Kept{uint64_t token=0;gifts::Build build;int ammo[armed::gunsN]{};};static Kept kept[6];static int keptAt=0;
 static const char* notice=nullptr;
 static const char* fatal=nullptr;
 static double nextEffects=0,nextCrowd=0,lastScene=0;
@@ -68,10 +73,11 @@ struct World {
  U map,runId,mask;
  Soldier team[4];Result results[4];
  int phase,killed,heads,stand,reward[3],won[3],seams,mastery;
+ rules::Set set;Byte down[4]; // tenths of a second until each is up again
  float hp,belief,held,limit,health[3],hour,rain,wind,cloud,mist,cool;
  V3 camp,ruby;
  bool valid()const{
-  if(map!=paleKey||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
+  if(!set.valid()||map!=paleKey||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
      stand< -1||stand>2||seams<0||seams>3||mastery<0||mastery>7||
      !within(hp,101)||!within(belief,1.1f)||!within(held,1000)||!within(limit,100)||
      !within(hour,25)||!within(rain,2)||!within(wind,2)||!within(cloud,2)||!within(mist,2)||
@@ -168,7 +174,19 @@ static int combatants(){
  for(int i=1;i<4;i++)if(players[i].present)++n;
  return n;
 }
+// A round that meets a friend first, when the mission allows it. The host decides.
+static void strayed(int who,V3 o,V3 d,int gun){
+ if(!rules::now.friendly||!link.server||gun==armed::flame)return;
+ float far_=armed::trace(o,d,armed::guns[gun].range).far;int hit=-1;
+ for(int i=0;i<4;i++){
+  auto& b=gifts::party[i];if(i==who||!b.active||b.hp<=0||(i&&!players[i].present))continue;
+  V3 at=i?players[i].latest.at:raid::me();
+  for(float h=.35f;h<1.75f;h+=.28f){V3 to=at+V3{0,h,0}-o;float t=armed::dot(to,d);if(t<.6f||t>far_)continue;V3 off=to-d*t;if(armed::dot(off,off)<.075f){far_=t;hit=i;break;}}
+ }
+ if(hit>=0)gifts::hurt(hit,armed::guns[gun].harm*mx(1,armed::guns[gun].pellets*.5f)*.22f);
+}
 static void fire(V3 o,V3 d,int gun){
+ strayed(link.slot,o,d,gun);
  U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun,armed::rounds[gun]};
 }
 static void remoteShot(Person& p,const Round& shot){
@@ -188,6 +206,7 @@ static void remoteShot(Person& p,const Round& shot){
  if(remaining<=0)return;
  --remaining;when=now;
  if(shot.left==remaining+1&&shot.left==gun.mag)remaining=shot.left;
+ strayed(idx,shot.origin,shot.dir,shot.gun);
  gifts::owner=idx;
  gifts::start(shot.origin,shot.dir,shot.gun);
  p.nextFire=std::max(p.nextFire,now-.025)+60./(gun.rpm*build.fire);
@@ -264,6 +283,9 @@ static Scoreboard standings(double now){
   if(inMission&&b.active){
    row.kills=uint32_t(std::max(b.total,0));
    row.damage=uint32_t(std::clamp(b.damageDealt+.5,0.,double(UINT32_MAX)));
+   auto brief=[](unsigned n){return uint16_t(std::min(n,65535u));};
+   unsigned rounds=0;for(int g=0;g<armed::gunsN;g++)rounds+=b.expended[g];
+   row.heads=brief(b.heads);row.runes=brief(b.level);row.rounds=brief(rounds);
   }
  }
  return board;
@@ -280,7 +302,8 @@ static void publishScores(){
  }else{
   // Retransmit a lost name without tying it to the 30 Hz input stream.
   scores.next=now+2;
-  link.put(0,Identity,scores.mine);
+  if(!myToken)randombytes_buf(&myToken,sizeof myToken);
+  link.put(0,Identity,Who{scores.mine,myToken});
  }
 }
 static World snapshot(){
@@ -291,6 +314,7 @@ static World snapshot(){
  for(int i=0;i<4;i++){
   auto& b=gifts::party[i];w.builds[i]={b,b.hp,b.fire,b.harvest,b.chain,b.shield,int(mn(99999,b.streak)),{}};memcpy(w.builds[i].fed,b.fed,sizeof b.fed);
  }
+ w.set=rules::now;for(int i=0;i<4;i++)w.down[i]=Byte(clamp(gifts::party[i].down*.1f,0,1)*(gifts::party[i].hp<=0?100:0));
  w.storm=gifts::stormTime;
  w.phase=raid::phase;w.hp=horde::health;w.killed=horde::killed;w.heads=horde::heads;
  auto& r=raid::route;w.belief=r.belief;w.held=r.held;w.stand=r.stand;w.limit=r.limit;
@@ -376,7 +400,9 @@ static void resetRun(){
 static bool savedFirst=false;
 static State home{};
 static char homeName[28];
+static void strikeStage();static bool advancedMenu();
 static void launch(U map,U run){
+ strikeStage();
  if(!inMission&&!pending){
   saveGame();home=player;savedFirst=firstWalk;
   if(hollows::stand(home.x,home.z,feet).under)home.fixed|=2;
@@ -390,14 +416,14 @@ static void launch(U map,U run){
 static void beginHost(U testMap=0){
  if(!link.server||pending||worldBusy||islandAsked)return;
  U run=randombytes_random()|1u;
- (void)testMap;launch(paleKey,run); // one island for everyone, every time
+ (void)testMap;rules::now=rules::wanted;gifts::wild=rules::now.wild=wildWanted;launch(paleKey,run); // one island for everyone, every time
 }
 static void leave(const char* reason);
 static void enter(){
  if(!pending||!link.live()||worldBusy||islandAsked)return;
  pending=false;raid::begin(mission);
  if(!raid::on){pending=true;leave("Mission unavailable");return;}
- inMission=true;gifts::local=gifts::owner=link.slot;gifts::client=guest();gifts::farHit=link.server?[](int who,bool dead){auto& r=players[who&3].result;++r.hit;r.kill+=dead;}:nullptr;horde::nearestSoldier=link.server?gifts::target:nullptr;
+ inMission=true;startedAt=seconds();endedAt=0;gifts::local=gifts::owner=link.slot;gifts::client=guest();gifts::farHit=link.server?[](int who,bool dead){auto& r=players[who&3].result;++r.hit;r.kill+=dead;}:nullptr;horde::nearestSoldier=link.server?gifts::target:nullptr;
  gifts::fedElsewhere=link.server?[](int who,int gun,float share){auto& p=players[who&3];int full=armed::guns[gun].mag;p.ammo[gun]=std::max(p.ammo[gun],std::min(full,p.ammo[gun]+int(ceilf(full*share))));p.refed[gun]=seconds();}:nullptr;
  raid::visibleToGuest=link.server?guestCanSee:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
@@ -410,13 +436,15 @@ static void enter(){
  }
  input.runId=mission;input.soldier=mine();lastScene=seconds();
 }
+static void closeRoom();
 static void leave(const char* reason=nullptr){
+ closeRoom();
  if(hostActivity)hostActivity(false);
  gateway.stop();forwardTarget.reset();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
  horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
-  returningHome=true;menu=1;showMap=0;turnTo(PageStart);sel=RowWalk;
+  returningHome=true;menu=1;showMap=0;turnTo(PageStart);
  }
  pending=inMission=false;mission=island=0;stateSeq=0;resetRun();
  if(reason)panelRequested=true;
@@ -451,7 +479,7 @@ static void apply(const World& w,uint64_t seq){
  stateSeq=seq;lastScene=seconds();
  if(mission!=w.runId){
   if(islandAsked||worldBusy)return;
-  launch(w.map,w.runId);return;
+  rules::now=w.set;launch(w.map,w.runId);return;
  }
  if(!inMission||island!=w.map)return;
  if(armed::size(w.camp-raid::camp)>.1f||armed::size(w.ruby-raid::ruby)>.1f){
@@ -477,7 +505,7 @@ static void apply(const World& w,uint64_t seq){
  for(int i=0;i<4;i++){
   auto& b=gifts::party[i];const auto& u=w.builds[i];b.active=w.mask&(1u<<i);if(!b.active)continue;
   static_cast<gifts::Deck&>(b)=u.deck;b.hp=u.hp;b.fire=u.fire;b.harvest=u.harvest;b.shield=u.shield;b.streak=u.streak;
-  b.chain=u.chain;b.at=w.team[i].at;
+  b.chain=u.chain;b.at=w.team[i].at;b.down=w.down[i]*.1f;
   if(i==link.slot){for(int g=0;g<armed::gunsN;g++)if(u.fed[g]!=b.fed[g]){bool late=b.fedKnown;b.fed[g]=u.fed[g];if(late)gifts::feed(i,g,b.val(gifts::Headhunter));}b.fedKnown=true;}
  }
  {float d=w.storm-gifts::stormTime;gifts::stormTime+=absf(d)>.35f?d:d*.12f;} // drift towards the host's clock, never jump
@@ -504,16 +532,30 @@ static void apply(const World& w,uint64_t seq){
   if(w.phase==raid::Quiet_&&raid::cine)raid::film(18);
  }
 }
+static bool simple();static void hearLobby(int,Type,const Message&,int);static void pollLobby();static void tellLobby();static void toLobby();static bool lookBack(const char*);static void pollReturn();static void stopReturn();
 static void pollSession(){
+ pollReturn();
  if(!connected())return;
  bool waitingForHost=link.waiting;
  gateway.pollGateway();
  if(forwardHost())forwardTarget.poll();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
+   if(type==Bye&&link.server&&i>0&&inMission&&tokens[i]&&gifts::party[i].level){auto& k=kept[keptAt++%6];k.token=tokens[i];k.build=gifts::party[i];}
+   tokens[i]=0;
    scores.resetSlot(i);radio.reset(i);players[i]={};gifts::linkGrace[i]=false;if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
    if(inMission)announce(type==Welcome?"A soldier joined":"A soldier left");
-  }else if(link.server&&type==Identity)scores.identify(i,msg,n);
+  }else if(link.server&&type==Identity){
+   Who who;if(!msg.read(who,n)||!who.token)return;
+   Message plain;plain.seq=msg.seq;memcpy(plain.data,&who.name,sizeof who.name);scores.identify(i,plain,sizeof who.name);
+   if(tokens[i]!=who.token){tokens[i]=who.token;
+    // Back before the old place was given up: move everything over and close it.
+    for(int j=1;j<4;j++)if(j!=i&&tokens[j]==who.token&&link.peers[j].used){
+     if(inMission){Kept& k=kept[keptAt++%6];k.token=who.token;k.build=gifts::party[j];}
+     link.ticker.clear(j);link.peers[j]=Peer();tokens[j]=0;scores.resetSlot(j);radio.reset(j);players[j]={};gifts::linkGrace[j]=false;gifts::party[j]={};gifts::party[j].rng=hash1(mission+j);
+    }
+    if(inMission)for(auto& k:kept)if(k.token==who.token){auto& b=gifts::party[i];b=k.build;b.hp=mx(b.hp,55);b.down=0;b.grace=3;b.active=false;k.token=0;announce("A soldier is back");break;}}
+  }else if(type==Ready||type==Lobby||type==Removed)hearLobby(i,type,msg,n);
   else if(guest()&&type==Standings){
    auto old=scores.latest.mask;
    if(scores.receive(link.slot,mission,msg,n)){
@@ -535,8 +577,11 @@ static void pollSession(){
    }
   }else if(guest()&&inMission&&type==Crowd)crowdUpdate(msg,n);
  });
- if(!connected()){leave(link.error);return;}
- if(waitingForHost&&!link.waiting){sel=RowVoice;online=false;notice=nullptr;}
+ if(removed){removed=false;leave("The host removed you from the squad.");return;}
+ if(!connected()){bool back=lookBack(link.error);auto why=link.error;leave(why);if(back){notice="Connection lost. Finding your squad...";}else stopReturn();return;}
+ if(leaveMission){leaveMission=false;toLobby();}
+ pollLobby();if(!connected())return;tellLobby();
+ if(waitingForHost&&!link.waiting&&advancedMenu()){sel=RowVoice;online=false;notice=nullptr;}
  if(menu&&page==PageSquad&&sel==RowReply&&!canReply()){sel=RowVoice;notice=nullptr;}
  if(fatal){leave(fatal);return;}
  if(link.server&&inMission){
@@ -550,7 +595,7 @@ static void publish(float dt){
  if(!inMission||!link.live())return;
  for(int i=0;i<4;i++)players[i].animate(i,dt);
  double now=seconds();gifts::relayed=link.server&&count()>1;
- if(guest()&&now-lastScene>12){leave("Host stopped sending the mission.");return;}
+ if(guest()&&now-lastScene>(simple()?6:12)){bool back=lookBack("Lost connection to host");leave("Host stopped sending the mission.");if(back)notice="Connection lost. Finding your squad...";return;}
  // Stage the freshest state every tick. The socket worker paces Scene
  // and Input independently of rendering. Voice and effects stay separate.
  if(link.server){

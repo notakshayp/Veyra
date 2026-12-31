@@ -63,7 +63,7 @@ static Zed* spawn(float x,float z,bool caller=false){
   b.body=horde::buildType(b.tint);auto save=horde::dice;horde::dice.v=hash1(b.tint);horde::vary(b);horde::dice=save;
   b.mind.heavy=b.body==horde::Brute;
  }
- b.hp=horde::maxHealth(b.body)*(1+stage*1.12f);
+ b.hp=horde::maxHealth(b.body)*(1+stage*1.12f)*rules::tough();
  if(b.body==horde::Brute){b.pace=any(3.9f,5.0f);b.mind.memory+=6;b.mind.charging=false;}
  if(b.body==horde::Stout){b.pace=any(3.5f,5.3f);b.mind.charging=false;}
  if(b.body==horde::Tall)b.pace=any(6.1f,7.4f);

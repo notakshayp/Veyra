@@ -30,7 +30,7 @@ struct Director {
    else if(frame>29&&budget>.62f)budget=mx(.62f,budget-.045f);
    else if(frame<25)budget=mn(1,budget+.045f);
   }
-  cap=int(ceiling(quality)*budget);
+  cap=int(ceiling(quality)*budget*rules::many());
  }
  void tick(float dt,float hp,int down,float distance,bool pressure,bool pinch,bool woods){
   time+=dt;age+=dt;left-=dt;pack-=dt;alert-=dt;grab-=dt;immunity-=dt;
@@ -55,7 +55,7 @@ struct Director {
       beat==Build?scaled(76,28):beat==Relief?scaled(10,4):scaled(38,16);
   if(hall)want=stand>0?hallGoal():scaled(48,18);
   if(stress&&!hall)want=int(want*.78f);
-  goal=int(mn(cap,want));
+  goal=int(mn(cap,want*rules::many()));
  }
 };
 static Director director;

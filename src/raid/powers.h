@@ -363,7 +363,8 @@ static void maintain(int id,float dt){
  auto& b=party[id];Scope sc(root,1,id);
  if(!b.active)return;
  if(b.hp<=0){
-  if((b.down-=dt)<=0&&living()){b.hp=55;b.grace=2.5f;b.low=false;emit(Veil,b.at,{},Count,id);}
+  bool helped=false;for(int j=0;j<4;j++)if(j!=id&&party[j].active&&party[j].hp>0&&size(party[j].at-b.at)<2.6f)helped=true;
+  if((b.down-=dt*(helped?4:1))<=0&&living()){b.hp=55;b.grace=2.5f;b.low=false;emit(Veil,b.at,{},Count,id);}
   return;
  }
  for(auto t:{&b.grace,&b.regen,&b.chain,&b.haste,&b.harvest,&b.ghost,&b.phase,&b.slow,&b.retort,&b.well,&b.guardian,&b.trail,&b.thorns,&b.judgement,&b.twin,&b.echo,&b.raise,&b.sacrifice,&b.time,&b.payoff,&b.field,&b.calledFor})*t=mx(0,*t-dt);

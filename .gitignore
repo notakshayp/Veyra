@@ -14,3 +14,5 @@ walk.bin
 
 # Blood workspace cache
 .blood/
+rooms/.wrangler/
+rooms/node_modules/

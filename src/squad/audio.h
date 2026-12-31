@@ -46,7 +46,7 @@ struct Speaker {
   missing=!actual;if(!actual&&!conceal)playing=false;
   fx.filter(pcm,n==samples,false,.61f);
  }
- void mix(int16_t* out,int frames){
+ void mix(int16_t* out,int frames,float loud_=1){
   if(!decoder)return;
   if(flush.exchange(false)){
    last=0;
@@ -56,7 +56,7 @@ struct Speaker {
   if(muted)return;
   for(int i=0;i<frames;i++){
    if(cursor>=samples)next();
-   int v=int(pcm[cursor++]*18400);
+   int v=int(pcm[cursor++]*18400*loud_);
    for(int c=0;c<2;c++,out++)*out=int16_t(std::clamp(*out+v,-32767,32767));
   }
  }
@@ -139,8 +139,9 @@ struct Radio {
   if(heard[i]&&b.frame.number-heard[i]==2){g={b,seconds()+.020};return;}
   deliver(link,i,b);
  }
+ std::atomic<float> loud{1};
  void mix(int16_t* out,int n){
-  if(active&&ready&&listening)for(auto& s:speakers)s.mix(out,n);
+  if(active&&ready&&listening)for(auto& s:speakers)s.mix(out,n,loud.load());
  }
 };
 }

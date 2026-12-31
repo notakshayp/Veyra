@@ -1,5 +1,6 @@
 #pragma once
 #import <AVFoundation/AVFoundation.h>
+#include "line.h"
 namespace squad {
 static AudioQueueRef microphone=nullptr;
 static unsigned request=0;
@@ -71,7 +72,7 @@ static void setupMac(){
  saveName=[](const char* name){
   [[NSUserDefaults standardUserDefaults] setObject:[NSString stringWithUTF8String:name] forKey:@"VeyraSquadName"];
  };
- setMode=microphoneMode;
+ setMode=microphoneMode;setupLine();
  openPlayit=[](bool tunnels)->bool{
   NSString* url=tunnels?@"https://playit.gg/account/tunnels":@"https://playit.gg/download/macos";
   return [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:url]];
@@ -85,27 +86,38 @@ static void setupMac(){
   return text.length&&text.length<=(forwardHost()?272:127)?std::string(text.UTF8String):std::string();
  };
 }
+static bool editName(NSEvent* e){
+ if(e.modifierFlags&NSEventModifierFlagCommand){
+  if(e.keyCode==9){if(pasteText)typeName(pasteText());return true;}
+  if(e.keyCode==0){replaceName=true;return true;}
+  return false;
+ }
+ if(e.keyCode==36||e.keyCode==76||e.keyCode==48||e.keyCode==53){
+  finishName(e.keyCode!=53);if(e.keyCode==48&&page==PageSquad)sel=RowOnline;
+ }else if(e.keyCode==51){
+  if(replaceName)nameDraft.clear();else if(!nameDraft.empty())nameDraft.pop_back();
+  replaceName=false;
+ }else if(e.keyCode==124){replaceName=false;}
+ else if(e.characters.length)typeName(e.characters.UTF8String);
+ return true;
+}
 static bool keyDown(NSEvent* e){
+ if(menu&&(page==PageJoin||page==PageLobby)&&entering()){
+  bool cmd=e.modifierFlags&NSEventModifierFlagCommand;
+  if(editingName)return editName(e);
+  if(cmd&&e.keyCode==9){typedCode.clear();if(pasteText){auto s=pasteText();auto c=codeIn(s);typedCode=c.empty()?cleanCode(s):c;}if(typedCode.size()==size_t(codeLength))sel=RowGo;return true;}
+  if(cmd)return false;
+  if(e.keyCode==51){if(!typedCode.empty())typedCode.pop_back();return true;}
+  if(e.keyCode==36||e.keyCode==76){simpleRow(RowGo,1);return true;}
+  if(e.characters.length==1){auto c=[e.characters characterAtIndex:0];if(c>32&&c<127){typeRoom(std::string(1,char(c)));if(typedCode.size()==size_t(codeLength))sel=RowGo;return true;}}
+  return false;
+ }
  if(!menu||page!=PageSquad)return false;
  if(forwardHost()&&!muting&&e.keyCode==9&&(e.modifierFlags&NSEventModifierFlagCommand)){
   selectRow(RowTarget);return true;
  }
  if(connected())return false;
- if(editingName){
-  if(e.modifierFlags&NSEventModifierFlagCommand){
-   if(e.keyCode==9){if(pasteText)typeName(pasteText());return true;}
-   if(e.keyCode==0){replaceName=true;return true;}
-   return false;
-  }
-  if(e.keyCode==36||e.keyCode==76||e.keyCode==48||e.keyCode==53){
-   finishName(e.keyCode!=53);if(e.keyCode==48)sel=RowOnline;
-  }else if(e.keyCode==51){
-   if(replaceName)nameDraft.clear();else if(!nameDraft.empty())nameDraft.pop_back();
-   replaceName=false;
-  }else if(e.keyCode==124){replaceName=false;}
-  else if(e.characters.length)typeName(e.characters.UTF8String);
-  return true;
- }
+ if(editingName)return editName(e);
  if(e.modifierFlags&NSEventModifierFlagCommand){
   if(e.keyCode==9){pasteCode();sel=RowJoin;return true;}
   return false;

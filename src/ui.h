@@ -83,39 +83,75 @@ static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track
 // left side; over a paused walk it is a card just tall enough for its rows.
 struct Plate{float x,y,w,h;};
 static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
-static bool slider(int i){return (i>=RowTune&&i<=RowTuneEnd)||(i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook;}
-static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowCamLook||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
-static const char* sectionOf(int i){return i==RowMode?"PLAY":i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
+static bool slider(int i){return (i>=RowTune&&i<=RowTuneEnd)||(i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook||i==RowTalkVolume||i==RowAimSpeed;}
+static bool stepper(int i){return (i>=RowHard&&i<=RowFriendly)||i==RowInvert||(page==PageSettings&&(i==RowVoice||i==RowListen))||(i>=RowMode&&i<=RowShake)||i==RowCamLook||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
 static bool camPage(){return page==PageCamera||page==PageLens||page==PagePicture;}
-#define slideX (camPage()?150.f:104.f) // these names are longer
-#define slideW (camPage()?72.f:112.f)
-static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","F","Tab","1 – 3","Hold C","N","Cmd F","Esc"},
- *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand",
-#ifdef VEYRA_SQUAD
- "Hold for squad stats",
-#else
- "Map while walking",
-#endif
- "Take a rune, or click it","Quiet steps","Body camera or clear view","Full screen","Menu"};
-constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
-static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
-static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];return (cam::dial[n]-k.lo)/(k.hi-k.lo);}if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
-static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];cam::dial[n]=cam::snap(n,mix(k.lo,k.hi,t));writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
+static bool roomy(){return page==PageSettings||camPage();}
+#define slideX 236.f
+#define slideW 206.f
+static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];return (cam::dial[n]-k.lo)/(k.hi-k.lo);}if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();if(i==RowTalkVolume)return talkVolume;if(i==RowAimSpeed)return (aimSpeed-.2f)/1.8f;return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
+static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];cam::dial[n]=cam::snap(n,mix(k.lo,k.hi,t));writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowTalkVolume)talkVolume=t;else if(i==RowAimSpeed)aimSpeed=mix(.2f,2.f,t);else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 // Those whose work is in the game. Their licences ask for their names; the full
 // texts travel inside the app, in CREDITS.md and beside each set of files.
 static const char*const thanks[][2]={{"Soldier and weapons","DanlyVostok, SpatialNeglect, bobeer, DJMaesen (CC BY 4.0)"},{"The horde","Microsoft Rocketbox, 2020 Microsoft (MIT)"},{"Movement","Ian Mason (CC BY 4.0), CMU Graphics Lab"},{"Horde voices","artisticdude (CC0)"},{"Gunshots","The Free Firearm Sound Library (CC0)"},{"Sea, wind and rain","Luftrum (CC BY 3.0), Dsw4 and others"},{"Radio and creatures","Made with OpenAI Sound"},{"Ground","Poly Haven (CC0)"},{"Lettering","Liberation Sans, Noto Serif, UnifrakturCook (OFL)"},{"Engine","RAKT (MIT)"},{"Voice and privacy","Opus (BSD), libsodium (ISC)"}};
 constexpr int thanksN=sizeof thanks/sizeof *thanks;static float thankStep(){return clamp((uy-230)/thanksN,32,42);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
-static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide||page==PageCredits;}
-static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
+// One plain line about whatever is chosen.
+static const char* helpOf(int i){
+ if(i>=RowBind&&i<=RowBindEnd)return "Press Return, then the new key. If the key is taken, the two trade places.";
+ switch(i){
+ case RowGore:return "How much blood there is, and whether bodies come apart.";
+ case RowText:return "The size of the words spoken on the radio.";
+ case RowShake:return "How hard shots and blows move the picture.";
+ case RowFlash:return "Soften lightning and muzzle flashes.";
+ case RowMotion:return "Calm holds the runes still while you read them.";
+ case RowScreen:return "Cmd F works anywhere.";
+ case RowDetail:return "Light is the fastest and coolest. Fine is the sharpest.";
+ case RowComic:return "Realistic, or drawn like an anime.";
+ case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
+ case RowCamLook:return "Ready-made camera looks. Advanced camera has every dial.";
+ case RowTune+cam::Fov:return "How wide the camera sees.";
+ case RowBlur:return "Smears the picture a little when you run.";
+ case RowStats:return "Shows frames a second in the corner. H switches it.";
+ case RowRig:return "Lens, light, grain, signal and body movement.";
+ case RowSound:return "Everything together.";
+ case RowGuns:return "Shots, reloads and hits.";
+ case RowDead:return "Everything the zombies say.";
+ case RowBed:return "Sea, wind, rain and footsteps.";
+ case RowVoices:return "Rao and Finch on the radio.";
+ case RowTalkVolume:return "How loud your friends are.";
+ case RowVoice:return "Hold to talk uses the key in Controls. It is off until you choose it.";
+ case RowListen:return "Turn everyone off without leaving.";
+ case RowFriends:return "Turn off one person at a time, while you are in a squad.";
+ case RowLook:return "How far the view turns with the mouse.";
+ case RowAimSpeed:return "The same, while looking down the sights.";
+ case RowInvert:return "Push forward to look down, or up.";
+ case RowResetTab:return "Puts only this page back as it came.";
+ case RowHard:return rules::wanted.hard==rules::Story?"Blows hurt less and they fall sooner.":rules::wanted.hard==rules::Nightmare?"Blows hurt more and they take more stopping.":"As the island was meant to be.";
+ case RowSize:return "How many come at once.";
+ case RowSky:return "The hour and the weather you land in.";
+ case RowFriendly:return "Whether your rounds can hurt your squad.";
+ case RowWild:return "Adds fire and lightning runes and the flamethrower. Still a trial.";
+ case RowCredits:return "Everyone whose work is in the game.";
+ }
+ return "";
+}
+static bool helped(){return page==PageSettings||page==PageMission;}
+static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide||page==PageCredits||roomy()||page==PageJoin||page==PageLobby||page==PageMission;}
+static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?150:page==PagePause?96:page==PageName?166:page==PageSettings?142:page==PageJoin||page==PageLobby||page==PageMission?122:page==PageFallen?92:88;}
+static Plate tabPlate[5];
+static float tallOf(int i,float row_){
+ if(i==RowCode)return 82;if(i==RowInvite)return 60;if(i==RowReady)return 52;
+ return roomy()&&i!=RowBack?row_:43;}
 static void layoutMenu(){
- bool band=rootPage==PageStart;menuX=band?0:34;menuW=wideMenu()?462:band?404:326;menuPad=band?54:27;
+ bool band=rootPage==PageStart;menuX=band?0:34;menuW=roomy()?band?676:648:wideMenu()?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
- bool small=page==PageSettings||page==PageMix||camPage();float y=headOf(),row_=page==PageSettings?clamp((uy-318)/17.f,19,31):camPage()?clamp((uy-230)/13.f,22,31):31.f;
- if(page==PageControls)y+=keyLines*keyStep()+12;if(page==PageCredits)y+=thanksN*thankStep()+8;
- for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=page==PageSettings?mn(29,row_*.86f):29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?row_:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
- menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
+ auto&rows=rowsOf(page);float y=headOf(),row_=clamp((uy-headOf()-150)/mx(1,float(rows.size())-1),24,38);
+ if(page==PageCredits)y+=thanksN*thankStep()+8;
+ for(int i:rows){if(i==RowBack||(i==RowResetTab&&roomy()))y+=8;float h=tallOf(i,row_);rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
+ menuH=y+(helped()?52:20);menuYy=band?mx(12,(uy-menuH)*.46f):mx(12,(uy-menuH)*.5f);
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
+ {float x=menuX+menuPad-14,w=(menuW-2*menuPad+28)/tabsN;for(int i=0;i<5;i++)tabPlate[i]=page==PageSettings&&i<tabsN?Plate{x+w*i,menuYy+80,w,38}:Plate{0,0,0,0};}
 }
 static const char* valueOf(int i,char*a){
  if(i>=RowTune&&i<=RowTuneEnd){cam::say(i-RowTune,a);return a;}
@@ -139,13 +175,27 @@ static const char* valueOf(int i,char*a){
  case RowColour:return grades[p.grade];
  case RowDetail:return budgets[p.quality];
  case RowStats:return meters[stats];
- case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
+ case RowTalkVolume:case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
+ case RowAimSpeed:sprintf(a,"%d%%",int(aimSpeed*100+.5f));return a;
+ case RowInvert:return invertLook?"On":"Off";
+ case RowHard:return rules::hardName[rules::wanted.hard];
+ case RowSize:return rules::sizeName[rules::wanted.size];
+ case RowSky:return rules::skyName[rules::wanted.sky];
+ case RowFriendly:return rules::wanted.friendly?"On":"Off";
+ case RowMission:{
+#ifdef VEYRA_SQUAD
+  auto&q=squad::lobbyRules();
+#else
+  auto&q=rules::wanted;
+#endif
+  snprintf(a,48,"%s, %s",rules::hardName[q.hard],rules::skyName[q.sky]);return a;}
  case RowText:return subtitleSize<0?"Off":subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
 #ifdef VEYRA_SQUAD
  case RowCallsign:return squad::nameValue();
  case RowPaste:if(squad::typedInvite.empty())return "Cmd + V";
   snprintf(a,48,"...%s",squad::typedInvite.substr(squad::typedInvite.size()>8?squad::typedInvite.size()-8:0).c_str());return a;
- case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
+ case RowInvite:return squad::seconds()<squad::codeCopied?"Copied":squad::room.state==squad::Room::Open?squad::shownCode(squad::room.code).c_str()[0]?(snprintf(a,48,"%s",squad::shownCode(squad::room.code).c_str()),a):"":"Opening...";
+ case RowVoice:if(!squad::connected())return talkWanted?"Hold to talk":"Off";return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold to talk":"Automatic";
  case RowMute0:case RowMute1:case RowMute2:case RowMute3:return squad::friendState(i-RowMute0);
  case RowListen:return squad::radio.listening?"On":"Off";
  case RowPlayitDownload:case RowPlayitTunnels:return "playit.gg";
@@ -165,21 +215,25 @@ static const char* valueOf(int i,char*a){
  case RowGore:return horde::goreLevel>=3?"Extreme":horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
- case RowAgain:sprintf(a,"%d down",horde::killed-raid::killedAt);return a;
+ case RowAgain:return "";
  case RowWalk:if(hordeOn()||(rootPage==PageStart&&wayChosen==PaleShore))return "";return worlds.empty()?"":worlds[0].name;
  }
+ if(i>=RowBind&&i<=RowBindEnd)return binding==i-RowBind?"Press a key":keyName(binds[i-RowBind].key);
  if(i>=RowWorld&&i<RowRename&&i-RowWorld+worldTop==0)return "Here";
  return "";
 }
 static const char* labelOf(int i,bool band){
- static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Detail","Performance","Sound","Look speed","The Pale Shore","Again","Mission settings","Guns","Horde","Radio","Ambience","Gore","Subtitles"};
+ static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Quality","Frame rate","Master volume","Mouse speed","The Pale Shore","Play again","Mission settings","Guns","Zombies","Radio story","Surroundings","Gore","Subtitles"};
 #ifdef VEYRA_SQUAD
  if(i>=RowSquad&&i<RowTune)return squad::label(i);
  if(i==RowHorde&&squad::inMission)return squad::guest()?"Disconnect":"End co-op";
- if(i==RowAgain&&squad::inMission)return "Restart together";
+ if(i>=RowRemove1&&i<=RowRemove3){static char who[3][40];int k=i-RowRemove1;snprintf(who[k],40,"Remove %s",squad::standings(squad::seconds()).label(k+1));return who[k];}
+ if(i==RowReady)return squad::readyMine?"Not ready":"Ready";
 #endif
- if(i==RowHorde&&hordeOn())return "Leave the island";
- if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Land on the island":firstWalk?"Start walking":"Continue";
+ if(i==RowHorde&&hordeOn())return "Leave the mission";
+ if(i>=RowBind&&i<=RowBindEnd)return binds[i-RowBind].name;
+ switch(i){case RowHost:return "Host game";case RowEnter:case RowGo:return "Join game";case RowCode:return "Code";case RowInvite:return "Copy code";case RowMission:return "Mission";case RowHard:return "Difficulty";case RowSize:return "Horde size";case RowSky:return "Time and weather";case RowFriendly:return "Friendly fire";case RowLeaveRoom:return page==PageLobby?"Leave squad":"Leave the squad";case RowLobby:return "Back to the lobby";case RowTalkVolume:return "Voice chat";case RowAimSpeed:return "Aiming speed";case RowInvert:return "Invert look";case RowResetTab:return "Reset this page";}
+ if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Play solo":firstWalk?"Start walking":"Continue";
  if(i==RowMode)return "Play";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
@@ -188,9 +242,9 @@ static const char* labelOf(int i,bool band){
  if(i==RowCamLook)return "Look";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
  if(i>=RowTune&&i<=RowTuneEnd)return cam::knob[i-RowTune].name;
  if(i==RowTuneReset)return "Reset the camera";
- if(i==RowWild)return "Fire and lightning (trial)";
- if(i==RowMotion)return "Paper motion";
- if(i==RowFlash)return "Storm flashes";
+ if(i==RowWild)return "Fire and lightning";
+ if(i==RowMotion)return "Rune motion";
+ if(i==RowFlash)return "Flashes";
  if(i==RowShake)return "Camera shake";
  if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
  if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
@@ -237,12 +291,18 @@ static void drawMenu(float dt){
   type(L,Y+107,text,size,soft);
   rule(L,Y+126,X+menuW-menuPad,Y+126,1,fade(soft,.35f));
  }
- else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",34,cream,letters());
+ else if(page==PagePause&&squad::inMission){type(L-1,Y+51,"Squad",34,cream,letters());type(L,Y+76,"The game is still running.",13.5f,ember);}
+ else if(page==PageJoin||page==PageLobby){
+  char line[96];type(L-1,Y+53,page==PageJoin?"Join game":"Your squad",38,cream,letters());
+  const char*t=page==PageJoin?squad::joinLine():squad::lobbyLine(line,sizeof line);
+  type(L,Y+86,t,mn(16,16.f*(menuW-2*menuPad)/mx(1,measure(t,16))),page==PageLobby&&squad::countdown()>0?ember:cream);
+ }
 #endif
- else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
- if(page==PageSettings)type(X+menuW-menuPad,Y+53,"",12.5f,soft,sans(1));
+ else type(L-1,Y+53,page==PageMission?"Mission":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
+ if(page==PageSettings)for(int i=0;i<tabsN;i++){auto&q=tabPlate[i];bool on=tabAt(i)==tab;float mid=q.x+q.w*.5f;
+  type(mid,q.y+24,tabNames[tabAt(i)],16,on?cream:soft,sans(.5f));rule(q.x+3,q.y+36,q.x+q.w-3,q.y+36,on?1.4f:.5f,on?ember:fade(soft,.35f));}
+ if(helped()){const char*t=helpOf(sel);if(*t){float room=menuW-2*menuPad;type(L,Y+menuH-22,t,mn(14,14*room/mx(1,measure(t,14))),soft);}}
  if(page==PageCredits)for(int i=0;i<thanksN;i++){float y=Y+headOf()+8+i*thankStep(),room=menuW-2*menuPad;type(L,y,thanks[i][0],12,accent,serif(.6f));type(L,y+16,thanks[i][1],mn(13.5f,13.5f*room/mx(1,measure(thanks[i][1],13.5f))),cream);}
- if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);
   box(x,y,w,44,9,{.02f,.03f,.028f,.42f},fade(cream,.35f),1);const char*t=typed[0]?typed:offered;float size=mn(20.f,20*(w-34)/mx(1,measure(t,20,1)));type(L,y+29,t,size,typed[0]?cream:fade(soft,.62f),serif());
@@ -255,16 +315,24 @@ static void drawMenu(float dt){
  if(to.y!=goalY){fromY=markY;fromH=markH;goalY=to.y;markT=0;}
  markT=uiInstant||uiCalm?1:mn(1,markT+dt/.18f);{float k=1-markT;k=1-k*k*k;markY=mix(fromY,to.y,k);markH=mix(fromH,to.h,k);}
  // An ember lies behind the chosen row, and burns at its edge.
- box(to.x,markY,to.w,markH,4,{.50f,.085f,.040f,.50f},{1.f,.36f,.16f,.42f},1);box(to.x,markY,3,markH,1.5f,{1.f,.42f,.18f,1});
+ if(sel!=RowCode)box(to.x,markY,to.w,markH,4,{.50f,.085f,.040f,.50f},{1.f,.36f,.16f,.42f},1);if(sel!=RowCode)box(to.x,markY,3,markH,1.5f,{1.f,.42f,.18f,1});
  for(int i:rowsOf(page)){
-  Plate q=rowAt_[i];float on=clamp(1-absf(markY+markH*.5f-q.y-q.h*.5f)/q.h),R=q.x+q.w-14,mid=q.y+q.h*.5f;bool big=q.h>35;
+  Plate q=rowAt_[i];float on=clamp(1-absf(markY+markH*.5f-q.y-q.h*.5f)/q.h),R=q.x+q.w-14,mid=q.y+q.h*.5f;bool big=!roomy()||i==RowBack;if(page==PageMission&&i!=RowBack)big=false;
   Color main=blend(blend(cream,soft,.35f),Color{1,.965f,.90f,1},on),side_=blend(soft,accent,on);
-  if(page==PageSettings&&sectionOf(i))type(L,q.y-8,sectionOf(i),10,soft,sans(0,1.7f));
-  const char*name=labelOf(i,band);float size=big?18.5f:15.5f;
+#ifdef VEYRA_SQUAD
+  if(i==RowCode){ // six places to write in
+   float w=mn(54,(q.w-28-50)/6),x=L;auto&c=squad::typedCode;bool here=sel==RowCode&&!squad::connected();
+   for(int k=0;k<6;k++){bool next=here&&k==int(c.size());box(x,q.y+12,w,56,6,{.02f,.02f,.022f,.55f},next?ember:fade(cream,.30f),next?1.6f:1);
+    if(k<int(c.size())){char one[2]={c[k],0};type(x+w*.5f,q.y+51,one,30,cream,sans(.5f));}else if(next&&(uiInstant||fract(float(caretClock()))<.55f))rule(x+w*.5f,q.y+28,x+w*.5f,q.y+52,.9f,ember);
+    x+=w+(k==2?22:7);if(k==2)rule(x-19,q.y+40,x-10,q.y+40,1,soft);}
+   continue;}
+  if(i==RowInvite){type(L,mid+5.4f,"COPY CODE",15,main,serif(1.5f));type(R,mid+9,valueOf(i,a),26,on>.5f?cream:accent,sans(1,1.5f));continue;}
+#endif
+  const char*name=labelOf(i,band);float size=big?18.5f:16.5f;
   if(i>=RowWorld&&i<RowRename)size=mn(size,size*(q.w-28-(i-RowWorld+worldTop?0:50))/mx(1,measure(name,size,1)));
   if(big&&!(i>=RowWorld&&i<RowRename)){char caps[64];size_t n_=0;for(;name[n_]&&n_<63;n_++)caps[n_]=name[n_]>='a'&&name[n_]<='z'?char(name[n_]-32):name[n_];caps[n_]=0; // cut in stone
    const char*v_=valueOf(i,a);float room=q.w-34-(*v_?measure(v_,14)+16:0),s_=15;s_=mn(s_,s_*room/mx(1,measure(caps,s_,1,1.5f)));type(L,mid+5.4f,caps,s_,main,serif(1.5f*s_/15));}
-  else type(L,mid+(big?6.2f:5.2f),name,big?size:size-.5f,main,serif());
+  else type(L,mid+(big?6.2f:5.4f),name,big?size:size-.5f,main,sans());
   const char*v=valueOf(i,a);bool steps=stepper(i);float shove=steps?10*on:0,w=measure(v,14);
 #ifdef VEYRA_SQUAD
   if(squad::hasGuide(i)){
@@ -501,8 +569,9 @@ static void uiPointer(float fx,float fy,int phase){
    dragRow=-1;squad::showGuide();return;
   }
 #endif
-  if(phase==PointMove){if(r>=0)sel=r;return;}
-  if(phase==PointUp){dragRow=-1;return;}
+  if(phase==PointDown)for(int i=0;i<tabsN;i++){auto&q=tabPlate[i];if(q.w>0&&x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h){tab=tabAt(i);binding=-1;sel=rowsOf(page)[0];return;}}
+  if(phase==PointMove){if(r>=0&&binding<0)sel=r;return;}
+  if(phase==PointUp){if(dragRow>=0)writePrefs();dragRow=-1;return;}
   float s=(x-menuX-menuPad-slideX)/slideW;
   if(phase==PointDrag){if(dragRow>=0)slideTo(dragRow,s);return;}
   if(!wideMenu()&&rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
@@ -604,6 +673,45 @@ static void engraveChart(){
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
 }
 #include "sight.h"
+// ---- After it is over ----------------------------------------------------------
+static void drawResults(){
+ veilA=menuE.at();shiftX=shiftY=0;bool won=raid::phase==raid::Quiet_;float X=menuX+menuW+40,W=mn(720,ux-X-34);if(W<360)return;
+ struct Line{const char*name;unsigned kills,heads,damage,runes;bool me;};Line l[4];int n=0;float t=raid::director.time;
+#ifdef VEYRA_SQUAD
+ static squad::Scoreboard board;if(squad::inMission){board=squad::standings(squad::seconds());if(!squad::endedAt)squad::endedAt=squad::seconds();t=float(squad::endedAt-squad::startedAt);
+  for(int i=0;i<4;i++)if(board.present(i)){auto&r=board.rows[i];l[n++]={board.label(i),r.kills,r.heads,r.damage,r.runes,i==squad::link.slot};}}
+#endif
+ if(!n){auto&b=gifts::self();l[n++]={"You",unsigned(mx(0,b.total)),unsigned(mx(0,b.heads)),unsigned(b.damageDealt+.5),unsigned(b.level),true};}
+ int best=0;for(int i=1;i<n;i++)if(l[i].kills>l[best].kills)best=i;
+ float H=166+n*50+58,Y=(uy-H)*.5f;glass(X,Y,W,H,18);char a[80];int s_=int(t);
+ type(X+30,Y+54,won?"You broke the stone":"The island kept you",32,cream,letters());
+ snprintf(a,sizeof a,"%s, %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"normal":rules::now.size==rules::Huge?"huge":"smaller");type(X+30,Y+82,a,15,soft);
+ snprintf(a,sizeof a,"%d:%02d",s_/60,s_%60);type(X+W-30,Y+54,a,28,cream,sans(1));type(X+W-30,Y+82,"survived",14,soft,sans(1));
+ float right=X+W-30,step=mn(108,(W-230)/4);const char*const head[]={"Kills","Headshots","Damage","Runes"};
+ for(int k=0;k<4;k++)type(right-step*(3-k),Y+124,head[k],13.5f,soft,sans(1));rule(X+30,Y+136,right,Y+136,.6f,fade(soft,.35f));
+ for(int i=0;i<n;i++){float y=Y+170+i*50;if(l[i].me&&n>1)box(X+16,y-30,W-32,44,5,fade(ember,.13f));type(X+30,y,l[i].name,mn(19,19*(W-260-step*2)/mx(1,measure(l[i].name,19))),l[i].me?cream:soft);
+  unsigned v[]={l[i].kills,l[i].heads,l[i].damage,l[i].runes};for(int k=0;k<4;k++){snprintf(a,sizeof a,"%u",v[k]);type(right-step*(3-k),y,a,19,k==0&&i==best&&n>1&&l[i].kills?ember:cream,sans(1));}}
+ float y=Y+H-26;
+ if(n==1&&raid::director.fired>0){snprintf(a,sizeof a,"%d%% of your shots hit",int(mn(100,100.f*raid::director.landed/raid::director.fired)+.5f));type(X+30,y,a,14.5f,soft);}
+ else if(n>1&&l[best].kills){snprintf(a,sizeof a,"Most kills: %s",l[best].name);type(X+30,y,a,14.5f,soft);}
+}
+#ifdef VEYRA_SQUAD
+// Names above the people standing there, and the places still open.
+static bool onScreen(armed::V3 p,float&x,float&y){
+ float a=player.yaw,b=player.pitch;armed::V3 d{p.x-player.x,p.y-eyeHeight,p.z-player.z};
+ float f=(sinf(a)*d.x-cosf(a)*d.z)*cosf(b)+d.y*sinf(b),r=cosf(a)*d.x+sinf(a)*d.z,u=d.y*cosf(b)-(sinf(a)*d.x-cosf(a)*d.z)*sinf(b);
+ if(f<.3f)return false;float v=lensNow();x=ux*.5f+r/(f*v)*uy*.5f;y=uy*.5f-u/(f*v)*uy*.5f;return true;}
+static void drawGathered(){
+ veilA=menuE.at();shiftX=shiftY=0;auto board=squad::standings(squad::seconds());unsigned here=squad::presentMask();
+ for(int i=0;i<4;i++){armed::V3 at=squad::stand(i);float x,y;Type t=sans(.5f);t.halo=6;t.around={0,0,0,.6f};
+  if(here>>i&1){if(!onScreen(at+armed::V3{0,2.06f,0},x,y))continue;bool set=squad::isReady(i);
+   const char*n=i==squad::link.slot&&!squad::scores.mine.text[0]?"You":board.label(i);type(x,y-20,n,18,cream,t);
+   char p[40];int ping=board.rows[i].ping;if(set)snprintf(p,sizeof p,"Ready");else if(i&&ping)snprintf(p,sizeof p,"Not ready   %d ms",ping);else snprintf(p,sizeof p,"Not ready");
+   type(x,y,p,14,set?Color{.62f,.90f,.55f,1}:soft,t);}
+  else if(!squad::guest()&&onScreen(at+armed::V3{0,.95f,0},x,y))type(x,y,"Open spot",14,fade(cream,.55f),t);}
+ float c=squad::countdown();if(c>0){char a[8];snprintf(a,sizeof a,"%d",int(ceilf(c)));Type t=letters(.5f);t.halo=10;t.around={0,0,0,.7f};type((menuX+menuW+ux)*.5f,uy*.30f,a,120,cream,t);}
+}
+#endif
 #ifdef VEYRA_SQUAD
 #include "squad/board.h"
 #endif
@@ -636,6 +744,10 @@ void drawUI(){
  if(!raid::on&&toastE.v>0)drawToast();
  if(menuE.v>0)drawMenu(dt);
  if(menuE.v>0&&page==PagePause&&raid::on)drawBuild();
+ if(menuE.v>0&&page==PageFallen&&raid::on)drawResults();
+#ifdef VEYRA_SQUAD
+ if(menuE.v>0&&squad::staging())drawGathered();
+#endif
  if(mapE.v>0){drawMap();wasMap=true;}else wasMap=false;
  if(islandAsked){
   veilA=1;shiftX=shiftY=0;put(9,0,0,ux,uy,{.50f,.52f,.51f,.90f});float x=ux*.5f,y=uy*.5f;

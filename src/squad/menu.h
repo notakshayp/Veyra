@@ -67,6 +67,60 @@ static const char* friendState(int i){
  if(!canMute(i))return "Offline";
  return radio.speakers[i].muted?"Muted":"On";
 }
+static void closeRoom(){room.stop();readyMine=false;readyMask=0;countLeft=-1;gathered=Gathering{};gatherSeq=0;leaveMission=false;}
+static bool staging(){return staged;}
+static bool advancedMenu(){return advanced;}
+static bool removable(int i){return link.server&&link.peers[i].live;}
+static bool entering(){return editingName||(menu&&page==PageJoin&&!connected()&&sel==RowCode);}
+static double codeCopied=0;
+static void copyCode(){if(room.code.empty()||!copyText)return;copyText(shownCode(room.code));codeCopied=seconds()+2.5;}
+static void openJoin(){
+ leave();turnTo(PageJoin);sel=RowCode;typedCode.clear();notice=nullptr;
+ if(pasteText){auto c=codeIn(pasteText());if(!c.empty()){typedCode=c;sel=RowGo;}} // a friend's code, already copied
+}
+static void typeRoom(const std::string& s){typedCode=cleanCode(typedCode+s);notice=nullptr;}
+// The page friends see. True when the row was one of these.
+static bool simpleRow(int i,int){
+ if(editingName&&i!=RowCallsign){finishName(i!=RowBack);if(i==RowBack)return true;}
+ switch(i){
+ case RowHost:notice=nullptr;if(!hostRoom()){turnTo(PageJoin);}return true;
+ case RowEnter:openJoin();return true;
+ case RowCode:sel=RowCode;return true;
+ case RowGo:if(typedCode.size()<size_t(codeLength)){notice="A code has six letters and numbers.";sel=RowCode;return true;}
+  if(!joinRoom(typedCode)&&!notice)notice="Could not open a connection.";return true;
+ case RowReady:readyUp();return true;
+ case RowInvite:copyCode();return true;
+ case RowRemove1:case RowRemove2:case RowRemove3:removeFriend(i-RowRemove1+1);sel=RowReady;return true;
+ case RowLobby:if(link.server)toLobby();return true;
+ case RowMission:if(link.live()&&!link.server)return true;return false;
+ case RowLeaveRoom:stopReturn();if(setMode)setMode(Mode::Muted);leave();turnTo(PageStart);return true;
+ case RowFriends:if(!connected())return true;muting=true;turnTo(PageSquad);return true;
+ case RowCallsign:if(page==PageSquad)return false;
+  if(editingName)finishName(true);else{editingName=true;nameDraft=scores.mine.text;replaceName=!nameDraft.empty();sel=RowCallsign;}return true;
+ case RowVoice:if(page==PageSquad)return false;
+  {Mode mode=Mode((int(connected()?radio.mode.load():Mode(talkWanted))+1)%(connected()?3:2));talkWanted=mode==Mode::Hold;writePrefs();if(connected()){if(setMode)setMode(mode);else radio.mode=mode;}}return true;
+ case RowListen:if(page==PageSquad)return false;radio.listening=!radio.listening.load();for(auto& s:radio.speakers)s.flush=true;return true;
+ case RowBack:
+  if(page==PageSquad&&muting){muting=false;turnTo(rootPage==PageStart&&inLobby()&&!advanced?PageLobby:rootPage);return true;}
+  if(page==PageJoin){stopReturn();leave();typedCode.clear();notice=nullptr;turnTo(PageStart);return true;}
+  return false;
+ }
+ return false;
+}
+static const char* joinLine(){
+ if(notice)return notice;
+ if(!returnCode.empty())return "Connection lost. Finding your squad...";
+ if(!connected())return "Type the code your friend sent you.";
+ if(room.state==Room::Meeting)return "Found them. Connecting...";
+ return "Looking for your friend's game...";
+}
+static const char* lobbyLine(char* a,size_t cap){
+ float c=countdown();if(c>0){snprintf(a,cap,"Starting in %d",int(ceilf(c)));return a;}
+ if(link.server&&room.problem)return room.problem;
+ int here=__builtin_popcount(presentMask()),set=0;for(int i=0;i<4;i++)set+=(presentMask()>>i&1)&&isReady(i);
+ if(link.server&&here==1)return room.state==Room::Open?"Send the code to up to three friends.":"Opening your room...";
+ snprintf(a,cap,"%d of %d ready",set,here);return a;
+}
 static bool requestKey(int k){
  if(!link.request()||(k!='Y'&&k!='N'))return false;
  link.decide(k=='Y');return true;
@@ -82,7 +136,7 @@ static void selectRow(int i,int direction=1){
   }
   return;
  }
- notice=nullptr;
+ notice=nullptr;if(i==RowForward||i==RowTailnet||i==RowOnline||i==RowLan||i==RowReceive||i==RowJoin)advanced=true;
  if(editingName){
   finishName(i!=RowBack);
   if(i==RowCallsign||i==RowBack)return;
@@ -109,7 +163,7 @@ static void selectRow(int i,int direction=1){
   if(receiveHost()){sel=RowCopy;copiedUntil=0;}break;
  case RowDial:{
   Invite friendCode;std::string s=pasteText?pasteText():"";
-  if(!friendCode.decode(s)||!friendCode.reverse)notice="Copy a friend code starting with VG7- first.";
+  if(!friendCode.decode(s)||!friendCode.reverse)notice="Copy a friend code starting with VG8- first.";
   else if(!link.dial(friendCode))notice="Already connected or busy. Try again shortly.";
   else{notice=nullptr;copiedUntil=0;}
   break;}
@@ -192,7 +246,7 @@ static const char* label(int i){
  case RowAlternate:return "Copy IPv6 code";
  case RowStart:return "Start the mission";
  case RowVoice:return "Microphone";
- case RowListen:return "Squad audio";
+ case RowListen:return "Hear your squad";
  case RowLeave:return link.server?"End session":"Disconnect";
  default:return "Back";
  }
@@ -200,8 +254,8 @@ static const char* label(int i){
 static const char* status(char* line,size_t cap){
  if(notice)return notice;
  if(editingName)return "Type your name. Return saves it, Esc cancels.";
+ if(muting)return "Choose who you hear.";
  if(!connected())return "Paste a code or host for up to 3 friends.";
- if(muting)return "Choose whose radio you hear.";
  if(copyNotice&&copiedUntil>seconds()&&(link.server||link.waiting||link.replying))return copyNotice;
  if(forwardHost()){
   if(forwardTarget.dns)return "Looking up the tunnel address...";

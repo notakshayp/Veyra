@@ -9,6 +9,7 @@
 #include <strings.h>
 static bool zoomMap;
 #include "sound.h"
+#include "rules.h"
 #include "armed/noise.h"
 static bool quitGame=false;
 static const char* savePath;
@@ -18,7 +19,8 @@ static bool firstWalk;
 namespace squad {
  static bool connected(),guest(),linkWaiting(),canReply(),forwardHost();
  static bool muting=false,online=false,inMission=false,pending=false,returningHome=false;
- static bool temporary(){return pending||inMission||returningHome;}
+ static bool staging();static bool removable(int);
+ static bool temporary(){return pending||inMission||returningHome||staging();}
 }
 #endif
 static const char* climates[]={"Passing fronts","Clear","Low cloud","Rain","Sea mist"};
@@ -125,7 +127,9 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
+ RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
+ RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+11,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -134,9 +138,48 @@ static const char*const wayNames[]={"Quiet Walk","The Pale Shore"};
 static const char*const wayLines[]={"The island, its weather and nobody else.","Land, arm yourself, cross and break the stone."};
 namespace horde{extern int goreLevel;}
 static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWanted=false; // smear: motion blur. wildWanted: fire, the flamethrower and lightning
+// ---- Settings that are kept --------------------------------------------------
+// One line of text for each, so that a newer game can add more without losing any.
+static int subtitleSize=1; // the story is read as well as heard
+static float aimSpeed=1;static bool invertLook=false;static std::atomic<float> talkVolume{1};static int talkWanted=0;
+struct Bind{const char* name;unsigned char usual,key;};
+static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'}};
+constexpr int bindsN=sizeof binds/sizeof *binds;static_assert(bindsN==RowBindEnd-RowBind+1);
+static int binding=-1; // the row that waits for a key
+static const char* keyName(int k){static char a[2]={};if(k==32)return "Space";if(k==9)return "Tab";a[0]=char(k);return a;}
+static int meant(int k){ // the key as pressed becomes the key the game knows
+ for(auto&b:binds)if(b.key==k)return b.usual;
+ for(auto&b:binds)if(b.usual==k)return 0; // given away to something else
+ return k;
+}
+static bool rebind(int n,int k){ // two actions never share one key: they trade
+ if(n<0||n>=bindsN||!((k>='A'&&k<='Z')||k==32))return false;
+ for(auto s="NMOGHTPBZ";*s;s++)if(k==*s)return false; // these belong to something else
+ for(auto&b:binds)if(b.key==k)b.key=binds[n].key;
+ binds[n].key=(unsigned char)k;return true;
+}
+static void writePrefs(){
+ if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".prefs",tmp=to+".new";FILE*f=fopen(tmp.c_str(),"wb");if(!f)return;
+ fprintf(f,"veyra 1\nguns %.3f\nhorde %.3f\nradio %.3f\nplace %.3f\ntalk %.3f\nsubtitles %d\nstats %d\naim %.3f\ninvert %d\nmic %d\nhard %d\nsize %d\nsky %d\nfriendly %d\n",
+  foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),talkVolume.load(),subtitleSize,stats,aimSpeed,int(invertLook),talkWanted,rules::wanted.hard,rules::wanted.size,rules::wanted.sky,rules::wanted.friendly);
+ for(int i=0;i<bindsN;i++)fprintf(f,"key%d %d\n",i,binds[i].key);
+ bool ok=!ferror(f);if(!fclose(f)&&ok)rename(tmp.c_str(),to.c_str());
+}
+static void readPrefs(){
+ if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".prefs").c_str(),"rb");if(!f)return;char n[24];float v;
+ if(fscanf(f,"%23s %f",n,&v)!=2||strcmp(n,"veyra")){fclose(f);return;}
+ unsigned char was[bindsN];for(int i=0;i<bindsN;i++)was[i]=binds[i].key;
+ while(fscanf(f,"%23s %f",n,&v)==2){if(!(v>=-1&&v<=255))continue;std::string s=n;int k=int(v);auto part=[&](std::atomic<float>&a){a=clamp(v);};auto pick=[&](unsigned char&c,int most){if(k>=0&&k<most)c=(unsigned char)k;};
+  if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
+  else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
+  else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,4);else if(s=="friendly")pick(rules::wanted.friendly,2);
+  else if(s.compare(0,3,"key")==0){int i=atoi(n+3);if(i>=0&&i<bindsN&&((k>='A'&&k<='Z')||k==32))binds[i].key=(unsigned char)k;}}
+ fclose(f);for(int i=0;i<bindsN;i++)for(int j=0;j<i;j++)if(binds[i].key==binds[j].key){for(int q=0;q<bindsN;q++)binds[q].key=was[q];return;}
+}
 static bool developer(){static const bool d=getenv("VEYRA_DEVELOPER")!=nullptr;return d;} // unseen worlds stay behind this for now
+static void writePrefs();
 static void writeChoices(){
- if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
+ writePrefs();if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
  unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2|unsigned(comicWanted>0)<<3};fwrite(v,sizeof v,1,f);fclose(f);
 }
 // How the body camera is set up, apart from the rest: one number for each part.
@@ -149,70 +192,91 @@ static void(*toClipboard)(const char*)=nullptr; // belongs to the platform
 static float dialsCopied=-9;
 static std::string dialsText(){std::string t=std::string("Veyra camera: ")+cam::lookName[cam::lookNow()]+"\n";char a[96],v[32];for(int i=0;i<cam::Dials;i++){cam::say(i,v);snprintf(a,sizeof a,"%s %s\n",cam::knob[i].name,v);t+=a;}return t;}
 static void readChoices(){
+ readPrefs();
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
  if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);comicWanted=float(v[5]>>3&1);if(!developer())wayChosen=PaleShore;}fclose(f);
 }
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera,PageLens,PagePicture,PageCredits};
-static int subtitleSize=1; // the story is read as well as heard
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera,PageLens,PagePicture,PageCredits,PageJoin,PageLobby,PageMission};
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
 struct World{char name[28];State s;};
 static std::vector<World> worlds;static int worldTop=0;
 static char typed[25]="",offered[28]="";static bool renaming=false; // the name being typed, and the one suggested
 static bool typing(){return menu&&page==PageName;}
-static const std::vector<int>& rowsOf(int k){
- if(k==PageCredits){static const std::vector<int> back={RowBack};return back;}
+enum Tab{TabGame,TabPicture,TabSound,TabVoice,TabControls};static int tab=TabGame;
 #ifdef VEYRA_SQUAD
- static const std::vector<int> solo={RowWalk,RowMode,RowSquad,RowSettings,RowControls,RowQuit},
-  home={RowWalk,RowMode,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
-  pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  host={RowCopy,RowLookup,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
+static const char*const tabNames[]={"Game","Picture","Sound","Voice","Controls"};constexpr int tabsN=5;static int tabAt(int i){return i;}
+#else
+static const char*const tabNames[]={"Game","Picture","Sound","Voice","Controls"};constexpr int tabsN=4;static int tabAt(int i){return i<3?i:TabControls;}
+#endif
+static const std::vector<int>& rowsOf(int k){
+ using Rows=std::vector<int>;
+ static const Rows back={RowBack};
+ if(k==PageCredits||k==PageControls)return back;
+ if(k==PageSettings){
+  static Rows t[5],dev;if(t[0].empty()){
+   t[TabGame]={RowGore,RowText,RowShake,RowFlash,RowMotion,RowCredits};
+   t[TabPicture]={RowScreen,RowDetail,RowComic,RowWorn,RowCamLook,RowTune+cam::Fov,RowBlur,RowStats,RowRig};
+   t[TabSound]={RowSound,RowGuns,RowDead,RowBed,RowVoices};
+#ifdef VEYRA_SQUAD
+   t[TabSound].push_back(RowTalkVolume);
+#endif
+   t[TabVoice]={RowVoice,RowListen,RowFriends};
+   t[TabControls]={RowLook,RowAimSpeed,RowInvert};for(int i=RowBind;i<=RowBindEnd;i++)t[TabControls].push_back(i);
+   dev=t[TabGame];dev.insert(dev.end(),{RowHour,RowDay,RowWeather,RowLamp,RowColour,RowBack});
+   for(auto&r:t){if(&r!=&t[TabVoice])r.push_back(RowResetTab);r.push_back(RowBack);}}
+  return tab==TabGame&&developer()?dev:t[tab];}
+ if(k==PageMission){static const Rows r={RowHard,RowSize,RowSky,RowFriendly,RowWild,RowBack};return r;}
+#ifdef VEYRA_SQUAD
+ static const Rows host={RowCopy,RowLookup,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   lan={RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   guide={RowPlayitDownload,RowPlayitTunnels,RowBack},
   tunnel={RowTarget,RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   tunnelGame={RowTarget,RowCopy,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
-  crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
+  crew={RowWalk,RowSettings,RowFriends,RowLeaveRoom},crewHost={RowWalk,RowInvite,RowSettings,RowFriends,RowLobby,RowLeaveRoom},
   voices={RowMute0,RowMute1,RowMute2,RowMute3,RowBack},
   ready={RowCallsign,RowOnline,RowPaste,RowJoin,RowLan,RowForward,RowTailnet,RowReceive,RowBack},
-  end={RowAgain,RowSquad,RowHorde},visitor={RowSquad,RowHorde},
+  end={RowLobby,RowLeaveRoom},visitor={RowLeaveRoom},
   accepting={RowCopy,RowLookup,RowAlternate,RowLeave},trying={RowReply,RowVoice,RowListen,RowLeave},waiting={RowVoice,RowListen,RowFriends,RowLeave},talk={RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   server={RowCopy,RowLookup,RowAlternate,RowDial,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   serverLan={RowCopy,RowVoice,RowListen,RowFriends,RowLeave,RowBack};
  if(k==PageTunnelGuide)return guide;
+ if(k==PageJoin){static const Rows enter={RowCode,RowGo,RowCallsign,RowBack},wait={RowBack};return squad::connected()?wait:enter;}
+ if(k==PageLobby){static Rows r;r={RowReady};if(!squad::guest())r.push_back(RowInvite);r.push_back(RowMission);r.push_back(RowCallsign);
+  for(int i=1;i<4;i++)if(squad::removable(i))r.push_back(RowRemove1+i-1);
+  r.push_back(RowSettings);r.push_back(RowLeaveRoom);return r;}
  if(k==PageSquad){
+  if(squad::muting)return voices;
   if(!squad::connected())return ready;
   if(squad::linkWaiting())return accepting;
   if(squad::canReply())return trying;
-  if(squad::muting)return voices;
   if(squad::forwardHost())return squad::inMission?tunnelGame:tunnel;
   if(squad::guest())return squad::inMission?talk:waiting;
   if(squad::inMission)return squad::online?server:serverLan;
   return squad::online?host:lan;
  }
- static const std::vector<int> door={RowWalk,RowSquad,RowSettings,RowControls,RowCredits,RowQuit};
- if(k==PageStart)return !developer()?door:firstWalk?solo:home;
- if(k==PagePause&&!hordeOn())return pause;
- if(k==PagePause&&squad::inMission)return crew;
+ static const Rows door={RowWalk,RowHost,RowEnter,RowSettings,RowQuit},dev={RowWalk,RowMode,RowHost,RowEnter,RowWorlds,RowSettings,RowQuit};
+ if(k==PageStart)return developer()?dev:door;
+ if(k==PagePause&&squad::inMission)return squad::guest()?crew:crewHost;
  if(k==PageFallen&&squad::inMission)return squad::guest()?visitor:end;
+#else
+ static const Rows door={RowWalk,RowSettings,RowQuit},dev={RowWalk,RowMode,RowWorlds,RowSettings,RowQuit};if(k==PageStart)return developer()?dev:door;
 #endif
- static const std::vector<int> plain={RowWalk,RowSettings,RowControls,RowCredits,RowQuit};if(k==PageStart&&!developer())return plain;
- static const std::vector<int> first={RowWalk,RowMode,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowMode,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowLamp,RowScreen,RowWorn,RowComic,RowRig,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
-  naming={RowCreate,RowShuffle,RowBack};
+ static const Rows pause={RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowQuit},naming={RowCreate,RowShuffle,RowBack},
+  after={RowAgain,RowMission,RowHorde},fight={RowWalk,RowSettings,RowPhoto,RowHorde};
  static std::vector<int> list[worldsShown+1];
- static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,RowBack};
- if(k==PageMix)return audioPage;
  if(k==PageCamera||k==PageLens||k==PagePicture){static std::vector<int> r[3];if(r[0].empty()){
-   r[0]={RowWorn,RowComic,RowCamLook,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
+   r[0]={RowCamLook,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
    for(int i=cam::Fov;i<cam::Detail;i++)r[1].push_back(RowTune+i);for(int i=cam::Detail;i<cam::Dials;i++)r[2].push_back(RowTune+i);r[1].push_back(RowBack);r[2].push_back(RowBack);}return r[k-PageCamera];}
- if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
+ if(k==PageName)return naming;if(k==PageFallen)return after;if(k==PagePause)return hordeOn()?fight:pause;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
- return k==PageStart&&firstWalk?first:all[k];
+ return back;
 }
 static void suggest();
 static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
- sel=from==PageCredits&&k==PageStart?RowCredits:from==PageLens&&k==PageCamera?RowCamLens:from==PagePicture&&k==PageCamera?RowCamPicture:from==PageCamera&&k==rootPage?RowRig:from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
+ binding=-1;
+ struct Way{int from,row;};static const Way ways[]={{PageCredits,RowCredits},{PageLens,RowCamLens},{PagePicture,RowCamPicture},{PageCamera,RowRig},{PageSettings,RowSettings},{PageWorlds,RowWorlds},{PageMission,RowMission},{PageJoin,RowEnter},{PageSquad,RowFriends}};
+ sel=rowsOf(k)[0];if(from==PageName&&k==rootPage)sel=RowWalk;else for(auto&w:ways)if(w.from==from&&from!=k)for(int r:rowsOf(k))if(r==w.row)sel=r;}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
 void beginHint();
@@ -397,14 +461,30 @@ static bool borrowedNow(){return borrowed;}
 static const State* hordeKept(){return raid::on?&raid::before:nullptr;}
 #ifdef VEYRA_SQUAD
 #include "squad/game.h"
+#include "squad/lobby.h"
 #include "squad/menu.h"
 #endif
-void cycle(int i,int d){
+static int squadHome(){
 #ifdef VEYRA_SQUAD
+ if(rootPage==PageStart&&squad::inLobby()&&!squad::advanced)return PageLobby;
+#endif
+ return rootPage;
+}
+static void resetTab(){
+ auto&p=player;
+ if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
+ if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=true;cam::wear(0);for(int n=0;n<3;n++)cam::dial[n]=1;smear=true;stats=0;writeDials();}
+ if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
+ if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
+ writeChoices();
+}
+void cycle(int i,int d){
+ if(i>=RowBind&&i<=RowBindEnd){binding=i-RowBind;return;}
+#ifdef VEYRA_SQUAD
+ if(squad::simpleRow(i,d))return;
  if(i==RowSquad||page==PageSquad||page==PageTunnelGuide){squad::selectRow(i,d);return;}
  if(squad::inMission){
   if(i==RowHorde||i==RowQuit){squad::leave();if(i==RowQuit)quitGame=true;return;}
-  if(i==RowAgain){squad::beginHost();return;}
   if(i==RowPhoto||i==RowHour||i==RowDay||i==RowWeather)return;
  }
 #endif
@@ -428,7 +508,7 @@ void cycle(int i,int d){
  case RowPhoto:enterPhoto();break;
  case RowColour:p.grade=(p.grade+looks+d)%looks;if(!menu)announce(grades[p.grade]);break;
  case RowDetail:p.quality=(p.quality+3+d)%3;if(!menu)announce(budgets[p.quality]);break;
- case RowStats:stats=(stats+3+d)%3;if(!menu&&!stats)announce("Performance display off");break;
+ case RowStats:stats=(stats+3+d)%3;writePrefs();if(!menu&&!stats)announce("Performance display off");break;
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
  case RowHorde:if(hordeOn()){raid::leave();if(developer())closeMenu();else{menu=1;showMap=0;turnTo(PageStart);}}else{closeMenu();showMap=0;startRaid();}return;
@@ -437,15 +517,24 @@ void cycle(int i,int d){
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
  case RowRig:turnTo(PageCamera);return;
+ case RowMission:turnTo(PageMission);return;
+ case RowHard:rules::wanted.hard=(unsigned char)((rules::wanted.hard+3+d)%3);writePrefs();break;
+ case RowSize:rules::wanted.size=(unsigned char)((rules::wanted.size+3+d)%3);writePrefs();break;
+ case RowSky:rules::wanted.sky=(unsigned char)((rules::wanted.sky+4+d)%4);writePrefs();break;
+ case RowFriendly:rules::wanted.friendly^=1;writePrefs();break;
+ case RowTalkVolume:talkVolume=clamp(talkVolume.load()+d*.05f);writePrefs();break;
+ case RowAimSpeed:aimSpeed=mn(2,mx(.2f,aimSpeed+d*.05f));writePrefs();break;
+ case RowInvert:invertLook=!invertLook;writePrefs();break;
+ case RowResetTab:resetTab();return;
  case RowTuneReset:cam::wear(0);for(int n=0;n<3;n++)cam::dial[n]=1;writeDials();return;
  case RowTuneCopy:if(toClipboard)toClipboard(dialsText().c_str());dialsCopied=elapsed;return;
  case RowCamLook:{int n=cam::lookNow();n=n==cam::Looks?(d>0?0:cam::Looks-1):(n+d+cam::Looks)%cam::Looks;cam::wear(n);writeDials();return;}
  case RowCamLens:turnTo(PageLens);return;
  case RowCamPicture:turnTo(PagePicture);return;
- case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
+ case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);writePrefs();}break;
  case RowGore:horde::goreLevel=(horde::goreLevel+4+d)%4;writeChoices();
   if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
- case RowText:subtitleSize=(subtitleSize+5+d)%4-1;break;
+ case RowText:subtitleSize=(subtitleSize+5+d)%4-1;writePrefs();break;
  case RowSettings:turnTo(PageSettings);break;
  case RowControls:turnTo(PageControls);break;
  case RowCredits:turnTo(PageCredits);return;
@@ -453,15 +542,24 @@ void cycle(int i,int d){
  case RowRename:renaming=true;turnTo(PageName);if(!worlds.empty())snprintf(typed,sizeof typed,"%s",worlds[0].name);break;
  case RowCreate:createWorld();return;
  case RowShuffle:typed[0]=0;suggest();break;
- case RowBack:if(page==PageName&&renaming){renaming=false;turnTo(PageWorlds);}else turnTo(page==PageLens||page==PagePicture?PageCamera:rootPage);break;
+ case RowBack:if(page==PageName&&renaming){renaming=false;turnTo(PageWorlds);}else turnTo(page==PageLens||page==PagePicture?PageCamera:page==PageCamera||page==PageCredits?PageSettings:squadHome());break;
  case RowNew:newGame();return;
  default:if(i>=RowWorld&&i<RowRename)chooseWorld(i-RowWorld);break;
  }
 }
+static bool slider(int),stepper(int);
+static void turnTab(int d){int at=0;for(int i=0;i<tabsN;i++)if(tabAt(i)==tab)at=i;tab=tabAt((at+tabsN+d)%tabsN);binding=-1;sel=rowsOf(PageSettings)[0];}
 void zoomChart(float amount,float fx,float fy);static void panChart(float dx,float dz);static float wantStep();
 static int armedHint=2;
 void keyEvent(int k,bool down){
  if(k<0||k>255)return;
+ if(binding>=0){ // the next key pressed is the answer
+  if(down&&k!=16){int n=binding;binding=-1;if(k!=27&&k!=13&&!rebind(n,k))binding=n;else writePrefs();}
+  return;}
+#ifdef VEYRA_SQUAD
+ if(squad::entering()){if(!menu)k=meant(k);}else
+#endif
+ if(!menu&&!photo&&!showMap)k=meant(k);if(!k)return;
 #ifdef VEYRA_SQUAD
  if(k==9&&(squad::connected()||squad::scores.held)){
   squad::scores.held=down&&squad::link.live();return;
@@ -502,12 +600,13 @@ void keyEvent(int k,bool down){
  }
  if(k=='O'&&!title){enterPhoto();return;}
  if(menu){
-  bool turns=(sel>=RowMode&&sel<=RowShake)||(sel>=RowHour&&sel<=RowLook)||(sel>=RowGuns&&sel<=RowText);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
+  bool turns=slider(sel)||stepper(sel);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
   if(page==PageWorlds){ // the list slides under the last row and the first
    if((k==40||k=='S')&&sel==RowWorld+worldsShown-1&&worldTop+worldsShown<(int)worlds.size()){worldTop++;return;}
    if((k==38||k=='W')&&sel==RowWorld&&worldTop){worldTop--;return;}}
   if(k==40||k=='S')sel=r[(at+1)%n];
   if(k==38||k=='W')sel=r[(at+n-1)%n];
+  if(page==PageSettings&&(k=='Q'||k=='E'||k==9)){turnTab(k=='Q'?-1:1);return;}
   if(k==13||k==32||((k==37||k==39||k=='A'||k=='D')&&turns))cycle(sel,k==37||k=='A'?-1:1);
   return;
  }
@@ -538,7 +637,7 @@ void keyEvent(int k,bool down){
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
  if(raid::on&&raid::visionOpen()){raid::visionLook(dx);return;}
- float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
+ float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f*aimSpeed,armed::aim)*horde::cling();if(invertLook)dy=-dy;
  float turn_=dx*player.sensitivity*slow,tip_=-dy*player.sensitivity*slow;if(!photo)armed::turnHands(turn_,tip_);
  player.yaw+=turn_;player.pitch=clamp(player.pitch+tip_,-1.48f,1.48f);
 }
@@ -556,7 +655,7 @@ void tick(float dt){
 #ifdef VEYRA_SQUAD
  squad::pollSession();
  squad::restore();
- if(squad::panelRequested){squad::panelRequested=false;menu=1;showMap=0;turnTo(PageSquad);}
+ if(squad::panelRequested){squad::panelRequested=false;menu=1;showMap=0;rootPage=PageStart;turnTo(squad::advanced?PageSquad:PageJoin);}
  if(squad::pending&&!islandAsked&&!worldBusy)squad::enter();
 #endif
  landfall();if(worldBusy){opticalDT=mn(dt,.05f);worldSince+=opticalDT;return;}
@@ -596,6 +695,10 @@ void tick(float dt){
   if(squad::guest())squad::animateCrowd(dt);
   raid::tick(dt,squad::guest());if(raid::flowing()>0)horde::tick(dt*raid::flowing(),squad::guest());squad::publish(dt);
  }
+#endif
+#ifdef VEYRA_SQUAD
+ {bool want=menu&&page!=PageStart&&page!=PageJoin&&squad::inLobby()&&!squad::advanced;if(want)squad::setStage();else if(!squad::inLobby())squad::strikeStage();if(squad::staging())squad::poseStage(dt);}
+ squad::radio.loud=talkVolume.load();
 #endif
  syncSound(dt,menu||showMap);
 }

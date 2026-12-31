@@ -1,5 +1,5 @@
 #pragma once
-// Direct, ephemeral, host-owned UDP room. No directory, discovery service or relay.
+// Direct, ephemeral, host-owned UDP room. No relay. rooms.h finds the other Mac by a short code.
 // All wire integers are little endian (the shipped client is arm64 macOS).
 #include "tailnet.h"
 #include "send-clock.h"
@@ -82,7 +82,7 @@ inline Address interfaceAddress(bool ipv6){
 constexpr uint16_t tailPort=47831,forwardPort=47832;
 // Every kind of code carries the same generation. It goes up whenever a packet
 // changes shape, so that two builds that would misread each other never meet.
-constexpr char inviteAge='7';
+constexpr char inviteAge='8';
 struct Invite {
  Address target;
  Ticket pass{};
@@ -108,7 +108,7 @@ struct Invite {
   return target.valid()&&encode()==s;
  }
 };
-enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock, Waiting, Declined, Identity, Standings};
+enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock, Waiting, Declined, Identity, Standings, Ready, Lobby, Removed};
 constexpr int payload=1100;
 struct Message {
  uint64_t seq;
@@ -161,7 +161,7 @@ struct Link {
  Key replyKey{};
  bool replying=false;
  bool canReply()const{
-  return fd>=0&&!server&&!waiting&&!lanOnly&&!awaitingApproval&&slot<0&&
+  return !pathsN&&fd>=0&&!server&&!waiting&&!lanOnly&&!awaitingApproval&&slot<0&&
     IN6_IS_ADDR_V4MAPPED(&peers[0].addr.addr.sin6_addr)&&!peers[0].addr.local();
  }
  void endLookup(){
@@ -201,8 +201,22 @@ struct Link {
  }
 
  // A reachable guest can ask the host to send first. Slot zero still runs the game.
- struct Call { Address to;Key key{};double until=0,next=0; } calls[3];
+ struct Call { Address to;Key key{};double until=0,next=0;bool quiet=false; } calls[18]; // three friends, six ways to reach each
  bool dialFailed=false;
+ // A friend who came by a room code knows several ways to the host and tries
+ // them all at once. The first that carries a whole answer is kept.
+ Address paths[8];int pathsN=0;Key knockKey{};
+ void addPath(const Address& a){
+  if(!a.valid()||pathsN>=8)return;
+  for(int i=0;i<pathsN;i++)if(paths[i]==a)return;
+  paths[pathsN++]=a;
+ }
+ void meet(const Ticket& pass,const Address* at,int n){
+  if(fd<0||!waiting)return;
+  knockKey=entry;ticket=pass;crypto_generichash(entry.data(),entry.size(),ticket.data(),ticket.size(),nullptr,0);
+  pathsN=0;for(int i=0;i<n;i++)addPath(at[i]);
+  peers[0].addr=paths[0];peers[0].used=true;waiting=false;opened=seconds();helloAt=0;
+ }
  // Keep requests outside the roster until approved. The guest still has
  // to complete the normal encrypted welcome exchange afterwards.
  struct Request{Address addr;Key guest{};double until=0;};
@@ -217,10 +231,8 @@ struct Link {
   Request* empty=nullptr;
   for(auto& r:requests){
    if(r.until<=now){if(!empty)empty=&r;continue;}
-   if(r.addr==addr){
-    if(r.guest==guest)send(addr,entry,Waiting,0,guest.data(),32);
-    return;
-   }
+   if(r.guest==guest){send(addr,entry,Waiting,0,guest.data(),32);return;}
+   if(r.addr==addr)return;
   }
   if(!empty){send(addr,entry,Full,0,guest.data(),32);return;}
   *empty={addr,guest,now+30};
@@ -269,7 +281,7 @@ struct Link {
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
-  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=forwarded=false;tunnel={};
+  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=forwarded=false;tunnel={};pathsN=0;sodium_memzero(knockKey.data(),knockKey.size());
   for(auto& c:calls)c=Call{};
   for(auto& r:requests)r={};
   requireApproval=awaitingApproval=false;missingSince=nextCheck=0;
@@ -331,7 +343,7 @@ struct Link {
   crypto_kx_keypair(peers[0].pub.data(),secret.data());
   return true;
  }
- bool dial(const Invite& invite){
+ bool dial(const Invite& invite,bool quiet=false){
   if(!invite.reverse||!server||lanOnly||!invite.target.valid())return false;
   double now=seconds();
   for(auto& p:peers)if(p.used&&p.addr==invite.target)return false;
@@ -341,7 +353,7 @@ struct Link {
    if(c.until<=now)selected=&c;
   }
   if(!selected)return false;
-  auto& c=*selected;c.to=invite.target;c.next=0;c.until=now+12;dialFailed=false;
+  auto& c=*selected;c.to=invite.target;c.next=0;c.until=now+(quiet?20:12);c.quiet=quiet;dialFailed=false;
   crypto_generichash(c.key.data(),c.key.size(),invite.pass.data(),invite.pass.size(),nullptr,0);
   return true;
  }
@@ -356,7 +368,9 @@ struct Link {
   int free=0;
   for(int i=3;i>=1;i--){
    auto& p=peers[i];if(!p.used)free=i;
-   else if(p.addr==from){
+   else if(p.remote==guest){ // the same friend, perhaps by another way
+    if(p.live)return;free=i;break;
+   }else if(p.addr==from){
     if(p.remote!=guest||p.live)return;free=i;break;
    }
   }
@@ -386,11 +400,13 @@ struct Link {
    send(r.addr,entry,Declined,0,r.guest.data(),32);r={};
   }
   if(server)for(auto& c:calls)if(c.until){
-   if(now>=c.until){c=Call{};dialFailed=true;continue;}
+   if(now>=c.until){dialFailed|=!c.quiet;c=Call{};continue;}
    if(now>=c.next){send(c.to,c.key,Knock,0,ticket.data(),ticket.size());c.next=now+.4;}
   }
   if(!waiting&&slot<0&&now>=helloAt){
-   helloAt=now+(replying?1.:.4);auto& p=peers[0];send(p.addr,entry,Hello,0,p.pub.data(),32);
+   helloAt=now+(replying?1.:.4);auto& p=peers[0];
+   if(pathsN)for(int i=0;i<pathsN;i++)send(paths[i],entry,Hello,0,p.pub.data(),32);
+   else send(p.addr,entry,Hello,0,p.pub.data(),32);
   }
   for(int k=0;k<384;k++){
    Packet packet;Address from;socklen_t len=sizeof from.addr;
@@ -412,9 +428,19 @@ struct Link {
    if(count<Packet::overhead||(lanOnly&&!from.local()))continue;
    int n=int(count)-Packet::overhead,i=0;
    if(server){for(i=1;i<4;i++)if(peers[i].used&&peers[i].addr==from)break;}
-   else if(!waiting&&!(peers[0].addr==from)&&!replying)continue;
-   auto& p=peers[i%4];Message msg;
+   else if(!waiting&&!(peers[0].addr==from)&&!replying&&!pathsN)continue;
+   Message msg;
    auto unlock=[&](const Key& key){return !crypto_secretbox_open_easy((Byte*)&msg,packet.cipher,n+9+crypto_secretbox_MACBYTES,packet.nonce,key.data());};
+   // A new friend is known by their keys until they have settled on one way in.
+   if(server&&i==4)for(int k=1;k<4;k++)if(peers[k].used&&!peers[k].live&&unlock(peers[k].rx)){peers[k].addr=from;i=k;break;}
+   auto& p=peers[i%4];
+   if(pathsN&&!server&&slot<0){
+    if(n==sizeof(Ticket)&&unlock(knockKey)&&msg.kind==Knock&&!sodium_memcmp(msg.data,ticket.data(),ticket.size())){
+     int had=pathsN;addPath(from);if(pathsN>had)helloAt=0;continue;
+    }
+    bool known=false;for(int k=0;k<pathsN;k++)known|=paths[k]==from;
+    if(!known)continue;
+   }
    if(replying&&!server&&slot<0){
     // A different source port may be used for traffic to this guest.
     // Only switch after a response matching both private invitations.
@@ -447,7 +473,7 @@ struct Link {
      if(server)p.echo(token,now);
      else put(0,Ping,token);
     }
-    if((msg.kind>=Input&&msg.kind<=Effects)||msg.kind==Identity||msg.kind==Standings)handle(i,Type(msg.kind),msg,n);
+    if((msg.kind>=Input&&msg.kind<=Effects)||(msg.kind>=Identity&&msg.kind<=Removed))handle(i,Type(msg.kind),msg,n);
    }else if((i==4||!p.live)&&unlock(entry)){
     if(server&&msg.kind==Hello&&n==32){
      Key guest;memcpy(guest.data(),msg.data,32);accept(from,guest,now);
@@ -460,12 +486,12 @@ struct Link {
      WelcomeBody w;
      if(msg.kind==Welcome&&msg.read(w,n)&&w.guest==p.pub&&w.slot>=1&&w.slot<=3&&
         !crypto_kx_client_session_keys(p.rx.data(),p.tx.data(),p.pub.data(),secret.data(),w.host.data())){
-      endLookup();sodium_memzero(secret.data(),secret.size());slot=w.slot;awaitingApproval=false;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
+      endLookup();if(pathsN){p.addr=from;pathsN=0;}sodium_memzero(secret.data(),secret.size());slot=w.slot;awaitingApproval=false;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
      }
     }
    }
   }
-  if(!waiting&&slot<0&&now-opened>(awaitingApproval?31:replying?100:canReply()?25:12)){stop(awaitingApproval?"Host approval timed out.":tailnet?"Check Tailscale access to the host.":"Host unreachable. Check the invite and network.");return;}
+  if(!waiting&&slot<0&&now-opened>(awaitingApproval?31:pathsN?25:replying?100:canReply()?25:12)){stop(awaitingApproval?"Host approval timed out.":tailnet?"Check Tailscale access to the host.":pathsN?"Your internet connections would not link up directly.":"Host unreachable. Check the invite and network.");return;}
   for(int i=0;i<4;i++){
    auto& p=peers[i];if(!p.used||slot<0)continue;
    if(now-p.last>(p.live?12:4)){

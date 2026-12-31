@@ -32,7 +32,16 @@ static void spread_(float&size,float&gap,float&y){size=mn(uy*.40f,ux*.235f);gap=
 static int markAt(float px,float py){int n=gifts::self().offered();float s,g,y;spread_(s,g,y);if(py<y-s*.66f||py>y+s*1.02f)return -1;for(int i=0;i<n;i++)if(absf(px-ux*.5f-(i-(n-1)*.5f)*g)<mn(s*.62f,g*.5f))return i;return -1;}
 static void drawCards(){
  using namespace gifts;auto& b=self();auto& h=raid::hand;veilA=1;
- if(down()&&!raid::visionOpen()){type(ux*.5f,uy*.64f,"Regrouping",16,cream,serif(.5f,.5f));return;}
+ if(down()&&!raid::visionOpen()){static const char* helper=nullptr;helper=nullptr;
+#ifdef VEYRA_SQUAD
+  static squad::Scoreboard who;who=squad::standings(squad::seconds());for(int i=0;i<4;i++)if(i!=local&&party[i].active&&party[i].hp>0&&size(party[i].at-b.at)<2.6f)helper=who.label(i);
+#endif
+  char line[80];int s_=int(ceilf(mx(0,b.down)*(helper?.25f:1)));if(helper)snprintf(line,sizeof line,"%s is getting you up   %d",helper,mx(1,s_));else snprintf(line,sizeof line,"You are down   %d s",mx(1,s_));
+  type(ux*.5f,uy*.62f,line,19,cream,sans(.5f));if(!helper)type(ux*.5f,uy*.62f+24,"A friend beside you gets you up sooner",14,soft,sans(.5f));return;}
+#ifdef VEYRA_SQUAD
+ if(!raid::visionOpen())for(int i=0;i<4;i++)if(i!=local&&party[i].active&&party[i].hp<=0&&party[i].down>0&&size(party[i].at-raid::me())<14){
+  static squad::Scoreboard who;who=squad::standings(squad::seconds());char line[80];bool near_=size(party[i].at-raid::me())<2.6f;snprintf(line,sizeof line,near_?"Getting %s up":"%s is down. Stand beside them",who.label(i));type(ux*.5f,uy*.70f,line,16,near_?accent:cream,sans(.5f));break;}
+#endif
  bool leaving=h.soak<1.1f&&h.taken>=0;if(!raid::visionOpen()&&!leaving)return;
  float size,gap,y;spread_(size,gap,y);
  auto at=[&](int i,int n){return ux*.5f+(i-(n-1)*.5f)*gap;};
