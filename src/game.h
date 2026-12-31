@@ -124,7 +124,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -142,7 +142,7 @@ static void readChoices(){
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
  if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);if(!developer())wayChosen=PaleShore;}fclose(f);
 }
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide};
 static int subtitleSize=1; // the story is read as well as heard
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
@@ -157,6 +157,7 @@ static const std::vector<int>& rowsOf(int k){
   pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
   host={RowCopy,RowLookup,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   lan={RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
+  guide={RowPlayitDownload,RowPlayitTunnels,RowBack},
   tunnel={RowTarget,RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   tunnelGame={RowTarget,RowCopy,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
@@ -166,6 +167,7 @@ static const std::vector<int>& rowsOf(int k){
   accepting={RowCopy,RowLookup,RowAlternate,RowLeave},trying={RowReply,RowVoice,RowListen,RowLeave},waiting={RowVoice,RowListen,RowFriends,RowLeave},talk={RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   server={RowCopy,RowLookup,RowAlternate,RowDial,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   serverLan={RowCopy,RowVoice,RowListen,RowFriends,RowLeave,RowBack};
+ if(k==PageTunnelGuide)return guide;
  if(k==PageSquad){
   if(!squad::connected())return ready;
   if(squad::linkWaiting())return accepting;
@@ -385,7 +387,7 @@ static const State* hordeKept(){return raid::on?&raid::before:nullptr;}
 #endif
 void cycle(int i,int d){
 #ifdef VEYRA_SQUAD
- if(i==RowSquad||page==PageSquad){squad::selectRow(i,d);return;}
+ if(i==RowSquad||page==PageSquad||page==PageTunnelGuide){squad::selectRow(i,d);return;}
  if(squad::inMission){
   if(i==RowHorde||i==RowQuit){squad::leave();if(i==RowQuit)quitGame=true;return;}
   if(i==RowAgain){squad::beginHost();return;}
@@ -448,7 +450,11 @@ void keyEvent(int k,bool down){
  }
  if(down&&squad::requestKey(k))return;
  if(k=='V'&&squad::connected()){squad::radio.pressed=down&&!menu;return;}
- if(down&&menu&&page==PageSquad&&k==27){squad::selectRow(RowBack);return;}
+ if(down&&menu){
+  if(page==PageSquad&&(k=='?'||k=='/')&&squad::hasGuide(sel)){squad::showGuide();return;}
+  if(page==PageTunnelGuide&&(k=='?'||k=='/')){squad::selectRow(RowBack);return;}
+  if((page==PageSquad||page==PageTunnelGuide)&&k==27){squad::selectRow(RowBack);return;}
+ }
  if(down&&squad::connected()&&k=='O')return;
  if(down&&!menu&&!keys[k]&&squad::action(k)){keys[k]=true;return;}
 #endif

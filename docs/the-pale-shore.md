@@ -69,7 +69,7 @@ Use the same version on every Mac. Choose **Play co-op → Host online → Copy 
 
 The code contains a network address and a private invitation. In direct mode anyone with it can join while a slot is open. End the session to invalidate it. Online hosting asks the router for a temporary UDP mapping. Direct IPv6 also works on compatible networks. If the host cannot get a code, a friend can choose **Play co-op → Create friend code → Copy friend code** and send it privately. The host copies it and selects **Paste friend code** in the online lobby. The same Mac still runs the game. One side needs an address reachable by the other. If the direct join stalls, see [Check public IPv4 and reply codes](co-op-architecture.md#when-automatic-mapping-fails).
 
-If both networks block inbound connections, the host can use **Host via UDP tunnel**. Only the host runs the helper. Forward one raw UDP port to `127.0.0.1:47832`, paste the public address and port into Veyra, then share the same private game code with all three guests. Approve each expected join with **Y**. See the [tunnel setup guide](co-op-architecture.md#host-through-one-udp-tunnel).
+For Playit, open **Play co-op** and click **?** beside **Host via UDP tunnel**. The host follows the [four setup steps](co-op-architecture.md#host-through-one-udp-tunnel). Friends only need the same Veyra build and a game code.
 
 One host and up to three guests share health, enemies, objectives and upgrades. Everyone starts equipped. The host controls restarts and the game keeps running in menus.
 

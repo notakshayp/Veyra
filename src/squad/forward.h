@@ -1,10 +1,11 @@
 #pragma once
 #include "link.h"
 #include <cctype>
+#include <strings.h>
 
 namespace squad {
 // The forwarding agent runs on the host Mac. Only its public endpoint
-// goes in an invite. Never accept a private address or a URL as input.
+// goes in an invite. Allow a UDP prefix, never a dashboard or claim URL.
 struct ForwardTarget {
  struct Resolution {
   std::atomic<uint32_t> ip{0};
@@ -19,6 +20,7 @@ struct ForwardTarget {
   auto first=raw.find_first_not_of(" \r\n\t");
   if(first==std::string::npos||raw.size()>272)return false;
   auto s=raw.substr(first,raw.find_last_not_of(" \r\n\t")-first+1);
+  if(strncasecmp(s.c_str(),"udp://",6)==0)s.erase(0,6);
   size_t colon=s.find(':');
   if(!colon||colon==std::string::npos||colon>253||s.size()-colon<2||s.size()-colon>6)return false;
   unsigned number=0;
@@ -49,7 +51,10 @@ struct ForwardTarget {
  }
  void paste(const std::string& text){
   reset();std::string host;
-  if(!split(text,host,port)){error="Paste a public hostname or IPv4 with port.";return;}
+  if(!split(text,host,port)){
+   error=text.find("://")!=std::string::npos?"Use Copy address in Playit. Include the port.":"Paste a public hostname or IPv4 with port.";
+   return;
+  }
   in_addr v4{};
   if(inet_pton(AF_INET,host.c_str(),&v4)==1){resolved(v4.s_addr);return;}
   dns=std::make_shared<Resolution>();until=seconds()+8;

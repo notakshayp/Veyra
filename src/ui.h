@@ -99,9 +99,10 @@ static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){r
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
 static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
-static float headOf(){return page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
+static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide;}
+static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
- bool band=rootPage==PageStart;menuX=band?0:34;menuW=page==PageSquad?462:band?404:326;menuPad=band?54:27;
+ bool band=rootPage==PageStart;menuX=band?0:34;menuW=wideMenu()?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
  bool small=page==PageSettings||page==PageMix;float y=headOf(),row_=page==PageSettings?clamp((uy-318)/16.f,20,31):31.f;
  if(page==PageControls)y+=keyLines*keyStep()+12;
@@ -136,7 +137,8 @@ static const char* valueOf(int i,char*a){
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
  case RowMute0:case RowMute1:case RowMute2:case RowMute3:return squad::friendState(i-RowMute0);
  case RowListen:return squad::radio.listening?"On":"Off";
- case RowTarget:return squad::forwardTarget.dns?"Checking...":squad::forwardTarget.endpoint.valid()?"Set":"Host and port";
+ case RowPlayitDownload:case RowPlayitTunnels:return "playit.gg";
+ case RowTarget:return squad::forwardTarget.dns?"Checking...":squad::forwardTarget.endpoint.valid()?"Set":"Cmd + V";
  case RowLookup:case RowReply:
   if(squad::link.observed().valid())return "Found";
   return squad::link.lookup.enabled?"Checking...":"Optional";
@@ -179,12 +181,37 @@ static const char* labelOf(int i,bool band){
  return i==RowRename?"Rename this world":i==RowCreate?(renaming?"Keep this name":"Create world"):i==RowShuffle?"Suggest another name":"Back";
 }
 static float markY,markH=41,fromY,fromH=41,markT=1,goalY=-1;static int markPage=-1;
+#ifdef VEYRA_SQUAD
+static float helpX(Plate q){return q.x+q.w-24;}
+static void drawTunnelGuide(float x,float y,float right){
+ type(x-1,y+51,"Host with Playit",34,cream,serif(-.2f));
+ type(x,y+81,"Only you need Playit. Friends just need Veyra.",15,soft);
+ rule(x,y+101,right,y+101,1,fade(soft,.35f));
+ auto step=[&](int n,const char* title,const char* line,const char* extra){
+  float top=y+132+70*(n-1);
+  char number[2]={char('0'+n),0};
+  disc(x+12,top-6,11,fade(accent,.13f));
+  type(x+12,top-1,number,14,accent,sans(.5f));
+  type(x+36,top,title,18.5f,cream,serif());
+  type(x+36,top+21,line,14,soft);
+  if(extra)type(x+36,top+40,extra,14,soft);
+ };
+ char local[64];snprintf(local,sizeof local,"Local address   127.0.0.1    Port   %u",unsigned(squad::forwardPort));
+ step(1,"Link your Mac","Open Playit, sign in and link this Mac.","Keep Playit running while you host.");
+ step(2,"Create one UDP tunnel","Tunnels  /  New tunnel  /  Custom UDP",local);
+ step(3,"Paste the public address","In Playit, copy the address with its port.","In Host via UDP tunnel, press Cmd + V.");
+ step(4,"Share only the Veyra code","Choose Copy internet code and send it.","Friends join in Play co-op. Press Y to accept.");
+ if(squad::helpLinkFailed)type(x,y+407,"Open playit.gg in your browser.",14,accent);
+ else rule(x,y+403,right,y+403,1,fade(soft,.35f));
+}
+#endif
 static void drawMenu(float dt){
  layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
  if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,wayLines[wayChosen],15.5f,soft,serif());}
 #ifdef VEYRA_SQUAD
+ else if(page==PageTunnelGuide)drawTunnelGuide(L,Y,X+menuW-menuPad);
  else if(page==PageSquad){
   char line[110];
   type(L-1,Y+51,squad::muting?"Mute players":squad::connected()?"Your squad":"Play co-op",34,cream,serif(-.2f));
@@ -220,6 +247,12 @@ static void drawMenu(float dt){
   type(L,mid+(big?6.2f:5.2f),name,size,main,big?serif():sans());
   const char*v=valueOf(i,a);bool steps=stepper(i);float shove=steps?10*on:0,w=measure(v,14);
 #ifdef VEYRA_SQUAD
+  if(squad::hasGuide(i)){
+   float cx=helpX(q);
+   disc(cx,mid,10.5f,fade(main,.06f),fade(main,.72f),1.f);
+   type(cx,mid+4.8f,"?",14,main,sans(.5f));
+   shove=33;
+  }
   if(i==RowCallsign&&squad::editingName&&squad::replaceName)
    box(R-w-4,mid-11,w+8,22,3,fade(ink,.16f));
 #endif
@@ -442,12 +475,15 @@ static void uiPointer(float fx,float fy,int phase){
   layoutMenu();int r=rowAt(x,y);
 #ifdef VEYRA_SQUAD
   if(squad::editingName&&phase==PointMove)return;
+  if(phase==PointDown&&page==PageSquad&&squad::hasGuide(r)&&absf(x-helpX(rowAt_[r]))<=20){
+   dragRow=-1;squad::showGuide();return;
+  }
 #endif
   if(phase==PointMove){if(r>=0)sel=r;return;}
   if(phase==PointUp){dragRow=-1;return;}
   float s=(x-menuX-menuPad-slideX)/slideW;
   if(phase==PointDrag){if(dragRow>=0)slideTo(dragRow,s);return;}
-  if(page!=PageSquad&&rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
+  if(!wideMenu()&&rootPage==PagePause&&(x<menuX||x>menuX+menuW||y<menuYy||y>menuYy+menuH)){closeMenu();return;}
   if(r<0)return;
   sel=r;char a[48];
   if(slider(r)){if(s>-.08f&&s<1.08f){dragRow=r;slideTo(r,s);}}

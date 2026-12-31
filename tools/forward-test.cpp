@@ -41,14 +41,22 @@ struct FakeForward {
  }
 };
 int main(){
+ Address source;
+ source.ip4(htonl(0x7f334455));assert(source.loopback4());
+ source.ip4(htonl(INADDR_LOOPBACK));assert(source.loopback4());
+ source.ip4(htonl(0xc0a80101));assert(!source.loopback4());
+ source.ip4(htonl(0x80000001));assert(!source.loopback4());
+ source.addr.sin6_addr=in6addr_loopback;assert(!source.loopback4());
  ForwardTarget target;
  for(auto invalid:{"","host","127.0.0.1:55","192.168.1.1:432","0.0.0.0:444","100.64.1.1:7001",
-    "192.0.2.1:0","bad.name:99999","test.example:4000/path","https://a.b:443","a..b:1","-bad.test:23"}){
+    "192.0.2.1:0","bad.name:99999","test.example:4000/path","https://a.b:443","udp://a.b:77/a","udp://127.0.0.1:47832","127.51.68.85:47832",
+    "tcp://a.b:55","udp://user@host.example:90","https://playit.gg/claim/example","udp://a.b","a..b:1","-bad.test:23"}){
   target.paste(invalid);assert(!target.endpoint.valid()&&!target.dns&&target.error);
  }
  std::string name;uint16_t port;
  assert(ForwardTarget::split(" test.example:51387\n",name,port)&&name=="test.example"&&ntohs(port)==51387);
- target.paste(" 203.0.113.21:30941\n");
+ assert(ForwardTarget::split(" UDP://test.example:21314\n",name,port)&&name=="test.example"&&ntohs(port)==21314);
+ target.paste(" udp://203.0.113.21:30941\n");
  assert(!target.error&&target.endpoint.valid());
  Link host,guest[4],other;
  assert(host.open(nullptr,false,false,true)&&host.server&&host.requireApproval);

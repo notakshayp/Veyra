@@ -28,15 +28,20 @@ Tailscale handles connectivity and can [relay traffic](https://tailscale.com/doc
 
 ## Host through one UDP tunnel
 
-Use this when friends cannot reach your home router. Only the host runs a helper. All players need matching Veyra builds. Veyra does not sign in to a service, install a helper or publish a port automatically in this mode.
+Only the host needs Playit. Use the same Veyra build on every Mac. Click **?** beside **Host via UDP tunnel** or **Paste tunnel address** to read these steps in game. Press **Esc** to go back.
 
-1. On the host Mac, set up a [game tunnel](https://playit.gg/download/macos) with **Custom UDP**, one port, destination `127.0.0.1:47832`. Leave PROXY protocol off. The provider must preserve a separate UDP flow per guest. Keep the helper running.
-2. Choose **Play co-op → Host via UDP tunnel**. Copy the public hostname with its assigned port from your helper. Paste it into **Paste tunnel address** using Command + V. The public port can differ from 47832. Use a hostname with an IPv4 address or a public IPv4 literal. An address with no port is incomplete.
-3. Select **Copy internet code**. Share the same private Veyra invite with up to three friends. Never share a helper account link or login. Each friend chooses **Play co-op**, presses Command + V and selects **Join game**. Friends do not need the helper or Tailscale.
-4. Approve each expected request with **Y** or decline with **N**. The game only sees a local tunnel connection. The request cannot identify the friend. Approve friends one at a time and verify who joined with Tab.
-5. Choose **Start the mission**. When finished, end the session and stop the helper or disable the provider tunnel. Rehosting creates a fresh code. Paste the endpoint again if its public address changes.
+1. **Link the host Mac.** Run [Playit for Mac](https://playit.gg/download/macos), follow its sign-in link and keep it open.
+2. **Create a tunnel once.** In [Tunnels](https://playit.gg/account/tunnels), choose **New tunnel** and **Custom UDP**. If asked for software, choose **Other software**, enter Veyra and select **UDP**. Use one port, local IP `127.0.0.1`, local port `47832`. Leave PROXY protocol off.
+3. **Paste the public address.** In Playit, click **Copy address**. In Veyra, open **Play co-op → Host via UDP tunnel** and press **⌘V**. Include the assigned public port, as in `game.example:51234`. A leading `udp://` also works.
+4. **Invite up to three friends.** Choose **Copy internet code**. Share only this code privately. Each friend opens **Play co-op**, presses **⌘V** and selects **Join game**. Press **Y** for each expected friend, then **Start the mission**.
 
-The game binds only to IPv4 loopback in this mode. No router configuration or STUN lookup is requested. Veyra resolves the supplied hostname into a numeric IPv4 and puts that endpoint in the invitation. This does not verify the provider tunnel is active. The helper carries encrypted gameplay and audio and can observe connection metadata. The host still runs the simulation.
+**After playing**, end the session and stop Playit. Next time, start Playit, reuse the tunnel and share a fresh Veyra code.
+
+**Trouble joining?** Check the agent is online and the tunnel sends UDP to `127.0.0.1:47832`. The public port can differ. Use a public IPv4 address or a hostname that resolves to IPv4. Never paste a web page or sign-in link. Veyra checks the address format, but only a real join confirms connectivity.
+
+**Standalone Mac install.** If you use the [official standalone release](https://github.com/playit-cloud/playit-agent/releases) instead of the Mac app, keep [Start-Playit.command](../tools/Start-Playit.command) next to `playit` and `playitd`. Double-click the launcher and keep its Terminal window open during play. It stores the agent login privately in `~/Library/Application Support/Veyra-Playit`. Never share that folder.
+
+The host runs the simulation. Veyra binds only to IPv4 loopback and accepts the helper's per-guest loopback addresses. No router mapping or STUN lookup occurs in this mode. The helper carries encrypted gameplay and audio and can observe connection metadata. A request alone cannot identify your friend. Approve one person at a time, decline unexpected requests with **N** and check the roster with **Tab**.
 
 ## Other connection options
 
@@ -126,7 +131,7 @@ SQUAD_BLIP=1 sh tools/squad-play.sh --built
 
 Run the tests in order. The forwarded simulator and the UDP forwarder test both need exclusive access to loopback UDP 47832. Close any tunnel playtest before running them.
 
-To inspect the layout on a Metal-capable Mac without recording the screen, run `SQUAD_BOARD=1 build/squad-check build/board --selftest --size 1600x900`. It renders the actual menu and board offscreen with example players and stats.
+To inspect the layout on a Metal-capable Mac without recording the screen, run `SQUAD_BOARD=1 build/squad-check build/board --selftest --size 1600x900`. It renders the actual menu, Playit setup guide and board offscreen with example players and stats.
 
 The playtest build uses a separate app ID and saves in `~/Library/Application Support/Veyra Co-op Playtest`. The simulator uses synthetic voice and no screen capture. For the live check, use two Macs on different networks, confirm the expected IP, decline once, rejoin, approve, then check radio, guest hits and host minimization.
 

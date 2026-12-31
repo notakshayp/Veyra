@@ -43,6 +43,9 @@ struct Address {
   sockaddr_in v{};v.sin_len=sizeof v;v.sin_family=AF_INET;
   v.sin_addr.s_addr=htonl(v4());v.sin_port=addr.sin6_port;return v;
  }
+ // Playit may use a distinct 127.x.y.z address for each forwarded guest.
+ // The listening socket stays bound to 127.0.0.1 only.
+ bool loopback4()const{return IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr)&&(v4()>>24)==127;}
  bool local()const{
   if(!IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr))return !global6();
   auto x=v4();return (x>>24)==10||(x>>24)==127||(x>>20)==0xac1||(x>>16)==0xc0a8||
@@ -244,7 +247,7 @@ struct Link {
   sockaddr_in v4{};
   const sockaddr* dst=(const sockaddr*)&to.addr;socklen_t len=sizeof to.addr;
   if(tailnet||forwarded){
-   if((tailnet&&!to.tail())||(forwarded&&to.v4()!=INADDR_LOOPBACK))return;
+   if((tailnet&&!to.tail())||(forwarded&&!to.loopback4()))return;
    v4=to.socket4();dst=(const sockaddr*)&v4;len=sizeof v4;
   }
   if(paced>=0)ticker.stage(fd,paced,dst,len,&p,Packet::overhead+n);
@@ -394,7 +397,7 @@ struct Link {
    auto count=recvfrom(fd,&packet,sizeof packet,0,source,&len);
    if(count>=0&&ipv4Only){
     from.ip4(v4.sin_addr.s_addr);from.addr.sin6_port=v4.sin_port;
-    if((tailnet&&!from.tail())||(forwarded&&from.v4()!=INADDR_LOOPBACK))continue;
+    if((tailnet&&!from.tail())||(forwarded&&!from.loopback4()))continue;
    }
    if(count<0)break;
    if(lookup.enabled&&IN6_IS_ADDR_V4MAPPED(&from.addr.sin6_addr)&&

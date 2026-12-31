@@ -25,6 +25,14 @@ static const char* micIssue=nullptr;
 static void (*copyText)(const std::string&)=nullptr;
 static std::string (*pasteText)()=nullptr;
 static bool (*setMode)(Mode)=nullptr;
+static bool (*openPlayit)(bool tunnels)=nullptr;
+static bool helpLinkFailed=false;
+static bool hasGuide(int row){return row==RowForward||row==RowTarget;}
+static void showGuide(){
+ if(editingName)finishName(true);
+ helpLinkFailed=false;
+ turnTo(PageTunnelGuide);sel=RowBack;
+}
 static double copiedUntil=0;
 static const char* copyNotice=nullptr;
 static void copyInvite(const std::string& code,bool reply=false){
@@ -64,6 +72,16 @@ static bool requestKey(int k){
  link.decide(k=='Y');return true;
 }
 static void selectRow(int i,int direction=1){
+ if(page==PageTunnelGuide){
+  if(i==RowBack){
+   turnTo(PageSquad);
+   if(!connected())sel=RowForward;
+   else if(forwardHost())sel=RowTarget;
+  }else if(i==RowPlayitDownload||i==RowPlayitTunnels){
+   helpLinkFailed=!openPlayit||!openPlayit(i==RowPlayitTunnels);
+  }
+  return;
+ }
  notice=nullptr;
  if(editingName){
   finishName(i!=RowBack);
@@ -160,6 +178,8 @@ static const char* label(int i){
  }
  case RowOnline:return "Host online";
  case RowForward:return "Host via UDP tunnel";
+ case RowPlayitDownload:return "Get Playit for Mac";
+ case RowPlayitTunnels:return "Open Playit tunnels";
  case RowTarget:return "Paste tunnel address";
  case RowLookup:return link.observed().valid()?"Stop address check":link.lookup.failure?"Retry address check":"Check public IPv4";
  case RowReply:return link.replyCode().empty()?"Get reply code":"Copy reply code";
@@ -186,7 +206,9 @@ static const char* status(char* line,size_t cap){
  if(forwardHost()){
   if(forwardTarget.dns)return "Looking up the tunnel address...";
   if(forwardTarget.error)return forwardTarget.error;
-  if(!forwardTarget.endpoint.valid())return "Forward UDP to 127.0.0.1:47832 on this Mac.";
+  if(!forwardTarget.endpoint.valid()){
+   snprintf(line,cap,"Forward UDP to 127.0.0.1:%u on this Mac.",unsigned(forwardPort));return line;
+  }
   if(count()==1)return "Tunnel address set. Waiting for a join.";
  }
  if(link.server)for(auto& c:link.calls)if(c.until>seconds())return "Connecting to your friend...";
@@ -220,10 +242,10 @@ static const char* detail(){
  if(editingName)return "Up to 16 characters. Leave blank for a default name.";
  if(muting)return "Muting a player only changes your audio.";
  if(!connected()&&sel==RowCallsign)return "Your squad will see this name in game.";
- if(!connected()&&sel==RowForward)return "Run a game tunnel like Playit on this Mac only.";
+ if(!connected()&&sel==RowForward)return "Only the host needs Playit. Press ? for setup.";
  if(micIssue)return micIssue;
  if(forwardHost()){
-  if(!forwardTarget.endpoint.valid())return "Paste the public address with port, e.g. game.net:12345.";
+  if(!forwardTarget.endpoint.valid())return "Paste the public address and port. Press ? for setup.";
   return "Keep the helper open. Approve each guest with Y.";
  }
  if(!connected()&&sel==RowTailnet)return "Connect everyone to Tailscale first. No router setup.";

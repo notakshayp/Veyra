@@ -72,6 +72,10 @@ static void setupMac(){
   [[NSUserDefaults standardUserDefaults] setObject:[NSString stringWithUTF8String:name] forKey:@"VeyraSquadName"];
  };
  setMode=microphoneMode;
+ openPlayit=[](bool tunnels)->bool{
+  NSString* url=tunnels?@"https://playit.gg/account/tunnels":@"https://playit.gg/download/macos";
+  return [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:url]];
+ };
  copyText=[](const std::string& s){
   NSPasteboard* board=NSPasteboard.generalPasteboard;
   [board clearContents];[board setString:@(s.c_str()) forType:NSPasteboardTypeString];

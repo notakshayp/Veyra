@@ -4,7 +4,9 @@ if(selftest&&!simulate&&getenv("SQUAD_BOARD")){
  squad::typeName("Akshay");uiInstant=true;
  for(int i=0;i<4;i++)step();
  save("squad-name");
- squad::finishName(true);base(0);
+ squad::finishName(true);sel=RowForward;step();save("tunnel-menu");
+ squad::showGuide();step();save("tunnel-guide");
+ squad::selectRow(RowBack);base(0);
  if(!squad::link.open(nullptr,true))return 2;
  auto now=squad::seconds();
  const char* names[]={"Akshay","Mira","Dev","Field Scout"};
@@ -67,12 +69,35 @@ if(simulate&&getenv("SQUAD_TEST")){
  bool reverse=getenv("REVERSE_INVITE");
  bool forward=getenv("FORWARDED_INVITE")&&!reverse;
  if(forward&&server){
+  auto clickHelp=[](int row){
+   layoutMenu();auto q=rowAt_[row];
+   float x=helpX(q)/ux,y=(q.y+q.h*.5f)/uy;
+   uiPointer(x,y,PointDown);uiPointer(x,y,PointUp);
+  };
+  clickHelp(RowForward);
+  check(page==PageTunnelGuide&&sel==RowBack&&!squad::connected(),"help never starts a host");
+  static int opened=0;
+  squad::openPlayit=[](bool tunnels){opened|=tunnels?2:1;return tunnels;};
+  cycle(RowPlayitDownload,1);check(squad::helpLinkFailed,"manual fallback when browser unavailable");
+  cycle(RowPlayitTunnels,1);
+  check(opened==3&&!squad::helpLinkFailed&&page==PageTunnelGuide,"explicit Playit links stay in guide");
+  keyEvent(27,true);keyEvent(27,false);
+  check(page==PageSquad&&sel==RowForward&&!squad::connected(),"escape returns to tunnel option");
   cycle(RowForward,1);
   check(squad::forwardHost()&&squad::link.requireApproval&&!squad::gateway.ref,"tunnel menu binds only to loopback");
-  squad::pasteText=[](){return std::string("203.0.113.73:31101");};
+  clickHelp(RowTarget);
+  check(page==PageTunnelGuide&&squad::forwardHost(),"paste row help stays in room");
+  cycle(RowBack,1);
+  check(sel==RowTarget&&page==PageSquad&&squad::forwardHost(),"back keeps the room open");
+  squad::pasteText=[](){return std::string("udp://203.0.113.73:31101");};
   cycle(RowTarget,1);squad::Invite test;
   check(test.decode(squad::inviteCode())&&test.target.v4()==0xcb007149&&ntohs(test.target.addr.sin6_port)==31101,
         "host uses forwarded address and public port");
+  auto inviteBefore=squad::inviteCode();
+  sel=RowTarget;keyEvent('?',true);keyEvent('?',false);
+  check(page==PageTunnelGuide,"keyboard tunnel guide");
+  keyEvent(27,true);keyEvent(27,false);
+  check(page==PageSquad&&sel==RowTarget&&squad::inviteCode()==inviteBefore,"guide preserves invite");
  }
  if(server!=reverse){
   if(reverse){
