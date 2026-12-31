@@ -101,14 +101,18 @@ constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
 static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];return (cam::dial[n]-k.lo)/(k.hi-k.lo);}if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
 static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){int n=i-RowTune;auto&k=cam::knob[n];cam::dial[n]=cam::snap(n,mix(k.lo,k.hi,t));writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
+// Those whose work is in the game. Their licences ask for their names; the full
+// texts travel inside the app, in CREDITS.md and beside each set of files.
+static const char*const thanks[][2]={{"Soldier and weapons","DanlyVostok, SpatialNeglect, bobeer, DJMaesen (CC BY 4.0)"},{"The horde","Microsoft Rocketbox, 2020 Microsoft (MIT)"},{"Movement","Ian Mason (CC BY 4.0), CMU Graphics Lab"},{"Horde voices","artisticdude (CC0)"},{"Gunshots","The Free Firearm Sound Library (CC0)"},{"Sea, wind and rain","Luftrum (CC BY 3.0), Dsw4 and others"},{"Radio and creatures","Made with OpenAI Sound"},{"Ground","Poly Haven (CC0)"},{"Lettering","Liberation Sans, Noto Serif, UnifrakturCook (OFL)"},{"Engine","RAKT (MIT)"},{"Voice and privacy","Opus (BSD), libsodium (ISC)"}};
+constexpr int thanksN=sizeof thanks/sizeof *thanks;static float thankStep(){return clamp((uy-230)/thanksN,32,42);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
-static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide;}
+static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide||page==PageCredits;}
 static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
  bool band=rootPage==PageStart;menuX=band?0:34;menuW=wideMenu()?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
  bool small=page==PageSettings||page==PageMix||camPage();float y=headOf(),row_=page==PageSettings?clamp((uy-318)/17.f,19,31):camPage()?clamp((uy-230)/13.f,22,31):31.f;
- if(page==PageControls)y+=keyLines*keyStep()+12;
+ if(page==PageControls)y+=keyLines*keyStep()+12;if(page==PageCredits)y+=thanksN*thankStep()+8;
  for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=page==PageSettings?mn(29,row_*.86f):29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?row_:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
@@ -179,7 +183,7 @@ static const char* labelOf(int i,bool band){
  if(i==RowMode)return "Play";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
- if(i==RowComic)return "Art style";
+ if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";
  if(i==RowRig)return "Advanced camera";
  if(i==RowCamLook)return "Look";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
  if(i>=RowTune&&i<=RowTuneEnd)return cam::knob[i-RowTune].name;
@@ -235,8 +239,9 @@ static void drawMenu(float dt){
  }
  else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",34,cream,letters());
 #endif
- else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
+ else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
  if(page==PageSettings)type(X+menuW-menuPad,Y+53,"",12.5f,soft,sans(1));
+ if(page==PageCredits)for(int i=0;i<thanksN;i++){float y=Y+headOf()+8+i*thankStep(),room=menuW-2*menuPad;type(L,y,thanks[i][0],12,accent,serif(.6f));type(L,y+16,thanks[i][1],mn(13.5f,13.5f*room/mx(1,measure(thanks[i][1],13.5f))),cream);}
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);
