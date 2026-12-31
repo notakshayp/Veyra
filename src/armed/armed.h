@@ -106,6 +106,11 @@ static float wander_(float t,float seed){float i=fl(t),f=t-i;f=f*f*(3-2*f);auto 
 static float closeTo=0; // how much of the barrel's room is taken by rock or trunk
 static float leaves=0; // how much of the sky the trees close by keep from the gun
 static void underTrees(float dt){float q=0;int a=int(fl(player.x/8)),b=int(fl(player.z/8));for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=trunkHead[trunkCell(a+i,b+j)];k;k=trunks[k].next){auto&t=trunks[k];if(t.r>.09f)q+=.62f*(1-sm(1.2f,5.5f,len(t.x-player.x,t.z-player.z)));}leaves+=(mn(1.f,q)-leaves)*(1-expf(-dt*3));}
+// A gun has weight. It is slow to come up out of a run, and whoever is firing
+// one stands their ground: small guns let you move, long ones hardly do.
+static float burden=0;
+static float tread_(){static const float hold_[gunsN]={.60f,.88f,.55f,.57f,.76f,.62f},sight_[gunsN]={.80f,.93f,.77f,.78f,.88f,.80f};
+ return mix(1.32f,sight_[now],aim)*mix(1.f,hold_[now],burden);}
 static void tick(float dt){
  underTrees(dt);
  if(!on||still)return;if(gifts::down())pulled=wantFire=wantAim=false;auto&p=player;auto&g=guns[now];dt=mn(dt,.05f);sinceShot+=dt;cool-=dt;{static float hit=0;static Act last=Rest;if(act==Striking&&last!=Striking)hit=.17f;last=act;if(hit>0){hit-=dt;if(hit<=0)butt();}}
@@ -113,8 +118,9 @@ static void tick(float dt){
  bool firingStance=wantAim||wantFire||pulled||sinceShot<.38f;
  shouldered+=((firingStance&&!busy()?1.f:0.f)-shouldered)*(1-exp(-dt*(firingStance?20.f:6.f)));
  bool trying=wantAim&&act!=Reloading&&act!=Hiding&&act!=Drawing&&act!=Striking&&submerged<.4f;bool running=keys[16]&&len(vx,vz)>2.6f&&!wantFire&&!trying&&!airborne;
- float raise=side()?.110f:now==4?.125f:now==3?.192f:now==2?.175f:.156f;
- aim=clamp(aim+(trying?dt/raise:-dt/.122f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?24:9)));} // a sprint ends the moment there is something to shoot
+ float raise=side()?.130f:now==4?.165f:now==3?.255f:now==2?.250f:.218f;
+ {bool firing_=(wantFire||pulled||sinceShot<.26f)&&!busy()&&rounds[now]>0;burden+=((firing_?1.f:0.f)-burden)*(1-exp(-dt*(firing_?13.f:4.5f)));}
+ aim=clamp(aim+(trying?dt/raise:-dt/.122f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?(side()?9.f:now==4?5.8f:now==2?3.3f:now==3?3.4f:3.7f):9)));} // a sprint ends when there is something to shoot, as fast as the gun comes up
  // Pulling the trigger. A click a moment too early still counts.
  static float early=0;early-=dt;if(pulled)early=.14f;bool pull=g.automatic?wantFire||pulled:early>0;pulled=false;
  if(pull&&g.shells&&act==Reloading&&rounds[now]>0&&cool<=0)rest(.10f);

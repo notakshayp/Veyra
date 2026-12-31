@@ -14,7 +14,7 @@ struct Director {
  int heardCalls=0,good=0;float wallBed=0,breath=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
  int pushed=0;bool spent=false; // how many this surge has sent, and whether that was all of them
- bool hall=false, big=false, mouth=false, stress=false, armed=false;
+ bool broke=false;bool hall=false, big=false, mouth=false, stress=false, armed=false;
  RNG random{177};
  float draw(float a,float b){return mix(a,b,random.next());}
  void start(Beat b,float seconds){
@@ -44,7 +44,7 @@ struct Director {
   if(left<=0){
    switch(beat){
     case Calm:big=woods||distance<150||stand>0;start(Build,draw(8,hard?15:12));break;
-    case Build:start(Surge,draw(30,hard?39:big?75:58));break;
+    case Build:broke=true;start(Surge,draw(30,hard?39:big?75:58));break;
     case Surge:start(Relief,stress?15:draw(6,10));kills=down;break;
     case Relief:stress=false;start(Calm,draw(8,16));break;
    }

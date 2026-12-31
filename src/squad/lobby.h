@@ -66,7 +66,7 @@ static void toLobby(){ // everyone out of the mission, nobody out of the squad
  if(!link.live())return;
  for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
- horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;
+ horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;raid::staredByGuest=nullptr;raid::askFlare=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;
  bool was=inMission||pending;pending=inMission=false;mission=island=0;stateSeq=0;resetRun();forgetVotes();
  if(was&&seed==home.key){player=home;startBelow=player.fixed&2;player.fixed&=1;resetMotion();}
  radio.pressed=false;menu=1;showMap=0;rootPage=PageStart;turnTo(advanced?PageSquad:PageLobby);

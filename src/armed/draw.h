@@ -107,13 +107,14 @@ static void size_(int w,int h){if(w==layerW&&h==layerH)return;layerW=w;layerH=h;
  gpu::fbs[layerF].smooth=4;
 #endif
  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the weapon layer.");}
+static V3 flarePlace;static float flareW=0;static int flareHue=0; // the brightest flare up there
 static V3 glowPlace;static float glowW=0; // a standing light: the ruby's, or the lantern's
 struct SkyEye {float x,y,z,w;};static SkyEye storm{},stormNow{};static V3 firePlace;static float fireW=0;static bool fireCold=false; // a burning body or patch of ground
 static void uniforms(U id){
 #ifdef COUNTING
  if(strstr(trial::off,"storm"))storm.w=0;
 #endif
- glUniform4f(glGetUniformLocation(id,"stormEye"),storm.x,storm.y,storm.z,storm.w);bool shot_=on&&flashNow>.02f;bool fire_=!shot_&&fireW>.06f,bolt_=!shot_&&!fire_&&stormNow.x>.02f&&len(stormNow.y-player.x,stormNow.w-player.z)<90&&glowW<=0;V3 f=shot_?flashPlace:fire_?firePlace:bolt_?V3{stormNow.y,stormNow.z+9,stormNow.w}:glowPlace;glUniform4f(glGetUniformLocation(id,"stormNow"),stormNow.x,stormNow.y,stormNow.z,stormNow.w);glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,shot_?flashNow*(now==3?8.4f:side()?4.6f:now==flame?5.f+12.f*sm(17.6f,19.4f,player.hour):6.5f):fire_?-((fireCold?200:100)+fireW*1.6f):bolt_?-stormNow.x*26:-glowW);}
+ glUniform4f(glGetUniformLocation(id,"stormEye"),storm.x,storm.y,storm.z,storm.w);bool shot_=on&&flashNow>.02f;bool fire_=!shot_&&fireW>.06f,bolt_=!shot_&&!fire_&&stormNow.x>.02f&&len(stormNow.y-player.x,stormNow.w-player.z)<90&&glowW<=0,sky_=!shot_&&!fire_&&!bolt_&&flareW>.02f;V3 f=shot_?flashPlace:fire_?firePlace:bolt_?V3{stormNow.y,stormNow.z+9,stormNow.w}:sky_?flarePlace:glowPlace;glUniform4f(glGetUniformLocation(id,"stormNow"),stormNow.x,stormNow.y,stormNow.z,stormNow.w);glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,shot_?flashNow*(now==3?8.4f:side()?4.6f:now==flame?5.f+12.f*sm(17.6f,19.4f,player.hour):6.5f):fire_?-((fireCold?200:100)+fireW*1.6f):bolt_?-stormNow.x*26:sky_?-(300+100*flareHue+mn(99.f,flareW*92)):-glowW);}
 static bool curtain=false,layered_=false; // curtain: nobody's hands belong in this picture
 static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
 static void pieces(){

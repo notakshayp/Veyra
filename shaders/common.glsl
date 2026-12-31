@@ -131,7 +131,8 @@ vec3 torchOn(vec3 p,out vec3 l){
 // One flash of burning powder: position and strength. It reaches a few metres
 // and is gone in two frames, so it never lights the hillside.
 uniform vec4 flashAt;
-vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(flashAt.w<0.)return w>200.?vec3(.60,.74,1.)*(w-200.)*sq(max(0.,1.-d2/150.))/(d2+.45):w>100.?vec3(1.,.58,.24)*(w-100.)*sq(max(0.,1.-d2/60.))/(d2+.30):vec3(1.,.030,.060)*w*sq(max(0.,1.-d2/900.))/(d2+9.);return vec3(1.,.74,.42)*w*sq(max(0.,1.-d2/260.))/(d2+.35);}
+vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(w>=300.){float k=floor(w*.01)-3.;vec3 c=k<.5?vec3(.24,1.,.32):k<1.5?vec3(.26,.54,1.):k<2.5?vec3(1.,.62,.16):vec3(.80,.32,1.);return c*(w-100.*(k+3.))*1.05*sq(max(0.,1.-d2/16000.))/(d2*.022+7.);}
+ if(flashAt.w<0.)return w>200.?vec3(.60,.74,1.)*(w-200.)*sq(max(0.,1.-d2/150.))/(d2+.45):w>100.?vec3(1.,.58,.24)*(w-100.)*sq(max(0.,1.-d2/60.))/(d2+.30):vec3(1.,.030,.060)*w*sq(max(0.,1.-d2/900.))/(d2+9.);return vec3(1.,.74,.42)*w*sq(max(0.,1.-d2/260.))/(d2+.35);}
 // Rooms put up on the island: a box with its own turn. Sky light fades inside
 // and comes back towards the openings. x of roomN is how many there are.
 uniform vec4 roomMid[3],roomHalf[3];uniform float roomN;

@@ -195,7 +195,7 @@ static bool gunfire(const std::string&file){
 enum Channel { Guns, Dead, Speech, Ambience };
 static std::atomic<float> volume[4]={{1},{1},{1},{1}};
 static std::atomic<bool> mission{false};
-static std::atomic<float> duck{1};
+static std::atomic<float> duck{1},hushed{1}; // hushed: the birds have stopped
 enum Room{Shore,Woodland,Valley,Hollow};
 static int throatFor(int k){
  switch(k){
@@ -281,7 +281,7 @@ struct Player{
  void render(short*dst,int n){
   if(!ready.load(std::memory_order_acquire)||n<1)return;if(!seeded){r.v=hash1(seed+90127u);seeded=true;}
   bool active=mission.load();float levels[4];if(!active)for(auto&q:v)if(q.t&&q.kind==Boom&&(q.gain*=.94f)<.0015f)q.t=nullptr; // thunder does not follow anybody home
-  for(int i=0;i<4;i++)levels[i]=active?volume[i].load():1;
+  for(int i=0;i<4;i++)levels[i]=active?volume[i].load():1;if(active)levels[Ambience]*=hushed.load();
   unsigned t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
   while(t!=h){
    Event e=line[t++%Q];Voice*b=slot(e);if(!b)continue;

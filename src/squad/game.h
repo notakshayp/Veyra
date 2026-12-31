@@ -51,7 +51,7 @@ struct Soldier {
  }
 };
 struct Round{V3 origin,dir;U id;int gun,left;};
-struct Command{Soldier soldier;Round shots[3];U signal,ticket,runId;int choice;};
+struct Command{Soldier soldier;Round shots[3];U signal,ticket,runId;int choice;U flares;};
 struct Result{U hit,kill,head,fire,cast;};
 struct Progress{
  gifts::Deck deck;float hp,fire,harvest,chain,shield;int streak;unsigned char fed[8]; // times a headshot has put rounds back, for each gun
@@ -99,7 +99,7 @@ struct Person{
  Soldier latest{},shown{};
  Result result{};
  uint64_t seq=0;
- U fired=0,signal=0,choose=0,wave=0;
+ U fired=0,signal=0,choose=0,wave=0,flares=0;int flaresSent=0;
  double updated=0,nextFire=0,protectedUntil=0,eligibleAt=0;
  bool interrupted(double now){
   if(!present||now-updated<.35){protectedUntil=0;return false;}
@@ -246,6 +246,7 @@ static void command(int index,const Command& cmd,uint64_t seq){
   if(armed::size(s.at-raid::pegPose(s.gun).p)>3.5f)return;
   (s.gun==1||s.gun==4?p.secondary:p.primary)=s.gun;p.ammo[s.gun]=armed::guns[s.gun].mag;
  }
+ if(!p.seq)p.flares=cmd.flares;
  p.seq=seq;p.update(s);p.protectedUntil=0;gifts::linkGrace[index]=false;
  b.active=true;b.at=s.at;b.gun=s.gun;b.air=s.air;b.sprinting=s.run>.46f;
  if(b.hp<=0)return;
@@ -256,6 +257,7 @@ static void command(int index,const Command& cmd,uint64_t seq){
   if(id>p.fired&&id==shot.id){p.fired=id;remoteShot(p,shot);}
  }
  if(p.signal!=cmd.signal){p.signal=cmd.signal;raid::signalPostAt(s.at);}
+ if(p.flares!=cmd.flares){p.flares=cmd.flares;if(p.flaresSent<gifts::flaresEach){++p.flaresSent;gifts::sendFlare(s.at,s.yaw,index);}}
 
 }
 static void broadcast(Type t,const void* data,int size){
@@ -426,6 +428,8 @@ static void enter(){
  inMission=true;startedAt=seconds();endedAt=0;gifts::local=gifts::owner=link.slot;gifts::client=guest();gifts::farHit=link.server?[](int who,bool dead){auto& r=players[who&3].result;++r.hit;r.kill+=dead;}:nullptr;horde::nearestSoldier=link.server?gifts::target:nullptr;
  gifts::fedElsewhere=link.server?[](int who,int gun,float share){auto& p=players[who&3];int full=armed::guns[gun].mag;p.ammo[gun]=std::max(p.ammo[gun],std::min(full,p.ammo[gun]+int(ceilf(full*share))));p.refed[gun]=seconds();}:nullptr;
  raid::visibleToGuest=link.server?guestCanSee:nullptr;
+ raid::staredByGuest=link.server?[](V3 at){for(int i=1;i<4;i++)if(players[i].present&&gifts::party[i].hp>0){auto& s=players[i].latest;V3 d=at+V3{0,1.3f,0}-V3{s.at.x,s.eye,s.at.z};float l=armed::size(d);if(l<75&&armed::dot(d*(1/mx(.1f,l)),V3{sinf(s.yaw)*cosf(s.pitch),sinf(s.pitch),-cosf(s.yaw)*cosf(s.pitch)})>.77f)return true;}return false;}:nullptr;
+ raid::askFlare=guest()?[]{++input.flares;}:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
  for(bool& h:armed::have)h=true;
  armed::next_=0;armed::bring(true);armed::notifyShot=fire;
@@ -441,7 +445,7 @@ static void leave(const char* reason=nullptr){
  closeRoom();
  if(hostActivity)hostActivity(false);
  gateway.stop();forwardTarget.reset();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
- horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
+ horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;raid::staredByGuest=nullptr;raid::askFlare=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
   returningHome=true;menu=1;showMap=0;turnTo(PageStart);

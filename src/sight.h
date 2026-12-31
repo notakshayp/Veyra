@@ -1,7 +1,7 @@
 #pragma once
 // Screen centre is the camera ray used by shoot(). Use the world lens for
 // angular dispersion, independent of the lens used to draw the hands.
-static bool combatCue(){
+static bool combatCue(){if(raid::on&&raid::flareSays>0)return true;
  return raid::raidLives()&&(raid::phase==raid::Camp||raid::phase==raid::Crossing||raid::phase==raid::Heart)
   &&!armed::man::whole&&!menu&&!showMap&&!islandAsked&&!worldBusy&&raid::black<.45f;
 }
@@ -49,6 +49,7 @@ static void drawCombat(){
  char msg[160];
  if(D.grab>0){cue(uy*.60f,"E    Break free",1,true);return;}
  drawCards();
+ if(raid::flareSays>0){raid::flareSays-=opticalDT;float a=clamp(raid::flareSays*2);auto k=gifts::flareInk(gifts::local);Type t=sans(.5f);t.halo=6;t.around={0,0,0,.8f*a};float w=measure(raid::flareLine,16);disc(cx-w*.5f-14,uy*.86f-5.5f,5,{k.x,k.y,k.z,a});type(cx,uy*.86f,raid::flareLine,16,fade(cream,a),t);}
  if(raid::visionOpen())return; // nothing else is written on the air
  if(raid::phase==raid::Camp&&!armed::busy()&&raid::prompt()>=0)cue(uy*.64f,"E    Pick up");
  if(raid::phase==raid::Heart){

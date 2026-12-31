@@ -8,6 +8,8 @@ namespace raid{static bool raidLives();}
 #include "props.h"
 namespace raid{
 enum Phase{Off,Boat,Camp,Crossing,Heart,Breaking,Quiet_,Dead};static Phase phase=Off;static bool on=false,quick=false;static ::State before;static float clock_=0,black=0,rubyLeft=1,wave=-1,flicker=0,hurry=0,stepped=0,trailed=0;static int seamsLeft=3,pointed=-1;static V3 camp,ruby,above,beacon,landing;static float campYaw=0,shake_=0;static bool cine=false,lured=false;static U boltSeed=1;static float boltT=0;static float seamHp[3];
+static void (*askFlare)()=nullptr;static float flareSays=0;static char flareLine[48];
+static void announceFlare(int left,bool none){flareSays=2.6f;if(none)snprintf(flareLine,48,"No flares left");else snprintf(flareLine,48,"%d flare%s left",left,left==1?"":"s");}
 static float nightfall=0,squall=0; // the hour and the weather this mission was given
 static bool hiddenOnWall[armed::gunsN];static bool holds(){for(int w=0;w<armed::gunsN;w++)if(armed::armed_have(w))return true;return false;}static int killedAt=0;
 struct Breakwater{
@@ -67,6 +69,9 @@ static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==
 }
 static bool raidLives(){return on&&phase!=Dead&&!cine&&!photo;}
 static float shot(V3 o,V3 d,float reach,bool rifle);
+static void thrown(const Zed& z,V3 way){ // somebody landed on you
+ if(!raidLives()||gifts::nearestPlayer(z.p)!=gifts::local)return;float soft_=lowShake?.35f:1.f;
+ vx+=way.x*5.2f;vz+=way.z*5.2f;armed::kickTurn.hit({-2.4f*soft_,armed::any(-1,1)*2.f*soft_,armed::any(-1,1)*2.4f*soft_});armed::jolt.hit({-.9f*soft_,armed::any(-.5f,.5f)*soft_,0});armed::aim=0;foley::send(foley::Flesh,.7f,.75f,0,.2f,foley::Dead,4);}
 static void struckBy(float much,V3 from){harm(much*1.45f,from);}static void bleeds(V3,V3,float){}
 static void seize(const Zed& z){
  if(gifts::self().ghost>0||z.mind.friendId>=0||director.immunity>0||!raidLives())return;
@@ -76,7 +81,7 @@ static void seize(const Zed& z){
   director.grab=1.4f;director.immunity=7;announce("Grabbed     E to break free");
  }
 }
-static void hook(){horde::holdPlayer=seize;armed::struck=shot;armed::strike_=horde::swat;armed::stains=horde::soaked;horde::speak=horde::voice;horde::bite=struckBy;horde::bleed=nullptr;armed::layered_=true;}
+static void hook(){horde::knocked=thrown;horde::holdPlayer=seize;armed::struck=shot;armed::strike_=horde::swat;armed::stains=horde::soaked;horde::speak=horde::voice;horde::bite=struckBy;horde::bleed=nullptr;armed::layered_=true;}
 // ---- Breath -----------------------------------------------------------------------------
 // There is no bar for it. Nine seconds of flat running and the chest burns, the
 // edges of things go soft, and the legs give what they have left.
@@ -111,6 +116,7 @@ static void setSky(){
  if(sky==rules::Storm){squall=1;player.hour=16.6f;player.cloud=.97f;player.rain=.82f;player.mist=.26f;player.wind=.92f;player.preset=3;}
 }
 static void begin(U sessionSeed=0){
+ gifts::clearFlares();nextStalk=armed::any(55,85);nextWake=24;dread=0;
  if(!on&&!sessionSeed){rules::now=rules::wanted;rules::now.wild=wildWanted;}
  if(on||photo||islandAsked||!horde::ready)return;ware::load();gifts::init(sessionSeed?sessionSeed:hash1(seed+U(elapsed*1000)),true);tide=Breakwater();armed::charge=0;oldLamp=lampOn;before=player;savedWalk=&before;on=true;foley::mission=true;director=Director();called=hunting=0;horde::killed=horde::heads=0;raidAsked=false;lowMotion=calmPaper;lowFlash=calmFlash;armed::softShake=lowShake=calmShake;horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::fade=0;hush();radioRest=0;trail={};hand=Hand();still=0;tired=0;lungs=1;spent_=false;memset(said,0,sizeof said);telling=Telling();for(int w=0;w<armed::gunsN;w++)armed::have[w]=hiddenOnWall[w]=false;if(armed::on)armed::bring(false);armed::next_=0;armed::curtain=false;for(bool&h:armed::have)h=true;armed::bring(true); // every gun is carried from the start, the M4 in your hands
  RNG r{sessionSeed?sessionSeed:hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();director.random.v=r.v;director.start(Calm,director.draw(8,14));director.storm=director.draw(90,135);heartOf();RNG place_{layoutKey};place_.next();beach(place_,ruby);build(seed^layoutKey);ways_();settle_(camp,ruby,r,1);outposts(place_);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
@@ -118,7 +124,7 @@ static void begin(U sessionSeed=0){
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();setSky();
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;}
 static void leave(){
- if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+ if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);gifts::clearFlares();armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;horde::knocked=nullptr;staredByGuest=nullptr;dread=0;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;} // the same island, the same beach
 // ---- The stone -------------------------------------------------------------------------
@@ -176,6 +182,11 @@ static void sweep(float dt){ // the ring that crosses the island, and what it le
  if(wave<0)return;float was=wave;wave+=dt*230;for(int i=0;i<int(300*dt*60/60+1)&&wave<4200;i++){for(int q=0;q<9;q++){float a=armed::any(0,TAU),x=above.x+wave*(float)cos(a),z=above.z+wave*(float)sin(a);if(absf(x)>4000||absf(z)>4000)continue;float g=mx(ground(x,z),waterAt(x,z)),d=len(x-player.x,z-player.z);if(d>2600)continue;armed::Bit&b=armed::bit(0,{x,g+4,z},{(float)cos(a)*60,armed::any(6,20),(float)sin(a)*60},armed::any(.7f,1.5f),armed::any(12,30)*(1+wave*.0006f));b.grow=16;b.drag=1.6f;b.r=.70f;b.g=.27f;b.b=.25f;b.a=.40f;b.glow=.0f;}}
  for(auto&z:zed)if(z.s!=horde::Gone){float d=len(z.p.x-above.x,z.p.z-above.z);if(d<wave&&d>=was-40){for(int i=0;i<18;i++){V3 q=z.b[int(armed::any(0,horde::bonesN-.01f))].p;armed::Bit&b=armed::bit(0,q,{armed::any(-1,3),armed::any(.2f,2.4f),armed::any(-1,3)},armed::any(1,3),armed::any(.04f,.14f));b.grow=.5f;b.drag=1.5f;b.r=b.g=b.b=.16f;b.a=.6f;}z.s=horde::Gone;}}
  if(wave>4300){wave=-1;dens.clear();}}
+static bool fireFlare(){ // yours to spend: three for each landing
+ if(!raidLives()||gifts::down()||gifts::flareWait>0)return false;
+ if(gifts::flaresLeft<=0){announceFlare(0,true);gifts::flareWait=1;return false;}
+ --gifts::flaresLeft;gifts::flareWait=1.6f;armed::kickTurn.hit({-1.4f,.5f,.8f});announceFlare(gifts::flaresLeft,false);
+ if(askFlare)askFlare();else gifts::sendFlare(me(),player.yaw,gifts::local);return true;}
 static int prompt(){ // what is within reach and looked at
  if(!on||cine)return -1;V3 e{player.x,eyeHeight,player.z},d{(float)(sin(player.yaw)*cos(player.pitch)),(float)sin(player.pitch),-(float)(cos(player.yaw)*cos(player.pitch))};int best=-1;float b=.93f;for(int w=0;w<armed::gunsN;w++)if(armed::there(w)&&!armed::have[w]){V3 t=pegPose(w).p-e;float l=size(t);if(l>3.0f)continue;float c=armed::dot(unit(t),d);if(c>b){b=c;best=w;}}return best;}
 static bool use(){
@@ -267,6 +278,8 @@ static void tick(float dt,bool replica=false){
   for(auto&l:lines_)l.age+=dt;if(armed::on&&armed::sinceShot<1.5f&&!down_())firedAlong(gifts::local,armed::eyeAt(),unit(armed::aimed()),armed::now==armed::flame); // where the muzzle goes next, they have learned to mind
 hots=0;for(auto&b:gifts::blazes)if(b.left>.15f&&hots<56)hot[hots++]={b.p,b.r};
   people_(dt,alarm);
+  {static float hush_=1;bool holding_=D.beat==Build&&D.left<4.2f&&!D.hall&&hunting<14;hush_+=((holding_?.12f:1.f)-hush_)*mn(1,dt*(holding_?1.5f:3.f));foley::hushed=hush_;
+   if(D.broke){D.broke=false;if(D.armed){hush_=1;float a=armed::any(0,TAU);for(int i=0;i<3;i++)foley::send(i?foley::PaleHunt:foley::PaleCall,i?.62f:.95f,armed::any(.80f,1.02f),9*sinf(a+i*2.1f),9*cosf(a+i*2.1f),foley::Dead,3,i*.42f);foley::send(foley::Rush,.72f,.82f,0,6,foley::Dead,2,.5f);}}}
   bool loud=hunting>=8||D.stand>0;
   {float way=len(player.x-beacon.x,player.z-beacon.z)/mx(1,len(camp.x-beacon.x,camp.z-beacon.z));
    if(black<.2f)tell(0);if(len(player.x-camp.x,player.z-camp.z)>14||clock_>40)tell(1);if(way<.93f)tell(2);if(horde::killed-killedAt>=1)tell(4);if(gifts::self().level>0)tell(5);if(way<.62f)tell(6);if(way<.34f)tell(7);

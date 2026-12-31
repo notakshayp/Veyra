@@ -278,7 +278,7 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
  if(selftest&&getenv("RADIO")){
 #include "tools/radio.inc"
  }
- U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("SQUAD_TEST")||getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT")||getenv("POWERS")||getenv("PACE")||getenv("WAYS")||getenv("SOUNDS")||getenv("PRESS")||getenv("BRAINS"));
+ U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("SQUAD_TEST")||getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT")||getenv("UNQUIET")||getenv("POWERS")||getenv("PACE")||getenv("WAYS")||getenv("SOUNDS")||getenv("PRESS")||getenv("BRAINS"));
  if(simulate){simOnly=true;ware::ready=true;
   puts("Simulation only. No renderer or GPU timing.");
   savePath=nullptr;seed=player.key;hollows::behind=true;makeWorld();hollows::await();grow();clearTrunks();cover::newSeason();
@@ -442,6 +442,9 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
  }
  if(selftest&&getenv("PACE")){
 #include "tools/pace.inc"
+ }
+ if(selftest&&getenv("UNQUIET")){
+#include "tools/unquiet.inc"
  }
  if(selftest&&getenv("HUNT")){
 #include "tools/hunt.inc"

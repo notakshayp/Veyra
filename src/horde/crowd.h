@@ -11,7 +11,7 @@ enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 enum Will{Rest,Listen,Hunt,Call};struct Mind{int friendId=-1;bool frozen=false,slow=false,dragged=false;float jolt=0;bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float burn=0,wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
  bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
  int step_=-1;bool direct=true;float dodge=0,wary=0,nerve=0,hide=0;V3 aside; // how it comes at you
- V3 checkpoint,divert;float checkIn=.91f,avoid=0,turnStep=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0;V3 heard,home,goal,look;};
+ V3 checkpoint,divert;float checkIn=.91f,avoid=0,turnStep=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0,leap=-1,leapRest=0;bool stalk=false,struck=false;V3 leapTo;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
 struct Wound{V3 at;float r;};
 struct Misstep{
@@ -231,6 +231,7 @@ static void spacing(int* ids,int count,float dt){
   V3 n_=to*(1/l);float into=dot(z.v,n_);if(into<0)z.v=z.v-n_*(into*mn(1,l/(.012f)));}
 }
 // Someone right in front: 1 with nobody there, 0 at their back. The arms know.
+static float lastLeap=0;static void (*knocked)(const Zed&,V3)=nullptr;
 static void elbows(float dt){
  static Neighbours grid;static int list[most];int n=0;for(int i=0;i<most;i++)if(zed[i].s>=Chase&&zed[i].s<=Swipe)list[n++]=i;grid.index(list,n);
  for(int a=0;a<n;a++){auto&z=zed[list[a]];if(z.away>60){z.room=1;continue;}V3 h=facing(z);float free=1,lead=.05f*mn(z.going,8.f);
@@ -266,7 +267,7 @@ static float footing(Zed&z,float dt,int ahead,float pace){
 static void crowd(float dt){
  {auto t=std::chrono::steady_clock::now();auto lap=[&](int k){auto n=std::chrono::steady_clock::now();took[k]=std::chrono::duration<float,std::milli>(n-t).count();t=n;};survey();lap(0);draftChart(dt);lap(1);}static int list[most];static V3 started[most];int n=0;for(int i=0;i<most;i++)if(zed[i].s>=Chase&&zed[i].s<=Swipe){list[n++]=i;started[i]=zed[i].p;}alive=n;int biting=0;
  Neighbours grid;grid.index(list,n);
- for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
+ lastLeap-=dt;for(int a=0;a<n;a++)if(zed[list[a]].s==Swipe)biting++;
  for(int a=0;a<n;a++){Zed&z=zed[list[a]];if(z.mind.frozen){z.v={};z.going=0;continue;}z.age+=dt;z.t+=dt;
   V3 target=targetAt(z.p),to{target.x-z.p.x,0,target.z-z.p.z};
   bool other=target.x!=player.x||target.z!=player.z;
@@ -312,6 +313,14 @@ static void crowd(float dt){
   if(z.mind.slow)go=go*.52f;if(z.mind.dragged)go=go*.24f;
   // Out of the line of fire: low, sideways, and fast enough to matter.
   float quickly=5.5f;if(z.mind.dodge>0&&z.s==Chase&&z.crawl<=0){z.mind.dodge-=dt;go=go*.45f+z.mind.aside*5.4f;quickly=13;}
+  // A runner gathers itself, then throws itself where you were. It does not
+  // steer in the air: step aside and it lands on its face.
+  m.leapRest-=dt;
+  if(m.leap>=0){m.leap+=dt;
+   if(m.leap<.36f){go=go*.12f;quickly=14;if(m.leap+dt>=.36f){m.leapTo=unit(V3{to.x,0,to.z});z.lift=3.5f;z.p.y+=.02f;m.struck=false;z.flinch.hit({-7.5f,0,0});}}
+   else if(z.lift!=0&&m.leap<1.5f){go=m.leapTo*9.6f;quickly=40;z.grab=1;
+    if(!m.struck&&d<1.45f&&absf(rise)<1.7f&&z.stun<=0){m.struck=true;if(bite)bite(any(9,13)*strikeScale(z.body),z.p);if(knocked)knocked(z,m.leapTo);}}
+   else{m.leap=-1;m.leapRest=any(6,11);if(!m.struck){z.stun=mx(z.stun,.75f);z.flinch.hit({-8,1,2});}}}
   if(z.s==Climb)go=want*1.1f;if(z.s==Swipe){
    go=go*.35f;
    if(z.mind.on)go=go+unit(to)*(sm(.08f,.23f,z.t)*sm(.41f,.25f,z.t)*2.6f);
@@ -337,10 +346,12 @@ static void crowd(float dt){
   z.pivot=mix(z.pivot,angular,1-exp(-dt*10));
   z.bank=mix(z.bank,clamp(z.going*z.pivot*.017f,-.22f,.22f),1-exp(-dt*8));
   z.weightShift=mix(z.weightShift,clamp((pace-z.going)*.027f,-.080f,.10f),1-exp(-dt*9));
+  if(m.on&&m.charging&&m.leap<0&&m.leapRest<=0&&m.mood==Hunt&&m.friendId<0&&!m.stalk&&z.s==Chase&&z.crawl<=0&&z.stun<=0&&z.swim<.1f&&z.slip.time<0&&d>3.3f&&d<6.4f&&absf(rise)<1.1f&&z.going>4.2f&&z.room>.55f&&lastLeap<=0&&(sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.86f*d){
+   m.leap=0;lastLeap=rules::now.hard==rules::Story?5.5f:rules::now.hard==rules::Nightmare?1.6f:3.f;if(speak)speak(1,z,1.25f);}
   // Within arm's reach they strike.
   float extra=z.body==Tall?.22f:z.body==Brute?.12f:0.f;
   bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f+extra)&&absf(rise)<1.5f;z.grab+=((!free_&&absf(rise)<2.4f?(1-sm(1.6f,3.15f,d))*z.room:0.f)-z.grab)*(1-exp(-dt*5));
-  if(m.friendId<0&&z.s!=Swipe&&near__&&z.t>.35f&&biting<(z.mind.on?7:5)&&z.stun<=0&&
+  if(m.friendId<0&&m.leap<0&&z.s!=Swipe&&near__&&z.t>.35f&&biting<(z.mind.on?7:5)&&z.stun<=0&&
    (!z.mind.on||(z.mind.warning>=(z.body==Brute?1.25f:.92f)&&z.mind.prone<=0&&z.mind.rise<=0&&
     (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.60f*d))){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
   if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f+extra&&absf(rise)<1.6f&&z.mind.friendId<0&&bite&&z.stun<=0&&(!z.mind.on||

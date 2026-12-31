@@ -3,6 +3,7 @@
 // began it, how many steps removed it is, and whom that attack already reached,
 // so nothing can set itself off again or be paid for twice.
 #include "effects.h"
+#include "flare.h"
 namespace gifts {
 using raid::lives;
 using horde::zed;

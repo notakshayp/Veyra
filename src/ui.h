@@ -705,7 +705,7 @@ static void drawGathered(){
  veilA=menuE.at();shiftX=shiftY=0;auto board=squad::standings(squad::seconds());unsigned here=squad::presentMask();
  for(int i=0;i<4;i++){armed::V3 at=squad::stand(i);float x,y;Type t=sans(.5f);t.halo=6;t.around={0,0,0,.6f};
   if(here>>i&1){if(!onScreen(at+armed::V3{0,2.06f,0},x,y))continue;bool set=squad::isReady(i);
-   const char*n=i==squad::link.slot&&!squad::scores.mine.text[0]?"You":board.label(i);type(x,y-20,n,18,cream,t);
+   const char*n=i==squad::link.slot&&!squad::scores.mine.text[0]?"You":board.label(i);type(x,y-20,n,18,cream,t);{auto k=gifts::flareInk(i);disc(x-measure(n,18)*.5f-13,y-26,5,{k.x,k.y,k.z,1});} // the colour of their flares
    char p[40];int ping=board.rows[i].ping;if(set)snprintf(p,sizeof p,"Ready");else if(i&&ping)snprintf(p,sizeof p,"Not ready   %d ms",ping);else snprintf(p,sizeof p,"Not ready");
    type(x,y,p,14,set?Color{.62f,.90f,.55f,1}:soft,t);}
   else if(!squad::guest()&&onScreen(at+armed::V3{0,.95f,0},x,y))type(x,y,"Open spot",14,fade(cream,.55f),t);}

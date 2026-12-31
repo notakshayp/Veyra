@@ -129,7 +129,7 @@ enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQui
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
  RowMode,RowBlur,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
  RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
- RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+11,rowCount};
+ RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+12,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -143,7 +143,7 @@ static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWante
 static int subtitleSize=1; // the story is read as well as heard
 static float aimSpeed=1;static bool invertLook=false;static std::atomic<float> talkVolume{1};static int talkWanted=0;
 struct Bind{const char* name;unsigned char usual,key;};
-static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'}};
+static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'},{"Fire a flare",'X','X'}};
 constexpr int bindsN=sizeof binds/sizeof *binds;static_assert(bindsN==RowBindEnd-RowBind+1);
 static int binding=-1; // the row that waits for a key
 static const char* keyName(int k){static char a[2]={};if(k==32)return "Space";if(k==9)return "Tab";a[0]=char(k);return a;}
@@ -617,6 +617,7 @@ void keyEvent(int k,bool down){
  if(raid::on&&k=='C')return;
  if(raid::on&&gifts::down())return;
  if(raid::on&&raid::handKey(k))return;
+ if(raid::on&&k=='X'){raid::fireFlare();return;}
  if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
@@ -672,7 +673,7 @@ void tick(float dt){
  // nods with each step. Its light swells over a tenth of a second.
  {float k=1-exp(-dt*13);float turn=player.yaw-lampYaw;turn-=TAU*fl(turn/TAU+.5f);
   lampYaw=absf(turn)>1.2f?player.yaw:lampYaw+turn*k;lampPitch=mix(lampPitch,player.pitch,k);
-  lampBob=.011f*pace*sin(2*gait);lampGlow=mix(lampGlow,lampOn?1.f:0.f,1-exp(-dt*(lampOn?22:34)));if(lampGlow<.002f)lampGlow=0;
+  lampBob=.011f*pace*sin(2*gait);lampGlow=mix(lampGlow,lampOn?1.f:0.f,1-exp(-dt*(lampOn?22:34)));if(raid::on&&raid::dread>.05f&&!raid::lowFlash){float q=sinf(elapsed*41)*sinf(elapsed*17.3f)+sinf(elapsed*7.1f);if(q>1.5f-raid::dread)lampGlow*=1-.65f*raid::dread;}if(lampGlow<.002f)lampGlow=0;
   // Once, on the first dark evening, say that it exists.
   if(!lampKnown&&!lampOn&&!menu&&!showMap&&!photo&&ttl<=0&&sin((player.hour-6)*PI/12)<-.10f){lampKnown=true;announce("L turns on your headlight");ttl=4.5f;}}
  if(photo)photoTick(dt);
@@ -682,7 +683,7 @@ void tick(float dt){
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
   if(raidAsked&&!islandAsked&&!worldBusy&&seed==paleKey)raid::begin();
   giveBack();
-  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
+  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*armed::tread_()*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
 #ifdef VEYRA_SQUAD
   if(!squad::inMission)
 #endif

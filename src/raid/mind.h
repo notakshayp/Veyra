@@ -24,6 +24,11 @@ static void broadcast(V3 at,float radius){
 static bool lives(const Zed&z){return z.s>=horde::Chase&&z.s<=horde::Swipe;}
 static V3 me(){return{player.x,feet,player.z};}
 static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
+static void seize(const Zed&);static bool (*staredByGuest)(V3)=nullptr;
+static bool stared(const Zed&z){ // whether anybody has it in view
+ V3 d=z.p+V3{0,1.3f,0}-V3{player.x,eyeHeight,player.z};float l=size(d);
+ if(l<75&&armed::dot(d*(1/mx(.1f,l)),V3{sinf(player.yaw)*cosf(player.pitch),sinf(player.pitch),-cosf(player.yaw)*cosf(player.pitch)})>.77f&&horde::canSee(z.p.x,z.p.y+1.4f,z.p.z))return true;
+ return staredByGuest&&staredByGuest(z.p);}
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
  if(!lives(z)||!z.mind.on||z.mind.friendId>=0)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(4,z,.8f);}
  if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller){voice(foley::PaleCall,z.p,1.04f);}else horde::voice(0,z,.81f);}}
@@ -224,6 +229,12 @@ static void think(Zed&z,float dt){
   m.want=z.pace;m.goal=m.heard;m.look=m.heard+V3{0,1.4f,0};
   float remaining=size(m.heard-z.p);
   if(m.charging&&remaining<32&&remaining>5&&m.burst<4.f){m.burst+=dt;m.want=8.35f;}
+  if(m.stalk){ // it stands still for as long as it is looked at
+   bool seen_=stared(z);z.call=2;m.warning=-1;m.charging=false;
+   if(flat<3.4f){m.stalk=false;m.warning=.9f;horde::voice(1,z,1.3f);foley::send(foley::PaleCall,.5f,1.12f,0,.3f,foley::Dead,3);}
+   else if(seen_){m.want=0;z.v=z.v*.2f;m.heard=target;m.since=0;}
+   else{m.want=mn(7.2f,4.2f+flat*.10f);m.heard=target;m.since=0;}
+  }
   if(m.prone>0||m.rise>0)m.want=0;
   if(!m.sees&&wayIn(z,target)){}
   else if(!m.sees&&remaining>46&&m.since<4){ // a front, not a file
@@ -251,7 +262,26 @@ static void think(Zed&z,float dt){
    if(director.beat!=Relief)pack(int(mn(director.scaled(14,5),mx(0,director.cap-horde::alive))),m.heard,185,true);
   }break;
  }}
+// ---- What makes the quiet worse -----------------------------------------------
+static float nextStalk=75,nextWake=24,wakeCheck=0,dread=0; // dread: how near one of the quiet ones is
+static bool behindYou(float&x,float&z){
+ for(int t=0;t<24;t++){float a=player.yaw+PI+any(-.9f,.9f),r=any(37,58),y;x=player.x+r*sinf(a);z=player.z-r*cosf(a);if(!inRock(x,z)&&slopeAt(x,z)<.7f&&waterAt(x,z)<=ground(x,z)&&hidden(x,z,false,y))return true;}
+ return false;}
+static void unquiet(float dt){
+ auto&D=director;nextStalk-=dt;nextWake-=dt;float close=1e9f;
+ float haste=rules::now.hard==rules::Nightmare?.65f:rules::now.hard==rules::Story?1.7f:1;
+ for(auto&z:zed)if(lives(z)&&z.mind.stalk)close=mn(close,z.away);
+ dread+=((close<34?1-close/34:0)-dread)*mn(1,dt*1.8f);
+ if(nextStalk<=0){nextStalk=8;float x,z;
+  if((D.beat==Calm||D.beat==Relief)&&!D.hall&&hunting<4&&close>1e8f&&D.armed&&behindYou(x,z))if(auto*k=spawn(x,z)){
+   k->mind.stalk=true;k->mind.mood=horde::Hunt;k->mind.heard=horde::targetAt(k->p);k->mind.since=0;k->mind.memory=60;nextStalk=any(75,130)*haste;foley::send(foley::Twig,.5f,.9f,2*sinf(k->yaw),-4,foley::Ambience,3);}}
+ if((wakeCheck-=dt)<=0){wakeCheck=.4f;if(nextWake<=0)for(auto&z:zed)if(z.s==horde::Lying&&z.mind.on&&z.rest>7&&z.torn<70&&!horde::lost(z,horde::Head)&&!horde::lost(z,horde::LUp)&&!horde::lost(z,horde::RUp)){
+  V3 at=horde::targetAt(z.p);float d=len(z.p.x-at.x,z.p.z-at.z);if(d>2.6f||d<.8f||any(0,1)>.45f)continue;
+  z.s=horde::Chase;z.t=-.3f;z.hp=60;z.full=mx(z.full,60);z.crawl=1;z.crawlFor=0;z.stun=.25f;z.v={};z.lift=0;auto keep=z.mind;z.mind=horde::Mind();z.mind.on=true;z.mind.mood=horde::Hunt;z.mind.heard=at;z.mind.goal=at;z.mind.memory=40;z.mind.home=keep.home;z.mind.warning=.5f;
+  horde::voice(1,z,1.35f);nextWake=any(28,55)*haste;if(size(at-me())<.5f&&d<1.9f)seize(z);break;}}
+}
 static void people_(float dt,const V3*alarm=nullptr){
+ unquiet(dt);
  if((trail.ttl-=dt)<=0)trail={};
  hunting=0;auto&D=director;
  float sectors[4]={};D.wall-=dt;D.wallBed-=dt;

@@ -5,7 +5,7 @@
 #include "fire.h"
 namespace gifts {
 enum Effect {Hit,Head,Ignite,Burst,Nova,Arc,Rebound,Twin,Rail,Frost,Thaw,Break,Drip,Cough,Pull,Reverse,Shove,Fissure,
- Jolt,Judge,Fall,Land,Stomp,Splinter,Knock,Mend,Thread,Veil,Shed,Rise,Reap,Blast,Print,Fray,Drag,Etch,Effects};
+ Jolt,Judge,Fall,Land,Stomp,Splinter,Knock,Mend,Thread,Veil,Shed,Rise,Reap,Blast,Print,Fray,Drag,Etch,FlareUp,Effects};
 struct Event{V3 a,b;unsigned id;unsigned char kind,who,card,extra;unsigned short body;unsigned char rank,step;};
 static_assert(sizeof(Event)==36);
 constexpr unsigned short nobody=0xffff;
@@ -61,9 +61,11 @@ static float lifeOf(const Event& e){
  case Shove:return mx(.2f,e.b.y);case Fissure:return mx(.5f,e.b.y>900?2.f:float(e.step)*.1f);case Jolt:return .30f;case Judge:return .46f;case Fall:return mx(.3f,e.b.x);
  case Thread:return .55f;case Drip:return .5f;case Veil:return .55f;case Reap:return .34f;case Fray:return .8f;case Drag:return mx(.5f,e.b.y);case Stomp:return .5f;case Cough:return 2.6f;default:return .2f;}
 }
+static void lightFlare(V3,V3,int);
 static void show(Event e){
  float life=lifeOf(e);bool mine=e.who==local;V3 p=e.a,d=e.b;unsigned s=hash1(e.id*31+e.kind);(void)s;
  switch(e.kind){
+ case FlareUp:lightFlare(e.a,e.b,e.extra&3);break;
  case Hit:case Head:{ // a small tear in the direction of the shot
   V3 out=unit(d);bool head_=e.kind==Head;float far_=size(p-armed::eyeAt());
   // Dust knocked out of the cloth, back along the shot. It is there with the
@@ -73,8 +75,8 @@ static void show(Event e){
   // A round leaves a hole in front and a jet behind: fast, narrow and gone in a
   // fifth of a second, then a fine mist that hangs where it was.
   {float reach=(head_?.34f:.25f)*fireRandom(.8f,1.25f);V3 lean=unit(out+V3{fireRandom(-.18f,.18f),fireRandom(-.05f,.25f),fireRandom(-.18f,.18f)});
-   armed::plume_(p+out*.10f,lean,reach,.24f,{.115f,.010f,.008f},.92f);
-   armed::plume_(p-out*.03f,unit(out*-1.f+V3{fireRandom(-.3f,.3f),fireRandom(.0f,.4f),fireRandom(-.3f,.3f)}),reach*.80f,.19f,{.120f,.010f,.008f},.95f);
+   armed::plume_(p+out*.10f,lean,reach,.22f,{.070f,.006f,.005f},.80f);
+   armed::plume_(p-out*.03f,unit(out*-1.f+V3{fireRandom(-.3f,.3f),fireRandom(.0f,.4f),fireRandom(-.3f,.3f)}),reach*.80f,.17f,{.072f,.006f,.005f},.80f);
    auto& f_=armed::bit(0,p-out*.05f,out*-.8f,.13f,reach*.30f);f_.grow=.9f;f_.drag=5;f_.fall=.6f;f_.r=.100f;f_.g=.009f;f_.b=.007f;f_.a=.72f;}
   for(int i=0,n=far_<25?head_?4:3:2;i<n;i++){auto& b=armed::bit(0,p+out*fireRandom(.10f,.40f),out*fireRandom(.6f,2.6f)+V3{fireRandom(-.35f,.35f),fireRandom(-.1f,.4f),fireRandom(-.35f,.35f)},fireRandom(.28f,.55f),fireRandom(.035f,.075f));b.grow=.42f;b.drag=5.f;b.fall=.5f;b.r=.075f;b.g=.008f;b.b=.007f;b.a=.42f;b.spin=fireRandom(-1,1);}
   if(far_<30)for(int i=0,n=head_?9:6;i<n;i++){bool back_=i%3==0;auto& b=armed::bit(1,p+out*(back_?-.05f:.05f),out*(back_?-fireRandom(.8f,2.6f):fireRandom(2.5f,8.f))+V3{fireRandom(-1.3f,1.3f),fireRandom(-.4f,2.2f),fireRandom(-1.3f,1.3f)},fireRandom(.25f,.6f),fireRandom(.0016f,.0040f));b.fall=9.8f;b.drag=.7f;b.length=fireRandom(.02f,.06f);b.r=.062f;b.g=.006f;b.b=.005f;b.a=.95f;}
@@ -135,6 +137,7 @@ static void show(Event e){
  default:break;}
  if(life>.21f||e.kind==Rebound||e.kind==Twin)visuals[cursor++%128]={e,life,life,0};
 }
+static void ageFlares(float);static void drawFlares(Canvas&);
 static void emit(int kind,V3 a,V3 b={},int card=Count,int extra=0,int body=nobody,int rank=0,int step=0){
  if(cosmetic(kind)&&emitted-sentUpTo>ringN/3){++dropped;return;} // never crowd out a critical event
  if(emitted-sentUpTo>=ringN-1&&!client)++dropped;
@@ -144,6 +147,7 @@ static void emit(int kind,V3 a,V3 b={},int card=Count,int extra=0,int body=nobod
 // Some effects keep pushing matter about while they last.
 static bool relayed=false; // someone is listening to the ring
 static void ageFx(float dt){
+ ageFlares(dt);
  if(!relayed)sentUpTo=emitted;
  stormTime+=dt;
  for(auto& v:visuals)if(v.left>0){
@@ -210,6 +214,7 @@ static void drawEffects(std::vector<float>& fx){
  int q=player.quality;bool tight=opticalDT>.034f;
  Canvas c{fx,armed::eyeAt(),armed::toWorld({0,0,-1}),tight?620:q==0?760:q==1?1150:1600};
  for(auto& p:plumes)drawJet(c,p,tight?0:q);
+ drawFlares(c);
  for(int j=0;j<128;j++){
   auto& v=visuals[(cursor+127-j)%128];if(v.left<=0)continue;auto& e=v.e;V3 a=e.a,b=e.b;float t=v.life-v.left,u=t/v.life;
   if(size(a-c.eye)>190||(c.behind(a,9)&&c.behind(b,9)))continue;unsigned s=hash1(e.id*131+7);

@@ -29,8 +29,7 @@ static void drawSquadBoard(const squad::Scoreboard& board,int me){
    box(x+14,top+8,3,30,1.5f,accent);
   }
   float baseline=top+29;
-  snprintf(buf,sizeof buf,"%02d",i+1);
-  type(left,baseline-1,buf,12,mine?accent:dim,sans(0,.55f));
+  {auto k=gifts::flareInk(i);disc(left+7,baseline-6,5.5f,{k.x,k.y,k.z,1});}
   const char* name=board.label(i);
   float size=mn(19.f,19.f*201.f/mx(1.f,measure(name,19)));
   type(left+33,baseline,name,size,mine?accent:cream);
