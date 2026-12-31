@@ -240,7 +240,12 @@ static CAMetalDisplayLink* glassLink;
     FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"runes    dealt %d choosing %d pointer free %d stone %d first lit %d\n",g_dealt,raid::choosing(),!grabbed,ours,lit);fclose(o);}
    if(t>t7+1){shot_("runes");float s_,g_,y_;spread_(s_,g_,y_);int k=gifts::self().offered();uiPointer((ux*.5f-(k-1)*.5f*g_)/ux,y_/uy,PointDown);FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"taken    pending %d level %d to %d\n",int(gifts::self().pending),had,int(gifts::self().level));fclose(o);t0=CACurrentMediaTime()-29;stage=8;}}
   else if(stage==8&&t>32&&(!raid::choosing()||t>60)){FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"after    choosing %d pointer free %d\n",raid::choosing(),!grabbed);fclose(o);shot_("after");t0=CACurrentMediaTime()-32;stage=9;menu=1;turnTo(PageCamera);}
-  else if(stage==9&&t>34){shot_("camera");[NSApp terminate:nil];return;}
+  else if(stage==9&&t>34){shot_("camera");
+#ifdef VEYRA_SQUAD
+   raid::leave();menu=1;rootPage=PageStart;turnTo(PageStart);cycle(RowHost,1);stage=10;}
+  else if(stage==10&&(t>50||(t>40&&squad::room.state==squad::Room::Open))){FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"lobby    page %d connected %d room %d code %d ways %d staged %d problem %s\n",page,squad::connected(),int(squad::room.state),int(squad::room.code.size()),squad::room.told.count,squad::staged,squad::room.problem?squad::room.problem:"none");fclose(o);shot_("lobby");
+#endif
+   [NSApp terminate:nil];return;}
  }
 #endif
 #ifdef FIELD_TEST

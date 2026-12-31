@@ -2,6 +2,12 @@
 
 Your Mac runs The Pale Shore for you and up to three friends. It owns the simulation, health, damage, upgrades and objectives. It also forwards squad audio. When the host leaves, the session ends.
 
+## Room codes
+
+**Host game** shows six letters and numbers. A slow hash turns them into a room name and a key on the player's own Mac. The host keeps a socket open to the [room service](../rooms/README.md) under that name, with a sealed note: where it can be reached and a single-use pass. A friend's Mac asks once with a sealed note of its own, gets the host's, and both sides then send to every address they know at once. The first way that carries a whole encrypted greeting is kept. Game data and voice never pass through the service.
+
+The older ways to connect below still work, and are no longer in the menu.
+
 ## Names and squad stats
 
 Open **Play co-op → Your name** before hosting or joining. Type up to 16 characters and press **Return** to save locally or **Esc** to cancel. The supported characters are English letters, digits, spaces, periods, hyphens, apostrophes and underscores. Leave it blank to use the default slot label. The name is a display label, so verify the Tailscale address separately when approving a join.

@@ -40,6 +40,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | N | body camera or clear view |
 | L, H, O | headlight, frame rate, photo mode |
 | Hold Tab in co-op | kills, damage and ping |
+| X | fire a flare |
 | Esc | menu |
 
 **Settings, Advanced camera** has four looks and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
@@ -50,7 +51,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 
 ### With friends
 
-Choose **Play co-op**. The host picks **Host online**, copies the code and sends it to friends privately. They paste it and join, and the host presses Y to let each one in. Everybody needs the same version. If a direct connection fails, the [co-op guide](docs/the-pale-shore.md#private-co-op) covers the other ways in.
+Choose **Host game** and send the short code to up to three friends. They choose **Join game** and type it. The mission starts when everybody is ready. Everybody needs the same version. Players connect directly to the host; a small [room service](rooms/README.md) only matches the code. Some routers refuse direct connections, and those players cannot join each other yet.
 
 ## Build
 
