@@ -120,7 +120,7 @@ if(const char* wanted=getenv("PROOF")){
     armed::wantAim=true;for(int i=0;i<22;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-aim"+e).c_str());armed::wantAim=false;}comicWanted=0;}
   if(n=="menus"){ // every page of the menu, the three marks, and the icon's own mark on black
    enter(0);cam::wanted=true;player.hour=17.35f;player.x=-355;player.z=1816.2f;resetMotion();step();menu=1;for(int q:{PagePause,PageSettings,PageControls,PageCamera,PageLens,PagePicture,PageMix}){turnTo(q);step();step();save(("menu-"+std::to_string(q)).c_str());}
-   rootPage=PageStart;turnTo(PageStart);step();step();save("menu-start");turnTo(PageCamera);rootPage=PagePause;menu=0;
+   rootPage=PageStart;turnTo(PageStart);step();step();save("menu-start");turnTo(PageCredits);step();step();save("menu-credits");turnTo(PageCamera);rootPage=PagePause;menu=0;
    trial::off="icon";for(int k=0;k<12;k++)step();save("icon");trial::off="";
   }
   if(n=="runes"){enter(0);player.hour=19.4f;field();step();iris();settle_(20);trial::off="runes";step();save("runes");trial::off="";}
