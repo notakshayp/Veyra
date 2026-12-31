@@ -27,6 +27,7 @@
     say_(dialsText().find("Shutter speed 1/125")!=std::string::npos&&dialsText().find("Film grain")!=std::string::npos,"the numbers can be copied out");memcpy(cam::dial,keep,sizeof keep);
    }
    {float was=comicWanted;cycle(RowComic,1);bool flips=comicWanted!=was&&strcmp(valueOf(RowComic,(char*)std::string(64,0).data()),was>0?"Anime (preview)":"Realistic")!=0;cycle(RowComic,1);say_(flips&&comicWanted==was,"the art style switches there and back");}
+   {bool all=true;for(int w=0;w<armed::gunsN;w++)if(w!=armed::flame)all&=armed::armed_have(w)&&armed::nth(w)==w;say_(all,"every gun is carried, each on its own number");say_(armed::armed_have(armed::flame)==gifts::wild,"the flamethrower waits for its trial switch");}
    { // marks are taken with a pointer
     auto save=gifts::self();auto hand_=raid::hand;auto& b=gifts::self();b.pending=true;b.option[0]=0;b.option[1]=1;b.option[2]=2;int n=b.offered();float s,g,y;spread_(s,g,y);bool right=n>1;for(int i=0;i<n;i++)right&=markAt(ux*.5f+(i-(n-1)*.5f)*g,y)==i;
     right&=markAt(4,y)==-1&&markAt(ux*.5f,uy-3)==-1;say_(right,"the pointer finds each mark and nothing between them and the rim");

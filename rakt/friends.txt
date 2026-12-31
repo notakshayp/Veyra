@@ -16,8 +16,8 @@ Install
      about Veyra and press Open Anyway. You only do this once.
 
 Play alone
-  Choose Land on the island. You start on a green headland with a rifle in your
-  hands, and other guns lie around you: look at one and press E to take it.
+  Choose Land on the island. You start on a green headland with the rifle in
+  your hands and every other gun already with you: 1 to 5 change guns.
   Follow the red storm to the cave.
 
 Play co-op

@@ -41,7 +41,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.42.0"
+#define VEYRA_VERSION "0.42.1"
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
 static float lensNow();
@@ -59,11 +59,11 @@ constexpr int Looks=4;
 static const char*const lookName[Looks+1]={"4K stream","Clean","Cinema","Raw body camera","Your own"};
 // The first three belong to the body and are left alone by a change of look.
 static const float look_[Looks][Dials]={
- {1,1,1, 105,1,1,1,1,1,1,1, 1,1,0,1,4,1,1,1,6500,1,0},
+ {1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f}, // as the owner set it, 31 December 2026
  {1,1,1, 96,.4f,.4f,.5f,0,.3f,0,0, 1.05f,1,0,.5f,6,0,1,1,6500,0,0},
  {1,1,1, 90,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
  {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1}};
-static float dial[Dials]={1,1,1, 105,1,1,1,1,1,1,1, 1,1,0,1,4,1,1,1,6500,1,0};
+static float dial[Dials]={1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f};
 static int lookNow(){for(int k=0;k<Looks;k++){bool same=true;for(int i=Fov;i<Dials;i++)same&=absf(dial[i]-look_[k][i])<knob[i].step*.3f;if(same)return k;}return Looks;}
 static void wear(int k){for(int i=Fov;i<Dials;i++)dial[i]=look_[k][i];}
 static float snap(int i,float v){auto&k=knob[i];return clamp(k.lo+fl((v-k.lo)/k.step+.5f)*k.step,k.lo,k.hi);}

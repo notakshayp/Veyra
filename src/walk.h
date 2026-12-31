@@ -5,7 +5,7 @@
 #endif
 struct State {
  unsigned id=0x56590101, key=7321;
- float x=0,z=0,yaw=0,pitch=0,hour=16.4f,cloud=.22f,rain=0,wet=0,mist=.1f,volume=.48f,sensitivity=.0023f,wind=.45f;
+ float x=0,z=0,yaw=0,pitch=0,hour=16.4f,cloud=.22f,rain=0,wet=0,mist=.1f,volume=.50f,sensitivity=.0037f,wind=.45f;
  int preset=0,grade=0,quality=1,fixed=0;
 };
 static State player;

@@ -1,0 +1,95 @@
+# Builds the game on a clean Mac for every push and pull request. When the
+# version in rakt/app.sh has no release yet, a push to main also makes one.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the version
+        id: version
+        run: |
+          v=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' rakt/app.sh)
+          test -n "$v"
+          grep -q "VEYRA_VERSION \"$v\"" src/world.h
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Keep the compiler and the two libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/blood
+            build/squad-deps/prefix
+          key: tools-${{ runner.os }}-${{ runner.arch }}-blood-0.0.19-${{ hashFiles('rakt/squad-deps.sh') }}
+      - name: Get Blood 0.0.19
+        run: |
+          [ -d build/blood ] && exit 0
+          mkdir -p build/blood "$RUNNER_TEMP/blood"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blood.tar.gz" https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-macos-arm64.tar.gz
+          echo "7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128  $RUNNER_TEMP/blood.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
+          bin=$(find "$RUNNER_TEMP/blood" -type f -name blood -perm +111 | head -1)
+          test -n "$bin"
+          cp -R "$(dirname "$bin")/." build/blood/
+      - name: Engine
+        run: sh rakt/build.sh
+      - name: Opus and libsodium
+        run: '[ -f build/squad-deps/prefix/COPYING ] || sh rakt/squad-deps.sh'
+      - name: Game
+        run: sh rakt/app.sh build/Veyra.app
+      - name: Rune rules and invite tests
+        run: |
+          clang++ -std=c++17 -O2 tools/deck-test.cpp -o build/deck-test
+          build/deck-test
+          sh tools/link-test.sh
+      - name: Installer
+        run: sh rakt/dmg.sh build/Veyra.app
+      - name: Checksum
+        run: cd build && shasum -a 256 "Veyra-${{ steps.version.outputs.version }}.dmg" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Veyra-${{ steps.version.outputs.version }}
+          path: |
+            build/Veyra-${{ steps.version.outputs.version }}.dmg
+            build/SHA256SUMS.txt
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Veyra-${{ needs.build.outputs.version }}
+          path: out
+      - name: Release, once for each version
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION is already out. Raise the version in rakt/app.sh to release again."; exit 0; fi
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          notes="docs/releases/$VERSION.md"; [ -f "$notes" ] || notes=docs/releases/default.md
+          gh release create "v$VERSION" "out/Veyra-$VERSION.dmg" out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Veyra $VERSION" --notes-file "$notes"

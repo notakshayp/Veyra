@@ -1,4 +1,4 @@
-# Veyra 0.42.0 · How a private squad connects
+# Veyra 0.42.1 · How a private squad connects
 
 Your Mac runs The Pale Shore for you and up to three friends. It owns the simulation, health, damage, upgrades and objectives. It also forwards squad audio. When the host leaves, the session ends.
 

@@ -1,10 +1,10 @@
 # Veyra · The Pale Shore
 
-## Playing 0.42.0
+## Playing 0.42.1
 
 You are Four. Follow the drifting red light to the cave. Find the stone inside and break it. Every shot makes the next stretch of island more dangerous. The thing you need to manage is space to reload.
 
-Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. Look at a weapon on the sand and press **E** within three metres. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
+Start a walk, press **Esc** and choose **The Pale Shore**. Hear the boat briefing or press **Space** to land. You carry every gun from the start, with the M4 in your hands. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
 The camera moves because the body under it does: breath, each boot coming down, weight in a turn, a stop that runs on a little, the shove of a shot a moment after the hands feel it. The gun is held apart from it. The mouse moves the hands first and the chest follows, so rounds go where the barrel points, not to the middle of the picture. Close to rock or a trunk the gun comes back into the body. The picture is a clean one, sharp to the rim of a very wide lens, with flares from the sun and the muzzle and, rarely, a slice of signal lost.
 
@@ -39,7 +39,7 @@ The colour tells you how rare a mark is: white, green, blue, violet, and red for
 
 ### Six weapons, one inexhaustible supply
 
-Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. You start with the M4 and keep every gun you pick up: **1–6** select them, and **Q** swaps back. **E** also strikes or throws off a grab.
+Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. You carry every gun from the start, with the M4 in your hands: **1–5** select them (**6** is the flamethrower, once **Fire and lightning (trial)** is on), and **Q** swaps back. **E** also strikes or throws off a grab.
 
 | Weapon | How to use it | Wakes nearby groups | Can turn heads out to |
 | --- | --- | ---: | ---: |
@@ -109,7 +109,7 @@ Two rounds to the chest or one to the head end one of them. **Gore** has four se
 ## The mission
 
 1. **The boat.** Dark water, engine noise, the briefing on the radio. The red line is the only light ahead.
-2. **Base camp.** A small beach, walkable from the cave. Six rune weapons lie on the sand. Take them all.
+2. **Base camp.** A small beach, walkable from the cave. Every rune weapon is already with you.
 3. **The crossing.** No map. Only the red light. The radio gets worse the closer you come.
 4. **The mouth.** The light does not touch the cave. Close up you see why: it leaves the ruby, passes through the rock and stands in the sky.
 5. **The heart.** The big chamber, red light through wet stone, the ruby in the middle. Three seams glow in it. Break one and everything left on the island hears it.

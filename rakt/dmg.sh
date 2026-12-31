@@ -19,7 +19,7 @@ out="build/Veyra-$v.dmg"; rm -f "$out"
 work="$stage.rw.dmg"; hdiutil create -quiet -volname "Veyra $v" -srcfolder "$stage" -fs HFS+ -format UDRW "$work"
 at=$(hdiutil attach -readwrite -noverify -noautoopen "$work" | awk -F'\t' '/\/Volumes\//{print $NF}'); trap 'hdiutil detach -quiet "$at" 2>/dev/null || true; rm -rf "$stage" "$work"' EXIT
 cp assets/Veyra.icns "$at/.VolumeIcon.icns"; SetFile -a C "$at" 2>/dev/null || true
-osascript - "$(basename "$at")" <<'LAYOUT'
+cat > "$stage.layout" <<'LAYOUT'
 on run argv
  tell application "Finder"
   tell disk (item 1 of argv)
@@ -44,7 +44,9 @@ on run argv
  end tell
 end run
 LAYOUT
-sync; test -s "$at/.DS_Store"; hdiutil detach -quiet "$at" || { sleep 2; hdiutil detach -quiet "$at"; }
+# Finder can be busy just after a disk appears, most of all on a build machine.
+n=0; until osascript "$stage.layout" "$(basename "$at")" >/dev/null; do n=$((n+1)); [ $n -lt 5 ] || { echo "Finder would not lay the window out" >&2; exit 1; }; sleep 4; done; rm -f "$stage.layout"
+sync; n=0; until [ -s "$at/.DS_Store" ]; do n=$((n+1)); [ $n -lt 10 ] || exit 1; sleep 1; done; true; hdiutil detach -quiet "$at" || { sleep 2; hdiutil detach -quiet "$at"; }
 hdiutil convert -quiet "$work" -format ULFO -o "$out"
 hdiutil verify -quiet "$out"
 ls -lh "$out"; shasum -a 256 "$out"

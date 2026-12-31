@@ -1,49 +1,75 @@
-# Veyra
+<p align="center"><img src="docs/icon.png" width="128" alt=""></p>
+<h1 align="center">Veyra</h1>
+<p align="center">A horde shooter on an island made of mathematics, seen through a camera on your chest.<br>For Apple silicon Macs. Alone, or with up to three friends.</p>
+<p align="center"><a href="https://github.com/notakshayp/Veyra/releases/latest"><b>Download for Mac</b></a> · <a href="docs/the-pale-shore.md">Guide</a> · <a href="docs/co-op-architecture.md">How co-op connects</a></p>
 
-An island made of mathematics, drawn as close to a photograph as we can get it, for Apple silicon Macs. Walk it in peace, or take out a rifle.
+![Low sun over the headland, through the body camera](docs/sun.jpg)
 
-![The view from the ridge](docs/overlook.jpg)
+You land on a green headland at dusk with every gun you will need. Nine people went into the cave. Ninety came out. A commander on a failing radio points you at the red storm over the cave. Get there, and break what is inside.
 
-Mountains, rivers, caves, forests, weather, waves and the sound under your boots are all worked out by the game. New game draws a whole new island every time. In [The Pale Shore](docs/the-pale-shore.md), six weapons lie on the beach at dusk. A commander on a failing radio points you towards the only light on the island. A shot carries through the trees. Everything that hears it starts looking for you.
+![The infected closing in](docs/fight.jpg)
 
-![The soldier](docs/soldier.jpg)
+- **The island** is worked out by the game: mountains, rivers, caves, forests, weather, waves and the sound under your boots.
+- **The infected** hear shots, call each other, climb, fall and come from every side. There are more of them when there are more of you.
+- **The body camera** moves because a body does. The hands lead, the chest follows, and rounds go where the barrel points. Every part of it has a slider.
+- **The runes** stop the world now and then and offer you three marks. Take one. Some of them join.
+- **Co-op** for up to four, with voice, names and a scoreboard.
 
-## Play · 0.42.0
+![Three marks burning in the air](docs/runes.jpg)
 
-Choose **Play co-op** for a private game of The Pale Shore with up to three friends. The host runs the game. See the [connection diagram](docs/co-op-architecture.md) and the [co-op guide](docs/the-pale-shore.md#private-co-op) for invite codes, voice controls and connection limits.
+This is a violent game with a lot of blood by default. **Settings, Mission settings, Gore** turns it down.
 
-You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made download here yet: build it as below.
+## Install
+
+You need a Mac with an M1 or newer and macOS 15 or newer.
+
+1. [Download the latest `.dmg`](https://github.com/notakshayp/Veyra/releases/latest), open it and drag Veyra into Applications.
+2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
+3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
+
+## Play · 0.42.1
 
 | Key | |
 | --- | --- |
 | W A S D, mouse | walk, look |
 | Shift, Space | run, jump |
-| M | map: click anywhere to go there |
-| O | photo mode |
-| L, H, Esc | headlight, frame rate, menu |
-| G | weapons out or away |
-| Esc, then The Pale Shore | the story: land, arm yourself, follow the red light, break the stone |
-| E | take the weapon you are looking at, strike, or break a grab |
 | Click, right click, R | fire, aim, reload |
-| 1–6, Q, or scroll | choose a gun, swap back, or cycle |
-| mouse and click, or 1–3, during a vision | take a mark |
-| Play co-op → Your name | set the name your squad sees |
-| Hold Tab in co-op | show the squad, kills, damage and ping to the host |
-| Esc → Mission settings | adjust the five audio levels, gore and subtitle size |
+| 1–5, Q, or scroll | choose a gun, swap back, or cycle |
+| E | strike, or break a grab |
+| Mouse and click, or 1–3, when the runes appear | take a rune |
+| N | body camera or clear view |
+| L, H, O | headlight, frame rate, photo mode |
+| Hold Tab in co-op | kills, damage and ping |
+| Esc | menu |
+
+**Settings, Advanced camera** has four looks and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
+
+**Settings, Art style** switches to a drawn, anime look. It is an early preview: rough, and slower than the realistic one.
+
+![The anime preview](docs/anime.jpg)
+
+### With friends
+
+Choose **Play co-op**. The host picks **Host online**, copies the code and sends it to friends privately. They paste it and join, and the host presses Y to let each one in. Everybody needs the same version. If a direct connection fails, the [co-op guide](docs/the-pale-shore.md#private-co-op) covers the other ways in.
 
 ## Build
 
 1. Install Apple's command line tools: `xcode-select --install`
-2. Get the [Blood](https://github.com/anomalyco/blood) compiler, version 0.0.19, and put it in your PATH or in `build/blood`.
-3. Build the engine, the pinned Opus and libsodium dependencies, then the game.
+2. Get the [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.19) compiler, version 0.0.19, and put it in your PATH or in `build/blood`.
+3. Build the engine, the pinned Opus and libsodium, then the game.
 
 ```sh
 sh rakt/build.sh
 sh rakt/squad-deps.sh
 sh rakt/app.sh "build/Veyra.app"
+sh rakt/dmg.sh "build/Veyra.app"
 ```
 
-The app uses an ad hoc signature for local testing.
+The last line packs the installer. The app gets an ad hoc signature.
+
+### Releases
+
+[GitHub Actions](.github/workflows/build.yml) builds the game and its installer for every push to `main` and every pull request. To put out a new version, raise the number in `rakt/app.sh` and `src/world.h`, add `docs/releases/<version>.md` if there is news, and push to `main`. The release and its `.dmg` appear by themselves. A version that is already out is never replaced.
 
 ## How it is put together
 
