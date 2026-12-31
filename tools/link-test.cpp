@@ -1,4 +1,5 @@
 #include "../src/squad/audio.h"
+#include "../src/squad/score.h"
 #include "../src/squad/gateway.h"
 #include <cassert>
 #include <cstdio>
@@ -31,6 +32,34 @@ static void checkTunnel(){
   assert(!blocked.open(&valid)&&blocked.fd<0);
  }
  puts("PASS paired Tailscale interface, address bounds, invite and no fallback");
+}
+static void checkScores(){
+  Scores s;Message m{};
+  s.mine=Callsign::from("  Nova    Moon!   ");
+  assert(!strcmp(s.mine.text,"Nova Moon"));
+  auto name=Callsign::from("abcdefghijklmnopq");
+  assert(!strcmp(name.text,"abcdefghijklmnop")&&name.valid());
+  auto post=[&](const auto& record,uint64_t seq){
+   m.seq=seq;memcpy(m.data,&record,sizeof record);return int(sizeof record);
+  };
+  s.identify(1,m,post(name,4));
+  s.identify(1,m,post(s.mine,3));
+  assert(!strcmp(s.names[1].text,name.text));
+  name.text[16]='x';s.identify(1,m,post(name,5));
+  assert(s.nameSeq[1]==4);
+  Scoreboard b{};b.run=91;b.mask=15;b.rows[1].name=s.names[1];
+  b.rows[2].kills=5;b.rows[2].damage=327;b.rows[2].ping=75;
+  assert(s.receive(2,91,m,post(b,20)));
+  assert(!s.receive(2,91,m,post(b,19)));
+  assert(!s.receive(2,92,m,post(b,21)));
+  assert(!s.receive(2,91,m,post(b,22)-1));
+  b.mask=3;assert(!s.receive(2,91,m,post(b,23)));
+  b.mask=15;b.rows[1].name=name;assert(!s.receive(2,91,m,post(b,24)));
+  assert(s.latest.rows[2].kills==5&&s.latest.rows[2].damage==327);
+  s.resetRun(92);assert(!s.latest.rows[2].kills&&!s.latest.rows[2].damage&&s.latest.rows[1].name.text[0]);
+  s.resetSlot(1);assert(!s.names[1].text[0]&&!s.latest.present(1)&&!s.nameSeq[1]);
+  s.clear();assert(!s.latest.mask&&!s.seq&&!strcmp(s.mine.text,"Nova Moon"));
+  puts("PASS name limits, stale and malformed score updates, slot reuse and reset");
 }
 static void checkWindow(){
  Peer p;assert(!p.fresh(0)&&p.fresh(11)&&p.fresh(1100)&&p.fresh(77));
@@ -72,7 +101,7 @@ static void checkAdmission(Address here){
  puts("PASS approval, decline, frame burst coalescing and sender shutdown");
 }
 int main(){
- checkWindow();checkTunnel();
+ checkWindow();checkTunnel();checkScores();
  Link host,guests[4];assert(host.open(nullptr,true));
  Address here;here.ip4(htonl(INADDR_LOOPBACK));checkAdmission(here);
  Invite invite;assert(invite.decode(host.code(here)));assert(!invite.decode("VS1-BAD"));
@@ -92,6 +121,33 @@ int main(){
   assert(guests[i].live()==(i<3));
  }
  assert(guests[3].error);puts(guests[3].error);
+ Scores names;
+ for(int i=0;i<3;i++)guests[i].put(0,Identity,Callsign::from("Guest "+std::to_string(i+1)));
+ for(int i=0;i<100;i++){
+  host.pump([&](int slot,Type kind,const Message& msg,int bytes){
+   if(kind==Identity)names.identify(slot,msg,bytes);
+  });
+  if(names.nameSeq[1]&&names.nameSeq[2]&&names.nameSeq[3])break;
+  usleep(1000);
+ }
+ Scoreboard b4{};b4.mask=15;b4.rows[0].name=Callsign::from("Owner");
+ for(int i=1;i<=3;i++){
+  assert(std::string(names.names[i].text)=="Guest "+std::to_string(i));
+  b4.rows[i].name=names.names[i];b4.rows[i].kills=3*i;b4.rows[i].damage=24*i;b4.rows[i].ping=10*i;
+ }
+ for(int i=1;i<=3;i++)host.put(i,Standings,b4);
+ for(int j=0;j<3;j++){
+  Scores view;
+  for(int k=0;k<200&&!view.latest.mask;k++){
+   guests[j].pump([&](int slot,Type kind,const Message& msg,int bytes){
+    if(kind==Standings)assert(view.receive(guests[j].slot,0,msg,bytes));
+   });usleep(1000);
+  }
+  assert(view.latest.mask==15&&!strcmp(view.latest.label(0),"Owner"));
+  for(int i=1;i<=3;i++)assert(!strcmp(view.latest.label(i),b4.label(i))&&view.latest.rows[i].kills==3*i&&
+   view.latest.rows[i].damage==24*i&&view.latest.rows[i].ping==10*i);
+ }
+ puts("PASS all three guests see the same four names, kills, damage and ping");
  Radio mic,relay,ears;assert(mic.init()&&relay.init()&&ears.init());
  mic.focused=mic.active=ears.active=true;mic.mode=Mode::Hold;
  relay.mute(1,true);

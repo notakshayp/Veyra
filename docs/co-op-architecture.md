@@ -2,6 +2,19 @@
 
 Your Mac runs The Pale Shore for you and up to three friends. It owns the simulation, health, damage, upgrades and objectives. It also forwards squad audio. When the host leaves, the session ends.
 
+## Names and squad stats
+
+Open **Play co-op → Your name** before hosting or joining. Type up to 16 characters and press **Return** to save locally or **Esc** to cancel. The supported characters are English letters, digits, spaces, periods, hyphens, apostrophes and underscores. Leave it blank to use the default slot label. The name is a display label, so verify the Tailscale address separately when approving a join.
+
+Hold **Tab** in the lobby or during play to see the connected players. Release it to dismiss the board. The match continues while the board is open. Each row carries a stable slot number so friends who use the same name remain distinguishable. The same numbers and names appear in **Mute players**.
+
+- **Ping** is the smoothed round trip between each guest and the host, including the game’s packet processing time. The host shows 0 ms. A dash means a recent measurement is unavailable.
+- **Kills** go to the player who landed the lethal damage. Shared upgrade progress stays separate.
+- **Damage** counts zombie health removed. It includes effects such as burning and poison, retains fractional damage until display and excludes overkill. It excludes crystal damage.
+- A new mission clears combat stats and keeps names. Leaving removes the player’s row. A new join starts fresh.
+
+The guest sends its name after joining and periodically repeats it. The host supplies the full roster and match totals four times per second over the existing authenticated channel. The board uses its own packets and never changes the movement or zombie packet layout. Use the same playtest build on all Macs.
+
 ## Play across home networks with Tailscale
 
 1. Use the **Veyra Co-op Playtest** build on every Mac. Connect each Mac to Tailscale and allow the guests to reach the host on UDP 47831. The game does not install Tailscale, change its access policy or add devices.
@@ -89,6 +102,8 @@ sh tools/squad-play.sh --built
 REVERSE_INVITE=1 sh tools/squad-play.sh --built
 SQUAD_BLIP=1 sh tools/squad-play.sh --built
 ```
+
+To inspect the layout on a Metal-capable Mac without recording the screen, run `SQUAD_BOARD=1 build/squad-check build/board --selftest --size 1600x900`. It renders the actual menu and board offscreen with example players and stats.
 
 The playtest build uses a separate app ID and saves in `~/Library/Application Support/Veyra Co-op Playtest`. The simulator uses synthetic voice and no screen capture. For the live check, use two Macs on different networks, confirm the expected IP, decline once, rejoin, approve, then check radio, guest hits and host minimization.
 

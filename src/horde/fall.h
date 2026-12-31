@@ -171,6 +171,7 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
    foley::send(q.head?foley::HitBone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
    if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);
   }
+  if(gifts::running&&!gifts::client)gifts::party[gifts::owner].recordDamage(prior,z.hp);
   response.hit(z.hp<=0,q.head);
   if(z.hp<=0){if(q.head)heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}
   if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);
@@ -178,5 +179,10 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
   left*=gifts::running&&gifts::party[gifts::owner].has(gifts::Piercing)?gifts::party[gifts::owner].alt(gifts::Piercing):.62f;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back
- if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe||z.mind.friendId>=0)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=60;V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});response.hit(z.hp<=0,false);if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
+ if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe||z.mind.friendId>=0)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;float prior=z.hp;z.hp-=60;
+  if(gifts::running&&!gifts::client){
+   auto& b=gifts::self();b.recordDamage(prior,z.hp);
+   if(z.hp<=0)++b.total; // Swats bypass the weapon progression queue.
+  }
+  V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});response.hit(z.hp<=0,false);if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
 }

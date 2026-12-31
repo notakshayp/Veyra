@@ -65,6 +65,12 @@ static void hosting(bool on){
 }
 static void setupMac(){
  hostActivity=hosting;
+ NSUserDefaults* defaults=[NSUserDefaults standardUserDefaults];
+ NSString* saved=[defaults stringForKey:@"VeyraSquadName"];
+ if(saved.length)scores.mine=Callsign::from(saved.UTF8String);
+ saveName=[](const char* name){
+  [[NSUserDefaults standardUserDefaults] setObject:[NSString stringWithUTF8String:name] forKey:@"VeyraSquadName"];
+ };
  setMode=microphoneMode;
  copyText=[](const std::string& s){
   NSPasteboard* board=NSPasteboard.generalPasteboard;
@@ -77,6 +83,21 @@ static void setupMac(){
 }
 static bool keyDown(NSEvent* e){
  if(!menu||page!=PageSquad||connected())return false;
+ if(editingName){
+  if(e.modifierFlags&NSEventModifierFlagCommand){
+   if(e.keyCode==9){if(pasteText)typeName(pasteText());return true;}
+   if(e.keyCode==0){replaceName=true;return true;}
+   return false;
+  }
+  if(e.keyCode==36||e.keyCode==76||e.keyCode==48||e.keyCode==53){
+   finishName(e.keyCode!=53);if(e.keyCode==48)sel=RowTailnet;
+  }else if(e.keyCode==51){
+   if(replaceName)nameDraft.clear();else if(!nameDraft.empty())nameDraft.pop_back();
+   replaceName=false;
+  }else if(e.keyCode==124){replaceName=false;}
+  else if(e.characters.length)typeName(e.characters.UTF8String);
+  return true;
+ }
  if(e.modifierFlags&NSEventModifierFlagCommand){
   if(e.keyCode==9){pasteCode();sel=RowJoin;return true;}
   return false;

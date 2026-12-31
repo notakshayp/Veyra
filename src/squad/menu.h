@@ -1,6 +1,26 @@
 #pragma once
 namespace squad {
-static std::string typedInvite,localCode;
+static std::string typedInvite,localCode,nameDraft;
+static bool editingName=false,replaceName=false;
+static void (*saveName)(const char*)=nullptr;
+static void finishName(bool save){
+ if(save){
+  scores.mine=Callsign::from(nameDraft);
+  if(saveName)saveName(scores.mine.text);
+ }
+ nameDraft.clear();editingName=replaceName=false;
+}
+static void typeName(const std::string& text){
+ if(replaceName){
+  auto clean=Callsign::clean(text);
+  if(clean.empty())return;
+  nameDraft=clean;replaceName=false;
+ }else nameDraft=Callsign::clean(nameDraft+text);
+}
+static const char* nameValue(){
+ if(editingName)return nameDraft.c_str();
+ return scores.mine.text[0]?scores.mine.text:"Set name";
+}
 static const char* micIssue=nullptr;
 static void (*copyText)(const std::string&)=nullptr;
 static std::string (*pasteText)()=nullptr;
@@ -23,7 +43,7 @@ static std::string inviteCode(bool alt=false){
 }
 static bool canMute(int i){
  if(i==link.slot||!link.live())return false;
- return link.server?link.peers[i].live:i==0||players[i].present||radio.heard[i];
+ return link.server?link.peers[i].live:i==0||scores.latest.present(i)||players[i].present||radio.heard[i];
 }
 static const char* friendState(int i){
  if(link.slot==i)return "You";
@@ -36,7 +56,14 @@ static bool requestKey(int k){
 }
 static void selectRow(int i,int direction=1){
  notice=nullptr;
+ if(editingName){
+  finishName(i!=RowBack);
+  if(i==RowCallsign||i==RowBack)return;
+ }
  switch(i){
+ case RowCallsign:
+  if(!connected()){editingName=true;nameDraft=scores.mine.text;replaceName=!nameDraft.empty();sel=RowCallsign;}
+  break;
  case RowSquad:muting=false;turnTo(PageSquad);break;
  case RowTailnet:case RowOnline:case RowLan:
   if(host(i==RowOnline,i==RowTailnet)){
@@ -89,12 +116,15 @@ static void selectRow(int i,int direction=1){
 static const char* label(int i){
  switch(i){
  case RowSquad:return inMission?"Squad and voice":"Play co-op";
+ case RowCallsign:return "Your name";
  case RowTailnet:return "Host via Tailscale";
  case RowFriends:return "Mute players";
- case RowMute0:return "Host";
- case RowMute1:return "Player 2";
- case RowMute2:return "Player 3";
- case RowMute3:return "Player 4";
+ case RowMute0:case RowMute1:case RowMute2:case RowMute3:{
+  int slot=i-RowMute0;auto board=standings(seconds());
+  static char names[4][36];
+  snprintf(names[slot],sizeof names[slot],"%02d   %s",slot+1,board.label(slot));
+  return names[slot];
+ }
  case RowOnline:return "Host online";
  case RowLan:return "Host on Wi-Fi";
  case RowPaste:return "Paste invite";
@@ -112,6 +142,7 @@ static const char* label(int i){
 }
 static const char* status(char* line,size_t cap){
  if(notice)return notice;
+ if(editingName)return "Type your name. Return saves it, Esc cancels.";
  if(!connected())return "Paste a code or host for up to 3 friends.";
  if(muting)return "Choose whose radio you hear.";
  if(copiedUntil>seconds())return "Copied. Share privately with your squad.";
@@ -120,18 +151,20 @@ static const char* status(char* line,size_t cap){
  if(link.waiting&&!inviteCode().empty())return "Send your friend code to the host.";
  if(link.awaitingApproval)return "Waiting for the host to approve...";
  if(guest()&&!link.waiting&&!link.live())return "Connecting directly to the host...";
- if(guest()&&!link.waiting&&!inMission)return "Connected. Waiting for the host to start.";
+ if(guest()&&!link.waiting&&!inMission)return "Waiting for the host. Hold Tab for the squad.";
  if(online&&!gateway.mapped.valid()&&count()==1){
   if(gateway.ipv6.valid())return "Internet code uses IPv6. Friends need IPv6 too.";
   if(!gateway.reason)return "Asking your router for a connection...";
   return gateway.reason;
  }
- int n=link.server?count():__builtin_popcount(roster);
+ int n=__builtin_popcount(standings(seconds()).mask);
  snprintf(line,cap,"%d / 4    %s",n,link.tailnet?(guest()?"Connected via Tailscale":"Hosting via Tailscale"):guest()?"Connected to host":online?"Hosting online":"On this Wi-Fi only");
  return line;
 }
 static const char* detail(){
+ if(editingName)return "Up to 16 characters. Leave blank for a default name.";
  if(muting)return "Muting a player only changes your audio.";
+ if(!connected()&&sel==RowCallsign)return "Your squad will see this name in game.";
  if(!connected()&&sel==RowTailnet)return "Connect everyone to Tailscale first. No router setup.";
  if(!connected())return "Hosting online or creating a friend code asks for a temporary port.";
  if(micIssue)return micIssue;
@@ -140,6 +173,7 @@ static const char* detail(){
   return "Ask a friend to choose Create friend code, then paste it.";
  if(radio.mode==Mode::Hold)return "Hold V to talk during play. Release to mute.";
  if(radio.mode==Mode::Automatic)return "Voice activated while playing. Use headphones.";
+ if(link.live()&&(inMission||count()>1))return "Hold Tab to see your squad and match stats.";
  if(link.server&&link.tailnet)return "Share your code with friends who can reach this Mac on Tailscale.";
  if(link.server&&online)return "Friends can join after you start. Reachability varies.";
  return "Your microphone is off. You can still listen.";

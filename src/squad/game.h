@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "gateway.h"
 #include "rewind.h"
+#include "score.h"
 namespace squad {
 using armed::V3;
 using armed::Pose;
@@ -9,6 +10,7 @@ using armed::Q;
 static Link link;
 static Gateway gateway;
 static Radio radio;
+static Scores scores;
 static bool panelRequested=false;
 static void (*hostActivity)(bool)=nullptr;
 static U island=0,mission=0;
@@ -236,6 +238,47 @@ static void command(int index,const Command& cmd,uint64_t seq){
 static void broadcast(Type t,const void* data,int size){
  for(int i=1;i<4;i++)if(link.peers[i].live)link.sendTo(i,t,data,size);
 }
+static Scoreboard standings(double now){
+ Scoreboard board{};
+ if(!link.live())return board;
+ if(!link.server){
+  board=scores.latest;
+  // Show the host and our own seat immediately while awaiting the first board.
+  board.mask|=1u|(1u<<link.slot);
+  board.rows[link.slot].name=scores.mine;
+  if(now-link.peers[0].last>2)for(auto& row:board.rows)row.ping=0;
+  return board;
+ }
+ board.run=mission;
+ for(int i=0;i<4;i++){
+  auto& peer=link.peers[i];if(i&&!peer.live)continue;
+  auto& row=board.rows[i];board.mask|=1u<<i;
+  row.name=i?scores.names[i]:scores.mine;
+  if(i&&peer.rtt>0&&now-peer.measuredAt<2.5)
+   row.ping=uint16_t(std::max(1,int(peer.rtt*1000+.5)));
+  auto& b=gifts::party[i];
+  if(inMission&&b.active){
+   row.kills=uint32_t(std::max(b.total,0));
+   row.damage=uint32_t(std::clamp(b.damageDealt+.5,0.,double(UINT32_MAX)));
+  }
+ }
+ return board;
+}
+static void publishScores(){
+ if(!link.live())return;
+ double now=seconds();if(now<scores.next)return;
+ if(link.server){
+  scores.next=now+.25;
+  if(count()>1){
+   auto board=standings(now);
+   broadcast(Standings,&board,sizeof board);
+  }
+ }else{
+  // Retransmit a lost name without tying it to the 30 Hz input stream.
+  scores.next=now+2;
+  link.put(0,Identity,scores.mine);
+ }
+}
 static World snapshot(){
  World w{};w.map=island;w.runId=mission;w.team[0]=mine();w.mask=1;
  for(int i=1;i<4;i++)if(players[i].present){
@@ -322,7 +365,7 @@ static void resetRun(){
  for(auto& p:players)p=Person{};
  for(auto& g:ghosts)g=Replica{};
  for(auto& c:armed::man::squadmates)c={};
- link.ticker.clear(-1);history.reset();
+ link.ticker.clear(-1);history.reset();scores.resetRun(0);
  for(auto& protected_:gifts::linkGrace)protected_=false;
  input={};sentFx=fxTop=0;fxSeen=0;roster=0;nextEffects=nextCrowd=0;
 }
@@ -336,7 +379,7 @@ static void launch(U map,U run){
   snprintf(homeName,sizeof homeName,"%s",worlds.empty()?"Veyra":worlds[0].name);
  }
  if(raid::on)raid::leave();
- resetRun();inMission=false;pending=true;mission=run;island=map;
+ resetRun();inMission=false;pending=true;mission=run;island=map;scores.resetRun(run);
  closeMenu();showMap=0;hintLater=false;
  if(seed!=map){snprintf(comingName,28,"The Pale Shore");sailTo(map);}
 }
@@ -365,7 +408,7 @@ static void enter(){
 }
 static void leave(const char* reason=nullptr){
  if(hostActivity)hostActivity(false);
- gateway.stop();link.stop();radio.end();muting=online=false;notice=reason;fatal=nullptr;
+ gateway.stop();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
  horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
@@ -462,8 +505,14 @@ static void pollSession(){
  gateway.pollGateway();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
-   radio.reset(i);players[i]={};gifts::linkGrace[i]=false;if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
+   scores.resetSlot(i);radio.reset(i);players[i]={};gifts::linkGrace[i]=false;if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
    if(inMission)announce(type==Welcome?"A soldier joined":"A soldier left");
+  }else if(link.server&&type==Identity)scores.identify(i,msg,n);
+  else if(guest()&&type==Standings){
+   auto old=scores.latest.mask;
+   if(scores.receive(link.slot,mission,msg,n)){
+    for(int j=1;j<4;j++)if((old&(1u<<j))&&!scores.latest.present(j))radio.reset(j);
+   }
   }else if(type==Voice)radio.receive(link,i,msg,n);
   else if(link.server&&type==Input&&inMission){
    Command cmd;if(msg.read(cmd,n))command(i,cmd,msg.seq);
@@ -488,7 +537,7 @@ static void pollSession(){
   double now=seconds();
   for(int i=1;i<4;i++)gifts::linkGrace[i]=link.peers[i].live&&players[i].interrupted(now);
  }
- radio.flushGaps(link);radio.send(link);
+ publishScores();radio.flushGaps(link);radio.send(link);
 }
 static void publish(float dt){
  if(!inMission||!link.live())return;

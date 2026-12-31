@@ -120,7 +120,9 @@ static void fatal(Zed& z,int gun,bool head,V3 dir,bool direct){
 }
 static bool wound(Zed& z,float harm,int gun,V3 from,float shove=2.2f){
  if(!hostile(z)||harm<=0)return false;
- touched(z,harm,gun);z.hp-=harm;if(z.hp>0)return false;
+ touched(z,harm,gun);float prior=z.hp;z.hp-=harm;
+ party[owner].recordDamage(prior,z.hp);
+ if(z.hp>0)return false;
  V3 dir=unit(z.p-from);fatal(z,gun,false,dir,false);
  horde::drop(int(&z-zed),core(z),dir,shove);return true;
 }
@@ -291,7 +293,8 @@ static void run(Later& e){
  switch(e.kind){
  case Scald:{
   bool beat=volley.beat;auto keep=volley;volley=Volley();volley.dir=e.dir;volley.eye=e.at-e.dir;volley.id=e.root;volley.beat=(e.root%5)==0;(void)beat;int g=b.gun;b.gun=armed::flame;
-  z.hp-=e.harm;bool dead=z.hp<=0;if(e.who==local)horde::response.hit(dead,false);else remoteHit(e.who,dead);
+  float prior=z.hp;z.hp-=e.harm;b.recordDamage(prior,z.hp);
+  bool dead=z.hp<=0;if(e.who==local)horde::response.hit(dead,false);else remoteHit(e.who,dead);
   if(z.body!=horde::Brute&&(e.root%7)==(z.gen%7)){z.flinch.hit({armed::any(-5,3),armed::any(-6,6),armed::any(-4,4)});if(z.tint%3==0)z.stun=mx(z.stun,.14f);}
   if(dead)horde::drop(e.body,e.at,e.dir,1.25f);
   contact(e.body,false,e.harm,{e.at,e.dir*-1,e.bone});b.gun=g;volley=keep;break;}

@@ -97,7 +97,7 @@ struct Invite {
   return target.valid()&&encode()==s;
  }
 };
-enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock, Waiting, Declined};
+enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock, Waiting, Declined, Identity, Standings};
 constexpr int payload=1100;
 struct Message {
  uint64_t seq;
@@ -121,7 +121,7 @@ struct Peer {
  int quota=0;
  uint64_t sent=0,top=0;
  std::bitset<1024> seen{};
- double probeAt=0,rtt=0;
+ double probeAt=0,rtt=0,measuredAt=0;
  uint64_t probe=0;
  bool fresh(uint64_t seq){
   if(!seq)return false;
@@ -135,6 +135,7 @@ struct Peer {
   probe=0;
   double elapsed=now-probeAt;
   if(elapsed<=0||elapsed>.8)return;
+  measuredAt=now;
   rtt=rtt>0?rtt*.8+elapsed*.2:elapsed;
  }
 };
@@ -365,7 +366,7 @@ struct Link {
      if(server)p.echo(token,now);
      else put(0,Ping,token);
     }
-    if(msg.kind>=Input&&msg.kind<=Effects)handle(i,Type(msg.kind),msg,n);
+    if((msg.kind>=Input&&msg.kind<=Effects)||msg.kind==Identity||msg.kind==Standings)handle(i,Type(msg.kind),msg,n);
    }else if((i==4||!p.live)&&unlock(entry)){
     if(server&&msg.kind==Hello&&n==32){
      Key guest;memcpy(guest.data(),msg.data,32);accept(from,guest,now);

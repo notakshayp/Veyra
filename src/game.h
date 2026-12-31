@@ -124,7 +124,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -159,7 +159,7 @@ static const std::vector<int>& rowsOf(int k){
   lan={RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   crew={RowWalk,RowSquad,RowMix,RowSettings,RowHorde},
   voices={RowMute0,RowMute1,RowMute2,RowMute3,RowBack},
-  ready={RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowReceive,RowBack},
+  ready={RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowReceive,RowBack},
   end={RowAgain,RowSquad,RowHorde},visitor={RowSquad,RowHorde},
   accepting={RowCopy,RowAlternate,RowLeave},waiting={RowVoice,RowListen,RowFriends,RowLeave},talk={RowVoice,RowListen,RowFriends,RowLeave,RowBack},
   server={RowCopy,RowAlternate,RowDial,RowVoice,RowListen,RowFriends,RowLeave,RowBack},
@@ -434,6 +434,14 @@ static int armedHint=2;
 void keyEvent(int k,bool down){
  if(k<0||k>255)return;
 #ifdef VEYRA_SQUAD
+ if(k==9&&(squad::connected()||squad::scores.held)){
+  squad::scores.held=down&&squad::link.live();return;
+ }
+ if(down&&squad::editingName){
+  if(k==13)squad::finishName(true);
+  else if(k==27)squad::finishName(false);
+  return;
+ }
  if(down&&squad::requestKey(k))return;
  if(k=='V'&&squad::connected()){squad::radio.pressed=down&&!menu;return;}
  if(down&&menu&&page==PageSquad&&k==27){squad::selectRow(RowBack);return;}

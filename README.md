@@ -27,6 +27,8 @@ You need a Mac with an M1 or newer and macOS 15 or newer. There is no ready-made
 | Click, right click, R | fire, aim, reload |
 | 1–6, Q, or scroll | choose a gun, swap back, or cycle |
 | mouse and click, or 1–3, during a vision | take a mark |
+| Play co-op → Your name | set the name your squad sees |
+| Hold Tab in co-op | show the squad, kills, damage and ping to the host |
 | Esc → Mission settings | adjust the five audio levels, gore and subtitle size |
 
 ## Build

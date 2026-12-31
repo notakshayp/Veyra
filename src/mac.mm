@@ -160,7 +160,7 @@ static CAMetalDisplayLink* glassLink;
 - (void)scrollWheel:(NSEvent*)e{if(ready&&grabbed&&armed::on){static double last=0;if(e.momentumPhase==NSEventPhaseNone&&fabs(e.scrollingDeltaY)>(e.hasPreciseScrollingDeltas?6:.2)&&e.timestamp-last>.35){last=e.timestamp;armed::swap(1-armed::next_);}return;}if(ready)uiWheel(e.hasPreciseScrollingDeltas?e.scrollingDeltaY*.045f:e.scrollingDeltaY);}
 - (void)windowDidResignKey:(NSNotification*)n{cursor(false);
 #ifdef VEYRA_SQUAD
- squad::radio.focused=false;squad::radio.pressed=false;
+ squad::scores.held=false;squad::radio.focused=false;squad::radio.pressed=false;
 #endif
  memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(raid::on&&!menu&&!photo&&!raid::cine&&raid::phase!=raid::Dead)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
 - (void)windowWillClose:(NSNotification*)n{cursor(false);if(ready){saveGame();}[NSApp terminate:nil];}

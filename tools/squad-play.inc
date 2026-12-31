@@ -1,3 +1,22 @@
+// Offscreen layout check with a simulated roster. No desktop capture.
+if(selftest&&!simulate&&getenv("SQUAD_BOARD")){
+ setup("start");turnTo(PageSquad);squad::selectRow(RowCallsign);
+ squad::typeName("Akshay");uiInstant=true;
+ for(int i=0;i<4;i++)step();
+ save("squad-name");
+ squad::finishName(true);base(0);
+ if(!squad::link.open(nullptr,true))return 2;
+ auto now=squad::seconds();
+ const char* names[]={"Akshay","Mira","Dev","Field Scout"};
+ for(int i=0;i<4;i++){
+  auto& peer=squad::link.peers[i];peer.live=i>0;peer.last=peer.measuredAt=now;peer.rtt=.018*i+.010*i*i;
+  squad::scores.names[i]=squad::Callsign::from(names[i]);
+  auto& b=gifts::party[i];b.active=true;b.total=38-i*6;b.damageDealt=4215-i*715;
+ }
+ squad::inMission=true;keyEvent(9,true);
+ display();glFlush();save("squad-board");
+ keyEvent(9,false);squad::inMission=false;squad::link.stop();return 0;
+}
 // Two independent game processes. No GPU, input device, speaker or mic.
 if(simulate&&getenv("SQUAD_TEST")){
  const char* path=getenv("SQUAD_TEST");bool server=getenv("SQUAD_HOST");
@@ -38,6 +57,13 @@ if(simulate&&getenv("SQUAD_TEST")){
   z=before;squad::history.reset();
  }
  menu=1;turnTo(PageStart);cycle(RowSquad,1);check(page==PageSquad,"co-op page");
+ cycle(RowCallsign,1);squad::typeName("Cancel");keyEvent(27,true);keyEvent(27,false);
+ check(!squad::editingName&&!squad::scores.mine.text[0]&&page==PageSquad,"cancel name edit");
+ cycle(RowCallsign,1);squad::typeName(server?"  North  Star  ":"Raven_2");keyEvent(13,true);keyEvent(13,false);
+ auto named=[](const squad::Scoreboard& b){
+  return b.mask==3&&!strcmp(b.label(0),"North Star")&&!strcmp(b.label(1),"Raven_2");
+ };
+ check(!strcmp(squad::scores.mine.text,server?"North Star":"Raven_2"),"set squad name before joining");
  bool reverse=getenv("REVERSE_INVITE");
  if(server!=reverse){
   if(reverse){
@@ -67,19 +93,31 @@ if(simulate&&getenv("SQUAD_TEST")){
  bool interrupt=getenv("SQUAD_BLIP"),paused=false,shielded=false,resumed=false;
  uint64_t priorSeq=0;float priorHp=0;
  bool started=false,met=false,alive=false,moved=false,hit=false,fired=false,second=false;
+ bool lobby=false;double lobbyAt=0;
  armed::V3 origin{};float movedBy=0;int age=0,other=server?1:0;auto start=squad::seconds();
  long energy=0;int target=-1;U firstRun=0;
  float wave[960];for(int j=0;j<960;j++)wave[j]=.21f*sinf(j*.1f);
  while(squad::seconds()-start<30){
-  if(server&&!started&&squad::count()==2){
+  if(!lobby&&squad::link.live()&&named(squad::standings(squad::seconds()))){
+   keyEvent(9,true);check(squad::scores.held&&!showMap,"hold Tab in lobby with both player names");keyEvent(9,false);
+   check(!squad::scores.held,"release Tab closes the board");lobby=true;lobbyAt=squad::seconds();
+  }
+  if(server&&lobby&&squad::seconds()-lobbyAt>.5&&!started&&squad::count()==2){
    squad::beginHost(seed);started=true;firstRun=squad::mission;
   }
   tick(.02f);
   if(!squad::connected()){fprintf(stderr,"disconnected %s\n",squad::notice?squad::notice:"");break;}
+  if(server&&second&&!squad::link.peers[1].live){
+   auto after=squad::standings(squad::seconds());
+   check(after.mask==1&&!after.rows[1].name.text[0]&&!after.rows[1].kills&&!after.rows[1].damage,
+         "departed guest and stats removed");
+   break;
+  }
   if(squad::inMission&&squad::players[other].present){
    if(!firstRun)firstRun=squad::mission;
    if(!met){
     origin=squad::players[other].latest.at;met=true;printf("slot %d map %u, camp %.1f %.1f\n",squad::link.slot,seed,raid::camp.x,raid::camp.z);
+    check(lobby,"both names synchronized before the mission");
     check(squad::link.slot==(server?0:1),"assigned slot");
     check(armed::man::squadmates[other].visible,"teammate visible");
     squad::selectRow(RowFriends);
@@ -101,10 +139,12 @@ if(simulate&&getenv("SQUAD_TEST")){
     }
    }
    if(firstRun!=squad::mission){
-    second=true;
-    if(++restarted>(server?45:22)){
-     break;
+    if(!second){
+     auto fresh=squad::standings(squad::seconds());
+     check(named(fresh)&&fresh.rows[1].kills==0&&fresh.rows[1].damage==0,"restart keeps names and clears stats");
+     second=true;
     }
+    if(!server&&++restarted>22)break;
     usleep(15000);continue;
    }
    age++;
@@ -139,6 +179,14 @@ if(simulate&&getenv("SQUAD_TEST")){
    if(!verified&&((age>=200&&hit&&horde::killed&&alive&&moved&&energy>100000&&gifts::party[1].level==1)||age>=520)){
     printf("gun %d shots %u acknowledged %u target %d\n",armed::now,squad::input.soldier.fire,squad::players[1].result.fire,target);
     printf("age %d squad kills %d hits %d health %.1f audio %ld\n",age,horde::killed,hit,horde::health,energy);
+    keyEvent(9,true);
+    auto board=squad::standings(squad::seconds());
+    check(squad::scores.held&&!menu&&!showMap&&named(board),"Tab shows names during play without pausing");
+    keyEvent(9,false);
+    check(!squad::scores.held&&!board.rows[0].ping&&board.rows[1].ping>0,"host and guest ping");
+    printf("board guest kills %u damage %u ping %u ms\n",board.rows[1].kills,board.rows[1].damage,unsigned(board.rows[1].ping));
+    check(board.rows[1].kills==1&&board.rows[0].kills==0&&board.rows[1].damage==8&&board.rows[0].damage==0,
+          "host attributes guest kill and damage, no credit to host");
     check(fired,"flamethrower switch");check(hit&&horde::killed>0,"guest shot and host kill confirmation");
     check(energy>100000,"remote voice decoded");check(alive,"independent health");
     check(gifts::party[1].level==1&&gifts::party[0].level==1,"both take a mark of their own");
@@ -166,7 +214,9 @@ if(simulate&&getenv("SQUAD_TEST")){
   usleep(19500);
  }
  if(interrupt)check(server?shielded&&resumed:paused,"interrupted session continued");
+ if(server)check(!squad::link.peers[1].live,"host saw guest departure");
  check(met&&second,"joint restart");check(!gifts::party[1].level&&!gifts::party[1].distinct()&&!gifts::party[1].progress,"fresh deck on restart");squad::leave();squad::restore();
+ check(!squad::scores.latest.mask&&!squad::scores.held&&squad::scores.mine.text[0],"leaving clears the board and keeps my name");
  check(!raid::on&&!squad::connected()&&player.key==initial.key&&player.x==initial.x,"exit restores solo");
  return 0;
 }

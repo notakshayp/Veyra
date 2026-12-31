@@ -198,6 +198,10 @@ struct Deck{
 static_assert(sizeof(Deck)==28);
 
 struct Build:Deck{
+ double damageDealt=0; // Actual zombie health removed, including fractional damage.
+ void recordDamage(float before,float after){
+  if(active&&before>0&&after<before)damageDealt+=before-std::max(0.f,after);
+ }
  unsigned kills[armed::gunsN]{},rng=123,events=0,eligible=0,volleys=0;
  int total=0,heads=0,streak=0,charges=0,mag[armed::gunsN]{},expended[armed::gunsN]{},gun=0,bursts=0,reaped=0;
  float hp=100,shield=0,regen=0,down=0,grace=0,chain=0,haste=0,harvest=0,

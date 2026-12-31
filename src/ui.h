@@ -87,7 +87,13 @@ static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowText||i==RowG
 static const char* sectionOf(int i){return i==RowMode?"PLAY":i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
 constexpr float slideX=104,slideW=112;
 static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","F","Tab","1 – 3","Hold C","N","Cmd F","Esc"},
- *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand","Open or fold your cards","Take a card, once open","Quiet steps","Body camera or clear view","Full screen","Menu"};
+ *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand",
+#ifdef VEYRA_SQUAD
+ "Hold for squad stats",
+#else
+ "Map while walking",
+#endif
+ "Take a card, once open","Quiet steps","Body camera or clear view","Full screen","Menu"};
 constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
@@ -124,6 +130,7 @@ static const char* valueOf(int i,char*a){
  case RowGuns:case RowDead:case RowVoices:case RowBed:sprintf(a,"%d%%",int(slideAt(i)*100+.5f));return a;
  case RowText:return subtitleSize<0?"Off":subtitleSize==0?"Small":subtitleSize==1?"Medium":"Large";
 #ifdef VEYRA_SQUAD
+ case RowCallsign:return squad::nameValue();
  case RowPaste:if(squad::typedInvite.empty())return "Cmd + V";
   snprintf(a,48,"...%s",squad::typedInvite.substr(squad::typedInvite.size()>8?squad::typedInvite.size()-8:0).c_str());return a;
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
@@ -204,7 +211,15 @@ static void drawMenu(float dt){
   if(i>=RowWorld&&i<RowRename)size=mn(size,size*(q.w-28-(i-RowWorld+worldTop?0:50))/mx(1,measure(name,size,1)));
   type(L,mid+(big?6.2f:5.2f),name,size,main,big?serif():sans());
   const char*v=valueOf(i,a);bool steps=stepper(i);float shove=steps?10*on:0,w=measure(v,14);
+#ifdef VEYRA_SQUAD
+  if(i==RowCallsign&&squad::editingName&&squad::replaceName)
+   box(R-w-4,mid-11,w+8,22,3,fade(ink,.16f));
+#endif
   type(R-shove,mid+5.2f,v,14,side_,sans(1));
+#ifdef VEYRA_SQUAD
+  if(i==RowCallsign&&squad::editingName&&!squad::replaceName&&(uiInstant||fract(float(caretClock()))<.6f))
+   rule(R+3,mid-8,R+3,mid+9,.8f,main);
+#endif
   if(steps&&on>.05f){type(R-shove-w-7,mid+4.7f,"\xE2\x80\xB9",16,fade(ink,on),sans(1));type(R+3,mid+4.7f,"\xE2\x80\xBA",16,fade(ink,on),sans(1));}
   if(slider(i)){
    float x=L+slideX,k=slideAt(i);rule(x,mid,x+slideW,mid,1.1f,fade(main,.30f));
@@ -409,6 +424,7 @@ static void uiPointer(float fx,float fy,int phase){
  float x=pointX=fx*ux,y=pointY=fy*uy;
  if(photo||islandAsked)return;
 #ifdef VEYRA_SQUAD
+ if(menu&&squad::scores.held)return;
  if(menu&&squad::link.request()&&x>=ux-228&&x<=ux-28&&y>=72&&y<=113){
   if(phase==PointDown)squad::link.decide(x<ux-128);
   return;
@@ -416,6 +432,9 @@ static void uiPointer(float fx,float fy,int phase){
 #endif
  if(menu){
   layoutMenu();int r=rowAt(x,y);
+#ifdef VEYRA_SQUAD
+  if(squad::editingName&&phase==PointMove)return;
+#endif
   if(phase==PointMove){if(r>=0)sel=r;return;}
   if(phase==PointUp){dragRow=-1;return;}
   float s=(x-menuX-menuPad-slideX)/slideW;
@@ -519,6 +538,9 @@ static void engraveChart(){
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
 }
 #include "sight.h"
+#ifdef VEYRA_SQUAD
+#include "squad/board.h"
+#endif
 void drawUI(){
  if(photoHold){if(--photoHold==0)developStill();return;}
  float dt=opticalDT;
@@ -527,9 +549,10 @@ void drawUI(){
  if(hintLife>0&&!menu&&!showMap&&!photo){hintLife-=dt;if(foot-hintFoot>7)hintLife=mn(hintLife,1);}
  bool bar=photo&&photoIdle<4&&ttl<=0;
  if(ttl>0)memcpy(toastText,notification,sizeof toastText);
- bool deciding=false;
+ bool deciding=false,boardVisible=false;
 #ifdef VEYRA_SQUAD
- deciding=squad::link.request()!=nullptr;
+ boardVisible=squad::scores.held&&squad::link.live()&&!islandAsked;
+ deciding=boardVisible||squad::link.request()!=nullptr;
 #endif
  bool combat=combatCue()&&arriving<=0&&photoBlink<=0&&menuE.v<=0&&mapE.v<=0;
  if(!deciding&&!combat&&raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
@@ -538,7 +561,7 @@ void drawUI(){
  if(!deciding&&!combat&&menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v+photoBlink+arriving<=0&&!islandAsked&&!(raid::on&&subtitleSize>=0&&raid::saying>=0&&!photo)){wasMap=false;return;}
  if(mapE.v>0){moveChart(dt);engraveChart();}
  countM=0;
- if(menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
+ if(deciding||menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
  if(combat)drawCombat();
  if(raid::on&&subtitleSize>=0&&!photo&&!menu&&!showMap)drawCaptions();
  if(!raid::on&&statE.v>0)drawStats();
@@ -557,6 +580,7 @@ void drawUI(){
  }
  if(arriving>0){veilA=1;shiftX=shiftY=0;float d=mn(1.f,arriving*1.35f);box(0,0,ux,uy,0,{.012f,.014f,.013f,d*d*(3-2*d)});}
 #ifdef VEYRA_SQUAD
+ if(boardVisible)drawSquadBoard(squad::standings(squad::seconds()),squad::link.slot);
  if(auto* req=squad::link.request();req&&!islandAsked){
   char ip[INET_ADDRSTRLEN]{},line[96];auto peer=req->addr.socket4();
   inet_ntop(AF_INET,&peer.sin_addr,ip,sizeof ip);
