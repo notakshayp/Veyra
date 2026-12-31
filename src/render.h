@@ -346,6 +346,8 @@ static std::atomic<int> worldBusy{0}; // 1 while a new world is being drawn on i
 static float worldSince=0;
 #include "armed/armed.h"
 void drawUI();
+static bool worn();
+#include "chest.h"
 void display(){
 auto&p=player;
  struct Outside{State p;float eye;bool on;~Outside(){if(on){player.x=p.x;player.z=p.z;player.yaw=p.yaw;player.pitch=p.pitch;eyeHeight=eye;}}}outside{p,eyeHeight,armed::man::whole&&!photo&&!menu&&!showMap&&!worldBusy};
@@ -508,22 +510,16 @@ auto&p=player;
   glUniform3f(glGetUniformLocation(post,"prevFront"),was[0],was[1],was[2]);
   glUniform3f(glGetUniformLocation(post,"prevSide"),was[3],was[4],was[5]);
   glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);
-  glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:easeTop<1?.20f:.5f);
+  glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?.46f*cam::dial[cam::Blur]:easeTop<1?.20f:.5f));
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
-  // The strap gives a little: the camera leans into a turn, drops with every
-  // step and jumps with a shot. Everything it sees moves together, the gun and
-  // its sights too, so nothing aimed goes astray.
-  {static float wasYaw=0,spin_=0;float dt=mn(.05f,opticalDT),turn_=player.yaw-wasYaw;wasYaw=player.yaw;if(absf(turn_)>.6f)turn_=0;spin_+=(clamp(turn_/mx(.004f,dt),-5.f,5.f)-spin_)*mn(1,dt*9);
-   float go=clamp(len(vx,vz)/6.5f),calm=(1-.72f*armed::aim)*(armed::raid_soft()?.35f:1.f);cam::shock=mx(cam::shock*expf(-dt*11),mn(1,armed::flashNow*.8f));float j=cam::shock*sinf(elapsed*91);
-   cam::roll+=((-.016f*spin_+.020f*go*sinf(gait)+.004f*sinf(elapsed*.8f))*calm+.007f*j-cam::roll)*mn(1,dt*14);cam::x+=((.0045f*go*sinf(gait)+.0016f*sinf(elapsed*1.1f))*calm+.002f*j-cam::x)*mn(1,dt*14);cam::y+=((.0085f*go*absf(cosf(gait))+.0020f*sinf(elapsed*1.7f))*calm+.004f*cam::shock-cam::y)*mn(1,dt*14);
-   glUniform4f(glGetUniformLocation(post,"body"),cam::roll,cam::x,cam::y,worn()?1.f:0.f);glUniform2f(glGetUniformLocation(post,"jelly"),clamp(spin_*.011f,-.045f,.045f)*calm,cam::shock*calm);cam::haste+=(mn(1,absf(spin_)*.42f+go*.45f+cam::shock*.5f)-cam::haste)*mn(1,dt*10);glUniform4f(glGetUniformLocation(post,"glass"),cam::blood,cam::wet,cam::seed,fmodf(elapsed,600));}
+  if(worn())cam::carry(opticalDT);cam::lens(post);
   quad(post);
   memcpy(prevCam,now,sizeof now);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
 
- glUseProgram(present);glUniform2f(glGetUniformLocation(present,"fuzz"),worn()?cam::fuzz:0.f,cam::haste);
+ glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,cam::haste,cam::dial[cam::Grain],0);
  quad(present);
 #ifdef __APPLE__
 #endif

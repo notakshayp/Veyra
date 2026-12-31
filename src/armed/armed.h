@@ -92,7 +92,22 @@ static float armZoom();static Pose reachFor(Pose D,Pose,float dt){ // the weapon
  if(grabT<B){float t=(grabT-A)/(B-A);Pose o=W;o.p=o.p+V3{0,.035f*t,.05f*t};return o;}
  if(was<B)sound(3,.5f,.85f);if(grabT<C){float t=(grabT-B)/(C-B);t=t*t*(3-2*t);Pose o=W;o.p=o.p+V3{0,.035f,.05f};Pose r=blend(o,D,t);r.p=r.p+V3{0,.05f*(float)sin(PI*t),.06f*(float)sin(PI*t)};return r;}
  grabT=-1;auto&g=guns[grabWhat];play({Cut{g.draw.a+(grabWhat?grabWhat==1?6.f:2.f:11.f),g.draw.b,g.draw.rate*.92f}},Drawing,.22f);first[grabWhat]=false;checks=3.1f;return D;}
+static V3 toWorld(V3 v);static V3 eyeAt();static float armZoom();static float roomAhead(); // shot.h: metres of free air where the barrel points
+// Hands and chest are two things. The mouse moves the gun at once and the body
+// comes round after it, so where a round goes follows the hand exactly, and
+// only the picture arrives a little later.
+static bool strapped(){return ::worn()&&on;}
+static void turnHands(float&dx,float&dy){ // takes its share of a movement of the mouse
+ if(!strapped()||busy()||cam::dial[cam::Free]<.01f)return;float k=mn(1.5f,cam::dial[cam::Free]),share_=mix(.46f,.20f,aim)*mn(1.f,k),X=mix(.082f,.0085f,aim)*k,Y=mix(.056f,.0070f,aim)*k;
+ float nx=clamp(cam::freeX+dx*share_,-X,X),ny=clamp(cam::freeY+dy*share_,-Y,Y);dx-=nx-cam::freeX;dy-=ny-cam::freeY;cam::freeX=nx;cam::freeY=ny;}
+static void followHands(float dt){auto&p=player;float t=strapped()&&!busy()?1-expf(-dt*mix(3.6f,8.f,aim)):1;float x=cam::freeX*t,y=cam::freeY*t;p.yaw+=x;p.pitch=clamp(p.pitch+y,-1.48f,1.48f);cam::freeX-=x;cam::freeY-=y;}
+static V3 aimed(float x=0,float y=0){return toWorld({x+tanf(cam::freeX),y+tanf(cam::freeY),-1});} // where the barrel points, and a little off it
+static float wander_(float t,float seed){float i=fl(t),f=t-i;f=f*f*(3-2*f);auto h=[&](float k){return float(hash1(U(int(k))*2654435761u+U(seed*977))&0xffff)/32767.5f-1;};return mix(h(i),h(i+1),f);}
+static float closeTo=0; // how much of the barrel's room is taken by rock or trunk
+static float leaves=0; // how much of the sky the trees close by keep from the gun
+static void underTrees(float dt){float q=0;int a=int(fl(player.x/8)),b=int(fl(player.z/8));for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=trunkHead[trunkCell(a+i,b+j)];k;k=trunks[k].next){auto&t=trunks[k];if(t.r>.09f)q+=.62f*(1-sm(1.2f,5.5f,len(t.x-player.x,t.z-player.z)));}leaves+=(mn(1.f,q)-leaves)*(1-expf(-dt*3));}
 static void tick(float dt){
+ underTrees(dt);
  if(!on||still)return;if(gifts::down())pulled=wantFire=wantAim=false;auto&p=player;auto&g=guns[now];dt=mn(dt,.05f);sinceShot+=dt;cool-=dt;{static float hit=0;static Act last=Rest;if(act==Striking&&last!=Striking)hit=.17f;last=act;if(hit>0){hit-=dt;if(hit<=0)butt();}}
  // Raise on a trigger press and retain the cheek weld through a short burst.
  bool firingStance=wantAim||wantFire||pulled||sinceShot<.38f;
@@ -116,15 +131,17 @@ static void tick(float dt){
  // The view climbs with each shot, and settles most of the way back.
  {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*(side()?17.f:now==3?8.6f:now==2?11.f:14.f)));climbTo-=d;}}
  float settle=now==3?22.f:now==2?27.f:side()?34.f:now==4?36.f:31.f;
- kickAt.go({0,0,0},settle,.61f,dt);kickTurn.go({0,0,0},settle*.90f,.56f,dt);
+ {float loose_=strapped()?mn(1.f,cam::dial[cam::Weight]):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.56f,.38f,loose_),dt);} // a little of every shot is left over
+ followHands(dt);const float W=strapped()?cam::dial[cam::Weight]:0.f;static const float light_[gunsN]={1.f,1.34f,.92f,.84f,1.20f,.70f};
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
- float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(.64f,.07f,aim);
- lag.go({clamp(dy/mx(dt,.004f)*.020f,-.11f,.11f)*loose,clamp(dp/mx(dt,.004f)*.018f,-.09f,.09f)*loose,0},13,.72f,dt);
+ float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(.64f,mix(.07f,.17f,mn(1.f,W)),aim)*(1+.55f*W/light_[now]);
+ lag.go({clamp(dy/mx(dt,.004f)*.020f,-.11f,.11f)*loose,clamp(dp/mx(dt,.004f)*.018f,-.09f,.09f)*loose,0},mix(13.f,10.5f*light_[now],mn(1.f,W)),mix(.72f,.43f,mn(1.f,W)),dt);
  float side_=vx*cos(p.yaw)+vz*sin(p.yaw),speed=len(vx,vz);tilt.go({side_*.010f*loose,0,-side_*.0125f*loose},9,.8f,dt);
  static bool air=false;static float fall=0;if(airborne){air=true;fall=mn(fall,lift_);}else if(air){air=false;dip.v-=clamp(-fall*.085f,.05f,.9f);fall=0;}dip.go(airborne?.012f:0,15,.55f,dt);
  // Steps: down and out with each foot, a figure of eight in the hands.
- float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);V3 s{(float)sin(gait)*.0062f*amp*w,-absf((float)cos(gait))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
+ float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);const float late=gait-.62f*mn(1.f,W);amp*=1+.45f*W*(1+.35f*wander_(gait*.5f,21));V3 s{(float)sin(late)*.0062f*amp*w,-absf((float)cos(late))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
  elapsedIdle+=dt*(1+exertion*.54f);float br=mix(1.f,.30f,aim)*(1+.60f*exertion);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
+ if(W>0){float q=W*mix(1.f,.34f,aim)*(1+.8f*exertion);breath=breath+V3{.0024f*wander_(elapsed*.71f,31)+.0008f*wander_(elapsed*2.9f,32),.0021f*wander_(elapsed*.64f,33)+.0007f*wander_(elapsed*3.1f,34),0}*q;}
  V3 l=lag.at(),t=tilt.at(),k=kickAt.at(),kt=kickTurn.at(),st=step_.at();
  // Where the weapon should be: at the hip, across the chest at a run, or with
  // its sight exactly before the eye. The recording's own drift is taken out
@@ -155,12 +172,23 @@ static void tick(float dt){
   Q aligned=angles(atan2f(axis.y,len(axis.x,axis.z))-down,atan2f(-axis.x,-axis.z),-.036f*(1-press))*Q{0,1,0,0};
   hip.q=slerp(hip.q,aligned,braceWeight*(1-sm(.01f,.7f,lift.x)));
  }
+ // On a chest camera the gun stays in the bottom of the picture at a run, lower than ready and swung across.
+ if(strapped()&&!side())runP=Pose{g.hip+V3{-.012f,.004f-.012f*W,-.012f},angles(-.13f,.30f,.12f-.05f*W)}*G;
  hip=blend(hip,runP,r);
  Q face{0,1,0,0};Pose eyes;eyes.q=face;eyes.p=V3{0,0,-g.sightBack}-face.turn(g.sight);Pose D=blend(hip,eyes,a);D.p.y-=.007f*(float)sin(PI*a);D=Pose{{0,0,0},angles(0,0,(float)sin(PI*a)*-.025f)}*D;
+ // Up to the eye by the way arms go: out, up and in, and a touch too far.
+ if(W>0){float mid=sinf(PI*a)*mn(1.4f,W);D.p=D.p+V3{.020f,-.018f,.026f}*mid;static bool up=false;bool there_=aim>.96f;if(there_&&!up){kickAt.hit(V3{-.05f,.10f,.16f}*mn(1.4f,W));kickTurn.hit(V3{.10f,-.07f,.10f}*mn(1.4f,W));}up=there_;}
+ // No room for the barrel: it comes back into the body and the muzzle goes up.
+ {float want=strapped()&&!busy()?1-sm(.38f,1.10f,roomAhead()):0;closeTo+=(want-closeTo)*(1-expf(-dt*(want>closeTo?13.f:7.f)));}
+ if(closeTo>.004f){float c=closeTo*(side()?.55f:1.f);D.p=D.p+V3{.018f*c,-.050f*c,.135f*c};D.q=angles(.62f*c,.10f*c,-.16f*c)*D.q;}
  sunk.go(submerged>.4f?1:0,7,.9f,dt);D.p.y-=.45f*sunk.x; // swimming takes both hands
  Pose shake{V3{st.x+t.x*.5f+breath.x-l.x*.10f,st.y+dip.x+breath.y+l.y*.06f,0}+V3{k.x,k.y,k.z},angles(-l.y+kt.x+st.y*.9f,-l.x*1.05f+kt.y+st.x*1.3f,t.z+kt.z-l.x*.55f+st.x*2.2f)};
  // Turn about the hands, not about the eye, except when the eye is on the sight.
  V3 hub=lerp(D.at({0,.03f,.02f}),D.at(g.sight),a*.85f);Pose about{hub,Q()};shake=about*shake*about.back();
+ if(cam::freeX!=0||cam::freeY!=0||W>0){ // the hands lead: the gun turns where it points, at the size its own lens shows
+  float z=armZoom()/lensNow(),fx=atanf(tanf(cam::freeX)*z),fy=atanf(tanf(cam::freeY)*z),q=W*mix(1.f,.22f,aim);
+  Pose turn_{V3{sinf(fx)*.10f*(1-a),sinf(fy)*.08f*(1-a),0},angles(fy+.0055f*q*wander_(elapsed*.83f,41),-fx+.0060f*q*wander_(elapsed*.77f,42),-fx*.55f*(1-a)+.0050f*q*wander_(elapsed*.52f,43))};Pose eye_{lerp(hub,V3{0,0,0},a),Q()};shake=eye_*turn_*eye_.back()*shake;
+ }
  if(checks>0){checks-=dt;}
  if(pickup>0){
   float before=pickup;pickup=mx(0,pickup-dt);

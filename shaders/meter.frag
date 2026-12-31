@@ -1,7 +1,7 @@
 // The only output fragment is the meter reading for this frame.
 // Keeping the previous reading in a separate attachment avoids GPU readback.
 uniform sampler2D exposureTex;
-uniform float meterSeconds,approach,arrival;
+uniform float meterSeconds,approach,arrival,strain; // strain: a small sensor, slow to answer and with little room
 out vec4 reading;
 void main(){
  float logs=0.,weights=0.;
@@ -32,6 +32,7 @@ void main(){
  targetDay=mix(targetDay,clamp(.10+.72*(log2(.19)-meanEV),-.4,4.8),approach);
  targetNight=mix(targetNight,clamp(.40+.40*(log2(.010)-meanEV),-1.7,1.5),approach);
  float target=mix(targetNight,targetDay,day)-.13*foggy;
+ target+=strain*day*clamp(.34*(log2(.150)-meanEV),-.75,.95);
  vec4 last=texelFetch(exposureTex,ivec2(0),0);
  // A view of the sun beyond the mouth must not cancel the advance
  // warning from the light volume. Bound the lead to one stop in daylight.
@@ -39,9 +40,12 @@ void main(){
  // A fast initial response in either direction with a slower tail.
  // Keep the outdoor response unchanged. The previous iris position
  // keeps the exit response fast even after the eye clears the rock.
+ // It waits a moment before it does anything at all.
+ if(strain>0.&&last.a>.5&&arrival<.5)target=mix(last.b,target,1.-exp(-clamp(meterSeconds,0.,.25)*mix(12.,3.2,min(1.,strain))));
  float errorEV=target-last.r;
  float cave=max(approach,smoothstep(1.2,2.6,last.r));
  float rate=errorEV<0.?mix(2.28,10.,cave):mix(.944,6.6,cave);
+ rate*=mix(1.,errorEV<0.?.62:.50,min(1.,strain)); // quicker to shut than to open
  float knee=mix(.8,1.42,cave);
  float dt=clamp(meterSeconds,0.,.25);
  float linearTime=min(dt,max(0.,abs(errorEV)-knee)/rate);

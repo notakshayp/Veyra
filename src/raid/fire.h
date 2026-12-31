@@ -116,7 +116,7 @@ static bool pours(int i,V3& nozzle,V3& dir,V3& own){ // is this player's trigger
  own={0,0,0};
  if(i==local){
   if(!armed::on||armed::now!=armed::flame||down())return false;
-  nozzle=armed::onWeapon(armed::guns[armed::flame].muzzle);dir=unit(armed::eyeAt()+armed::toWorld({0,0,-1})*11-nozzle);own={vx,0,vz};
+  nozzle=armed::onWeapon(armed::guns[armed::flame].muzzle);dir=unit(armed::eyeAt()+unit(armed::aimed())*11-nozzle);own={vx,0,vz};
   return armed::sinceShot<.115f&&armed::act==armed::Firing&&armed::rounds[armed::flame]>=0;
  }
 #ifdef VEYRA_SQUAD

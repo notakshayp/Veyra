@@ -5,6 +5,10 @@ uniform vec3 prevFront,prevSide,prevUp;
 uniform float shutter,compensation;uniform vec4 rake[3];
 uniform vec4 dream; // x: the island is showing something, y: out of breath, z: running, w: seconds
 uniform vec4 body;  // the camera on the chest. x: roll, y z: how far it has shifted, w: worn at all
+uniform vec4 lensIs;  // x: how strongly it bends, y: colour fringes, z: dark corners, w: how far the body leans in
+uniform vec4 sensor;  // x: dirt on the glass, y: how far light bleeds, z: how little range it has, w: grading
+uniform vec4 armMove; // xy: how far the gun crossed the picture this frame, z: aiming, w: blur
+uniform sampler2D dirtTex;
 uniform vec2 jelly; // the sensor is read from the top down: a turn leans the picture, a shot makes it quiver
 uniform vec4 glass; // x: blood on it, y: rain, z: which drops, w: seconds
 uniform vec4 hurt; // x: how badly, y: a fresh blow, z: going under
@@ -25,6 +29,13 @@ uniform sampler2D armTex;uniform float armOn; // the weapon, already lit, over e
 vec3 world_(vec2 p){return clamp(textureLod(resolvedTex,clamp(p,.001,.999),0.).rgb,0.,64.);}
 vec3 over(vec3 c,vec2 p){if(armOn>.5){vec4 a=textureLod(armTex,p,0.);c=c*(1.-a.a)+min(a.rgb,vec3(64.));}return c;}
 vec3 scene(vec2 p){return over(world_(p),p);}
+// The gun as a lens this close sees it: the stock and the hands too near to be
+// sharp, the sight clear when an eye is behind it, all of it smeared by its own speed.
+vec4 armNear(vec2 p){
+ if(armOn<.5)return vec4(0.);vec2 q=(p-.5)*vec2(aspect,1.);
+ float soft=mix(smoothstep(.40,.0,p.y),smoothstep(.13,.40,length(q)),armMove.z)*.0042;vec2 v=armMove.xy;if(soft<.0004&&dot(v,v)<1e-7)return textureLod(armTex,p,0.);
+ float j_=rnd(gl_FragCoord.xy+fract(time*7.3)*61.);vec4 sum=vec4(0.);for(int i=0;i<8;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/8.);sum+=textureLod(armTex,p+vec2(cos(a)/aspect,sin(a))*soft*r+v*((float(i)+j_)/8.-.5),0.);}return sum*.125;
+}
 float soak(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);}
 // Drops standing on the glass, far too near to be sharp. Each cell of a few loose
 // grids holds one or none, and the fuller the glass the more of them are there,
@@ -57,7 +68,7 @@ void main(){
  if(chest){ // a small wide lens: the middle comes forward and the edges bend away
   float cr=cos(body.x),sr=sin(body.x);vec2 q=mat2(cr,sr,-sr,cr)*plane+body.yz;float d2=4.*dot(q,q)/(1.+aspect*aspect);
   q.x+=ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.);
-  p=.5+q*(.640+.250*d2+.080*d2*d2)/vec2(aspect,1.);p=clamp(p,.0015,.9985);
+  float k_=lensIs.x;q*=1.-lensIs.w;p=.5+q*(1.-.385*k_+.255*k_*d2+.095*k_*d2*d2)/vec2(aspect,1.);p=clamp(p,.0015,.9985);
  }
  vec4 rain_=vec4(0.),gore_=vec4(0.);vec2 on_=ray*vec2(aspect,1.);
  if(glass.y>.01){rain_=beads(on_,glass.y,5.,1.,glass.w);p=clamp(p-rain_.xy*rain_.z*vec2(.050/aspect,.050),.0015,.9985);}
@@ -66,7 +77,8 @@ void main(){
   vec2 q=ray*vec2(aspect,1.);float t=dream.w,w=dream.x*dream.x;
   p+=w*vec2(sin(q.y*5.+t*.9)+.6*sin(q.y*11.-t*1.3+q.x*4.),cos(q.x*4.+t*.7)+.5*sin(q.x*9.+t*1.1))*.0062;p=mix(p,.5+ray*(.965+.012*sin(t*.8)),w);p=clamp(p,.002,.998);
  }
- vec3 base=scene(p);
+ vec3 base=scene(p);vec4 gun_=vec4(0.);if(chest)gun_=armNear(p); // laid over at the end, once
+ if(chest)base=world_(p);
  // Camera motion blur. Re-project this pixel's view ray through last
  // frame's camera. Rotation alone needs no depth and moves everything.
  vec2 ndc=p*2.-1.;
@@ -75,7 +87,7 @@ void main(){
  vec2 then=vec2(dot(dir,prevSide)/(aspect*lens),dot(dir,prevUp)/lens)/max(zf,.01);
  vec2 vel=(ndc-then)*.5*shutter;
  // Running throws the edges of the view outward; the middle stays readable.
- vel+=ray*dot(ray,ray)*.035*dream.z;
+ vel+=ray*dot(ray,ray)*.035*dream.z;if(chest)vel*=.70+.95*r2; // what is at the rim crosses more of the glass
  float span=length(vel/px);
  vec3 c=base;
  if(span>.75&&zf>.5){
@@ -83,7 +95,7 @@ void main(){
   // Only the world smears. The gun moves with the head and stays sharp.
   vec3 sum=world_(p);
   for(int i=1;i<=6;i++){float o=float(i)/12.;sum+=world_(p+vel*o)+world_(p-vel*o);}
-  c=over(sum/13.,p);
+  c=chest?sum/13.:over(sum/13.,p);
  }
  {float soft=max(dream.x*.95,dream.y*(.35+.65*smoothstep(.05,.45,dot(ray,ray)*2.2)));
   if(soft>.01){ // two pictures that do not quite meet, and focus lost towards the edge
@@ -92,8 +104,11 @@ void main(){
    vec2 twin=vec2(.011*sin(t*.63)+.006,.007*cos(t*.51))*dream.x+vec2(.0045*sin(t*4.1),0.)*dream.y;
    c=mix(c,sum/n,soft);c=mix(c,scene(p+twin),.38*soft);
   }}
- if(chest){float k=r2*r2;vec2 e=ray*k*.0058;c.r+=scene(p+e).r-base.r;c.b+=scene(p-e).b-base.b;
-  float blur_=smoothstep(.55,1.05,r2);if(blur_>0.){vec2 s_=px*2.4;c=mix(c,.25*(scene(p+vec2(s_.x,0.))+scene(p-vec2(s_.x,0.))+scene(p+vec2(0.,s_.y))+scene(p-vec2(0.,s_.y))),.7*blur_);}}
+ if(chest){ // cheap glass: colours part towards the rim, red and yellow outwards, blue and cyan in
+  float k=r2*(.25+.75*r2)*lensIs.y;vec2 e=ray*k*.0074;if(k>.02){vec3 o2=world_(p+e),o1=world_(p+e*.45),i1=world_(p-e*.45),i2=world_(p-e);c.r+=.5*(o2.r+o1.r)-base.r;c.g+=.25*(o1.g+i1.g)-.5*base.g;c.b+=.5*(i1.b+i2.b)-base.b;c=max(c,0.);}
+  float blur_=smoothstep(.50,1.05,r2);if(blur_>0.){vec2 s_=px*(1.6+2.6*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),.78*blur_);}
+  c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
+ }
  if(rain_.z>.01){ // a bead gathers the whole view upside down, bright at its foot
   vec3 in_=textureLod(sceneTex,clamp(.5-(p-.5)*.55+rain_.xy*.16,.002,.998),3.).rgb;c=mix(c,mix(c,in_,.42)*(1.+.55*sat(-rain_.y))+in_*.10,rain_.z*.75);c*=1.-.34*rain_.w*rain_.z*sat(.4+rain_.y);}
  if(field){
@@ -110,7 +125,20 @@ void main(){
  vec3 g2=textureLod(sceneTex,p,2.).rgb,g4=textureLod(sceneTex,p,4.).rgb,g6=textureLod(sceneTex,p,6.).rgb;
  vec3 bloom=max(g2-1.1,0.)*.5+max(g4-.9,0.)*.32+max(g6-.7,0.)*.22;
  vec3 veil=(g4*.4+g6*.6);
- c+=bloom*(film||wide?.16:chest?.30:.1)+veil*(chest?.030:.018);
+ if(!chest)c+=bloom*(film||wide?.16:.1)+veil*.018;
+ else{ // Light spills over a small sensor: a tight glare, a soft halo, a breath of haze.
+  // Only what is too bright for it spills, so shadows and middle tones stay clean.
+  float ex=exp2(texelFetch(exposureTex,ivec2(0),0).r+.42*sensor.z)*1.72,cut=mix(.95,.55,1.-daylight());vec3 g1=textureLod(sceneTex,p,1.).rgb,g3=textureLod(sceneTex,p,3.).rgb,g5=textureLod(sceneTex,p,5.).rgb,g7=textureLod(sceneTex,p,7.).rgb;
+  #define SPILL(v,t) max((v)*ex-(t),0.)
+  vec3 tight=SPILL(g1,cut*1.25)*.10+SPILL(g2,cut*1.15)*.13,halo=SPILL(g3,cut)*.13+SPILL(g4,cut*.92)*.13,haze=SPILL(g5,cut*.80)*.10+SPILL(g6,cut*.70)*.09+SPILL(g7,cut*.62)*.07;
+  c+=min(tight+halo+haze,vec3(6.))*sensor.y/ex;
+  // Grease, scratches and dried drops do nothing until light comes through them.
+  // It stays where it is on the glass while the world moves behind it.
+  if(sensor.x>.01){vec4 dirt=textureLod(dirtTex,uv+ray*0.,0.);float toSun=dot(front,sun),shine=pow(sat(toSun),5.)*smoothstep(-.02,.10,sun.y)*(1.-.80*clouds);
+   vec3 lit_=max(g6*ex*.55+g7*ex*.45-.34,vec3(0.))+max(g4*ex-.95,vec3(0.))*.55+vec3(1.,.86,.66)*shine*.75;float gate=1.-exp(-luminance(lit_)*1.5);lit_*=gate;
+   vec3 stain_=dirt.r*vec3(.47,.455,.42)+dirt.g*vec3(.85)+dirt.b*vec3(.55,.57,.59);c+=lit_*stain_*sensor.x/ex;c*=1.-sensor.x*(.055*dirt.r+.10*dirt.g+.05*dirt.b);
+  }
+ }
  if(wide){
   // The sun draws a thin blue line across the whole frame, as long as it is
   // really seen: a trunk or a ridge in front of it cuts the line at once.
@@ -145,7 +173,7 @@ void main(){
   float hold=.64*max(key+1.75,0.);
   stops+=cave*(lift-hold);
  }
- float gain=exp2(stops+(chest?mix(1.15,.42,daylight()):0.))*(film?1.046:1.)*1.72; // a chest camera meters for the ground in front of it and lets the sky go
+ float gain=exp2(stops+(chest?mix(1.15,.42*sensor.z,daylight()):0.))*(film?1.046:1.)*1.72; // a chest camera meters for the ground in front of it and lets the sky go
  float falloff=chest?.42:field?.395:film?.266:wide?.34:fuji?.25:.2;
  c*=gain*(1.-falloff*r2*(.64+.36*r2));
  // Roll high radiance down by a common factor to retain stone colour.
@@ -197,10 +225,16 @@ void main(){
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
  if(chest){ // a cheap sensor: thin colour, a green cast in the dark, light that clips
-  l=luminance(c);c=mix(vec3(l),c,mix(.62,.88,smoothstep(.05,.45,l)));               // colour goes first in the dark
-  c=mix(c,c*c*(3.-2.*c),mix(.16,.62,daylight()));c=(c-mix(-.012,.030,daylight()))*1.10;                                        // a hard curve: black shadows
-  c=mix(c,vec3(1.,1.,.985),smoothstep(.74,.97,l)*.80);                               // and skies that are simply gone
-  c*=vec3(.985,1.012,.990);c*=1.-.90*smoothstep(.84,1.12,sqrt(r2));
+  // As a cheap camera records it, ungraded: thin colour, tired greens, cold
+  // shadows, and a white balance that follows the weather and never quite arrives.
+  float T=min(1.5,sensor.w);l=luminance(c);vec3 w_=c;w_=mix(vec3(l),w_,mix(.52,.80,smoothstep(.05,.45,l)));
+  float gx=sat((w_.g-max(w_.r,w_.b))*5.);w_=mix(w_,l*vec3(1.05,1.,.82),.42*gx);float vx_=sat((min(w_.r,w_.b)-w_.g)*3.);w_=mix(w_,vec3(l)*vec3(1.04,.97,1.03),.34*vx_);
+  w_*=mix(mix(vec3(1.040,1.,.935),vec3(.962,.998,1.040),clouds),vec3(.96,1.,1.05),1.-daylight());
+  w_=mix(w_,w_*w_*(3.-2.*w_),mix(.14,.58,daylight()));w_=(w_-mix(-.012,.026,daylight()))*1.09;w_+=vec3(-.006,.001,.013)*(1.-smoothstep(.02,.40,l))+vec3(.010,.005,-.009)*smoothstep(.50,.90,l);
+  w_=mix(w_,vec3(1.,.996,.985),smoothstep(.76,.98,l)*.82);c=mix(c,w_,T);
+  // The barrel of the lens itself, not quite centred, brown where light grazes it.
+  float an=atan(ray.y,ray.x),rr=sqrt(r2)+.028*sin(an*2.+.7)+.017*sin(an*3.-1.2),R3=min(1.4,lensIs.z);
+  c=mix(c,c*vec3(.66,.50,.38),smoothstep(.76,1.,rr)*.62*R3);c*=1.-min(1.,.97*R3)*smoothstep(.865,1.075,rr);c*=1.-.16*R3*r2;
  }
  if(gore_.z>.01){ // blood on it: thin at the edge and red, nearly black where it stands thick
   float thick=smoothstep(.30,1.,gore_.z);vec3 stain_=c*vec3(.62,.030,.022);vec3 deep=mix(vec3(.30,.010,.007),vec3(.085,.003,.003),thick);

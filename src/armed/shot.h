@@ -53,14 +53,16 @@ static float dispersion(int w,float speed,bool air,float scope,float bloom){
  float unsteady=clamp(bloom*2+speed*.41f+(air?1.f:0.f));
  return spread*mix(1,unsteady,focus)*(mastery>=1?.76f:1.f);
 }
+static float roomAhead(){V3 d=unit(aimed()),e=eyeAt();for(float t=.35f;t<1.15f;t+=.1f)if(nearTrunk(e.x+d.x*t,e.z+d.z*t,.02f)&&e.y+d.y*t<ground(e.x,e.z)+6)return t; // a trunk, by its bark
+ auto s=trace(eyeAt()-d*.35f,d,1.62f);return s.stuff==Stone||s.stuff==Wood||s.stuff==Soil?mx(0,s.far-.35f):9;}
 static bool softShake=false;static bool raid_soft(){return softShake;}
 static void (*notifyShot)(V3,V3,int)=nullptr;
 static void shoot(){
  auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/(g.rpm*gifts::rate());bool lightPilot=sinceShot>.24f;sinceShot=0;shots++;if(!endless)rounds[now]--;
  memcpy(from,pose,sizeof pose);queue_.assign({g.fire});head_=g.fire.a;act=Firing;fade=0;fadeFor=.018f;
  // Down the middle of the view, a little off when moving or firing long.
- float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;if(gifts::beginShot)gifts::beginShot(eyeAt(),d,now);if(notifyShot)notifyShot(eyeAt(),d,now);Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
- for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.024f+open*.38f)*__builtin_sqrtf(dice.next());V3 e=unit(toWorld({b*(float)cos(a),b*(float)sin(a),-1}));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
+ float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(aimed(r*(float)cos(q),r*(float)sin(q)));harmNow=g.harm;if(gifts::beginShot)gifts::beginShot(eyeAt(),d,now);if(notifyShot)notifyShot(eyeAt(),d,now);Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
+ for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.024f+open*.38f)*__builtin_sqrtf(dice.next());V3 e=unit(aimed(b*(float)cos(a),b*(float)sin(a)));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
  if(gifts::endShot)gifts::endShot(now,rounds[now]==0&&!endless);
  V3 mz=onWeapon(g.muzzle);
  if(now==flame){

@@ -82,10 +82,11 @@ static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track
 // left side; over a paused walk it is a card just tall enough for its rows.
 struct Plate{float x,y,w,h;};
 static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
-static bool slider(int i){return (i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook;}
+static bool slider(int i){return (i>=RowTune&&i<=RowTuneEnd)||(i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook;}
 static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
 static const char* sectionOf(int i){return i==RowMode?"PLAY":i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
-constexpr float slideX=104,slideW=112;
+#define slideX (page==PageCamera?164.f:104.f) // these names are longer
+#define slideW (page==PageCamera?62.f:112.f)
 static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","F","Tab","1 – 3","Hold C","N","Cmd F","Esc"},
  *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand",
 #ifdef VEYRA_SQUAD
@@ -96,27 +97,29 @@ static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O
  "Take a card, once open","Quiet steps","Body camera or clear view","Full screen","Menu"};
 constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
-static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
-static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
+static float slideAt(int i){auto&p=player;if(i>=RowTune&&i<=RowTuneEnd)return cam::dial[i-RowTune]*.5f;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
+static void slideTo(int i,float t){auto&p=player;t=clamp(t);if(i>=RowTune&&i<=RowTuneEnd){cam::dial[i-RowTune]=absf(t-.5f)<.02f?1.f:t*2;writeDials();return;}if(i>=RowGuns&&i<=RowBed)foley::volume[i-RowGuns]=t;else if(i==RowHour)p.hour=mn(23.99f,t*24);else if(i==RowSound)p.volume=t;else p.sensitivity=mix(.00055f,.006f,t);}
 static double caretClock(){static double t=0;t+=opticalDT;return t;}
 static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide;}
 static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?146:page==PagePause?86:page==PageName?166:82;}
 static void layoutMenu(){
  bool band=rootPage==PageStart;menuX=band?0:34;menuW=wideMenu()?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
- bool small=page==PageSettings||page==PageMix;float y=headOf(),row_=page==PageSettings?clamp((uy-318)/16.f,20,31):31.f;
+ bool small=page==PageSettings||page==PageMix||page==PageCamera;float y=headOf(),row_=page==PageSettings?clamp((uy-318)/17.f,19,31):page==PageCamera?clamp((uy-230)/16.f,19,31):31.f;
  if(page==PageControls)y+=keyLines*keyStep()+12;
  for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=page==PageSettings?mn(29,row_*.86f):29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?row_:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
 }
 static const char* valueOf(int i,char*a){
+ if(i>=RowTune&&i<=RowTuneEnd){sprintf(a,"%d%%",int(cam::dial[i-RowTune]*100+.5f));return a;}
  auto&p=player;int t=(int)(p.hour*60);
  switch(i){
  case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
  case RowMode:return wayNames[wayChosen];
  case RowBlur:return smear?"On":"Off";
  case RowWorn:return cam::wanted?"Body camera":"Clear";
+ case RowRig:return "";
  case RowWild:return wildWanted?"On":"Off";
  case RowMotion:return calmPaper||uiCalm?"Calm":"Full";
  case RowFlash:return calmFlash?"Soft":"Full";
@@ -172,6 +175,9 @@ static const char* labelOf(int i,bool band){
  if(i==RowMode)return "Play";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
+ if(i==RowRig)return "Body camera set-up";
+ if(i>=RowTune&&i<=RowTuneEnd)return cam::dialName[i-RowTune];
+ if(i==RowTuneReset)return "Back to the usual";
  if(i==RowWild)return "Fire and lightning (trial)";
  if(i==RowMotion)return "Paper motion";
  if(i==RowFlash)return "Storm flashes";
@@ -223,8 +229,8 @@ static void drawMenu(float dt){
  }
  else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",31,cream,serif());
 #endif
- else type(L-1,Y+53,page==PageMix?"Mission settings":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
- if(page==PageSettings)type(X+menuW-menuPad,Y+53,hordeOn()?"Play changes at the next start":"",12.5f,soft,sans(1));
+ else type(L-1,Y+53,page==PageMix?"Mission settings":page==PageCamera?"Body camera":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
+ if(page==PageSettings)type(X+menuW-menuPad,Y+53,"",12.5f,soft,sans(1));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);

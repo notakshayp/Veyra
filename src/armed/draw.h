@@ -136,7 +136,7 @@ static void draw(){ // after the world is resolved, before it is developed
  // The sun's look at the weapon.
  auto&p=player;float h=(p.hour-6)*PI/12;V3 L{(float)cos(h),.7846f*(float)sin(h),.62f*(float)sin(h)};if(L.y<=-.06f)L=L*-1;L=unit(L);float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};V3 l=unit({dot(L,sd),dot(L,u),-dot(L,fr)}),x=unit(cross(absf(l.y)<.9f?V3{0,1,0}:V3{1,0,0},l)),y=cross(l,x),c{.05f,-.16f,-.34f};const float R=.60f;
  float rows[3][4]={{x.x/R,x.y/R,x.z/R,-dot(x,c)/R},{y.x/R,y.y/R,y.z/R,-dot(y,c)/R},{-l.x/R,-l.y/R,-l.z/R,dot(l,c)/R}};int keepPass=(int)passId;
- auto common=[&]{use(armP);glUniform4f(glGetUniformLocation(armP,"marksOn"),stained,belief,runePower,now);
+ auto common=[&]{use(armP);glUniform1f(glGetUniformLocation(armP,"canopyNear"),leaves);glUniform4f(glGetUniformLocation(armP,"marksOn"),stained,belief,runePower,now);
   // Project ink from the receiver bind frame, never from the screen.
   glUniform4fv(glGetUniformLocation(armP,"receiver[0]"),3,rigs[now].inv.data());
   glUniform4f(glGetUniformLocation(armP,"runeState"),clamp(float(rounds[now])/guns[now].mag),refill,runeFlash,waveBlocked?0.f:float(charge)/fullCharge);
@@ -162,7 +162,7 @@ static void draw(){ // after the world is resolved, before it is developed
   common();glBindVertexArray(va);if(some){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,cb);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),2);glDrawElements(GL_TRIANGLES,caseN,GL_UNSIGNED_INT,(void*)(size_t(caseFirst)*4));glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);}
   if(shown())pieces();}
  if(now==0&&shown()&&!gunHidden_){ // the lit ring in the window of the sight
-  Pose g=root*pose[0];V3 m=g.at({.0008f,.1525f,.200f}),r=g.q.turn({-.0148f,0,0}),up_=g.q.turn({0,.0118f,0}),w=unit(lerp(g.q.turn({0,0,1}),V3{0,0,-1},sm(.5f,.94f,aim)));float v[16]={m.x,m.y,m.z,0,r.x,r.y,r.z,0,up_.x,up_.y,up_.z,0,w.x,w.y,w.z,0};
+  Pose g=root*pose[0];V3 m=g.at({.0008f,.1525f,.200f}),r=g.q.turn({-.0148f,0,0}),up_=g.q.turn({0,.0118f,0}),w=unit(lerp(g.q.turn({0,0,1}),V3{tanf(cam::freeX)*armZoom()/lensNow(),tanf(cam::freeY)*armZoom()/lensNow(),-1},sm(.5f,.94f,aim)));float v[16]={m.x,m.y,m.z,0,r.x,r.y,r.z,0,up_.x,up_.y,up_.z,0,w.x,w.y,w.z,0};
   float day=mx(0,(float)sin(h));glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(markP);glUniform4fv(glGetUniformLocation(markP,"glassAt[0]"),4,v);glUniform4f(glGetUniformLocation(markP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform4f(glGetUniformLocation(markP,"markIs"),mix(.8f,2.4f,day)*sm(.68f,.97f,aim),0,0,0);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);glDisable(GL_BLEND);}
  passId=keepPass;glDisable(GL_DEPTH_TEST);glActiveTexture(GL_TEXTURE0+unitLayer);glBindTexture(GL_TEXTURE_2D,layerT);glActiveTexture(GL_TEXTURE0);}
 }

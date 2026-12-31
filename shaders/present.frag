@@ -57,7 +57,7 @@ vec3 tape(vec2 p){
  c*=mix(vec3(1.03,1.,.95),vec3(.95,1.,1.04),dark);
  vec2 v=p-.5;return c*(1.-.42*dot(v,v));
 }
-uniform vec2 fuzz; // x: how badly the signal is holding, 0 to 1. y: how much is moving, which the encoder cannot keep up with
+uniform vec4 fuzz; // x: how badly the signal is holding, 0 to 1. y: how much is moving, which the encoder cannot keep up with
 // A camera worn on the chest: a small sensor pushed too far, sharpened too hard,
 // squeezed into too few bits, and a link that drops when something is wrong.
 vec3 worn_(vec2 p){
@@ -67,18 +67,17 @@ vec3 worn_(vec2 p){
  vec2 cell=floor(p*vec2(40.,22.));if(rnd(cell+tick*1.31)<bad*bad*.30)q+=(vec2(rnd(cell+tick),rnd(cell-tick))-.5)*.07;
  vec2 e=1./vec2(textureSize(ldrTex,0));
  vec3 m=grab(q),a=grab(q+vec2(e.x,0.)),b=grab(q-vec2(e.x,0.)),c=grab(q+vec2(0.,e.y)),d=grab(q-vec2(0.,e.y));
- float Y=(toYIQ*m).x,around=.25*(toYIQ*(a+b+c+d)).x;Y+=clamp((Y-around)*1.15,-.12,.12);
+ float Y=(toYIQ*m).x,around=.25*(toYIQ*(a+b+c+d)).x;Y+=clamp((Y-around)*(1.35-1.25*min(1.,length((p-.5)*vec2(1.5,1.3))))*min(1.4,fuzz.z),-.12,.12);
  vec2 C=.25*(toYIQ*(grab(q+e*vec2(2.6,1.4))+grab(q+e*vec2(-2.6,1.4))+grab(q+e*vec2(2.6,-1.4))+grab(q+e*vec2(-2.6,-1.4)))).yz;
  // Too few bits: while things move, detail inside each small block gives way to its middle.
  vec2 bs=vec2(16.,16.)/vec2(max(1.,1./max(fwidth(p.x),1e-6)),max(1.,1./max(fwidth(p.y),1e-6))),mid_=(floor(p/bs)+.5)*bs;vec3 whole=toYIQ*grab(mid_);
- float flat_=1.-smoothstep(.02,.10,abs(whole.x-Y)),coarse=flat_*(.12+.55*haste);Y=mix(Y,whole.x,coarse);C=mix(C,whole.yz,coarse);
- float dark=1.-smoothstep(.04,.52,Y);vec2 at=floor(gl_FragCoord.xy/1.7);
- float n=rnd(at+tick*vec2(17.,31.))-.5,slow=rnd(floor(gl_FragCoord.xy/15.)+tick*vec2(3.,7.))-.5;
- Y+=n*(.030+.075*dark)+slow*(.006+.018*dark);
- C+=(vec2(rnd(floor(gl_FragCoord.xy/7.)+tick*5.),rnd(floor(gl_FragCoord.xy/7.)-tick*9.))-.5)*(.010+.040*dark);
+ float flat_=1.-smoothstep(.02,.10,abs(whole.x-Y)),coarse=flat_*(.12+.55*haste)*min(1.5,fuzz.z);Y=mix(Y,whole.x,coarse);C=mix(C,whole.yz,coarse);
+ float dark=1.-smoothstep(.04,.52,Y);vec2 at=floor(gl_FragCoord.xy*.5),at2=floor(gl_FragCoord.xy*.5+.5);
+ float n=(rnd(at+tick*vec2(17.,31.))+rnd(at2-tick*vec2(13.,7.)+91.)-1.)*.82,slow=rnd(floor(gl_FragCoord.xy/15.)+tick*vec2(3.,7.))-.5;
+ Y+=(n*(.026+.075*dark)+slow*(.006+.018*dark))*fuzz.z;
+ C+=(vec2(rnd(floor(gl_FragCoord.xy/7.)+tick*5.),rnd(floor(gl_FragCoord.xy/7.)-tick*9.))-.5)*(.010+.040*dark)*fuzz.z;
  float snow=rnd(floor(gl_FragCoord.xy/vec2(3.4,1.7))+tick*vec2(71.,13.)),veil=bad*(.10+.55*hit);
  Y=mix(Y,snow,veil);C*=1.-veil;Y+=bad*.05*sin(p.y*9.-time*14.);
- Y*=1.-.020*(.5+.5*cos(6.2831853*gl_FragCoord.y/3.4));
  return toRGB*vec3(Y,C);
 }
 void main(){

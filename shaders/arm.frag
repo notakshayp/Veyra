@@ -1,5 +1,6 @@
 // Metal, polymer, cloth and leather at arm's length, under the same sun, sky,
 // cave light, headlamp and muzzle flash as everything else on the island.
+uniform float canopyNear; // trees close by take most of the open sky
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
 uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
@@ -102,11 +103,12 @@ void main(){
  vec3 f0=mix(vec3(.04+.012*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
  float up_=.5+.5*W.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,W)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(-v,W);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);vec2 ab=vec2(-1.04,1.04)*(min(sq(1.-rough),exp2(-9.28*nv))*(1.-rough)+.0425-.0275*rough)+vec2(1.-rough*.0275-.572*rough,rough*.022);ab.x=1.-rough*.45;
+ inside*=1.-.58*canopyNear;
  c+=(base*(1.-metal)*amb*occ+around(R,rough,dir,open)*F*ab.x*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;
  // Cloth keeps a pale edge where its fibres catch the sky.
  if(cloth==1||cloth==3)c+=base*ambient()*pow(1.-nv,3.)*.55*occ*inside;
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}
- if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.15*(.3+.7*occ);}
+ if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.07*(.3+.7*occ);}
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
  if(uv.x>9.5&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
  color=vec4(min(c,vec3(40.)),1.);

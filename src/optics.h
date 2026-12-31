@@ -69,6 +69,7 @@ void meterScene(float dt){
  glUniform1f(stepUniform,dt);
  glUniform1f(glGetUniformLocation(meter,"approach"),anticipate());
  glUniform1f(glGetUniformLocation(meter,"arrival"),light::fresh?1.f:0.f);
+ glUniform1f(glGetUniformLocation(meter,"strain"),worn()?cam::dial[cam::Range]:0.f);
  quad(meter);
  current=next;
  glBindFramebuffer(GL_FRAMEBUFFER,0);

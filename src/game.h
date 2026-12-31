@@ -95,6 +95,7 @@ static void settleIn(){
  }else if(ground(p.x,p.z)>waterAt(p.x,p.z)&&slopeAt(p.x,p.z)>=.91f)arrive(0);
 }
 static void recall(bool resume);static bool developer();
+static void readDials();
 void boot(const char* path){
  savePath=path;auto f=fopen(path,"rb");bool resume=false;
  if(f){
@@ -104,7 +105,7 @@ void boot(const char* path){
   }
   fclose(f);
  }
- readChoices();
+ readChoices();readDials();
  // One good island for now. Whoever last stood on another one keeps that save;
  // the game itself always opens here.
  if(!developer()&&player.key!=paleKey){
@@ -124,7 +125,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,rowCount};
 static bool hordeOn();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
@@ -138,11 +139,14 @@ static void writeChoices(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
  unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2};fwrite(v,sizeof v,1,f);fclose(f);
 }
+// How the body camera is set up, apart from the rest: one number for each part.
+static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".camera").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
+static void readDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb");if(!f)return;float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=0&&v[i]<=2)cam::dial[i]=v[i];fclose(f);}
 static void readChoices(){
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
  if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);if(!developer())wayChosen=PaleShore;}fclose(f);
 }
-enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide};
+enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera};
 static int subtitleSize=1; // the story is read as well as heard
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
@@ -187,18 +191,19 @@ static const std::vector<int>& rowsOf(int k){
  static const std::vector<int> plain={RowWalk,RowSettings,RowControls,RowQuit};if(k==PageStart&&!developer())return plain;
  static const std::vector<int> first={RowWalk,RowMode,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowMode,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowLamp,RowScreen,RowWorn,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
+  {RowLamp,RowScreen,RowWorn,RowRig,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
  static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,RowBack};
  if(k==PageMix)return audioPage;
+ if(k==PageCamera){static std::vector<int> r;if(r.empty()){for(int i=0;i<cam::Dials;i++)r.push_back(RowTune+i);r.push_back(RowTuneReset);r.push_back(RowBack);}return r;}
  if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return k==PageStart&&firstWalk?first:all[k];
 }
 static void suggest();
 static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
- sel=from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
+ sel=from==PageCamera&&k==rootPage?RowRig:from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
 void beginHint();
@@ -395,6 +400,7 @@ void cycle(int i,int d){
  }
 #endif
  auto&p=player;
+ if(i>=RowTune&&i<=RowTuneEnd){float&v=cam::dial[i-RowTune];v=clamp(fl(v*10+.5f)/10+d*.1f,0.f,2.f);writeDials();return;}
  switch(i){
  case RowWalk:if(rootPage==PageStart){if(wayChosen==PaleShore&&!hordeOn()){closeMenu();showMap=0;hintLater=false;startRaid();}else startWalk();return;}showMap=0;closeMenu();return;
  case RowMode:wayChosen^=1;writeChoices();break;
@@ -420,6 +426,8 @@ void cycle(int i,int d){
  case RowQuit:if(hordeOn())raid::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
+ case RowRig:turnTo(PageCamera);return;
+ case RowTuneReset:for(float&v:cam::dial)v=1;writeDials();return;
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
  case RowGore:horde::goreLevel=(horde::goreLevel+4+d)%4;writeChoices();
   if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
@@ -516,8 +524,8 @@ void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
  if(raid::on&&raid::visionOpen()){raid::visionLook(dx);return;}
  float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
- player.yaw+=dx*player.sensitivity*slow;
- player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
+ float turn_=dx*player.sensitivity*slow,tip_=-dy*player.sensitivity*slow;if(!photo)armed::turnHands(turn_,tip_);
+ player.yaw+=turn_;player.pitch=clamp(player.pitch+tip_,-1.48f,1.48f);
 }
 void climate(float dt){
  auto&p=player;

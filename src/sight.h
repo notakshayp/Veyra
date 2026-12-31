@@ -16,7 +16,7 @@ static void drawSight(){
  // Only a round that lands says so.
  using Hit=horde::Response;
  auto&hit=horde::response;
- if(hit.life<=0||hit.marker==Hit::None)return;
+ if(hit.life<=0||hit.marker==Hit::None||worn())return; // nothing is drawn over what a camera records
  bool head=hit.marker==Hit::Headshot,kill=hit.marker==Hit::Kill;
  float left=hit.life/hit.duration,alpha=sm(0,.48f,left);
  Color ink=head?Color{1,.70f,.23f,alpha}:kill?Color{1,.22f,.14f,alpha}:Color{1,1,1,alpha};

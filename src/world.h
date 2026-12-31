@@ -45,7 +45,13 @@ constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
 static float lensNow();
-namespace cam{static bool wanted=true;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
+namespace cam{
+// Each part of it can be turned down, off or up to twice its strength.
+enum Dial{Curve,Sway,Free,Weight,Grease,Glow,Fringe,Rim,Blur,Range,Grain,Signal,Tone,Dials};
+static float dial[Dials]={1,1,1,1,1,1,1,1,1,1,1,1,1};
+static const char*const dialName[Dials]={"Lens curve","Body movement","Free aim","Weapon weight","Dirt on the glass","Light bleed","Colour fringes","Dark corners","Motion blur","Exposure strain","Grain","Signal loss","Colour grade"};
+static float zoom=0,freeX=0,freeY=0; // how far the gun points away from where the chest does, in radians
+static bool wanted=true;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
 inline float coveAt(float x,float z,float more=0){return seed==paleKey?sm(coveR+2.5f+more,coveR+more,len(x-coveX,z-coveZ)):0;}
 inline float noise(float x,float z,U k=0){
  int a=fl(x),b=fl(z);x-=a;z-=b;x=x*x*(3-2*x);z=z*z*(3-2*z);

@@ -111,7 +111,7 @@ static void begin(U sessionSeed=0){
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;}
 static void leave(){
- if(!on)return;cam::blood=cam::wet=cam::fuzz=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+ if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;} // the same island, the same beach
 // ---- The stone -------------------------------------------------------------------------
@@ -203,7 +203,7 @@ static void tick(float dt,bool replica=false){
  // under a blow, near the stone, and for a blink now and then.
  {static float next_=9,burst_=0;float open_=underground()?0.f:player.rain;cam::wet+=(mn(1,submerged>.5f?1.f:open_*1.25f)-cam::wet)*mn(1,dt*(open_>cam::wet||submerged>.5f?.55f:.16f));
   if((next_-=dt)<0){next_=armed::any(11,29);burst_=armed::any(.10f,.26f);}burst_-=dt;float by=1-sm(20,190,len(player.x-ruby.x,player.z-ruby.z));
-  float to_=mx(mx(burst_>0?.42f:0,horde::hurtNow[1]*.52f),mx(.16f*by+.10f*by*sinf(elapsed*3.1f)*sinf(elapsed*7.7f),still*.5f));if(lowFlash)to_*=.35f;cam::fuzz+=(to_-cam::fuzz)*mn(1,dt*(to_>cam::fuzz?30:6));}
+  float to_=mx(mx(burst_>0?.20f:0,horde::hurtNow[1]*.52f),mx(.16f*by+.10f*by*sinf(elapsed*3.1f)*sinf(elapsed*7.7f),still*.5f));if(lowFlash)to_*=.35f;cam::fuzz+=(to_-cam::fuzz)*mn(1,dt*(to_>cam::fuzz?30:6));}
  for(int i=0;i<3;i++)horde::rakeNow[i*4+2]=mx(0,horde::rakeNow[i*4+2]-dt/3.6f);
  flicker=.65f+.13f*sinf(elapsed*1.8f);
  float under_=len(player.x-above.x,player.z-above.z);
@@ -257,7 +257,7 @@ static void tick(float dt,bool replica=false){
   }
   const V3* alarm=route.stand>=0?&route.posts[route.stand].pos:
                     (D.hall&&D.stand>0?&ruby:nullptr);
-  for(auto&l:lines_)l.age+=dt;if(armed::on&&armed::sinceShot<1.5f&&!down_())firedAlong(gifts::local,armed::eyeAt(),armed::toWorld({0,0,-1}),armed::now==armed::flame); // where the muzzle goes next, they have learned to mind
+  for(auto&l:lines_)l.age+=dt;if(armed::on&&armed::sinceShot<1.5f&&!down_())firedAlong(gifts::local,armed::eyeAt(),unit(armed::aimed()),armed::now==armed::flame); // where the muzzle goes next, they have learned to mind
 hots=0;for(auto&b:gifts::blazes)if(b.left>.15f&&hots<56)hot[hots++]={b.p,b.r};
   people_(dt,alarm);
   bool loud=hunting>=8||D.stand>0;
