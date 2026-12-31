@@ -385,9 +385,9 @@ static CAMetalDisplayLink* glassLink;
  mainWin.title=@"Veyra on RAKT";
 #ifdef VEYRA_SQUAD
 #ifdef VEYRA_COOP_PLAYTEST
- mainWin.title=@"Veyra 0.40.0  ·  Co-op playtest";
+ mainWin.title=@"Veyra 0.41.0  ·  Co-op playtest";
 #else
- mainWin.title=@"Veyra 0.40.0  ·  The Pale Shore";
+ mainWin.title=@"Veyra 0.41.0  ·  The Pale Shore";
 #endif
  // Keep the session alive when a display link stops while the host copies a code.
  [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){

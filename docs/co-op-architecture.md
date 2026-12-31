@@ -1,4 +1,4 @@
-# Veyra 0.40.0 · How a private squad connects
+# Veyra 0.41.0 · How a private squad connects
 
 Your Mac runs The Pale Shore for you and up to three friends. It owns the simulation, health, damage, upgrades and objectives. It also forwards squad audio. When the host leaves, the session ends.
 
@@ -18,7 +18,7 @@ The guest sends its name after joining and periodically repeats it. The host sup
 ## Play across home networks with Tailscale
 
 1. Use the **Veyra Co-op Playtest** build on every Mac. Connect each Mac to Tailscale and allow the guests to reach the host on UDP 47831. The game does not install Tailscale, change its access policy or add devices.
-2. On the host, choose **Play co-op → Host via Tailscale → Copy Tailscale code**. Send the `VT5-` code privately. Each friend chooses **Play co-op**, pastes with **⌘V** and selects **Join game**.
+2. On the host, choose **Play co-op → Host via Tailscale → Copy Tailscale code**. Send the `VT7-` code privately. Each friend chooses **Play co-op**, pastes with **⌘V** and selects **Join game**.
 3. The host sees the requesting Tailscale IP. Check it with your friend and press **Y** to approve or **N** to decline. You can also click the buttons while the menu is open. Requests expire after 30 seconds. A guest gets no slot or voice traffic before approval.
 4. Choose **Start the mission**. Friends can join during play. In **Squad and voice**, choose **Hold V** or **Automatic** for your mic. **Mute players** changes only your own playback. Muting someone on the host keeps their voice available to the rest of the squad.
 
@@ -58,7 +58,7 @@ sequenceDiagram
         R-->>H: External address and port, or failure
     end
     alt Public IPv4 or global IPv6 available
-        H-->>F: Player shares the VS5 code privately
+        H-->>F: Player shares the VS7 code privately
         F->>H: Join with encrypted greeting and guest public key
         H-->>F: Return host public key and a free slot
         F->>H: Confirm the new connection with an encrypted ping
@@ -69,7 +69,7 @@ sequenceDiagram
         H->>R: Release any automatic mapping when hosting ends
     else Host has no public route
         F->>F: Create friend code on a reachable network
-        F-->>H: Share the VG5 code privately
+        F-->>H: Share the VG7 code privately
         H->>F: Paste friend code and send an encrypted invitation
         F->>H: Initiate the same encrypted join exchange
     end
@@ -92,7 +92,7 @@ sequenceDiagram
 
 ### If the host cannot receive connections
 
-A friend can select **Create friend code → Copy friend code** and privately share the resulting VG5 code. The host chooses **Paste friend code** in the online lobby to contact that Mac first. The friend's Mac needs a public route for this to work. The game host stays the same, and the friend joins through the normal authenticated exchange. For each additional friend, repeat the process if the host has no public route.
+A friend can select **Create friend code → Copy friend code** and privately share the resulting VG7 code. The host chooses **Paste friend code** in the online lobby to contact that Mac first. The friend's Mac needs a public route for this to work. The game host stays the same, and the friend joins through the normal authenticated exchange. For each additional friend, repeat the process if the host has no public route.
 
 If both ends reject inbound traffic, direct play can fail. This public connection mode has no relay. Use matching builds.
 

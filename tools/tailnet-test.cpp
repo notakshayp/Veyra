@@ -8,7 +8,7 @@ int main(){
  Link host,guest[4];
  assert(host.open(nullptr,false,true)&&host.tailnet&&host.requireApproval);
  Invite invite;auto code=host.code(Address{});
- assert(code.substr(0,4)=="VT5-"&&invite.decode(code)&&invite.tailnet);
+ assert(code.substr(0,4)=="VT7-"&&invite.decode(code)&&invite.tailnet);
  assert(invite.target.v4()==INADDR_LOOPBACK&&ntohs(invite.target.addr.sin6_port)==47831);
  sockaddr_in local{};socklen_t n=sizeof local;
  assert(!getsockname(host.fd,(sockaddr*)&local,&n));

@@ -109,7 +109,7 @@ static void selectRow(int i,int direction=1){
   if(receiveHost()){sel=RowCopy;copiedUntil=0;}break;
  case RowDial:{
   Invite friendCode;std::string s=pasteText?pasteText():"";
-  if(!friendCode.decode(s)||!friendCode.reverse)notice="Copy a friend code starting with VG6- first.";
+  if(!friendCode.decode(s)||!friendCode.reverse)notice="Copy a friend code starting with VG7- first.";
   else if(!link.dial(friendCode))notice="Already connected or busy. Try again shortly.";
   else{notice=nullptr;copiedUntil=0;}
   break;}

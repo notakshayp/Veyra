@@ -408,7 +408,7 @@ static void enter(){
   player.x=spawn.x;player.z=spawn.z;resetMotion();
   armed::struck=nullptr;armed::strike_=nullptr;horde::bite=nullptr;
  }
- input.runId=mission;input.soldier=mine();lastScene=seconds();raid::say(raid::Camp1);
+ input.runId=mission;input.soldier=mine();lastScene=seconds();
 }
 static void leave(const char* reason=nullptr){
  if(hostActivity)hostActivity(false);
@@ -440,7 +440,8 @@ static bool receiveHost(){
 }
 static bool join(const std::string& code){
  Invite invite;
- for(const char* old:{"VS1-","VS2-","VG2-","VS3-","VG3-","VS4-","VG4-","VS5-","VG5-"})if(code.compare(0,4,old)==0){notice="Different version. Both players need 0.38.0.";return false;}
+ if(code.size()>4&&code[0]=='V'&&strchr("SGT",code[1])&&code[2]>='1'&&code[2]<='9'&&code[2]!=inviteAge&&code[3]=='-'){ // whatever its kind, a code of another generation speaks to another game
+  notice="Different version. Everyone needs Veyra " VEYRA_VERSION ".";return false;}
  if(!invite.decode(code)){notice="That code is incomplete or invalid.";return false;}
  leave();if(!link.open(&invite)){notice=link.error;return false;}
  radio.active=radio.init();return true;
