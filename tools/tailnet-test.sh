@@ -8,7 +8,7 @@ mkdir -p build
 . rakt/squad.sh
 testdir=$(mktemp -d "$PWD/build/tailnet-test.XXXXXX")
 trap 'rm -rf "$testdir"' EXIT
-cp src/squad/link.h src/squad/send-clock.h "$testdir"
+cp src/squad/link.h src/squad/stun.h src/squad/send-clock.h "$testdir"
 cat > "$testdir/tailnet.h" <<'EOF'
 #pragma once
 #include <arpa/inet.h>

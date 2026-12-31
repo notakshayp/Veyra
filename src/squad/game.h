@@ -19,6 +19,7 @@ static const char* fatal=nullptr;
 static double nextEffects=0,nextCrowd=0,lastScene=0;
 static bool connected(){return link.fd>=0;}
 static bool linkWaiting(){return link.waiting;}
+static bool canReply(){return link.canReply();}
 static bool guest(){return connected()&&!link.server;}
 static int count(){
  int n=1;for(int i=1;i<4;i++)if(link.peers[i].live)n++;
@@ -531,6 +532,7 @@ static void pollSession(){
  });
  if(!connected()){leave(link.error);return;}
  if(waitingForHost&&!link.waiting){sel=RowVoice;online=false;notice=nullptr;}
+ if(menu&&page==PageSquad&&sel==RowReply&&!canReply()){sel=RowVoice;notice=nullptr;}
  if(fatal){leave(fatal);return;}
  if(link.server&&inMission){
   raid::director.soldiers=combatants();

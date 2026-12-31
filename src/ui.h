@@ -136,9 +136,15 @@ static const char* valueOf(int i,char*a){
  case RowVoice:return squad::radio.mode==squad::Mode::Muted?"Off":squad::radio.mode==squad::Mode::Hold?"Hold V":"Automatic";
  case RowMute0:case RowMute1:case RowMute2:case RowMute3:return squad::friendState(i-RowMute0);
  case RowListen:return squad::radio.listening?"On":"Off";
- case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"No public IPv6";
+ case RowLookup:case RowReply:
+  if(squad::link.observed().valid())return "Found";
+  return squad::link.lookup.enabled?"Checking...":"Optional";
+ case RowAlternate:return squad::gateway.ipv6.valid()?"Available":"Unavailable";
  case RowCopy:
-  if(!squad::inviteCode().empty())return "Ready";
+  if(!squad::inviteCode().empty()){
+   if(!squad::online)return "Ready";
+   return squad::gateway.mapped.valid()?"Mapped":squad::link.observed().valid()?"Unverified":"IPv6";
+  }
   return !squad::online?"No local address":squad::gateway.reason?"No public route":"Checking...";
 #endif
  case RowGore:return horde::goreLevel>=3?"Extreme":horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";

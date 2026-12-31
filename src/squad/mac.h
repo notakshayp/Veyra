@@ -90,7 +90,7 @@ static bool keyDown(NSEvent* e){
    return false;
   }
   if(e.keyCode==36||e.keyCode==76||e.keyCode==48||e.keyCode==53){
-   finishName(e.keyCode!=53);if(e.keyCode==48)sel=RowTailnet;
+   finishName(e.keyCode!=53);if(e.keyCode==48)sel=RowOnline;
   }else if(e.keyCode==51){
    if(replaceName)nameDraft.clear();else if(!nameDraft.empty())nameDraft.pop_back();
    replaceName=false;

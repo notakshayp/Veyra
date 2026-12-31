@@ -26,6 +26,12 @@ static void (*copyText)(const std::string&)=nullptr;
 static std::string (*pasteText)()=nullptr;
 static bool (*setMode)(Mode)=nullptr;
 static double copiedUntil=0;
+static const char* copyNotice=nullptr;
+static void copyInvite(const std::string& code,bool reply=false){
+ if(!copyText||code.empty())return;
+ copyText(code);copiedUntil=seconds()+3;notice=nullptr;
+ copyNotice=reply?"Copied. Send this reply to your host.":"Copied. Share privately with your squad.";
+}
 static bool editing(){return menu&&page==PageSquad&&!connected()&&sel==RowPaste;}
 static void typeCode(const std::string& s){
  for(unsigned char c:s)if(typedInvite.size()<50&&(isalnum(c)||c=='-'||c=='_'))typedInvite+=c;
@@ -39,7 +45,9 @@ static std::string inviteCode(bool alt=false){
  if(!link.server&&!link.waiting)return {};
  if(!online)return localCode;
  if(alt)return gateway.ipv6.valid()?link.code(gateway.ipv6):std::string();
- return gateway.mapped.valid()?link.code(gateway.mapped):inviteCode(true);
+ if(gateway.mapped.valid())return link.code(gateway.mapped);
+ if(link.observed().valid())return link.code(link.observed());
+ return inviteCode(true);
 }
 static bool canMute(int i){
  if(i==link.slot||!link.live())return false;
@@ -81,16 +89,29 @@ static void selectRow(int i,int direction=1){
   if(!typedInvite.empty())sel=RowJoin;
   else{pasteCode();if(!typedInvite.empty())sel=RowJoin;}break;
  case RowJoin:
-  if(join(typedInvite)){sel=RowVoice;typedInvite.clear();}
+  if(join(typedInvite)){sel=canReply()?RowReply:RowVoice;copiedUntil=0;typedInvite.clear();}
   break;
+ case RowReply:
+  if(canReply()&&!link.replyCode().empty()){copyInvite(link.replyCode(),true);break;}
+  if(canReply()&&!link.lookup.enabled)link.checkAddress();
+  break;
+ case RowLookup:
+  if(!online)break;
+  if(link.lookup.enabled&&link.observed().valid())link.endLookup();
+  else if(!link.lookup.enabled)link.checkAddress();
+  copiedUntil=0;break;
  case RowCopy:case RowAlternate:{
   auto code=inviteCode(i==RowAlternate);
-  if(code.empty()){if(!online)notice="No local address here.";break;}
-  if(copyText){copyText(code);copiedUntil=seconds()+3;notice=nullptr;}
+  if(code.empty()){
+   if(!online)notice="No local address here.";
+   else if(i==RowCopy&&gateway.reason)sel=RowLookup;
+   break;
+  }
+  copyInvite(code);
   break;}
  case RowStart:
-  if(online&&inviteCode().empty()&&inviteCode(true).empty()&&count()==1){
-   break;
+  if(online&&inviteCode().empty()&&count()==1){
+   sel=RowLookup;break;
   }
   beginHost();break;
  case RowFriends:muting=true;turnTo(PageSquad);break;
@@ -126,6 +147,8 @@ static const char* label(int i){
   return names[slot];
  }
  case RowOnline:return "Host online";
+ case RowLookup:return link.observed().valid()?"Stop address check":link.lookup.failure?"Retry address check":"Check public IPv4";
+ case RowReply:return link.replyCode().empty()?"Get reply code":"Copy reply code";
  case RowLan:return "Host on Wi-Fi";
  case RowPaste:return "Paste invite";
  case RowJoin:return "Join game";
@@ -145,14 +168,26 @@ static const char* status(char* line,size_t cap){
  if(editingName)return "Type your name. Return saves it, Esc cancels.";
  if(!connected())return "Paste a code or host for up to 3 friends.";
  if(muting)return "Choose whose radio you hear.";
- if(copiedUntil>seconds())return "Copied. Share privately with your squad.";
+ if(copyNotice&&copiedUntil>seconds()&&(link.server||link.waiting||link.replying))return copyNotice;
  if(link.server)for(auto& c:link.calls)if(c.until>seconds())return "Connecting to your friend...";
  if(link.dialFailed)return "Friend unreachable. Check both networks.";
  if(link.waiting&&!inviteCode().empty())return "Send your friend code to the host.";
  if(link.awaitingApproval)return "Waiting for the host to approve...";
+ if(canReply()&&link.replying){
+  if(link.lookup.failure)return link.lookup.failure;
+  return link.replyCode().empty()?"Checking your public UDP address...":"Send the reply code. Stay on this screen.";
+ }
  if(guest()&&!link.waiting&&!link.live())return "Connecting directly to the host...";
  if(guest()&&!link.waiting&&!inMission)return "Waiting for the host. Hold Tab for the squad.";
+ if(online&&sel==RowLookup&&link.lookup.failure)return link.lookup.failure;
+ if(online&&sel==RowCopy&&gateway.mapped.valid()&&!link.waiting&&count()==1){
+  snprintf(line,cap,"UDP %u open locally. Public port %u assigned.",unsigned(ntohs(link.port)),unsigned(ntohs(gateway.mapped.addr.sin6_port)));
+  return line;
+ }
+ if(online&&link.lookup.enabled&&!link.observed().valid())return "Checking your public UDP address...";
  if(online&&!gateway.mapped.valid()&&count()==1){
+  if(link.observed().valid())return "Public address found. Waiting for a join.";
+  if(link.lookup.failure)return link.lookup.failure;
   if(gateway.ipv6.valid())return "Internet code uses IPv6. Friends need IPv6 too.";
   if(!gateway.reason)return "Asking your router for a connection...";
   return gateway.reason;
@@ -166,11 +201,16 @@ static const char* detail(){
  if(muting)return "Muting a player only changes your audio.";
  if(!connected()&&sel==RowCallsign)return "Your squad will see this name in game.";
  if(!connected()&&sel==RowTailnet)return "Connect everyone to Tailscale first. No router setup.";
- if(!connected())return "Hosting online or creating a friend code asks for a temporary port.";
+ if(!connected())return "Host online asks your router for a temporary port.";
  if(micIssue)return micIssue;
- if(link.waiting)return inviteCode().empty()?"The friend code needs a reachable network too.":"Stay here while the host uses Paste friend code.";
- if(link.server&&online&&count()==1&&!gateway.mapped.valid()&&gateway.reason&&!gateway.ipv6.valid())
-  return "Ask a friend to choose Create friend code, then paste it.";
+ if(sel==RowLookup||sel==RowReply){
+  if(link.replying&&link.observed().valid())return "Host picks Paste friend code. Keep connecting.";
+  if(!link.lookup.enabled)return "Optional Cloudflare STUN check. No game data sent.";
+  return "Cloudflare checks the address. Game traffic stays direct.";
+ }
+ if(link.waiting&&!inviteCode().empty())return "Stay here while the host uses Paste friend code.";
+ if(online&&link.observed().valid()&&!gateway.mapped.valid())return "If joining stalls, ask for a reply code.";
+ if(online&&gateway.reason&&inviteCode().empty())return "Local port open. Try Check public IPv4.";
  if(radio.mode==Mode::Hold)return "Hold V to talk during play. Release to mute.";
  if(radio.mode==Mode::Automatic)return "Voice activated while playing. Use headphones.";
  if(link.live()&&(inMission||count()>1))return "Hold Tab to see your squad and match stats.";

@@ -60,11 +60,18 @@ sequenceDiagram
 
 ### Direct online invites
 
-1. Choose **Play co-op → Host online → Copy internet code**. The game asks macOS for a renewable 180-second router mapping when needed. A compatible public IPv6 address offers another route.
+1. Choose **Play co-op → Host online → Copy internet code**. The game asks macOS for a renewable 180-second router mapping. The router can pick a different external port. Veyra uses the assigned port. A compatible public IPv6 address offers another route.
 2. Send the code privately. Friends use **Play co-op → Command + V → Join game**. The code carries the host address, UDP port and 16 random invitation bytes. There is no address lookup service.
 3. Select **Start the mission**. The host controls the map, enemies, damage, each player’s health, upgrades and objectives. Guests can join during play.
 
-**An available code does not prove internet reachability.** A firewall, nested routers, carrier-grade NAT or incompatible IPv6 connections can prevent joining. After 12 seconds without a connection, the guest sees an error. Wi-Fi codes are for the local network.
+**An available code does not prove internet reachability.** A firewall, nested routers, carrier-grade NAT or incompatible IPv6 connections can prevent joining. A public IPv4 join waits up to 25 seconds. Wi-Fi codes are for the local network. Give the same invitation to all three friends. Only the host needs to be reachable for ordinary joins.
+
+### When automatic mapping fails
+
+1. Check the explanation in the lobby. A local socket can open even when Bonjour is unavailable, the router declines a mapping or an upstream router shares the public address. Veyra leaves the firewall alone.
+2. If you want to use a public address check, choose **Check public IPv4**, then **Copy internet code** when the address appears. The game sends a standard [STUN](https://www.rfc-editor.org/rfc/rfc8489.html) binding request from the game socket to [Cloudflare](https://developers.cloudflare.com/realtime/turn/faq/) on UDP 3478. The service sees your public address and port. The request contains no room key, game data or audio. Veyra checks the address again every 20 seconds until you stop the lookup or leave. Copy a fresh code if the address changes.
+3. **Unverified** means Veyra learned the address but a friend has yet to establish reachability. Some routers will accept the first gameplay handshake directly. If a guest stalls, they can choose **Get reply code** while joining, then **Copy reply code** and send it privately to the host. This opts that guest into the same address check. The guest should keep that screen open while the host chooses **Paste friend code**. This lets both Macs send from their existing game ports. Reply codes are per guest. A normal direct join needs no reply.
+4. The address check can fail if DNS or outbound UDP is unavailable. Restrictive networks may still require a relay. Veyra never automatically sends gameplay through the address service.
 
 ### If the host cannot receive connections
 
@@ -96,6 +103,7 @@ From this worktree, build the isolated app and run the tests with the existing R
 ```sh
 sh rakt/app.sh build/Veyra-Coop.app -DVEYRA_COOP_PLAYTEST
 sh tools/link-test.sh
+sh tools/direct-test.sh
 sh tools/tailnet-test.sh
 sh tools/squad-build.sh
 sh tools/squad-play.sh --built

@@ -3,6 +3,7 @@
 // All wire integers are little endian (the shipped client is arm64 macOS).
 #include "tailnet.h"
 #include "send-clock.h"
+#include "stun.h"
 #include <bitset>
 #include <sodium.h>
 #include <arpa/inet.h>
@@ -35,6 +36,9 @@ struct Address {
  }
  uint32_t v4()const{uint32_t x;memcpy(&x,addr.sin6_addr.s6_addr+12,4);return ntohl(x);}
  bool tail()const{return IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr)&&tailIPv4(v4());}
+ static Address endpoint(PublicEndpoint ep){
+  Address a;a.ip4(ep.ip);a.addr.sin6_port=ep.port;return a;
+ }
  sockaddr_in socket4()const{
   sockaddr_in v{};v.sin_len=sizeof v;v.sin_family=AF_INET;
   v.sin_addr.s_addr=htonl(v4());v.sin_port=addr.sin6_port;return v;
@@ -145,6 +149,49 @@ struct Link {
  bool server=false,lanOnly=false,waiting=false,tailnet=false;
  TailInterface tunnel{};
  SendClock ticker;
+ PublicLookup lookup;
+ Ticket replyTicket{};
+ Key replyKey{};
+ bool replying=false;
+ bool canReply()const{
+  return fd>=0&&!server&&!waiting&&!lanOnly&&!awaitingApproval&&slot<0&&
+    IN6_IS_ADDR_V4MAPPED(&peers[0].addr.addr.sin6_addr)&&!peers[0].addr.local();
+ }
+ void endLookup(){
+  lookup.clear();replying=false;
+  sodium_memzero(replyTicket.data(),replyTicket.size());
+  sodium_memzero(replyKey.data(),replyKey.size());
+ }
+ bool prepareLookup(){
+  if(fd<0||lanOnly||(!server&&!waiting&&!canReply()))return false;
+  if(canReply()&&!replying){
+   randombytes_buf(replyTicket.data(),replyTicket.size());
+   crypto_generichash(replyKey.data(),replyKey.size(),replyTicket.data(),replyTicket.size(),nullptr,0);
+   replying=true;
+  }
+  if(replying)opened=seconds();
+  return true;
+ }
+ bool checkAddress(){
+  if(!prepareLookup())return false;
+  lookup.start(seconds());return true;
+ }
+ Address observed()const{
+  auto a=Address::endpoint(lookup.observed);
+  return a.valid()&&!a.local()?a:Address{};
+ }
+ void pollLookup(double now){
+  if(!lookup.enabled)return;
+  lookup.tick(now,[this](PublicEndpoint ep,const Binding::Bytes& bytes){
+   auto a=Address::endpoint(ep);
+   if(!a.valid()||a.local())return false;
+   return sendto(fd,bytes.data(),bytes.size(),0,(sockaddr*)&a.addr,sizeof a.addr)==ssize_t(bytes.size());
+  });
+ }
+ std::string replyCode()const{
+  if(!replying||!canReply()||!observed().valid())return {};
+  return Invite{observed(),replyTicket,true,false}.encode();
+ }
 
  // A reachable guest can ask the host to send first. Slot zero still runs the game.
  struct Call { Address to;Key key{};double until=0,next=0; } calls[3];
@@ -211,7 +258,7 @@ struct Link {
   sendTo(i,kind,&d,sizeof d);
  }
  void stop(const char* why=nullptr){
-  ticker.stop();
+  ticker.stop();endLookup();
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
@@ -309,6 +356,7 @@ struct Link {
  template<class Handler>void pump(Handler handle){
   if(fd<0)return;
   double now=seconds();
+  pollLookup(now);
   if(tailnet&&now>=nextCheck){
    nextCheck=now+2;
    auto active=TailInterface::current();
@@ -324,7 +372,7 @@ struct Link {
    if(now>=c.next){send(c.to,c.key,Knock,0,ticket.data(),ticket.size());c.next=now+.4;}
   }
   if(!waiting&&slot<0&&now>=helloAt){
-   helloAt=now+.4;auto& p=peers[0];send(p.addr,entry,Hello,0,p.pub.data(),32);
+   helloAt=now+(replying?1.:.4);auto& p=peers[0];send(p.addr,entry,Hello,0,p.pub.data(),32);
   }
   for(int k=0;k<384;k++){
    Packet packet;Address from;socklen_t len=sizeof from.addr;
@@ -337,17 +385,31 @@ struct Link {
     if(!from.tail())continue;
    }
    if(count<0)break;
+   if(lookup.enabled&&IN6_IS_ADDR_V4MAPPED(&from.addr.sin6_addr)&&
+      lookup.receive({htonl(from.v4()),from.addr.sin6_port},(const Byte*)&packet,count,now)){
+    if(!observed().valid())lookup.fail("Address check returned a private route.");
+    continue;
+   }
    if(count<Packet::overhead||(lanOnly&&!from.local()))continue;
    int n=int(count)-Packet::overhead,i=0;
    if(server){for(i=1;i<4;i++)if(peers[i].used&&peers[i].addr==from)break;}
-   else if(!waiting&&!(peers[0].addr==from))continue;
+   else if(!waiting&&!(peers[0].addr==from)&&!replying)continue;
    auto& p=peers[i%4];Message msg;
    auto unlock=[&](const Key& key){return !crypto_secretbox_open_easy((Byte*)&msg,packet.cipher,n+9+crypto_secretbox_MACBYTES,packet.nonce,key.data());};
+   if(replying&&!server&&slot<0){
+    // A different source port may be used for traffic to this guest.
+    // Only switch after a response matching both private invitations.
+    if(n==sizeof(Ticket)&&unlock(replyKey)&&msg.kind==Knock&&
+       !sodium_memcmp(msg.data,ticket.data(),ticket.size())){
+     p.addr=from;helloAt=0;opened=now;endLookup();continue;
+    }
+    if(!(p.addr==from))continue;
+   }
    if(waiting){
     if(n==sizeof(Ticket)&&unlock(entry)&&msg.kind==Knock){
      memcpy(ticket.data(),msg.data,n);
      crypto_generichash(entry.data(),entry.size(),ticket.data(),ticket.size(),nullptr,0);
-     p.addr=from;p.used=true;waiting=false;opened=now;helloAt=0;
+     p.addr=from;p.used=true;waiting=false;opened=now;helloAt=0;endLookup();
     }
     continue;
    }
@@ -360,7 +422,7 @@ struct Link {
      if(!server){stop("The host ended the game");return;}
      ticker.clear(i);p=Peer();handle(i,Bye,msg,0);continue;
     }
-    if(!p.live){p.live=true;for(auto& c:calls)if(c.to==from)c=Call{};handle(i,Welcome,msg,0);}
+    if(!p.live){p.live=true;dialFailed=false;for(auto& c:calls)if(c.to==from)c=Call{};handle(i,Welcome,msg,0);}
     if(msg.kind==Ping&&n==sizeof(uint64_t)){
      uint64_t token;memcpy(&token,msg.data,sizeof token);
      if(server)p.echo(token,now);
@@ -372,19 +434,19 @@ struct Link {
      Key guest;memcpy(guest.data(),msg.data,32);accept(from,guest,now);
     }else if(!server&&slot<0){
      if(n==32&&!sodium_memcmp(peers[0].pub.data(),msg.data,32)){
-      if(msg.kind==Waiting){awaitingApproval=true;continue;}
+      if(msg.kind==Waiting){if(!awaitingApproval)opened=now;awaitingApproval=true;endLookup();continue;}
       if(msg.kind==Declined){stop("The host declined the request.");return;}
      }
      if(msg.kind==Full&&n==32&&!sodium_memcmp(peers[0].pub.data(),msg.data,32)){stop("Squad full (4 players)");return;}
      WelcomeBody w;
      if(msg.kind==Welcome&&msg.read(w,n)&&w.guest==p.pub&&w.slot>=1&&w.slot<=3&&
         !crypto_kx_client_session_keys(p.rx.data(),p.tx.data(),p.pub.data(),secret.data(),w.host.data())){
-      sodium_memzero(secret.data(),secret.size());slot=w.slot;awaitingApproval=false;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
+      endLookup();sodium_memzero(secret.data(),secret.size());slot=w.slot;awaitingApproval=false;p.live=true;p.last=now;sendTo(0,Ping);handle(0,Welcome,msg,0);
      }
     }
    }
   }
-  if(!waiting&&slot<0&&now-opened>(awaitingApproval?31:12)){stop(awaitingApproval?"Host approval timed out.":tailnet?"Check Tailscale access to the host.":"Host unreachable. Check the invite and network.");return;}
+  if(!waiting&&slot<0&&now-opened>(awaitingApproval?31:replying?100:canReply()?25:12)){stop(awaitingApproval?"Host approval timed out.":tailnet?"Check Tailscale access to the host.":"Host unreachable. Check the invite and network.");return;}
   for(int i=0;i<4;i++){
    auto& p=peers[i];if(!p.used||slot<0)continue;
    if(now-p.last>(p.live?12:4)){
