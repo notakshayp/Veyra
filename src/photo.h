@@ -10,7 +10,8 @@ static float photoFocus=12,photoStop=8;
 constexpr int photoSettle=34; // frames held so the temporal resolve is clean
 // The one lens every camera calculation shares.
 static float aimZoom=1; // looking down a sight narrows the view a little
-static float lensNow(){return photoLens>0?photoLens:aimZoom*(keys['Z']?.244f:player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
+static bool worn(){return cam::wanted&&easeTop<1&&!photo&&!photoHold;} // the camera on the chest, in a mission
+static float lensNow(){return photoLens>0?photoLens:aimZoom*(worn()&&!keys['Z']?.930f:keys['Z']?.244f:player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
 namespace optic{
  static U shader,shots[3],frames[3];static int w[3],h[3],stills;
  static void size(int i,int W,int H_){

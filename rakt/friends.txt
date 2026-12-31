@@ -1,59 +1,58 @@
 VEYRA
-A quiet island to walk.
+Land on an island, fight through the infected, reach the cave and break
+the stone. Alone, or with up to three friends.
+
+This is a violent game, with a lot of blood by default. To turn it down:
+Settings, Mission settings, Gore.
 
 You need
   A Mac with Apple silicon (M1 or newer) and macOS 15 or newer.
 
 Install
-  1. Drag "Veyra RAKT" onto the Applications folder.
+  1. Drag "Veyra" onto the Applications folder.
   2. Open it. The first time, macOS says it cannot check the app, because it
      was made at home and not sent to Apple. Press Done.
   3. Open System Settings, then Privacy & Security. Scroll down to the line
-     about Veyra RAKT and press Open Anyway. You only do this once.
+     about Veyra and press Open Anyway. You only do this once.
 
-Play
-  New game asks for a name and makes a world nobody has seen before. It takes
-  ten to twenty seconds. Worlds lists the ones you have made.
-  Continue takes you back to where you stopped.
+Play alone
+  Choose Land on the island. You start on a green headland with a rifle in your
+  hands, and other guns lie around you: look at one and press E to take it.
+  Follow the red storm to the cave.
 
 Play co-op
-  Choose Host online, copy the internet code and share it privately.
-  Friends press Command + V in Play co-op and choose Join game.
-  The host selects Start the mission. Use the same version on every Mac.
-  Choose Microphone to enable Hold V or Automatic. It starts off.
-  If the host has no public route, a friend can choose Create friend code
-  and send it privately. The host selects Paste friend code.
-  A direct connection needs a compatible router or reachable IPv6 on
-  at least one side. Play with people you trust.
+  Everyone needs the same version of the game.
+  The host opens Play co-op, chooses Host online, copies the internet code
+  and sends it to friends privately.
+  Friends copy the code, open Play co-op, press Command + V and choose
+  Join game. Then the host chooses Start the mission.
+  On the same Wi-Fi, the host can choose Host on Wi-Fi instead.
+  If joining fails, a friend can choose Create friend code and send it to the
+  host, who chooses Paste friend code. Some networks still block a direct
+  connection. Play with people you trust.
+  Voice: turn Microphone on in the co-op menu. It starts off.
 
-Walk
-  W A S D      walk              Mouse        look around
+Keys
+  W A S D      move              Mouse        look around
   Shift        run               Space        jump
-  M            map: click anywhere to go there
-  L            headlight         H            frame rate and heat
+  Hold C       quiet steps       L            headlight
+  Click        fire              Right click  aim
+  R            reload            E            take, hit, break a grab
+  1 to 5       choose a gun      Q            back to the last gun
+  F            sound the alarm at a landmark, to defend it
+  N            body camera or clear view
+  H            frame rate and heat
   Esc          menu              Cmd + F      full screen
 
-Weapons (only if you want them)
-  G            take them out, or put them away
-  Click        fire              Right click  aim
-  R            reload            E            strike
-  1 to 5       the weapons       Scroll       switch
-  Ammunition never runs out. Look down to see yourself, or press O (photo
-  mode) to float round the soldier.
-
-The Pale Shore (the story, only if you want it)
-  Esc, then The Pale Shore. You land on a beach with five weapons on the sand. Look
-  at one and press E: it is in your hands. Walk to the red line of light over
-  the middle of the island, go down into the cave under it, and break the stone.
-  They were people once, and they are all over the island. They cannot see:
-  walk softly, and shoot only when you mean it. Some scream when they
-  hear you, and others come.
-  E breaks a grab. Defend a landmark to choose a rune with 1 or 2.
-  After you break the second seam, stay in the hall for a minute.
-  Under Esc, Mission settings has volume, subtitle size and gore controls.
-  Esc, then Leave the island, gives you your walk back.
-  Your own voices and noises: see Library/Application Support/Veyra RAKT/
-  Sounds/READ ME.txt
+Good to know
+  There is no crosshair. Aim with the gun's own sights.
+  They hunt by sound and come from every side. Watch each other's backs.
+  When everything stops and three marks burn in the air, look at one and
+  click it, or press 1, 2 or 3. Each symbol shows what the power does.
+  You never run out of ammunition, but you do have to reload.
+  In the cave, shoot the glowing cracks in the stone.
+  Fire and lightning powers are still a trial and are off. The host can turn
+  them on in Settings, Fire and lightning (trial).
 
 If it feels slow
   Close other busy apps, or choose Settings, then Detail, then Light.

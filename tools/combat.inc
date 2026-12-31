@@ -24,10 +24,6 @@ for(int f=0;f<(contact?1860:1620);f++)@autoreleasepool{
    player.hour=17.6f;dd.start(raid::Surge,42);dd.big=true;lampOn=true;
   }
   if(f>526)steady(f,7.5f,true);
-  if(armed::charge==armed::fullCharge&&raid::tide.cool<=0){
-   int close=0;for(auto&z:horde::zed)close+=raid::lives(z)&&z.away<5;
-   if(close>=3&&raid::releaseWave())printf("Breakwater %.2f hit %d, charge %d\n",f/60.f,raid::tide.struck,armed::charge);
-  }
  }else{
  if(f==480){
   horde::clear();raid::hush();raid::phase=raid::Crossing;

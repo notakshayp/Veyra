@@ -4,8 +4,9 @@ Keep these with every copy of Veyra.
 
 | What | Who | Licence | Details |
 | --- | --- | --- | --- |
-| Soldier, five weapons, hand and body movement | DanlyVostok, SpatialNeglect, bobeer, DJMaesen, Ian Mason, CMU Graphics Lab | CC-BY 4.0; CMU: free for any use | [assets/armed/credits.txt](assets/armed/credits.txt) |
-| The horde: people, movement, voices | LokitoBlu, LasquetiSpice, Ian Mason, CMU Graphics Lab, artisticdude | CC-BY 4.0; CMU: free for any use; voices CC0 | [assets/horde/credits.txt](assets/horde/credits.txt) |
+| Soldier, weapons, hand and body movement | DanlyVostok, SpatialNeglect, bobeer, DJMaesen, Ian Mason, CMU Graphics Lab | CC-BY 4.0; CMU: free for any use | [assets/armed/credits.txt](assets/armed/credits.txt) |
+| The horde: people | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft | MIT | [assets/horde/ROCKETBOX-LICENSE.txt](assets/horde/ROCKETBOX-LICENSE.txt) |
+| The horde: movement, voices | Ian Mason, CMU Graphics Lab, artisticdude | CC-BY 4.0; CMU: free for any use; voices CC0 | [assets/horde/credits.txt](assets/horde/credits.txt) |
 | Gunshots | The Free Firearm Sound Library | CC0 | [assets/armed/credits.txt](assets/armed/credits.txt) |
 | Sea, lake, wind and rain recordings | Luftrum, Dsw4 and others | CC-BY 3.0, public domain, CC0 | [assets/field/credits.txt](assets/field/credits.txt) |
 | Footstep recordings | see the file | CC0 | [assets/field/boots-credits.txt](assets/field/boots-credits.txt) |
@@ -13,13 +14,15 @@ Keep these with every copy of Veyra.
 | Lettering | Liberation Sans, Noto Serif | SIL Open Font License | drawn into `assets/text.bin` by `fonts.mm` |
 | Network encryption | libsodium | ISC | libsodium-LICENSE.txt in the app resources |
 | Voice codec | Opus | BSD 3-Clause | opus-LICENSE.txt in the app resources |
+| Field card paper and ink | Cut from an image made with ChatGPT image generation, as its embedded record states | [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/) | `assets/source/field-cards.png`, `assets/armed/field-paper.png`, `assets/armed/field-ink.png` |
+| Lettering in the visions | UnifrakturCook, j. 'mach' wust and Peter Wiegel | SIL Open Font License 1.1 | [assets/source/fonts/unifrakturcook-OFL.txt](assets/source/fonts/unifrakturcook-OFL.txt) |
 | Engine | RAKT | MIT | [rakt/kit/LICENSE](rakt/kit/LICENSE) |
 
-## The Pale Shore · 0.35.0
+## The Pale Shore · 0.38.0
 
 The source, mission writing, procedural score, radio processing, procedural props, shaders and tests are part of [Veyra by notakshayp](https://github.com/notakshayp/Veyra) under the [MIT licence](LICENSE). The earlier recordings and all model and animation attributions remain in the files above. There are no new third-party models or motion clips in this pass.
 
-The procedural score is available in the listening archive only. The mission and the walk use environmental sound without a backing track. The receiver engravings, Breakwater, crystal fissures and new combat camera are original work for Veyra.
+The procedural score is available in the listening archive only. The mission and the walk use environmental sound without a backing track. The receiver engravings, field card rules and marks, crystal fissures, combat camera, the simulated fire and smoke flipbooks (`assets/armed/gas-*.png`) and the synthesised fire, ice, current and impact sounds are original work for Veyra.
 
 Two outdoor gunshot attacks generated with [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex) are packed in [report.bin](assets/armed/report.bin). The loader blends these into the CC0 firearm recordings for all five weapons. [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/) apply to the generated effects.
 

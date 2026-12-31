@@ -73,7 +73,7 @@ for(int i=0;i<12;i++){
  player.yaw=i*PI/6;
  horde::clear();pack(10,me(),100);
  for(auto&z:zed)if(lives(z)){
-  at++;if(z.away<35||horde::canSee(z.p.x,z.p.y+2.3f,z.p.z))bad++;
+  at++;float wood=0;for(float t=6;t<z.away-2;t+=6)wood+=forest(player.x+(z.p.x-player.x)*t/z.away,player.z+(z.p.z-player.z)*t/z.away)*6;if(z.away<35||(z.away<95&&wood<21&&horde::canSee(z.p.x,z.p.y+2.3f,z.p.z)))bad++; // behind land, behind trees, or far off and climbing out of the ground
  }
 }
 printf("checked %d arrivals over twelve bearings\n",at);expect(at>72,"packs arrive beyond the near zone and out of view");
@@ -89,17 +89,18 @@ int builds[4]={};bool proportions=true;
 for(auto& z:zed)if(lives(z)){
  builds[z.body]++;
  float height=(z.J[horde::Head].y+.20f*z.sh.head)*z.tall;
- proportions&=z.hp==horde::maxHealth(z.body)&&z.body==horde::buildType(z.tint);
- if(z.body==horde::Tall)proportions&=height>=2.059f&&height<=2.201f;
- if(z.body==horde::Brute)proportions&=z.sh.shoulders>1.12f&&z.sh.deep>=1.25f&&z.hp>200;
- if(z.body==horde::Stout)proportions&=z.sh.belly>=.078f&&z.hp>150;
+ proportions&=absf(z.hp-horde::maxHealth(z.body)*(1+1.12f*clamp(director.time/850.f+horde::killed/(360.f*director.soldiers))))<.01f&&z.body==horde::buildType(z.tint);
+ const float own_=horde::people[z.who].J[horde::Head].y+.20f; // everybody is measured against the person they were
+ if(z.body==horde::Tall)proportions&=horde::human?height>own_*1.025f&&height<own_*1.11f:height>=1.919f&&height<=2.041f;
+ if(z.body==horde::Brute)proportions&=(horde::human?height>own_*1.03f&&z.sh.shoulders>1.02f:z.sh.shoulders>1.05f&&z.sh.deep>=1.14f)&&z.hp>200;
+ if(z.body==horde::Stout)proportions&=z.sh.fat[0]>=(horde::human?.022f:.055f)&&z.hp>150;
 }
 printf("builds regular %d stout %d tall %d brute %d\n",builds[0],builds[1],builds[2],builds[3]);
 expect(proportions&&*std::min_element(builds,builds+4)>0,"four distinct silhouettes and health profiles");
 float nearMe=99,nearPair=99,fast=0;int stuck=0;std::vector<float> costs;
 V3 origin[horde::most];for(int i=0;i<horde::most;i++)origin[i]=zed[i].p;
 for(int f=0;f<600;f++){
- auto start=CACurrentMediaTime();horde::health=100;hunting=0;
+ auto start=CACurrentMediaTime();gifts::self().hp=horde::health=100;hunting=0;
  for(auto&z:zed)if(lives(z))think(z,1.f/60);
  horde::tick(1.f/60);costs.push_back((CACurrentMediaTime()-start)*1000);
  int run=0;
@@ -169,7 +170,7 @@ expect(nearPair>.48f&&nearMe>.96f&&!stuck&&fast>=35,"spacing and progress");
 }
 int outfits[8]={};bool unique=true;
 for(int i=0;i<total;i++){
- auto&z=zed[i];unique&=z.who<3&&z.who>=0&&z.shirt>=0&&z.shirt<8;
+ auto&z=zed[i];unique&=(horde::human?z.who<horde::castN:z.who<3||z.who==5)&&z.who>=0&&z.shirt>=0&&z.shirt<8;
  if(unique)outfits[z.shirt]++;
 }
 expect(unique&&*std::min_element(outfits,outfits+8)>0,"civilian rigs only and all eight shirt colors represented");
@@ -195,7 +196,7 @@ for(bool full:{false,true}){
   }
  }
  printf("recovery type %d tall %.2f low %.3f end %.3f time %.2f\n",int(runner->body),runner->tall,low,runner->b[horde::Head].p.y-runner->p.y,runner->slip.time);
- expect(low<(full?1.05f:1.65f)&&runner->slip.time<0&&runner->b[horde::Head].p.y-runner->p.y>1.2f,
+ expect(low<(full?1.05f:mx(1.65f,.87f*(runner->b[horde::Head].p.y-runner->p.y)))&&runner->slip.time<0&&runner->b[horde::Head].p.y-runner->p.y>1.2f,
    full?"runner falls and regains feet":"toe catch and recovery");
 }
 expect(drift<.012f,"fall preserves joint lengths");

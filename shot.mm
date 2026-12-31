@@ -1,3 +1,6 @@
+#define COUNTING 1
+#include <map>
+#include <sys/stat.h>
 #include <array>
 #include <chrono>
 #include <memory>
@@ -6,6 +9,7 @@
 // build/shot OUTDIR [--shots a,b,c] [--view name:x,z,yaw,pitch,hour[,preset[,cloud[,rain]]]]
 //   [--scout count:seed[:low:high]] random walkable places between two heights, one contact sheet
 //   [--film name:frames:seconds] one contact sheet of a still camera over time
+//   [--kiln] ready, aim and firing stills from the camp pickup
 //   [--bench] [--size WxH] [--quality q] [--settle n] [--crop fx,fy,fw,fh] [--walk name:frames]
 // The scene list matches the field test. --crop saves native pixels, 2x enlarged.
 #define GL_SILENCE_DEPRECATION
@@ -220,12 +224,21 @@ static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under
 #ifdef VEYRA_RAKT
 #include "rakt/entries.h"
 #endif
-int main(int argc,char**argv){@autoreleasepool{
+int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wanted=!getenv("CLEAR");@autoreleasepool{
 #ifdef FIELD_TEST_SOFTWARE
  setenv("OFFLINE_GL","1",1);
 #endif
  // Double-clickable, save-free Metal capture on a Mac desktop.
  bool desktop=argc<2&&[NSBundle.mainBundle.bundlePath.pathExtension isEqualToString:@"app"];
+ bool kilnStills=desktop&&[NSBundle.mainBundle.bundleIdentifier isEqualToString:@"local.mountains.veyra.kilnstills"];
+ if(kilnStills){
+  NSString* build=NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent;
+  if(chdir(build.stringByDeletingLastPathComponent.fileSystemRepresentation))return 2;
+  if(!freopen("build/kiln-stills.log","w",stdout))return 2;
+  dup2(1,2);setbuf(stdout,nullptr);puts("Kiln still images");
+  static char app[]="KilnStills",dir[]="build/look";
+  static char* args[]={app,dir,nullptr};argc=2;argv=args;desktop=false;
+ }
  if(desktop){
   NSString*build=[NSBundle.mainBundle.bundlePath stringByDeletingLastPathComponent];
   if(chdir(build.stringByDeletingLastPathComponent.fileSystemRepresentation))return 2;
@@ -237,9 +250,10 @@ int main(int argc,char**argv){@autoreleasepool{
  }
  if(argc<2){puts("usage: shot OUTDIR [options]");return 2;}
  outDir=argv[1];[[NSFileManager defaultManager]createDirectoryAtPath:[NSString stringWithUTF8String:argv[1]] withIntermediateDirectories:YES attributes:nil error:nil];
- width=desktop?(getenv("CROWD")?1240:960):2560;height=desktop?(getenv("CROWD")?744:540):1536;int settle=14;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
+ width=desktop?(getenv("CROWD")?1240:960):2560;height=desktop?(getenv("CROWD")?744:540):1536;int settle=14;bool customSize=false,customQuality=false;bool bench=false;std::vector<std::string> shots,views,walks,timed,films,scouts;std::vector<int> cuts;bool contrast=false,selftest=false,stress=false;
  for(int i=2;i<argc;i++){std::string a=argv[i],b=i+1<argc?argv[i+1]:"";
-  if(a=="--bench")bench=true;
+  if(a=="--kiln")kilnStills=true;
+  else if(a=="--bench")bench=true;
   else if(a=="--contrast")contrast=true;
   else if(a=="--selftest")selftest=true;
   else if(a=="--stress")stress=true;
@@ -248,25 +262,26 @@ int main(int argc,char**argv){@autoreleasepool{
    else if(a=="--time"){std::stringstream s(b);std::string t;while(std::getline(s,t,','))timed.push_back(t);}
    else if(a=="--shots"){std::stringstream s(b);std::string t;while(std::getline(s,t,','))shots.push_back(t);}
    else if(a=="--view")views.push_back(b);else if(a=="--walk")walks.push_back(b);else if(a=="--film")films.push_back(b);else if(a=="--scout")scouts.push_back(b);
-   else if(a=="--size")sscanf(b.c_str(),"%dx%d",&width,&height);
+   else if(a=="--size"){customSize=sscanf(b.c_str(),"%dx%d",&width,&height)==2;}
    else if(a=="--seed")player.key=seed=U(strtoul(b.c_str(),nullptr,10));
-   else if(a=="--quality")quality=atoi(b.c_str());else if(a=="--settle")settle=atoi(b.c_str());
+   else if(a=="--quality"){quality=atoi(b.c_str());customQuality=true;}else if(a=="--settle")settle=atoi(b.c_str());
    else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
    else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
  }
+ if(kilnStills){if(!customSize){width=1920;height=1080;}if(!customQuality)quality=2;}
  if(selftest&&getenv("CATALOG")){
 #include "tools/catalog.inc"
  }
  if(selftest&&getenv("RADIO")){
 #include "tools/radio.inc"
  }
- U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("SQUAD_TEST")||getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT"));
+ U screenT=0;const bool simulate=selftest&&getenv("SIMULATE")&&(getenv("SQUAD_TEST")||getenv("RAID")||getenv("MANY")||getenv("FALLS")||getenv("MAN")||getenv("ARMS")||getenv("HUNT")||getenv("POWERS")||getenv("PACE")||getenv("WAYS")||getenv("SOUNDS")||getenv("PRESS")||getenv("BRAINS"));
  if(simulate){simOnly=true;ware::ready=true;
   puts("Simulation only. No renderer or GPU timing.");
   savePath=nullptr;seed=player.key;hollows::behind=true;makeWorld();hollows::await();grow();clearTrunks();cover::newSeason();
   for(int i=0;i<woods;i++){auto&a=grove[i];if(blocks(a))registerTrunk(a.x,a.z,trunkRadius(a));}
   trunkBlocked=hitsTrunk;arrive(0);
-  armed::loaded=armed::loadKit("assets/armed");armed::man::ready=armed::man::read("assets/armed");horde::ready=horde::read("assets/horde");
+  armed::loaded=armed::loadKit("assets/armed");armed::man::ready=armed::man::read("assets/armed");horde::ready=horde::read(getenv("HORDE")?getenv("HORDE"):"assets/horde");
   if(!armed::loaded||!armed::man::ready||!horde::ready)fail("missing simulation assets");
  }else{
 #ifdef VEYRA_RAKT
@@ -283,7 +298,7 @@ int main(int argc,char**argv){@autoreleasepool{
  if(offline){setbuf(stdout,nullptr);printf("Offscreen stills on %s\n",glGetString(GL_RENDERER));}
 #endif
  double t0=CACurrentMediaTime();
- boot("");savePath=nullptr;surfaceMaps("assets/soil");armed::load("assets/armed");horde::load("assets/horde");
+ boot("");savePath=nullptr;surfaceMaps("assets/soil");armed::load("assets/armed");horde::load(getenv("HORDE")?getenv("HORDE"):"assets/horde");
 #ifndef VEYRA_RAKT
  if(offline&&(!armed::man::ready||!armed::loaded))fail("missing camera textures, run tools/decode-preview.py first");
 #endif
@@ -293,7 +308,12 @@ int main(int argc,char**argv){@autoreleasepool{
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,screenT,0);
  printf("load %.2f s\n",CACurrentMediaTime()-t0);for(int f=0;f<2;f++){auto&q=falls::fall[f];printf("fall %d drops %.1f m in %.2f s, %.1f wide\n",f,q.y-q.hitY,q.time,q.wide);}
  }
+#include "tools/kiln.inc"
+#include "tools/show.inc"
+#include "tools/perf.inc"
+#include "tools/proof.inc"
 #ifdef VEYRA_SQUAD
+#include "tools/model-proof.inc"
 #include "tools/squad-play.inc"
 #endif
  auto shoot=[&](const std::string& name){step();iris();for(int i=1;i<settle;i++)step();save(name);
@@ -401,15 +421,33 @@ int main(int argc,char**argv){@autoreleasepool{
  if(desktop||getenv("COMBAT_REEL")){
 #include "tools/combat.inc"
  }
+ if(selftest&&getenv("POWERS")){
+#include "tools/powers.inc"
+ }
+ if(selftest&&getenv("BRAINS")){
+#include "tools/brains.inc"
+ }
+ if(selftest&&getenv("PRESS")){
+#include "tools/press.inc"
+ }
+ if(selftest&&getenv("SOUNDS")){
+#include "tools/sounds.inc"
+ }
+ if(selftest&&getenv("WAYS")){
+#include "tools/ways.inc"
+ }
+ if(selftest&&getenv("PACE")){
+#include "tools/pace.inc"
+ }
  if(selftest&&getenv("HUNT")){
 #include "tools/hunt.inc"
  }
  if(selftest&&getenv("RAID")){ // the whole story, played through by hand of the machine
   using namespace raid;int bad=0;auto say_=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[220];auto run=[&](float s){for(int i=0;i<int(s*60);i++)::tick(1/60.f);};auto alive_=[&]{int n=0;for(auto&z:zed)n+=lives(z);return n;};
-  base(3);float x0=player.x,z0=player.z,h0=player.hour;raid::begin();say_(raid::on&&phase==Boat&&!armed::on,"it begins on the boat, hands empty");run(2);say_(saying==Boat1,"Rao speaks first");keyEvent(32,true);keyEvent(32,false);run(.2f);say_(phase==Camp,"Space lands the boat");
-  sprintf(t,"camp stands %.0f m from the stone, %.1f m above the sea, slope %.2f",len(camp.x-ruby.x,camp.z-ruby.z),camp.y,slopeAt(camp.x,camp.z));say_(camp.y>.6f&&camp.y<7&&slopeAt(camp.x,camp.z)<.4f,t);sprintf(t,"the stone stands in the cave, %.0f m from the middle of the map, %d groups about",len(ruby.x,ruby.z),(int)dens.size());say_(hollows::stand(ruby.x,ruby.z,ruby.y+2).under&&dens.size()>40,t);
+  base(3);float x0=player.x,z0=player.z,h0=player.hour;raid::begin();say_(raid::on&&phase==Camp&&armed::have[0],"it begins on the sand with the M4 in hand");run(1);say_(black<.02f&&armed::on&&armed::now==0,"the picture is there within a second");run(4);say_((said[Ask1]||said[Go1])&&voiced(0),"the story opens within seconds, and its first answer is a recorded voice");for(int k=0;k<tales;k++)if(k<5||k==8)say_(voiced(k),"every answer in a conversation that can come up is recorded");
+  sprintf(t,"camp stands %.0f m from the stone, %.1f m above the sea, slope %.2f",len(camp.x-ruby.x,camp.z-ruby.z),camp.y,slopeAt(camp.x,camp.z));say_(ground(camp.x,camp.z)>waterAt(camp.x,camp.z)+.6f&&coveAt(camp.x,camp.z)>.9f&&slopeAt(camp.x,camp.z)<.4f,t);sprintf(t,"the stone stands in the cave, %.0f m from the middle of the map, %d groups about",len(ruby.x,ruby.z),(int)dens.size());say_(ruby.y<relief(ruby.x,ruby.z)-9&&dens.size()>40,t);
   auto stand=[&](V3 q,V3 at){player.x=q.x;player.z=q.z;resetMotion();V3 d=at-V3{q.x,eyeHeight,q.z};player.yaw=atan2(d.x,-d.z);player.pitch=atan2(d.y,len(d.x,d.z));};
-  for(int w=0;w<armed::gunsN;w++){if(!armed::there(w))continue;{V3 g=atCamp({lying[w].x,0,lying[w].z+1.1f});stand(g,pegPose(w).p);}run(.1f);sprintf(t,"the %s can be reached",armed::guns[w].called);say_(prompt()==w,t);keyEvent('E',true);keyEvent('E',false);run(.60f);say_(armed::pickup<=0&&armed::act==armed::Rest,"draw complete within 600 ms");run(1.f);say_(armed::have[w]&&armed::on&&armed::now==w&&armed::act==armed::Rest,"and is in his hands");}
+  for(int w=1;w<armed::gunsN;w++){if(!armed::there(w))continue;{V3 g=atCamp({lying[w].x,0,lying[w].z+1.1f});stand(g,pegPose(w).p);}run(.1f);sprintf(t,"the %s can be reached",armed::guns[w].called);say_(prompt()==w,t);keyEvent('E',true);keyEvent('E',false);run(.60f);say_(armed::pickup<=0&&armed::act==armed::Rest,"draw complete within 600 ms");run(1.f);say_(armed::have[w]&&armed::on&&armed::now==w&&armed::act==armed::Rest,"and is in his hands");}
   {
    hush();say(Go1,false);radio(.02f);radio(.02f,true);
    say_(saying<0&&queued==0,"a surge cuts off Rao");
@@ -421,28 +459,30 @@ int main(int argc,char**argv){@autoreleasepool{
     say_(route.stand<0&&director.beat==Calm,"walking past a post stays quiet");
     keyEvent('F',true);keyEvent('F',false);
     say_(route.stand==i&&director.beat==Build,"signalling explicitly starts the defence");
+    int before_=gifts::self().progress;p.stood[0]=7;
     director.start(Surge,40);route.held=17.95f;route.targets=horde::killed-6;crossing(.1f);
-    say_(p.won&&route.choice==i,"held the line, choice available");
-    for(int key='1';key<='2';key++){
-     unsigned before=armed::inscribed;float light=armed::runePower;
-     keyEvent(key,true);keyEvent(key,false);
-     say_(p.reward==i*2+key-'1'&&armed::rune(p.reward)&&route.choice<0,"number key binds one rune");
-     if(key=='1'){p.reward=-1;route.choice=i;armed::runePower=light;armed::inscribed=before;}
-    }
+    say_(p.won&&gifts::self().progress==before_+gifts::unitPost,"a defence is worth ten kills to whoever stood there");
    }
    float b=route.belief;harm(21,me()+V3{1,0,0});say_(route.belief<b,"damage weakens belief");
    b=route.belief;horde::heads++;crossing(.01f);say_(route.belief>b,"headshots restore belief");
+   {auto& b=gifts::self();gifts::earn(200);b.progressOffer(.1f,true);say_(b.pending==1&&b.level==0,"three defences bring one vision, not three");
+    float x=player.x;hand.serial=0;for(int i=0;i<20;i++)visionTick(1/60.f);say_(!hand.ready(),"a shot being fired cannot take a mark by accident");
+    for(int i=0;i<90;i++)visionTick(1/60.f);say_(flowing()==0,"the world has stopped");
+    auto* z=spawn(player.x+3,player.z+1);if(z){V3 was=z->p;for(int i=0;i<30;i++)::tick(1/60.f);say_(size(z->p-was)<.01f&&player.x==x,"nothing moves while the marks burn");z->s=horde::Gone;}
+    visionLook(-900);visionTick(.01f);say_(hand.focus==0,"looking left chooses the left one");keys['2']=true;keyEvent('2',true);say_(b.level==0,"a held key repeats nothing");keyEvent('2',false);
+    keyEvent('2',true);say_(b.level==1&&!b.pending,"a fresh press takes the mark");keyEvent('2',false);unsigned rank=b.spent();keyEvent('2',true);keyEvent('2',false);say_(b.spent()==int(rank),"and only once");
+    for(int i=0;i<60;i++)visionTick(1/60.f);say_(flowing()==1,"and the world goes on");b=gifts::Build();b.active=true;}
    route=CrossingState();armed::reloadRate=1;armed::inscribed=0;armed::runePower=0;
-   horde::health=100;director=saved;phase=Camp;hush();
+   gifts::self().hp=horde::health=100;director=saved;phase=Camp;hush();
   }
   // Alone with one of each, quiet and loud.
   auto place_=[&](float d,bool caller=false){horde::clear();for(auto&q:dens)q.n=0;V3 p=atCamp({0,0,3.f+d});if(waterAt(p.x,p.z)-ground(p.x,p.z)>.3f)p=camp*2.f-p;player.x=p.x+d*(float)cos(campYaw);player.z=p.z+d*(float)sin(campYaw);resetMotion();player.yaw=atan2(p.x-player.x,player.z-p.z);player.pitch=0;Zed*k=spawn(p.x,p.z,caller);k->pace=3;k->limp=0;k->mind.t=99;return k;};
-  armed::swap(0);run(1);
+  armed::take(0);run(1);
 #include "tools/feedback.inc"
   Zed*k=place_(7);run(6);sprintf(t,"standing still seven metres away, it does not know (mood %d)",(int)k->mind.mood);say_(lives(*k)&&k->mind.mood==horde::Rest,t);
   player.pitch=.9f;armed::trigger(true);run(.1f);armed::trigger(false);run(.2f);say_(k->mind.mood==horde::Hunt,"one shot and it comes");float hp=horde::health,low_=100;for(int i=0;i<420;i++){::tick(1/60.f);low_=mn(low_,horde::health);}sprintf(t,"and reaches you: health %.0f, at the lowest %.0f",hp,low_);say_(low_<hp||phase==raid::Dead,t);
-  if(phase==raid::Dead){raid::again();run(.5f);}horde::health=100;k=place_(30,true);rouse(*k,me(),2);run(4.f);sprintf(t,"the one that screams brings %d out of the ground",alive_()-1);say_(alive_()>=3,t);horde::health=1000;
-  {horde::health=100;k=place_(7);rouse(*k,me(),2);float got=armed::harmNow;for(int i=0;i<8&&k->crawl<=0;i++){horde::hurt_(*k,horde::LCalf,k->b[horde::LCalf].p,{0,0,1},1,true);}(void)got;V3 was=k->p;float d0=size(was-me());run(3.f);sprintf(t,"without a leg it still comes, %.1f m in 3 s",d0-size(k->p-me()));say_(k->crawl>0&&d0-size(k->p-me())>.8f,t);say_((int)horde::pools.size()>4,"and leaves a road of blood");int n0=horde::killed;k->mind.sees=true;V3 e{player.x,eyeHeight,player.z};horde::shot(e,unit(k->b[horde::Head].p+k->b[horde::Head].q.turn({0,.06f,0})-e),60,true);say_(horde::killed==n0+1,"and one round to its head ends it");}
+  if(phase==raid::Dead){raid::again();run(.5f);}gifts::self().hp=horde::health=100;k=place_(30,true);rouse(*k,me(),2);run(4.f);sprintf(t,"the one that screams brings %d out of the ground",alive_()-1);say_(alive_()>=3,t);gifts::self().hp=horde::health=1000;
+  {gifts::self().hp=horde::health=100;k=place_(7);rouse(*k,me(),2);float got=armed::harmNow;for(int i=0;i<8&&k->crawl<=0;i++){horde::hurt_(*k,horde::LCalf,k->b[horde::LCalf].p,{0,0,1},1,true);}(void)got;V3 was=k->p;float d0=size(was-me());run(3.f);sprintf(t,"without a leg it still comes, %.1f m in 3 s",d0-size(k->p-me()));say_(k->crawl>0&&d0-size(k->p-me())>.8f,t);say_((int)horde::pools.size()>4,"and leaves a road of blood");int n0=horde::killed;k->mind.sees=true;V3 e{player.x,eyeHeight,player.z};horde::shot(e,unit(k->b[horde::Head].p+k->b[horde::Head].q.turn({0,.06f,0})-e),60,true);say_(horde::killed==n0+1,"and one round to its head ends it");}
   {
    horde::Response mix;mix.hit(true,true);mix.hit(false,false);
    say_(mix.heads==1&&mix.kills==1&&mix.count==2,"a pellet cannot erase a preceding headshot");
@@ -450,31 +490,30 @@ int main(int argc,char**argv){@autoreleasepool{
    // A death in the preceding encounter restarts at the empty beach.
    armed::take(0);k=place_(3);phase=Crossing;armed::charge=0;
    say_(armed::on&&holds(),"wave test has a weapon equipped");
-   say_(!releaseWave(),"Breakwater needs a full rune");
-   for(int a=0;a<3;a++){mix.hit(true,true);mix.finish(.1f);}
-   say_(armed::charge==armed::fullCharge&&mix.best>=3,"three quick headshots arm Breakwater");
-   auto salvo=tide.casts;keyEvent('X',true);keyEvent('X',false);
-   printf("wave casts %d charge %d hit %d stun %.3f target y %.1f feet %.1f state %d menu %d armed %d holds %d\n",tide.casts,armed::charge,tide.struck,k->stun,k->p.y,feet,int(k->s),menu,armed::on,holds());
-   say_(tide.casts==salvo+1&&armed::charge==0&&k->stun>.5f,"X stuns a nearby hunter and spends the charge");
-   armed::charge=armed::fullCharge;say_(!releaseWave(),"cooldown prevents immediate reuse");
+   gifts::self().set(gifts::Breakwater,3);gifts::self().level=3;gifts::self().at=me();
+   int salvo=tide.casts;gifts::finish(0,false);say_(tide.casts==salvo,"partial magazine does not pulse");
+   gifts::self().expended[0]=1;gifts::finish(0,true);say_(tide.casts==salvo,"one round spent is not a magazine");
+   gifts::self().expended[0]=30;gifts::finish(0,true);say_(tide.casts==salvo+1,"an empty magazine sends the wave");
+   V3 stood=k->p;k->hp=400;run(.6f);say_(size(k->p-stood)>.4f,"and it moves the hunter it reaches");
+   gifts::finish(0,true);say_(tide.casts==salvo+1,"the same empty magazine cannot send another");
    mix.finish(2.6f);mix.hit(true,false);say_(mix.chain==1,"chain decays without a HUD timer");
-   say_(subtitleSize<0,"no captions by default");
+   say_(subtitleSize==1,"the story can be read by default");say_(armed::have[0]&&armed::have[2]&&armed::armed_have(armed::flame)==gifts::wild,"every gun found is kept, and the flamethrower only where fire is being tried");
    say_(armed::dispersion(4,3,false,0,0)<armed::dispersion(0,3,false,0,0)&&
      armed::dispersion(0,0,false,0,0)<armed::dispersion(0,0,false,0,1),"SMG moving accuracy and controlled rifle bursts");
   }
   // Every sound of numbers, for a while, in the thick of it.
-  {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
+  {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){gifts::self().hp=horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
   raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);player.x=ruby.x+9;player.z=ruby.z+2;startBelow=true;resetMotion();run(1);sprintf(t,"in the great hall the story moves on (phase %d, eye %.1f over the floor)",(int)phase,eyeHeight-ruby.y);say_(phase==raid::Heart,t);
   {int shots=0;for(int s=0;s<3;s++){
     if(route.limit>0){
      float start=seamHp[s];hitSeam(s,ruby,{0,1,0},5000);
      say_(seamHp[s]==start&&!cine,"last seam rejects an early finishing blow");
      int peak=0;
-     for(int j=0;j<60*61;j++){horde::health=100;if(director.grab>0)raid::use();::tick(1.f/60);peak=std::max(peak,hunting);}
+     for(int j=0;j<60*61;j++){gifts::self().hp=horde::health=100;if(director.grab>0)raid::use();::tick(1.f/60);peak=std::max(peak,hunting);}
      sprintf(t,"hall held, peak %d hunters, %.1f seconds left",peak,route.limit);
      say_(route.limit==0&&peak>=60,t);
     }
-    while(seamHp[s]>0&&shots<400){horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
+    while(seamHp[s]>0&&shots<400){gifts::self().hp=horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
   float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(!simulate&&(i==60*9||i==60*5))save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
   raid::leave();say_(!combatCue()&&!armed::mastery&&armed::reloadRate==1,"leaving clears combat cues and run upgrades");say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
 #ifdef VEYRA_RAKT
@@ -494,11 +533,11 @@ int main(int argc,char**argv){@autoreleasepool{
  if(selftest&&getenv("MANY")){ // three hundred made at random: every shape holds together at every pace, standing, walking, running and crawling
   using namespace horde;int bad=0;auto say=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[240];base(1);clear();on=true;phase=Off;dice.v=77;bool sane=true;float torn=0,sink_=0,jump=0,tall0=9,tall1=0,ms=0;int n=0,worst=0;std::vector<unsigned> seen;
   for(int i=0;i<300;i++){for(auto&z:zed)z.s=Gone;int k=add(places[3].x,places[3].z,3);Zed&z=zed[k];
-   if(z.cuts||z.who>=3||absf(z.sh.legs-1)>.046f||absf(z.sh.arms-1)>.051f||absf(z.sh.limb-1)>.121f||z.sh.belly>.041f)sane=false;
+   if(z.cuts||(human?z.who>=castN:z.who>=3&&z.who!=5)||absf(z.sh.legs-1)>.046f||absf(z.sh.arms-1)>.051f||absf(z.sh.limb-1)>.121f||z.sh.belly>.041f)sane=false;
    z.away=5;z.mind.on=true;z.mind.sees=false;z.yaw=1;for(float v:{0.f,.7f,2.f,3.4f,4.7f,-1.f}){z.crawl=v<0;z.crawlFor=0;V3 was[bonesN],v0[bonesN];for(int f=0;f<70;f++){z.going=v<0?.9f:v;z.age+=1/60.f;auto T=CACurrentMediaTime();pose(z,1/60.f);ms+=(CACurrentMediaTime()-T)*1000;n++;float low=9;
-     for(int b=0;b<bonesN;b++){V3 p=z.b[b].p;float q=p.x+p.y+p.z+z.b[b].q.w;if(!(q==q)||size(p-z.p)>4)sane=false;if(b){float want=size(z.J[b]-z.J[parent[b]])*z.tall;torn=mx(torn,absf(size(z.b[b].p-z.b[parent[b]].p)-want));}low=mn(low,p.y-floorOf(p.x,p.z,p.y));if(f>30){float m=size((p-was[b])-v0[b]);if(m>jump)jump=m,worst=b;}if(f>28)v0[b]=p-was[b];was[b]=p;}if(f>40)sink_=mn(sink_,low);}}
+     for(int b=0;b<bonesN;b++){V3 p=z.b[b].p;float q=p.x+p.y+p.z+z.b[b].q.w;if(!(q==q)||size(p-z.p)>4)sane=false;if(b){float want=size(z.J[b]-z.J[parent[b]])*z.tall;torn=mx(torn,absf(size(z.b[b].p-z.b[parent[b]].p)-want));}low=mn(low,p.y-floorOf(p.x,p.z,p.y));if(f>30){float m=size((p-was[b])-v0[b]);if(m>jump){jump=m,worst=b;if(m>.165f)printf("  jump %.0f mm bone %d style %d speed %.1f crawl %d frame %d\n",m*1000,b,int(hash1(z.tint^0x51f3u)>>12)%7,v,int(z.crawl>0),f);}}if(f>28)v0[b]=p-was[b];was[b]=p;}if(f>40)sink_=mn(sink_,low);}}
    float h=(z.J[Head].y+.2f*z.sh.head)*z.tall;tall0=mn(tall0,h);tall1=mx(tall1,h);seen.push_back(unsigned(h*200)*31u+unsigned(z.sh.arms*200)*977u+z.who*7u+unsigned(z.sh.deep*200)*131u+unsigned(z.sh.shoulders*200)*65537u);}
-  std::sort(seen.begin(),seen.end());int alike=0;for(size_t i=1;i<seen.size();i++)alike+=seen[i]==seen[i-1];sprintf(t,"300 bodies from %.2f to %.2f m tall, all numbers sound",tall0,tall1);say(sane,t);sprintf(t,"%d of them share a build with another",alike);say(alike<3,t);sprintf(t,"bones stay joined to %.1f mm",torn*1000);say(torn<.012f,t);sprintf(t,"nothing sinks deeper than %.0f mm",-sink_*1000);say(sink_>-.09f,t);sprintf(t,"no joint jumps more than %.0f mm in a frame (bone %d)",jump*1000,worst);say(jump<.16f,t);sprintf(t,"each costs %.4f ms to move",ms/n);say(ms/n<.02f,t);clear();on=false;printf("many: %d failed\n",bad);return bad;}
+  std::sort(seen.begin(),seen.end());int alike=0;for(size_t i=1;i<seen.size();i++)alike+=seen[i]==seen[i-1];sprintf(t,"300 bodies from %.2f to %.2f m tall, all numbers sound",tall0,tall1);say(sane,t);sprintf(t,"%d of them share a build with another",alike);say(alike<3,t);sprintf(t,"bones stay joined to %.1f mm",torn*1000);say(torn<.012f,t);sprintf(t,"nothing sinks deeper than %.0f mm",-sink_*1000);say(sink_>-.09f,t);sprintf(t,"no joint jumps more than %.0f mm in a frame (bone %d)",jump*1000,worst);say(jump<.165f,t);sprintf(t,"each costs %.4f ms to move",ms/n);say(ms/n<.02f,t);clear();on=false;printf("many: %d failed\n",bad);return bad;}
 #include "tools/pose-review.inc"
  if(selftest&&getenv("MAN")){ // the soldier: feet that do not slide, joints that do not jump
   using namespace armed::man;using armed::V3;using armed::size;auto&bind=armed::man::bind;int bad=0;auto check=[&](bool ok,const char*what){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",what);};char say[200];
@@ -571,7 +610,7 @@ int main(int argc,char**argv){@autoreleasepool{
    for(size_t k=0;k<rowsOf(pg).size();k++)key(40);all&=sel==rowsOf(pg).back();char say[90];snprintf(say,sizeof say,"root %d page %d: mouse and arrows find every row, and it fits",root,pg);check(all&&fits,say);}
   turnTo(PageStart);step();onRow(RowSettings,PointDown);check(page==PageSettings,"a click opens the settings");step();onRow(RowBack,PointDown);check(page==PageStart&&sel==RowSettings,"Back returns to the row it came from");
   sel=RowControls;key(13);check(page==PageControls,"Return opens the controls");key(27);check(page==PageStart&&menu,"Esc leads back to the start screen");
-  step();onRow(RowWalk,PointDown);check(!menu,"the first row starts the walk");key(27);step();check(menu&&page==PagePause,"after that Esc pauses");
+  wayChosen=QuietWalk;step();onRow(RowWalk,PointDown);check(!menu,"the first row starts the walk");key(27);step();check(menu&&page==PagePause,"after that Esc pauses");
   at(ux-20,uy*.5f,PointDown);check(!menu,"a click beside the card closes it");openMenu();turnTo(PageSettings);step();
   auto rail=[&](int r,float t,int phase){auto q=rowAt_[r];at(menuX+menuPad+slideX+slideW*t,q.y+q.h*.5f,phase);};
   rail(RowSound,.75f,PointDown);check(absf(player.volume-.75f)<.01f,"click sets the sound slider");

@@ -81,7 +81,7 @@ static int shadowIndices;
 // Rings of square cells round the walker, each twice as coarse as the last.
 // The far rings are wide, so ridges two kilometres off are still drawn every
 // 8 m. The index buffer is cut into blocks and only those in view are drawn.
-static float lensNow();namespace surf{extern float view[4];}
+static float lensNow();static bool worn();namespace surf{extern float view[4];}
 struct Block_{float x0,z0,x1,z1;int first,count,level;}; // in cells
 constexpr int rings=8,ringWide[rings]={96,96,96,96,128,192,192,192};
 static std::vector<Block_> blocks_;static std::vector<GLsizei> drawN;static std::vector<const void*> drawAt;
@@ -188,7 +188,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -233,7 +233,7 @@ void use(U id){
  glUniform4f(glGetUniformLocation(id,"viewp"),(float)width/height,passId==1&&dive?1.25f:lensNow()*(passId==1?1.14f:1.f),elapsed,passId);
  vault::uniforms(id);falls::uniforms(id);glUniform4f(glGetUniformLocation(id,"tarnAt"),LX,LZ,LRX,LRZ);armedUniforms(id);
  glUniform4f(glGetUniformLocation(id,"weather"),p.cloud,p.rain,p.wet,p.mist);
- glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,p.grade);
+ glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,worn()?10.f:float(p.grade));
  glUniform4f(glGetUniformLocation(id,"other"),p.hour,1.f/rw,1.f/rh,id==sea?mirrorHeight:eyeHeight);
  light::uniforms(id,(int)passId,cascadeId);
 #ifdef __APPLE__
@@ -294,11 +294,27 @@ void objects(int pass){
  flight::draw();
 #ifdef __APPLE__
 #endif
- if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);horde::draw(pass==1?1:0);raid::draw(pass);raid::hung(pass);timber::draw(pass);
+ if(pass==1)glEnable(GL_CLIP_DISTANCE0);vault::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);armed::man::draw(pass);
+#ifdef COUNTING
+ if(!strstr(trial::off,"crowd"))
+#endif
+ horde::draw(pass==1?1:0);raid::draw(pass);raid::hung(pass);
+#ifdef COUNTING
+ if(!strstr(trial::off,"trees"))
+#endif
+ timber::draw(pass);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);cover::draw(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
  if(!pass)STAGE(2);
+
+#ifdef COUNTING
+ const char* off_=trial::off;if(strstr(off_,"land"))return;
+#endif
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);drawLand(pass);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
  if(!pass)STAGE(4);
+
+#ifdef COUNTING
+ if(strstr(off_,"sky"))return;
+#endif
  if(pass!=2){glDepthFunc(GL_LEQUAL);quad(sky);glDepthFunc(GL_LESS);}
 }
 // One cascade a frame: the close one every second frame, the others every
@@ -425,7 +441,11 @@ auto&p=player;
  STAGE(0);
  {
   glBindFramebuffer(GL_FRAMEBUFFER,shadowF);
-  glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,0);sunShadows();
+  glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,0);
+#ifdef COUNTING
+  if(!strstr(trial::off,"shadow"))
+#endif
+  sunShadows();
   glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,tex[6]);
  }
  STAGE(1);
@@ -437,11 +457,25 @@ auto&p=player;
  glActiveTexture(GL_TEXTURE0+3);glBindTexture(GL_TEXTURE_2D,tex[3]);if(mirror)glGenerateMipmap(GL_TEXTURE_2D);
  objects(0);
  STAGE(5);
- light::shadeContacts();falls::begin();
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"contacts"))
+#endif
+ {light::shadeContacts();}
+ falls::begin();
  glBindFramebuffer(GL_FRAMEBUFFER,worldF);glViewport(0,0,rw,rh);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);passId=0;
  falls::water();
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"sea"))
+#endif
  surf::draw(opticalDT);
- falls::spray();life::draw();falls::haze();
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"falls"))
+#endif
+ {falls::spray();life::draw();falls::haze();}
+
  if(p.rain>.013f&&surf::view[3]<.5f){
   glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   glDepthMask(GL_FALSE);use(precipitation);glBindVertexArray(quadVA);
@@ -451,7 +485,15 @@ auto&p=player;
  STAGE(6);
  glDisable(GL_DEPTH_TEST);
  glActiveTexture(GL_TEXTURE0+4);glBindTexture(GL_TEXTURE_2D,tex[4]);glGenerateMipmap(GL_TEXTURE_2D);
- meterScene(opticalDT);
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"meter"))
+#endif
+ {meterScene(opticalDT);}
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"post"))
+#endif
  light::temporal();
  int developed=optic::blur(ow,oh,light::jx,light::jy);armed::draw();
  // Develop at render resolution, then upscale to the window.
@@ -466,19 +508,33 @@ auto&p=player;
   glUniform3f(glGetUniformLocation(post,"prevFront"),was[0],was[1],was[2]);
   glUniform3f(glGetUniformLocation(post,"prevSide"),was[3],was[4],was[5]);
   glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);
-  glUniform1f(glGetUniformLocation(post,"shutter"),p.grade==8?.30f:p.grade>=5?.5f:0.f); // only the camera looks blur a turn of the head
+  glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:easeTop<1?.20f:.5f);
+  glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
+  // The strap gives a little: the camera leans into a turn, drops with every
+  // step and jumps with a shot. Everything it sees moves together, the gun and
+  // its sights too, so nothing aimed goes astray.
+  {static float wasYaw=0,spin_=0;float dt=mn(.05f,opticalDT),turn_=player.yaw-wasYaw;wasYaw=player.yaw;if(absf(turn_)>.6f)turn_=0;spin_+=(clamp(turn_/mx(.004f,dt),-5.f,5.f)-spin_)*mn(1,dt*9);
+   float go=clamp(len(vx,vz)/6.5f),calm=(1-.72f*armed::aim)*(armed::raid_soft()?.35f:1.f);cam::shock=mx(cam::shock*expf(-dt*11),mn(1,armed::flashNow*.8f));float j=cam::shock*sinf(elapsed*91);
+   cam::roll+=((-.016f*spin_+.020f*go*sinf(gait)+.004f*sinf(elapsed*.8f))*calm+.007f*j-cam::roll)*mn(1,dt*14);cam::x+=((.0045f*go*sinf(gait)+.0016f*sinf(elapsed*1.1f))*calm+.002f*j-cam::x)*mn(1,dt*14);cam::y+=((.0085f*go*absf(cosf(gait))+.0020f*sinf(elapsed*1.7f))*calm+.004f*cam::shock-cam::y)*mn(1,dt*14);
+   glUniform4f(glGetUniformLocation(post,"body"),cam::roll,cam::x,cam::y,worn()?1.f:0.f);glUniform2f(glGetUniformLocation(post,"jelly"),clamp(spin_*.011f,-.045f,.045f)*calm,cam::shock*calm);cam::haste+=(mn(1,absf(spin_)*.42f+go*.45f+cam::shock*.5f)-cam::haste)*mn(1,dt*10);glUniform4f(glGetUniformLocation(post,"glass"),cam::blood,cam::wet,cam::seed,fmodf(elapsed,600));}
   quad(post);
   memcpy(prevCam,now,sizeof now);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
+
+ glUseProgram(present);glUniform2f(glGetUniformLocation(present,"fuzz"),worn()?cam::fuzz:0.f,cam::haste);
  quad(present);
 #ifdef __APPLE__
 #endif
  eyeHeight=rest;armed::man::after();
 #ifdef __APPLE__
 #endif
- drawUI();
+
+#ifdef COUNTING
+ if(!strstr(trial::off,"ui"))
+#endif
+ {drawUI();}
 #ifdef FIELD_TEST
  gpuEnd();
 #endif

@@ -37,30 +37,46 @@ struct Soldier {
     gun<armed::gunsN&&armed::there(gun)&&act<=armed::Striking;
  }
 };
-struct Round{V3 origin,dir;U id;int gun;};
-struct Command{Soldier soldier;Round shots[3];U signal,choose,wave,runId;int rune;};
+struct Round{V3 origin,dir;U id;int gun,left;};
+struct Command{Soldier soldier;Round shots[3];U signal,ticket,runId;int choice;};
 struct Result{U hit,kill,head,fire,cast;};
+struct Progress{
+ gifts::Deck deck;float hp,fire,harvest,chain,shield;int streak;unsigned char fed[8]; // times a headshot has put rounds back, for each gun
+ bool valid()const{ // ranks, gates, exclusions and the hand itself are all checked before use
+  return deck.sound()&&within(hp,101)&&hp>=0&&within(fire,1.6f)&&fire>=.9f&&within(harvest,5)&&within(chain,4)&&within(shield,41)&&streak>=0&&streak<100000;
+ }
+};
+constexpr int burstMost=28;
+struct Bursts{U runId;int count;gifts::Event events[burstMost];};
+static_assert(sizeof(Bursts)<=payload);
+static U sentFx=0,fxTop=0;static uint64_t fxSeen=0;
+// Events may arrive twice, late or out of order. Each is shown once.
+static bool freshEvent(U id){
+ if(!id)return false;if(id>fxTop){U d=id-fxTop;fxSeen=d>=64?0:fxSeen<<d;fxTop=id;fxSeen|=1;return true;}
+ U back=fxTop-id;if(back>=64)return false;uint64_t bit=uint64_t(1)<<back;if(fxSeen&bit)return false;fxSeen|=bit;return true;
+}
 struct World {
+ Progress builds[4];float storm;
  U map,runId,mask;
  Soldier team[4];Result results[4];
  int phase,killed,heads,stand,reward[3],won[3],seams,mastery;
  float hp,belief,held,limit,health[3],hour,rain,wind,cloud,mist,cool;
  V3 camp,ruby;
  bool valid()const{
-  if(std::find(std::begin(approved),std::end(approved),map)==std::end(approved)||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
-     stand< -1||stand>2||seams<0||seams>3||mastery<0||mastery>3||
+  if(map!=paleKey||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
+     stand< -1||stand>2||seams<0||seams>3||mastery<0||mastery>7||
      !within(hp,101)||!within(belief,1.1f)||!within(held,1000)||!within(limit,100)||
      !within(hour,25)||!within(rain,2)||!within(wind,2)||!within(cloud,2)||!within(mist,2)||
      !within(cool,30)||!point(camp)||!point(ruby)||killed<0||heads<0)return false;
   for(int i=0;i<3;i++)if(reward[i]< -1||reward[i]>5||!within(health[i],2000))return false;
-  for(int i=0;i<4;i++)if((mask&(1u<<i))&&!team[i].valid())return false;
+  for(int i=0;i<4;i++)if((mask&(1u<<i))&&(!team[i].valid()||!builds[i].valid()||!within(storm,1e7)))return false;
   return true;
  }
 };
 static_assert(sizeof(World)<=payload);
 struct Infected {
  V3 at;U tint;uint16_t id;int16_t yaw;
- Byte who,shirt,tall,mood,going,phase,time,kind,prone,fall,flags,damage;
+ Byte look,skin,tall,mood,going,phase,time,prone,fall,flags,damage,spare; // look: body 2, step 2, shirt 3 bits
 };
 constexpr int groupSize=32;
 struct Pack{U runId;int count;Infected item[groupSize];};
@@ -71,16 +87,18 @@ struct Person{
  uint64_t seq=0;
  U fired=0,signal=0,choose=0,wave=0;
  double updated=0,nextFire=0;
- int charge=0;
- bool present=false;
+ int primary=0,secondary=1;
+ int ammo[armed::gunsN]={30,17,30,7,32,60};
+ double lastShot[armed::gunsN]{},refed[armed::gunsN]{};
+ bool equipped(int gun)const{return gun>=0&&gun<armed::gunsN&&(gun!=armed::flame||gifts::wild);}
+ bool present=false;float poured=0; // the projector's trigger, recovered from any one state
  void update(Soldier s){
   if(!present)shown=s;
   if(present&&s.fire!=latest.fire){
-   int k=s.gun==0?foley::ShotRifle:s.gun==1?foley::ShotPistol:foley::ShotAk+s.gun-2;
-   raid::voice(k,s.at,.88f,1);
+   if(s.gun!=armed::flame)raid::voice(s.gun==0?foley::ShotRifle:s.gun==1?foley::ShotPistol:foley::ShotAk+s.gun-2,s.at,.88f,1);
    V3 front{sinf(s.yaw)*cosf(s.pitch),sinf(s.pitch),-cosf(s.yaw)*cosf(s.pitch)};
-   auto& spark=armed::bit(4,V3{s.at.x,s.eye-.12f,s.at.z}+front*.79f,{},.047f,.13f);
-   spark.r=21;spark.g=13;spark.b=6;spark.glow=1;
+   if(s.gun==armed::flame)poured=.17f;else{auto& spark=armed::bit(4,V3{s.at.x,s.eye-.12f,s.at.z}+front*.79f,{},.047f,.13f);
+   spark.r=21;spark.g=13;spark.b=6;spark.glow=1;}
   }
   if(present&&link.server&&s.footstep!=latest.footstep){
    raid::footNoise(s.at,s.run>.3f,s.quiet);
@@ -90,7 +108,7 @@ struct Person{
  void animate(int i,float dt){
   auto& c=armed::man::squadmates[i];c.visible=present&&i!=link.slot&&
    !raid::cine&&armed::size(latest.at-raid::me())<230;
-  if(!c.visible){c.actor.placed=false;return;}
+  poured=mx(0,poured-dt);c.poured=poured;if(!c.visible){c.actor.placed=false;c.poured=0;return;}
   float t=1-expf(-dt*19);auto old=shown;shown=latest;
   if(armed::size(latest.at-old.at)<4)shown.at=armed::lerp(old.at,latest.at,t);
   shown.yaw=old.yaw+armed::man::round_(latest.yaw-old.yaw)*t;
@@ -135,31 +153,46 @@ static int combatants(){
  return n;
 }
 static void fire(V3 o,V3 d,int gun){
- U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun};nextState=0;
+ U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun,armed::rounds[gun]};nextState=0;
 }
 static void remoteShot(Person& p,const Round& shot){
  if(!raid::raidLives()||shot.gun<0||shot.gun>=armed::gunsN||!armed::there(shot.gun)||!point(shot.origin)||
     armed::size(shot.origin-p.latest.at)>3.8f||!(absf(armed::size(shot.dir)-1)<.02f))return;
  auto& gun=armed::guns[shot.gun];double now=seconds();
- if(now+.05<p.nextFire)return;
- p.nextFire=std::max(p.nextFire,now-.025)+60./gun.rpm;
+ int idx=int(&p-players);auto& build=gifts::party[idx];
+ if(build.hp<=0||!p.equipped(shot.gun)||shot.left<0||shot.left>gun.mag||now+.065<p.nextFire)return;
+ auto& remaining=p.ammo[shot.gun];auto& when=p.lastShot[shot.gun];
+ // A fresh magazine needs time. Count accepted shots on the host and
+ // reconcile the chamber only after a plausible reload gap.
+ if(shot.left>=remaining){
+  // Rounds put back by a headshot need no pause, and reach the guest a moment late.
+  if(now-when<(.43/build.fire)&&now-p.refed[shot.gun]>1.5)return;
+  remaining=gun.mag+(shot.gun!=armed::flame&&!gun.shells&&remaining>0);build.mag[shot.gun]=0;
+ }
+ if(remaining<=0)return;
+ --remaining;when=now;
+ if(shot.left==remaining+1&&shot.left==gun.mag)remaining=shot.left;
+ gifts::owner=idx;
+ gifts::start(shot.origin,shot.dir,shot.gun);
+ p.nextFire=std::max(p.nextFire,now-.025)+60./(gun.rpm*build.fire);
  auto local=horde::response;horde::response={};
  float harm=armed::harmNow,last=horde::lastHit;
  int weapon=armed::now,salvo=raid::director.salvo;
  armed::now=shot.gun;armed::harmNow=gun.harm;
  raid::director.salvo=armed::shots;
- raid::reportAt(shot.origin,shot.gun,raid::route.has(1)?.46f:1);
+ raid::reportAt(shot.origin,shot.gun,1);
  raid::director.fired++;
  for(int j=0;j<gun.pellets;j++){
   auto d=shot.dir;
-  if(j)d=armed::unit(d+V3{armed::any(-.022f,.022f),armed::any(-.022f,.022f),armed::any(-.022f,.022f)});
+  if(j){V3 x=armed::unit(armed::cross(d,absf(d.y)>.9f?V3{1,0,0}:V3{0,1,0})),y=armed::cross(x,d);float a=armed::any(0,6.28f),q=(.024f+gun.spread*.30f)*__builtin_sqrtf(armed::dice.next());d=armed::unit(d+x*(q*cosf(a))+y*(q*sinf(a)));} // the same fan as in shoot()
   auto stop=armed::trace(shot.origin,d,gun.range);
   raid::shot(shot.origin,d,stop.far,shot.gun!=1);
  }
+ gifts::finish(shot.gun,remaining==0);gifts::owner=gifts::local;
  auto r=horde::response;
  p.result.fire=shot.id;p.result.hit+=r.count+(r.marker!=horde::Response::None);
  p.result.kill+=r.kills;p.result.head+=r.heads;
- p.charge=std::min(armed::fullCharge,p.charge+r.kills+r.heads);
+
  horde::response=local;horde::lastHit=last;armed::now=weapon;armed::harmNow=harm;raid::director.salvo=salvo;
 }
 static void command(int index,const Command& cmd,uint64_t seq){
@@ -172,26 +205,22 @@ static void command(int index,const Command& cmd,uint64_t seq){
   if(!p.present&&dist>25)return;
   if(p.present&&dist>3+30*std::min(2.,now-p.updated))return;
  }
+ auto& b=gifts::party[index];
+ if(!p.equipped(s.gun)){
+  if(armed::size(s.at-raid::pegPose(s.gun).p)>3.5f)return;
+  (s.gun==1||s.gun==4?p.secondary:p.primary)=s.gun;p.ammo[s.gun]=armed::guns[s.gun].mag;
+ }
  p.seq=seq;p.update(s);
+ b.active=true;b.at=s.at;b.gun=s.gun;b.air=s.air;b.sprinting=s.run>.46f;
+ if(b.hp<=0)return;
+ if(cmd.ticket)b.choose(cmd.ticket,cmd.choice);
  for(int j=2;j>=0;j--){
   if(s.fire<=U(j))continue;
   U id=s.fire-j;auto& shot=cmd.shots[id%3];
   if(id>p.fired&&id==shot.id){p.fired=id;remoteShot(p,shot);}
  }
  if(p.signal!=cmd.signal){p.signal=cmd.signal;raid::signalPostAt(s.at);}
- if(p.choose!=cmd.choose){
-  p.choose=cmd.choose;
-  for(int j=0;j<3;j++){
-   auto& post=raid::route.posts[j];
-   if(post.won&&post.reward<0&&armed::size(post.pos-s.at)<16&&(cmd.rune==1||cmd.rune==2)){
-    raid::route.choice=j;raid::chooseRune('0'+cmd.rune);break;
-   }
-  }
- }
- if(p.wave!=cmd.wave){
-  p.wave=cmd.wave;
-  if(p.charge>=armed::fullCharge&&raid::releaseWaveAt(s.at,true)){p.charge=0;p.result.cast++;}
- }
+
 }
 static void broadcast(Type t,const void* data,int size){
  for(int i=1;i<4;i++)if(link.peers[i].live)link.sendTo(i,t,data,size);
@@ -201,10 +230,14 @@ static World snapshot(){
  for(int i=1;i<4;i++)if(players[i].present){
   w.mask|=1u<<i;w.team[i]=players[i].latest;w.results[i]=players[i].result;
  }
+ for(int i=0;i<4;i++){
+  auto& b=gifts::party[i];w.builds[i]={b,b.hp,b.fire,b.harvest,b.chain,b.shield,int(mn(99999,b.streak)),{}};memcpy(w.builds[i].fed,b.fed,sizeof b.fed);
+ }
+ w.storm=gifts::stormTime;
  w.phase=raid::phase;w.hp=horde::health;w.killed=horde::killed;w.heads=horde::heads;
  auto& r=raid::route;w.belief=r.belief;w.held=r.held;w.stand=r.stand;w.limit=r.limit;
  for(int i=0;i<3;i++){w.reward[i]=r.posts[i].reward;w.won[i]=r.posts[i].won;w.health[i]=raid::seamHp[i];}
- w.seams=raid::seamsLeft;w.mastery=armed::mastery;w.cool=raid::tide.cool;
+ w.seams=raid::seamsLeft;w.mastery=armed::mastery|int(gifts::wild)<<2;w.cool=raid::tide.cool; // mastery also carries whether fire and lightning are being tried
  w.hour=player.hour;w.rain=player.rain;w.wind=player.wind;w.cloud=player.cloud;w.mist=player.mist;
  w.camp=raid::camp;w.ruby=raid::ruby;return w;
 }
@@ -216,12 +249,12 @@ static void sendCrowd(){
   auto& z=horde::zed[i];if(!raid::lives(z)&&z.s!=horde::Falling)continue;
   auto& b=pack.item[pack.count++];
   b.at=z.p;b.tint=z.tint;b.id=i;b.yaw=int16_t(armed::man::round_(z.yaw)*10430);
-  b.who=z.who;b.shirt=z.shirt;b.tall=normalized(z.tall-.5f);b.mood=z.s;
+  b.look=Byte((z.who&3)|z.kind<<2|z.shirt<<4);b.skin=Byte((z.sick?1:0)|(z.eaten?2:0)|(z.chilled?4:0)|(z.mind.dragged?8:0)|(z.who>>2&7)<<4);b.tall=normalized(z.tall-.5f);b.mood=z.s;
   b.going=normalized(z.going/12);b.phase=normalized(z.phase);b.time=normalized(z.t);
-  b.kind=z.kind;b.prone=normalized(z.mind.prone);b.fall=normalized(z.slip.weight);
+  b.prone=normalized(z.mind.prone);b.fall=normalized(z.slip.weight);
   b.flags=(z.slip.down?1:0)|(z.slip.side<0?2:0)|(z.crawl>0?4:0)|(z.mind.heavy?8:0)|
      (z.s==horde::Falling&&z.fall>=0&&horde::fall[z.fall].headHit?16:0);
-  b.damage=normalized(z.hp/255);
+  b.damage=normalized(z.hp/255);if(z.mind.friendId>=0)b.flags|=32;if(z.mind.frozen)b.flags|=64;if(z.mind.burn>0)b.flags|=128;
   if(pack.count==groupSize)flush();
  }
  flush();
@@ -233,18 +266,18 @@ static void crowdUpdate(const Message& m,int n){
     n!=offsetof(Pack,item)+pack.count*sizeof(Infected))return;
  double now=seconds();
  for(int j=0;j<pack.count;j++){
-  auto& b=pack.item[j];if(b.id>=horde::most||!point(b.at)||b.who>=3||b.shirt>=8||
-    b.mood<horde::Chase||b.mood>horde::Falling||b.kind>3)continue;
+  auto& b=pack.item[j];if(b.id>=horde::most||!point(b.at)||b.look>>7||
+    b.mood<horde::Chase||b.mood>horde::Falling)continue;
   auto& g=ghosts[b.id];if(g.seq>=m.seq)continue;
   auto& z=horde::zed[b.id];
   bool fresh=z.tint!=b.tint||z.s==horde::Gone||z.s==horde::Piece;
   if(fresh&&b.mood==horde::Falling)continue;
   if(fresh){
    if(z.fall>=0&&horde::fall[z.fall].who==b.id)horde::fall[z.fall].on=false;
-   z=horde::Zed();z.s=horde::Chase;z.p=b.at;z.tint=b.tint;z.body=horde::buildType(z.tint);z.who=b.who;z.shirt=b.shirt;
+   z=horde::Zed();z.s=horde::Chase;z.p=b.at;z.tint=b.tint;z.body=horde::buildType(z.tint);z.who=(b.look&3)|(b.skin>>4&7)<<2;if(z.who>=horde::castN)z.who=0;z.shirt=b.look>>4&7;
    z.mind.on=true;z.mind.sees=false;z.tall=.5f+b.tall/255.f;z.yaw=b.yaw/10430.f;
    auto save=horde::dice;horde::dice.v=hash1(z.tint);horde::vary(z);horde::dice=save;
-   z.phase=b.phase/255.f;z.kindWas=z.kind=b.kind;
+   z.phase=b.phase/255.f;z.kindWas=z.kind=b.look>>2&3;
   }
   g={b.at,b.yaw/10430.f,m.seq,now};
   if(!raid::lives(z))continue;
@@ -256,8 +289,8 @@ static void crowdUpdate(const Message& m,int n){
   if(z.s!=b.mood&&b.mood==horde::Swipe)horde::voice(1,z,.8f);
   float drift=b.phase/255.f-z.phase;drift-=floorf(drift+.5f);
   z.phase+=drift*.45f;z.phase-=floorf(z.phase);
-  z.s=horde::Mood(b.mood);z.hp=float(b.damage);z.kind=b.kind;z.going=b.going*12.f/255;
-  z.t=b.time/255.f;z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.crawl=(b.flags&4)?1:0;
+  z.s=horde::Mood(b.mood);z.hp=float(b.damage);z.kind=b.look>>2&3;z.sick=b.skin&1;z.eaten=b.skin&2;z.chilled=b.skin&4;z.mind.dragged=b.skin&8;z.going=b.going*12.f/255;
+  z.t=b.time/255.f;z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
   z.slip.down=b.flags&1;z.slip.weight=b.fall/255.f;z.slip.side=(b.flags&2)?-1:1;
   z.slip.span=z.slip.down?1.43f:.64f;z.slip.time=z.slip.weight*.3f*z.slip.span;
  }
@@ -278,7 +311,7 @@ static void resetRun(){
  for(auto& p:players)p=Person{};
  for(auto& g:ghosts)g=Replica{};
  for(auto& c:armed::man::squadmates)c={};
- input={};roster=0;nextState=nextCrowd=0;
+ input={};sentFx=fxTop=0;fxSeen=0;roster=0;nextState=nextCrowd=0;
 }
 static bool savedFirst=false;
 static State home{};
@@ -297,17 +330,18 @@ static void launch(U map,U run){
 static void beginHost(U testMap=0){
  if(!link.server||pending||worldBusy||islandAsked)return;
  U run=randombytes_random()|1u;
- launch(testMap?testMap:inMission?island:approved[randombytes_uniform(6)],run);
+ (void)testMap;launch(paleKey,run); // one island for everyone, every time
 }
 static void leave(const char* reason);
 static void enter(){
  if(!pending||!link.live()||worldBusy||islandAsked)return;
  pending=false;raid::begin(mission);
  if(!raid::on){pending=true;leave("Mission unavailable");return;}
- inMission=true;horde::nearestSoldier=link.server?nearest:nullptr;
+ inMission=true;gifts::local=gifts::owner=link.slot;gifts::client=guest();gifts::farHit=link.server?[](int who,bool dead){auto& r=players[who&3].result;++r.hit;r.kill+=dead;}:nullptr;horde::nearestSoldier=link.server?gifts::target:nullptr;
+ gifts::fedElsewhere=link.server?[](int who,int gun,float share){auto& p=players[who&3];int full=armed::guns[gun].mag;p.ammo[gun]=std::max(p.ammo[gun],std::min(full,p.ammo[gun]+int(ceilf(full*share))));p.refed[gun]=seconds();}:nullptr;
  raid::visibleToGuest=link.server?guestCanSee:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
- for(auto& have:armed::have)have=true;
+ for(bool& h:armed::have)h=true;
  armed::next_=0;armed::bring(true);armed::notifyShot=fire;
  if(guest()){
   auto spawn=raid::atCamp({link.slot==1?-1.35f:link.slot==2?1.35f:0.f,0,link.slot==3?3.f:1.35f});
@@ -318,7 +352,7 @@ static void enter(){
 }
 static void leave(const char* reason=nullptr){
  gateway.stop();link.stop();radio.end();online=false;notice=reason;fatal=nullptr;
- horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;
+ horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
   returningHome=true;menu=1;showMap=0;turnTo(PageStart);sel=RowWalk;
@@ -343,7 +377,7 @@ static bool receiveHost(){
 }
 static bool join(const std::string& code){
  Invite invite;
- if(code.compare(0,4,"VS1-")==0){notice="Different version. Both players need 0.35.0.";return false;}
+ for(const char* old:{"VS1-","VS2-","VG2-","VS3-","VG3-","VS4-","VG4-","VS5-","VG5-"})if(code.compare(0,4,old)==0){notice="Different version. Both players need 0.38.0.";return false;}
  if(!invite.decode(code)){notice="That code is incomplete or invalid.";return false;}
  leave();if(!link.open(&invite)){notice=link.error;return false;}
  radio.active=radio.init();return true;
@@ -366,20 +400,30 @@ static void apply(const World& w,uint64_t seq){
  }
  auto& old=players[link.slot].result;auto& fresh=w.results[link.slot];
  if(fresh.hit>old.hit)horde::response.hit(fresh.kill>old.kill,fresh.head>old.head);
- if(fresh.cast!=old.cast){armed::charge=0;armed::waveGlow=1;foley::send(foley::Boom,.7f,.83f);}
  old=fresh;
- if(horde::health>w.hp+.1f){horde::hurt=.51f;horde::sting=1;horde::sinceHurt=0;foley::send(foley::Thud,.47f,.8f);}
- horde::health=w.hp;horde::killed=w.killed;horde::heads=w.heads;
- auto& r=raid::route;r.belief=armed::belief=w.belief;r.held=w.held;r.limit=w.limit;r.stand=w.stand;r.choice=-1;
+ auto& mine_=gifts::self();auto& progress=w.builds[link.slot];
+ if(!(w.mask&(1u<<link.slot)))return;
+ if(mine_.hp>progress.hp+.1f){horde::hurt=.51f;horde::sting=1;horde::sinceHurt=0;foley::send(foley::Thud,.47f,.8f);}
+ // The paper answers only to the choice we asked for. A resync, a rejoin or a
+ // repeated message changes the build in silence.
+ if(input.ticket&&progress.deck.level==mine_.level+1&&input.ticket==mine_.serial&&input.choice>=0&&input.choice<mine_.offered()){
+  int o=mine_.option[input.choice];raid::handTaken(o,o<gifts::Count?progress.deck.rank(o):0,mine_.option,mine_.offered(),input.choice);
+ }
+ if(input.ticket!=progress.deck.serial||!progress.deck.pending){input.ticket=0;raid::hand.sent=-1;}
+ for(int i=0;i<4;i++){
+  auto& b=gifts::party[i];const auto& u=w.builds[i];b.active=w.mask&(1u<<i);if(!b.active)continue;
+  static_cast<gifts::Deck&>(b)=u.deck;b.hp=u.hp;b.fire=u.fire;b.harvest=u.harvest;b.shield=u.shield;b.streak=u.streak;
+  b.chain=u.chain;b.at=w.team[i].at;
+  if(i==link.slot){for(int g=0;g<armed::gunsN;g++)if(u.fed[g]!=b.fed[g]){bool late=b.fedKnown;b.fed[g]=u.fed[g];if(late)gifts::feed(i,g,b.val(gifts::Headhunter));}b.fedKnown=true;}
+ }
+ {float d=w.storm-gifts::stormTime;gifts::stormTime+=absf(d)>.35f?d:d*.12f;} // drift towards the host's clock, never jump
+ horde::health=mine_.hp;horde::killed=w.killed;horde::heads=w.heads;
+ auto& r=raid::route;r.belief=armed::belief=w.belief;r.held=w.held;r.limit=w.limit;r.stand=w.stand;
  raid::seamsLeft=w.seams;raid::tide.cool=w.cool;
- if(armed::mastery!=w.mastery){r.rankTime=3.4f;armed::mastery=w.mastery;}
+ gifts::wild=w.mastery>>2&1;if(armed::mastery!=(w.mastery&3)){r.rankTime=3.4f;armed::mastery=w.mastery&3;}
  for(int j=0;j<3;j++){
   auto& post=r.posts[j];post.won=w.won[j]!=0;
-  if(post.reward!=w.reward[j]&&w.reward[j]>=0){
-   post.reward=w.reward[j];armed::inscribed|=1u<<post.reward;
-   r.rewardTime=3;r.reward=post.reward;armed::runePower+=.33f;
-  }
-  if(post.present&&post.won&&post.reward<0&&armed::size(raid::me()-post.pos)<16)r.choice=j;
+  post.reward=w.reward[j];
   raid::thing[raid::Post0+j].glow=post.reward>=0?0:post.won?1.2f:.18f;
   if(raid::seamHp[j]>w.health[j])raid::chips(raid::ruby+raid::seams[j],{0,-1,0},w.health[j]<=0?20:3);
   raid::seamHp[j]=w.health[j];
@@ -402,13 +446,22 @@ static void pollSession(){
  gateway.pollGateway();
  link.pump([](int i,Type type,const Message& msg,int n){
   if(type==Welcome||type==Bye){
-   radio.reset(i);players[i]={};
+   radio.reset(i);players[i]={};if(link.server&&i>0){gifts::party[i]={};gifts::party[i].rng=hash1(mission+i);}
    if(inMission)announce(type==Welcome?"A soldier joined":"A soldier left");
   }else if(type==Voice)radio.receive(link,i,msg,n);
   else if(link.server&&type==Input&&inMission){
    Command cmd;if(msg.read(cmd,n))command(i,cmd,msg.seq);
   }else if(guest()&&type==Scene){
    World state;if(msg.read(state,n))apply(state,msg.seq);
+  }else if(guest()&&inMission&&type==Effects){
+   Bursts events{};if(n<int(offsetof(Bursts,events))||n>int(sizeof events))return;
+   memcpy(&events,msg.data,n);
+   if(events.runId!=mission||events.count<1||events.count>burstMost||n!=offsetof(Bursts,events)+sizeof(gifts::Event)*events.count)return;
+   for(int j=0;j<events.count;j++){
+    auto& e=events.events[j];
+    if(e.kind>=gifts::Effects||(e.body!=gifts::nobody&&e.body>=horde::most)||e.who>=4||e.card>gifts::Count||!point(e.a)||!point(e.b))continue;
+    if(freshEvent(e.id))gifts::show(e);
+   }
   }else if(guest()&&inMission&&type==Crowd)crowdUpdate(msg,n);
  });
  if(!connected()){leave(link.error);return;}
@@ -420,21 +473,28 @@ static void pollSession(){
 static void publish(float dt){
  if(!inMission||!link.live())return;
  for(int i=0;i<4;i++)players[i].animate(i,dt);
- double now=seconds();
+ double now=seconds();gifts::relayed=link.server&&count()>1;
  if(guest()&&now-lastScene>12){leave("Host stopped sending the mission.");return;}
  if(now>=nextState){
   nextState=now+1./30-.002;
   if(link.server){
    auto w=snapshot();broadcast(Scene,&w,sizeof w);
-  }else{input.soldier=mine();link.put(0,Input,input);}
+   // Everything new, with the last few again in case that packet was lost.
+   for(int packet=0;packet<3&&gifts::emitted>sentFx;packet++){
+    static Bursts pack;pack.runId=mission;pack.count=0;
+    U start=sentFx>5?sentFx-5:1;if(gifts::emitted-start>=U(gifts::ringN))start=gifts::emitted-gifts::ringN+1;
+    U j=start;for(;j<=gifts::emitted&&pack.count<burstMost;j++)pack.events[pack.count++]=gifts::outgoing[j%gifts::ringN];
+    broadcast(Effects,&pack,offsetof(Bursts,events)+pack.count*sizeof(gifts::Event));sentFx=j-1;gifts::sentUpTo=sentFx;
+   }
+  }else{
+   if(raid::hand.sent>=0&&!input.ticket&&gifts::self().pending){input.choice=raid::hand.sent;input.ticket=gifts::self().serial;}
+   input.soldier=mine();link.put(0,Input,input);}
  }
  if(link.server&&count()>1&&now>=nextCrowd){nextCrowd=now+.063;sendCrowd();}
 }
 static bool action(int k){
  if(!guest()||!inMission)return false;
  if(k=='F')++input.signal;
- else if(k=='X')++input.wave;
- else if((k=='1'||k=='2')&&raid::route.choice>=0){input.rune=k-'0';++input.choose;}
  else return false;
  nextState=0;return true;
 }

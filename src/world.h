@@ -33,7 +33,19 @@ inline float fract(float a){return a-fl(a);}
 inline U hash1(U x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
 inline float rand2(int x,int z,U key=0){return (hash1(x*17881u+z*0xb5211243u+key)>>8)*(1.f/16777216.f);}
 struct RNG{U v;float next(){v=v*1664525u+1013904223u;return (v>>8)*(1.f/16777216.f);}};
-static U seed=7321;
+#ifdef COUNTING
+namespace trial{static const char* skip="",*off="";} // parts left out, one at a time, to see what they cost
+#endif
+constexpr U paleKey=7321; // Veyra: the one island both ways of playing share
+static U seed=paleKey;
+// Where the boat puts you off: the old beach, as it always was. Only the few
+// steps where the guns lie are kept free of big stones and trunks.
+constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
+// What stands between the eye and the picture: a camera worn on the chest, and
+// whatever has landed on its glass.
+static float lensNow();
+namespace cam{static bool wanted=true;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
+inline float coveAt(float x,float z,float more=0){return seed==paleKey?sm(coveR+2.5f+more,coveR+more,len(x-coveX,z-coveZ)):0;}
 inline float noise(float x,float z,U k=0){
  int a=fl(x),b=fl(z);x-=a;z-=b;x=x*x*(3-2*x);z=z*z*(3-2*z);
  return mix(mix(rand2(a,b,k),rand2(a+1,b,k),x),mix(rand2(a,b+1,k),rand2(a+1,b+1,k),x),z);}

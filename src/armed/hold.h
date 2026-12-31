@@ -6,7 +6,7 @@ namespace armed{namespace man{
 struct Clasp{V3 wrist;Q hand,finger[15];bool ready=false;};static Clasp clasps[gunsN];
 // What the front hand closes on, as a rounded bar: half its width and height, the
 // height of its middle, where along it the palm goes, and the piece it moves with.
-struct Bar{float hx,hy,cy,where;int bone;};static const Bar bars[gunsN]={{.0265f,.0270f,.0870f,.296f,0},{},{.0165f,.0290f,.0760f,.248f,0},{.0245f,.0300f,.0520f,.310f,1},{.020f,.026f,.058f,.190f,0}};static const Bar*bar=bars;
+struct Bar{float hx,hy,cy,where;int bone;};static const Bar bars[gunsN]={{.0265f,.0270f,.0870f,.296f,0},{},{.0165f,.0290f,.0760f,.248f,0},{.0245f,.0300f,.0520f,.310f,1},{.020f,.026f,.058f,.190f,0},{.0265f,.027f,.087f,.286f,0}};static const Bar*bar=bars;
 static float guard(V3 p){const float hx=bar->hx,hy=bar->hy,r=.009f;float x=absf(p.x)-(hx-r),y=absf(p.y-bar->cy)-(hy-r);return len(mx(x,0),mx(y,0))+mn(mx(x,y),0)-r;} // how far a point is from the handguard, a rounded bar
 static void fit(int w){bar=&bars[w];Clasp&clasp=clasps[w];
  const int H=ArmL+Hand,F=ArmL+Finger;V3 f=unit(bind[F+6]-bind[H]),t=bind[F+3]-bind[F+12];t=unit(t-f*dot(t,f));V3 n=cross(f,t); // along the fingers, towards the thumb, out of the palm

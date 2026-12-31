@@ -3,7 +3,7 @@
 // the graphics chip in one small picture, a row each.
 #include "gore.h"
 namespace horde{
-constexpr int wideT=64,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+constexpr int wideT=66,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
 struct Batch{int first,n;};static Batch batch[4][peopleN][4];struct Rows{float now,previous;};
 static_assert(sizeof(Rows)==8,"packed instance rows");
 static std::vector<Rows> order;
@@ -11,7 +11,7 @@ static Rows rowFor[most];
 static int lastRow[most]; // one-based so zero means no history
 static int trianglesDrawn=0; // four lists: the view, the mirror, the near shadow and the far one
 static void load(const std::string&dir){
- if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<peopleN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
+ if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<castN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
  prog=program(horde_vert,horde_frag);glGenVertexArrays(1,&va_);glBindVertexArray(va_);glGenBuffers(1,&vb_);glBindBuffer(GL_ARRAY_BUFFER,vb_);glBufferData(GL_ARRAY_BUFFER,vtx.size()*sizeof(Vert),vtx.data(),GL_STATIC_DRAW);glGenBuffers(1,&ib_);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ib_);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*4,idx.data(),GL_STATIC_DRAW);armed::man::layout_();
  glGenBuffers(1,&rowV);glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,4,nullptr,GL_STREAM_DRAW);glEnableVertexAttribArray(6);glVertexAttribPointer(6,2,GL_FLOAT,0,sizeof(Rows),(void*)0);glVertexAttribDivisor(6,1);
  glGenTextures(2,herdT);for(int i=0;i<2;i++){glActiveTexture(GL_TEXTURE0+unitHerd+i);glBindTexture(GL_TEXTURE_2D,herdT[i]);for(int v:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER})glTexParameteri(GL_TEXTURE_2D,v,GL_NEAREST);for(int v:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T})glTexParameteri(GL_TEXTURE_2D,v,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,wideT,most,0,GL_RGBA,GL_FLOAT,rowsNow);}
@@ -28,9 +28,11 @@ static int stageRows(){
   rowFor[i]={float(m),z.fresh?-1.f:float(lastRow[i]-1)};
   lastRow[i]=m+1;z.fresh=false;
   float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
-  float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r:0;}
+  {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];}
+  {float*w=o+63*4;bool ally=z.mind.friendId>=0;w[0]=z.frost;w[1]=z.char_;w[2]=z.venom;w[3]=z.acid+(ally?2:z.s==Piece||lost(z,Head)?4:z.s>=Falling?4:0);}
+  float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
   {float*w=x+20;w[1]=z.skin.bald;w[2]=z.skin.hair;w[3]=z.skin.wear;const Shape&s=z.sh;const float v[28]={s.legs,s.trunk,s.neck,s.arms,s.shoulders,s.hips,s.head,s.deep,s.limb,s.belly,s.f[0],s.f[1],s.f[2],s.f[3],s.f[4],s.f[5],s.hipY,s.neckY,s.headY,s.shX,s.shY,s.shZ,s.thX,s.f[6],z.skin.tone[0],z.skin.tone[1],z.skin.tone[2],z.skin.rot};memcpy(x+24,v,sizeof v);w=x+52;w[0]=goreLevel?z.skin.mouth:0;w[1]=goreLevel?z.skin.hands:0;w[2]=z.skin.weave;w[3]=z.skin.dye;
-   for(int c=0;c<3;c++){w=x+56+c*4;if(goreLevel==2&&c<z.cuts){V3 J=z.J[z.cut[c].from];w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=float(1+z.cut[c].from+z.cut[c].to*32+parent[z.cut[c].from]*1024);}else w[0]=w[1]=w[2]=w[3]=0;}if(z.s==Piece){V3 J=z.J[z.keepA];w=x+56;w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=-float(1+z.keepA+z.keepB*32+z.keepA*1024);}
+   for(int c=0;c<3;c++){w=x+56+c*4;if(goreLevel>=2&&c<z.cuts){V3 J=z.J[z.cut[c].from];w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=float(1+z.cut[c].from+z.cut[c].to*32+parent[z.cut[c].from]*1024);}else w[0]=w[1]=w[2]=w[3]=0;}if(z.s==Piece){V3 J=z.J[z.keepA];w=x+56;w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=-float(1+z.keepA+z.keepB*32+z.keepA*1024);}
    for(int c=0;c<4;c++){w=x+68+c*4;bool h=goreLevel&&c<z.stains;w[0]=h?z.stain[c].at.x:0;w[1]=h?z.stain[c].at.y:0;w[2]=h?z.stain[c].at.z:0;w[3]=h?z.stain[c].r:0;}}
  }
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
@@ -42,7 +44,7 @@ static int stageRows(){
  // weapon, and near-shadow thresholds even in a dense group.
  float farLimit=busy&&pressure.detail?24.f:busy?30.f:44.f;
  for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<(busy?4.f:5.5f)&&i<(busy?6:10)?0:d<(busy?11:17)&&i<(busy?18:60)?1:d<farLimit?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<(busy?62:100))sort_[3][who][3].push_back(k.k);}
- order.clear();for(int q=0;q<4;q++)for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};for(int i:v)order.push_back(rowFor[i]);}
+ order.clear();for(int q=0;q<4;q++)for(int w=0;w<castN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};for(int i:v)order.push_back(rowFor[i]);}
  return m;
 }
 static void prepare(){
@@ -61,11 +63,11 @@ static void prepare(){
 }
 static void draw(int list){
  if(!shown_)return;bool begun=false;
- for(int w=0;w<peopleN;w++)for(int l=0;l<4;l++){auto&b=batch[list][w][l];if(!b.n)continue;auto&L=people[w].lod[l];
+ for(int w=0;w<castN;w++)for(int l=0;l<4;l++){auto&b=batch[list][w][l];if(!b.n)continue;auto&L=people[w].lod[l];
   if(!begun){begun=true;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),armed::unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),armed::unitN);glUniform1i(glGetUniformLocation(prog,"herd"),unitHerd);glUniform1i(glGetUniformLocation(prog,"herdWas"),unitWas);glUniform4f(glGetUniformLocation(prog,"stood"),anchor.x,0,anchor.z,armed::man::shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),anchorWas.x,0,anchorWas.z,0);
    glActiveTexture(GL_TEXTURE0+unitHerd);glBindTexture(GL_TEXTURE_2D,herdT[0]);glActiveTexture(GL_TEXTURE0+unitWas);glBindTexture(GL_TEXTURE_2D,herdT[1]);glBindVertexArray(va_);if(list==1)glEnable(GL_CLIP_DISTANCE0);}
   glBindBuffer(GL_ARRAY_BUFFER,rowV);glVertexAttribPointer(6,2,GL_FLOAT,0,sizeof(Rows),(void*)(size_t(b.first)*sizeof(Rows)));for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+armed::unitA+j);glBindTexture(GL_TEXTURE_2D,own[w][j]);}
-  glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=2||list?1:0,w,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=2||list?1:0,w,0);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
+  glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=2||list?1:0,w,human);glUniform4f(glGetUniformLocation(prog,"herdEye"),people[w].eye.x,people[w].eye.y,people[w].eye.z,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=2||list?1:0,w,human);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
  if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
 static U program_(){return ready?prog:~0u;}
 }

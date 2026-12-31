@@ -5,7 +5,7 @@ using ware::Vert;using ware::Body;
 enum Thing_{RubyT,Post0,Post1,Post2,things_};
 struct Thing{bool here=false;V3 p;Q q;float glow=0;int first=0,n=0;V3 where;};static Thing thing[things_];static std::vector<Vert> tv;static std::vector<unsigned> ti;static U tva=0,tvb,tib,trow;static bool dirty=false;
 // Where he lands: the weapons lie on the ground before him, each on its side.
-static const V3 lying[armed::gunsN]={{-.10f,0,-1.55f},{.62f,0,-1.05f},{.95f,0,-1.75f},{-1.05f,0,-1.45f},{-.55f,0,-.95f}};static const float askew[armed::gunsN]={.12f,.9f,-.35f,.42f,-.55f};
+static const V3 lying[armed::gunsN]={{-.55f,0,-2.35f},{-1.25f,0,-1.55f},{.35f,0,-2.40f},{1.30f,0,-2.15f},{-.35f,0,-1.45f},{.95f,0,-1.35f}};static const float askew[armed::gunsN]={.10f,.20f,-.08f,.14f,-.12f,.06f};
 static float fissures[12];static V3 seams[3];static float rubyTall=7;
 static void rubyShape(RNG&r){ // a crown of long crystals round one that is longer; never twice the same
  Body*B=new Body;auto in=[&](float a,float b){return a+(b-a)*r.next();};int sides=in(0,1)<.5f?6:in(0,1)<.5f?5:7;rubyTall=in(6.2f,8.4f);float lean=in(-.10f,.10f),turn=in(0,TAU);

@@ -1,7 +1,7 @@
 // Metal, polymer, cloth and leather at arm's length, under the same sun, sky,
 // cave light, headlamp and muzzle flash as everything else on the island.
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
-uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
+uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
 float ownShade(vec3 p,vec3 n){
  vec4 q=vec4(p+n*.0022,1.);vec3 s=vec3(dot(sunX,q),dot(sunY,q),dot(sunZ,q))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;
@@ -15,13 +15,22 @@ vec3 around(vec3 R,float rough,vec3 dir,float open){
 vec3 lobe(vec3 N,vec3 V,vec3 L,vec3 f0,vec3 a,float rough,float metal){
  vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),vh=sat(dot(V,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,D=q/(3.14159*d*d),k=(rough+1.);k=k*k*.125;
  float G=nl*nv/((nl*(1.-k)+k)*(nv*(1.-k)+k));vec3 F=f0+(1.-f0)*pow(1.-vh,5.);return (a*(1.-metal)*(1.-F)+3.14159*D*G*F/max(4.*nl*nv,.02))*nl;}
-float cutStroke(vec2 p,vec2 a,vec2 b){
- vec2 v=b-a;
- return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
-}
 void main(){
  vec3 base,N=normalize(nrm);float rough,metal,packed_=1.,blood=0.;
- if(cloth==2){base=vec3(.78,.50,.20);rough=.24;metal=1.;}
+ if(uv.x>9.5){
+  base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
+  // The needle is drawn where the pressure really is.
+  vec3 q=(sewn-vec3(.064,.109,-.014))*1000.;vec3 d=vec3(dot(q,vec3(.9899,0.,.1415)),dot(q,vec3(-.0576,.9133,.4032)),dot(q,vec3(.1292,.4073,-.9041)));float r=length(d.xy);
+  if(d.z>3.55&&r<18.6){float m=floor(uv.x)-10.;
+   if(r<11.4||m>5.5&&m<7.5&&r<11.9){base=vec3(.62,.545,.36)*(.80+.30*lump(sewn*210.));metal=.05;rough=.42;} // the painted needle of the casting goes
+   base*=1.-.50*smoothstep(12.,18.5,r)*lump(sewn*95.);
+   float a=3.14159*(1.23-1.46*clamp(kiln.x,-.03,1.06));vec2 n=vec2(cos(a),sin(a));float along=dot(d.xy,n),off=abs(dot(d.xy,vec2(-n.y,n.x)));
+   vec2 s_=d.xy+vec2(-1.0,1.3);float sa=dot(s_,n),so=abs(dot(s_,vec2(-n.y,n.x)));float aa=max(fwidth(d.x)+fwidth(d.y),.02);
+   base*=1.-.55*(1.-smoothstep(.7,1.5+aa,so))*step(-4.,sa)*step(sa,15.5);
+   float w=mix(1.25,.35,clamp(along/15.5,0.,1.)),hand=(1.-smoothstep(w-aa*.5,w+aa*.5,off))*step(-4.5,along)*step(along,15.8);hand=max(hand,1.-smoothstep(2.3-aa*.5,2.3+aa*.5,r));
+   base=mix(base,mix(vec3(.30,.020,.010),vec3(.02),step(r,2.3)),hand);rough=mix(rough,.40,hand);
+   base=mix(base,base*vec3(1.25,.55,.45),.55*smoothstep(.78,1.,kiln.y)*(.6+.4*sin(kiln.w*19.)));}
+ }else if(cloth==2){base=vec3(.78,.50,.20);rough=.24;metal=1.;}
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.),n=n4.xyz*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));N=normalize(T*n.x+B*n.y+N*n.z);
   base=pow(a4.rgb,vec3(2.2));if(cloth>=3){
@@ -34,10 +43,7 @@ void main(){
    rough=clamp(m.r,mix(.51,.24,metal),.97);
   }
  }
- // One stamped return mark across the left cheek of the receiver. Use
- // millimetres in the weapon's bind frame so it stays put during recoil.
- vec3 engraving=vec3(0.);
- if(cloth==0&&marksOn.y>0.){
+ if(cloth==0&&marksOn.y>0.&&uv.x<9.5){
   vec4 local_=vec4(sewn,1.);
   vec3 pos=1000.*vec3(dot(receiver[0],local_),dot(receiver[1],local_),dot(receiver[2],local_));
   float pistol=step(.5,marksOn.w)*(1.-step(1.5,marksOn.w));
@@ -62,43 +68,28 @@ void main(){
   rough=mix(rough,.38-.12*polish+.07*crown,steel);
   float aperture=barrel*crown*(1.-smoothstep(bore-.7,bore+.35,radius));
   base=mix(base,vec3(.0025),aperture);metal*=1.-aperture;rough=mix(rough,.92,aperture);
-  float center=68.-13.*pistol-7.*ak-14.*pump;
-  vec2 p=vec2(pos.z-(41.+30.*pistol),pos.y-center);
-  p*=1.+.40*pistol;
-  // Two interlocked open spearheads with a single unbroken shaft.
-  float d=min(cutStroke(vec2(p.x,abs(p.y)),vec2(-10.,0.),vec2(-3.,6.)),
-              cutStroke(vec2(p.x,abs(p.y)),vec2(10.,0.),vec2(3.,6.)));
-  d=min(d,cutStroke(p,vec2(-10.,0.),vec2(10.,0.)));
-  float cheek=smoothstep(4.,8.,pos.x)*(1.-smoothstep(28.,32.,pos.x));
-  float aa=clamp(.55*fwidth(d),.16,1.1);
-  float line=cheek*(1.-smoothstep(.46-aa,.63+aa,d));
-  float bevel=cheek*(1.-smoothstep(.9-aa,1.17+aa,d));
-  base=mix(base,vec3(.012,.008,.005),bevel);
-  base=mix(base,vec3(.42,.218,.076),line);
-  metal=mix(metal,.91,line);rough=mix(rough,.38,line);
-  float sweep=1.-smoothstep(0.,6.,abs(p.x-15.+30.*runeState.y));
-  float scant=1.-smoothstep(.06,.28,runeState.x);
-  float heat=.12*marksOn.y+.055*marksOn.z+1.7*sweep*runeState.y+.51*runeState.z;
-  engraving=mix(vec3(1.,.42,.11),vec3(1.,.09,.02),scant)*line*(heat+.20*scant);
-  // One small permanent cut per milestone for this crossing.
-  for(int i=0;i<3;i++){
-   vec2 mark=p-vec2(-4.+4.*float(i),-5.);
-   float cut=cutStroke(mark,vec2(-.64,-1.4),vec2(.64,1.4));
-   float fill=step(float(i)+.5,runeTime.z)*cheek*(1.-smoothstep(.46-aa,.65+aa,cut));
-   base=mix(base,vec3(.45,.26,.082),fill);metal=mix(metal,.85,fill);
-   engraving+=vec3(1.,.53,.17)*fill*(.16+.85*runeState.z);
-  }
-  // A nick on the rear left edge catches warm light at full charge.
-  vec2 notch=vec2(pos.z+22.,pos.y-center-7.);
-  float ready=step(.999,runeState.w)*(.72+.13*runeTime.y);
-  float nick=cheek*(1.-smoothstep(.55,1.35,cutStroke(notch,vec2(-1.2,-2.5),vec2(1.2,2.5))));
-  engraving+=vec3(1.,.58,.23)*nick*(ready+1.65*runeTime.x);
  }
  if(marksOn.x>0.&&cloth!=2){
-  float spatter=lump(sewn*115.+2.7)*.64+lump(sewn*vec3(59.,11.,59.))*.36;
-  float film=smoothstep(.82,.89,spatter+marksOn.x*.19);
-  base=mix(base,vec3(.034+.043*marksOn.x,.003,.002),film);
-  blood=film;rough=mix(rough,.83-.20*marksOn.x,film);metal*=1.-film;engraving*=1.-film;
+  // It arrives as drops: many fine ones, fewer large, most of them on whatever
+  // was nearest to the body. The large ones run. It is wet, so it stands a
+  // little proud, shines, and is dark where it is thick and red where it is not.
+  float much=marksOn.x,ahead_=.55+.60*sat((-held.z-.16)*2.1),tall=0.;vec2 lean=vec2(0.);
+  for(int k=0;k<3;k++){float n=k==0?62.:k==1?150.:360.;vec3 q=sewn*n+float(k)*13.7;if(k==0)q.y*=.52;vec3 c=floor(q),f=q-c-.5;vec2 h=c.xy+c.z*vec2(37.,91.);
+   float id=rnd(h),keep=much*ahead_*(k==0?.20:k==1?.36:.62);if(id>keep)continue;vec3 o=(vec3(rnd(h+5.1),rnd(h+11.3),rnd(h+23.9))-.5)*.42;vec3 d=f-o;float big_=rnd(h+41.7);float R=(.09+.30*big_*big_)*smoothstep(0.,.25,(keep-id)/max(keep,.01)+.15);
+   d+=.10*(lump(sewn*n*2.6)-.5);float t_=1.-smoothstep(.55,1.,length(d)/max(R,.01));if(t_>tall){tall=t_;lean=d.xy/max(R,.01);}}
+  float smear_=smoothstep(.70,.80,lump(sewn*vec3(31.,17.,31.)+4.)*.62+lump(sewn*vec3(143.,61.,143.))*.38+.20*(much*ahead_-.80));
+  tall=max(tall,smear_*.55*step(.25,much));
+  if(tall>0.){vec3 wetRed=mix(vec3(.120,.0042,.0030),vec3(.026,.0010,.0009),smoothstep(.15,.80,tall));base=mix(base,wetRed,smoothstep(.0,.30,tall)*.97);
+   blood=smoothstep(.0,.35,tall);rough=mix(rough,.17+.10*lump(sewn*210.),blood);metal*=1.-blood;N=normalize(N+(tng*lean.x+cross(N,tng)*lean.y)*.42*blood*(1.-smoothstep(.7,1.,tall)));}
+ }
+ // Hands and weather have been at all of it: dust in the grain, oil where it is
+ // held, bright steel only where paint has gone. Nothing is one even finish.
+ if(blood<.5){
+  float g1=lump(sewn*vec3(38.,44.,38.)),g2_=lump(sewn*vec3(151.,163.,151.)),g3=lump(sewn*vec3(610.,590.,610.)),l_=dot(base,vec3(.2126,.7152,.0722));
+  float dust=smoothstep(.42,.78,g1*.6+g2_*.4)*(.35+.65*sat(toWorld(N).y*.7+.4));
+  base=mix(mix(vec3(l_),base,cloth==2?1.:.74),vec3(.115,.098,.074),dust*(cloth==2?.05:cloth>=3?.16:.13));metal*=1.-.35*dust;
+  if(cloth<2){rough=clamp(rough+.20*(g2_-.45)+.12*(g3-.5)+.16*dust+.05,.28,.97);base*=.82+.36*g3*(1.-metal*.6);}
+  else if(cloth>=3){vec2 th=sewn.xy*1500.;float fade=1.-smoothstep(.35,1.2,max(fwidth(th.x),fwidth(th.y)));base*=1.+.26*fade*sin(th.x)*sin(th.y);rough=clamp(rough+.10,.62,1.);}
  }
  vec3 V=normalize(-held);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  // Normal maps that change faster than the pixels sparkle; spend that as roughness.
@@ -108,15 +99,15 @@ void main(){
  vec4 roofed=hollowLight(p);float open=smoothstep(.30,.54,roofed.x),occ=cloth==2?1.:sat(sky_*1.02)*packed_;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
  float vis=dot(N,Ls)>0.?ownShade(held,N)*skyShade(p)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(p+W*.03);
- vec3 f0=mix(vec3(.04-.018*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
+ vec3 f0=mix(vec3(.04+.012*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
  float up_=.5+.5*W.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,W)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(-v,W);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);vec2 ab=vec2(-1.04,1.04)*(min(sq(1.-rough),exp2(-9.28*nv))*(1.-rough)+.0425-.0275*rough)+vec2(1.-rough*.0275-.572*rough,rough*.022);ab.x=1.-rough*.45;
  c+=(base*(1.-metal)*amb*occ+around(R,rough,dir,open)*F*ab.x*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;
  // Cloth keeps a pale edge where its fibres catch the sky.
  if(cloth==1||cloth==3)c+=base*ambient()*pow(1.-nv,3.)*.55*occ*inside;
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}
- if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.34*(.3+.7*occ);}
+ if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.15*(.3+.7*occ);}
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
- c+=engraving;
+ if(uv.x>9.5&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
  color=vec4(min(c,vec3(40.)),1.);
 }

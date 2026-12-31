@@ -28,11 +28,13 @@ static const char* meters[]={"Off","Simple","Full"};
 static const char* budgets[]={"Light","Balanced","Fine"};
 static char notification[140];
 static float ttl,autosave;
-static void keepWorlds(const State&);
+static void keepWorlds(const State&);static bool borrowedNow();static void readChoices();static bool borrowed=false;
 void saveGame(){
 #ifdef VEYRA_SQUAD
  if(squad::temporary())return;
 #endif
+
+ if(borrowedNow())return;
  if(!savePath||worldBusy||firstWalk)return; // nor a world nobody has entered, nor half of one
  auto f=fopen(savePath,"wb");if(!f)return;
  // Bit 1 of `fixed` remembers a walker who is under the rock. The file
@@ -92,7 +94,7 @@ static void settleIn(){
   if(!stay||ways<2)toDoor(len(p.x-hollows::site[0].x,p.z-hollows::site[0].z)<len(p.x-hollows::site[1].x,p.z-hollows::site[1].z)?0:1);
  }else if(ground(p.x,p.z)>waterAt(p.x,p.z)&&slopeAt(p.x,p.z)>=.91f)arrive(0);
 }
-static void recall(bool resume);
+static void recall(bool resume);static bool developer();
 void boot(const char* path){
  savePath=path;auto f=fopen(path,"rb");bool resume=false;
  if(f){
@@ -101,6 +103,13 @@ void boot(const char* path){
    startBelow=a.fixed&2;a.fixed&=1;player=a;resume=true;
   }
   fclose(f);
+ }
+ readChoices();
+ // One good island for now. Whoever last stood on another one keeps that save;
+ // the game itself always opens here.
+ if(!developer()&&player.key!=paleKey){
+  if(FILE*g=fopen((std::string(path)+".older").c_str(),"rb"))fclose(g);else if(resume)if(FILE*g=fopen((std::string(path)+".older").c_str(),"wb")){fwrite(&player,sizeof player,1,g);fclose(g);}
+  player.key=paleKey;resume=false;startBelow=false;
  }
  seed=player.key;hollows::behind=true;makeWorld();initRenderer();uploadWorld();hollows::await();
  firstWalk=!resume;if(!resume)arrive(0);else resetMotion();
@@ -115,10 +124,26 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,rowCount};
+ RowMode,RowBlur,RowWild,RowWorn,RowMotion,RowFlash,RowShake,RowSquad,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,rowCount};
 static bool hordeOn();
+// Two ways to use one island. The choice is remembered apart from every save, and
+// touching it never ends anything: it is read when the next walk begins.
+enum Way_{QuietWalk,PaleShore};static int wayChosen=PaleShore;
+static const char*const wayNames[]={"Quiet Walk","The Pale Shore"};
+static const char*const wayLines[]={"The island, its weather and nobody else.","Land, arm yourself, cross and break the stone."};
+namespace horde{extern int goreLevel;}
+static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWanted=false; // smear: motion blur. wildWanted: fire, the flamethrower and lightning
+static bool developer(){static const bool d=getenv("VEYRA_DEVELOPER")!=nullptr;return d;} // unseen worlds stay behind this for now
+static void writeChoices(){
+ if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
+ unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2};fwrite(v,sizeof v,1,f);fclose(f);
+}
+static void readChoices(){
+ if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
+ if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);if(!developer())wayChosen=PaleShore;}fclose(f);
+}
 enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad};
-static int subtitleSize=-1;
+static int subtitleSize=1; // the story is read as well as heard
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
 // Every world that was ever played, the latest first: worlds[0] is this one.
 struct World{char name[28];State s;};
@@ -127,8 +152,8 @@ static char typed[25]="",offered[28]="";static bool renaming=false; // the name 
 static bool typing(){return menu&&page==PageName;}
 static const std::vector<int>& rowsOf(int k){
 #ifdef VEYRA_SQUAD
- static const std::vector<int> solo={RowNew,RowSquad,RowSettings,RowControls,RowQuit},
-  home={RowWalk,RowNew,RowHorde,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
+ static const std::vector<int> solo={RowWalk,RowMode,RowSquad,RowSettings,RowControls,RowQuit},
+  home={RowWalk,RowMode,RowSquad,RowWorlds,RowSettings,RowControls,RowQuit},
   pause={RowWalk,RowHorde,RowSquad,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
   host={RowCopy,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowLeave},
   lan={RowCopy,RowStart,RowVoice,RowListen,RowLeave},
@@ -145,25 +170,27 @@ static const std::vector<int>& rowsOf(int k){
   if(squad::inMission)return squad::online?server:serverLan;
   return squad::online?host:lan;
  }
- if(k==PageStart)return firstWalk?solo:home;
+ static const std::vector<int> door={RowWalk,RowSquad,RowSettings,RowControls,RowQuit};
+ if(k==PageStart)return !developer()?door:firstWalk?solo:home;
  if(k==PagePause&&!hordeOn())return pause;
  if(k==PagePause&&squad::inMission)return crew;
  if(k==PageFallen&&squad::inMission)return squad::guest()?visitor:end;
 #endif
- static const std::vector<int> first={RowNew,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowNew,RowHorde,RowWorlds,RowSettings,RowControls,RowQuit},
+ static const std::vector<int> plain={RowWalk,RowSettings,RowControls,RowQuit};if(k==PageStart&&!developer())return plain;
+ static const std::vector<int> first={RowWalk,RowMode,RowSettings,RowControls,RowQuit},all[]={{RowWalk,RowMode,RowWorlds,RowSettings,RowControls,RowQuit},
   {RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit},
-  {RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowBack},{RowBack}},
+  {RowLamp,RowScreen,RowWorn,RowColour,RowDetail,RowStats,RowBlur,RowMotion,RowFlash,RowShake,RowWild,RowSound,RowLook,RowMix,RowBack},{RowBack}},
   naming={RowCreate,RowShuffle,RowBack};
  static std::vector<int> list[worldsShown+1];
  static const std::vector<int> audioPage={RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,RowBack};
  if(k==PageMix)return audioPage;
  if(k==PageName)return naming;static const std::vector<int> after={RowAgain,RowHorde},fight={RowWalk,RowPhoto,RowMix,RowSettings,RowControls,RowHorde};if(k==PageFallen)return after;if(k==PagePause&&hordeOn())return fight;
- if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);l.push_back(RowNew);l.push_back(RowBack);}return l;}
+ if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return k==PageStart&&firstWalk?first:all[k];
 }
 static void suggest();
 static void turnTo(int k){if(k==PageFallen)rootPage=k;int from=page;page=k;if(k==PageStart||k==PagePause)rootPage=k;if(k==PageWorlds)worldTop=0;if(k==PageName){typed[0]=0;suggest();}
- sel=from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowNew:rowsOf(k)[0];}
+ sel=from==PageMix&&k==rootPage?RowMix:from==PageSettings&&k==rootPage?RowSettings:from==PageControls&&k==rootPage?RowControls:from==PageWorlds&&k==rootPage?RowWorlds:from==PageName&&k==rootPage?RowWalk:rowsOf(k)[0];}
 static void openMenu(){menu=1;showMap=0;turnTo(PagePause);sel=RowWalk;}
 static void(*flipScreen)()=nullptr;static bool fullScreen=false; // the window belongs to the platform
 void beginHint();
@@ -280,7 +307,7 @@ static void sailTo(U to,const State*back=nullptr){
  if(islandAsked)return;saveGame();returning=back!=nullptr;if(back)returnTo=*back;freshWorld=!to;
  islandAsked=to?to:1;islandWait=0;worldSince=0;
 }
-static bool centred=false,raidUsed=false,raidAsked=false;static bool middling(U);
+static bool centred=false,raidAsked=false;static bool middling(U);
 static U unseen(){static std::random_device dice;U k;bool used;do{do k=dice()|0x80000000u;while(centred&&!middling(k));used=k==seed;for(auto&w:worlds)used|=w.s.key==k;}while(used);return k;}
 static void newGame(){renaming=false;turnTo(PageName);}
 static void createWorld(){
@@ -307,12 +334,12 @@ static void landfall(){
  if(worldBusy!=2)return;
  worldBusy=0;islandAsked=0;memset(keys,0,sizeof keys);player.key=seed;uploadWorld();pin.on=false;arrive(0);
  if(returning){player.x=returnTo.x;player.z=returnTo.z;player.yaw=returnTo.yaw;player.pitch=returnTo.pitch;startBelow=returnTo.fixed&2;resetMotion();settleIn();}
- else if(freshWorld&&raidAsked){player.hour=17.35f;player.preset=0;}
  else if(freshWorld){openGrandly();player.hour=8.6f;player.preset=0;}
  returning=false;arriving=1;
 #ifdef VEYRA_SQUAD
  if(squad::temporary())return;
 #endif
+ if(borrowed)return;
  enterWorld(comingName);saveGame();announce(comingName);ttl=3.4f;
 }
 static void visitOverlook(){
@@ -329,7 +356,22 @@ static bool hordeOn(){return raid::on;}
 // The stone belongs in the middle. If this island keeps its caves near its edge
 // another is raised that does not.
 static bool middling(U k){if(!(k>>31))return false;RNG q{hash1(k*11+77)};q.next();float x=8*fl(-20+345*q.next()),z=8*fl(-52+172*q.next());return x>40&&x<560&&z>-300&&z<260;}
-static void startRaid(){if(!armed::loaded){announce("The weapons are missing from this copy");return;}raidAsked=true;if(middling(seed)&&!raidUsed){return;}centred=true;snprintf(comingName,28,"The Pale Shore");sailTo(0);}
+// Someone standing on another island is taken to Veyra for the mission and brought
+// back to the same spot at the same hour. Nothing of theirs is written meanwhile.
+static State lentFrom;
+static void startRaid(){
+ if(!armed::loaded){announce("The weapons are missing from this copy");return;}
+ raidAsked=true;if(seed==paleKey)return;
+ saveGame();lentFrom=whereNow();borrowed=true;snprintf(comingName,28,"The Pale Shore");sailTo(paleKey);
+}
+static void giveBack(){if(!borrowed||raid::on||islandAsked||worldBusy||raidAsked)return;borrowed=false;State a=lentFrom;char n[28];nameFor(a.key,n);for(auto&w:worlds)if(w.s.key==a.key)snprintf(n,28,"%s",w.name);snprintf(comingName,28,"%s",n);sailTo(a.key,&a);}
+// The quiet way in: Veyra, where it was last left, or its first beach.
+static void startWalk(){
+ closeMenu();showMap=0;if(seed==paleKey||developer())return;
+ snprintf(comingName,28,"Veyra");for(auto&w:worlds)if(w.s.key==paleKey){State a=w.s;snprintf(comingName,28,"%s",w.name);sailTo(paleKey,&a);return;}
+ sailTo(paleKey);
+}
+static bool borrowedNow(){return borrowed;}
 static const State* hordeKept(){return raid::on?&raid::before:nullptr;}
 #ifdef VEYRA_SQUAD
 #include "squad/game.h"
@@ -346,7 +388,14 @@ void cycle(int i,int d){
 #endif
  auto&p=player;
  switch(i){
- case RowWalk:showMap=0;closeMenu();return;
+ case RowWalk:if(rootPage==PageStart){if(wayChosen==PaleShore&&!hordeOn()){closeMenu();showMap=0;hintLater=false;startRaid();}else startWalk();return;}showMap=0;closeMenu();return;
+ case RowMode:wayChosen^=1;writeChoices();break;
+ case RowBlur:smear=!smear;writeChoices();break;
+ case RowWorn:cam::wanted=!cam::wanted;writeChoices();if(!menu)announce(cam::wanted?"Body camera":"Clear view");break;
+ case RowWild:wildWanted=!wildWanted;writeChoices();if(raid::on)announce("From the next landing on");break;
+ case RowMotion:calmPaper=!calmPaper;raid::lowMotion=calmPaper;writeChoices();break;
+ case RowFlash:calmFlash=!calmFlash;raid::lowFlash=calmFlash;writeChoices();break;
+ case RowShake:calmShake=!calmShake;armed::softShake=raid::lowShake=calmShake;writeChoices();break;
  case RowHour:p.hour+=d*1.5f;if(p.hour>=24)p.hour-=24;if(p.hour<0)p.hour+=24;break;
  case RowDay:p.fixed=!p.fixed;break;
  case RowWeather:p.preset=(p.preset+5+d)%5;if(!menu)announce(climates[p.preset]);break;
@@ -358,13 +407,13 @@ void cycle(int i,int d){
  case RowStats:stats=(stats+3+d)%3;if(!menu&&!stats)announce("Performance display off");break;
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;
- case RowHorde:if(hordeOn()){raid::leave();closeMenu();}else{closeMenu();showMap=0;startRaid();}return;
+ case RowHorde:if(hordeOn()){raid::leave();if(developer())closeMenu();else{menu=1;showMap=0;turnTo(PageStart);}}else{closeMenu();showMap=0;startRaid();}return;
  case RowAgain:closeMenu();raid::again();return;
  case RowQuit:if(hordeOn())raid::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);}break;
- case RowGore:horde::goreLevel=(horde::goreLevel+3+d)%3;
+ case RowGore:horde::goreLevel=(horde::goreLevel+4+d)%4;writeChoices();
   if(!horde::goreLevel){armed::stained=0;armed::bits.clear();horde::pools.clear();}break;
  case RowText:subtitleSize=(subtitleSize+5+d)%4-1;break;
  case RowSettings:turnTo(PageSettings);break;
@@ -386,7 +435,7 @@ void keyEvent(int k,bool down){
  if(k=='V'&&squad::connected()){squad::radio.pressed=down&&!menu;return;}
  if(down&&menu&&page==PageSquad&&k==27){squad::selectRow(RowBack);return;}
  if(down&&squad::connected()&&k=='O')return;
- if(down&&!menu&&squad::action(k))return;
+ if(down&&!menu&&!keys[k]&&squad::action(k)){keys[k]=true;return;}
 #endif
  if(islandAsked){keys[k]=false;return;} // nobody is anywhere yet
  if(!down){keys[k]=false;return;}
@@ -409,7 +458,7 @@ void keyEvent(int k,bool down){
  }
  if(k=='O'&&!title){enterPhoto();return;}
  if(menu){
-  bool turns=(sel>=RowHour&&sel<=RowLook)||(sel>=RowGuns&&sel<=RowText);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
+  bool turns=(sel>=RowMode&&sel<=RowShake)||(sel>=RowHour&&sel<=RowLook)||(sel>=RowGuns&&sel<=RowText);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
   if(page==PageWorlds){ // the list slides under the last row and the first
    if((k==40||k=='S')&&sel==RowWorld+worldsShown-1&&worldTop+worldsShown<(int)worlds.size()){worldTop++;return;}
    if((k==38||k=='W')&&sel==RowWorld&&worldTop){worldTop--;return;}}
@@ -420,15 +469,16 @@ void keyEvent(int k,bool down){
  }
  if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}
+ if(raid::on&&k=='N'){cycle(RowWorn,1);return;}
  if(raid::on&&k=='F'){raid::signalPost();return;}
  if(raid::on&&k=='C')return;
- if(raid::on&&k=='X'){raid::releaseWave();return;}
- if(raid::on&&raid::chooseRune(k))return;
+ if(raid::on&&gifts::down())return;
+ if(raid::on&&raid::handKey(k))return;
  if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
   if(k=='R'){armed::reload();return;}
-  if(k>='1'&&k<='5'){int w=armed::nth(k-'1');if(w>=0)armed::swap(w);return;}
+  if(k>='1'&&k<='6'){int w=armed::nth(k-'1');if(w>=0)armed::swap(w);return;}
   if(k=='Q'){armed::swap(armed::armed_have(armed::lastHeld)&&armed::lastHeld!=armed::now?armed::lastHeld:armed::along_(1));return;}
   if(k=='E'){armed::strike();return;}
  }
@@ -443,6 +493,7 @@ void keyEvent(int k,bool down){
 }
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked)return;
+ if(raid::on&&raid::visionOpen()){raid::visionLook(dx);return;}
  float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
  player.yaw+=dx*player.sensitivity*slow;
  player.pitch=clamp(player.pitch-dy*player.sensitivity*slow,-1.48f,1.48f);
@@ -471,6 +522,8 @@ void tick(float dt){
  seconds+=dt;++n;if(seconds>.6f){frameRate=n/seconds;n=0;seconds=0;}
  dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
  opticalDT=dt;elapsed+=dt;ttl-=dt;
+ if(!raid::on)gifts::wild=wildWanted;
+ {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on?raid::still:0;d[1]=raid::on?raid::tired:0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
  if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
  // The lamp is strapped to the head: it trails a quick look by a moment and
  // nods with each step. Its light swells over a tenth of a second.
@@ -484,19 +537,20 @@ void tick(float dt){
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
-  if(raidAsked&&!islandAsked&&!worldBusy){raid::begin();raidUsed=true;}
-  marching=armed::on;if(!raid::cine&&raid::phase!=raid::Boat)updateWalk(raid::phase==raid::Dead?dt*.05f:dt,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f));armed::tick(dt);armed::man::step(dt);armed::fly(dt);
+  if(raidAsked&&!islandAsked&&!worldBusy&&seed==paleKey)raid::begin();
+  giveBack();
+  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*mix(1.32f,.92f,armed::aim)*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
 #ifdef VEYRA_SQUAD
   if(!squad::inMission)
 #endif
-  {raid::tick(dt);horde::tick(dt);}
+  {raid::tick(dt);if(!raid::on||raid::flowing()>0)horde::tick(dt*(raid::on?raid::flowing():1));}
   autosave+=dt;if(autosave>18){saveGame();autosave=0;}
  }
 #ifdef VEYRA_SQUAD
  if(squad::inMission){
   if(menu)squad::radio.pressed=false;
   if(squad::guest())squad::animateCrowd(dt);
-  raid::tick(dt,squad::guest());horde::tick(dt,squad::guest());squad::publish(dt);
+  raid::tick(dt,squad::guest());if(raid::flowing()>0)horde::tick(dt*raid::flowing(),squad::guest());squad::publish(dt);
  }
 #endif
  syncSound(dt,menu||showMap);

@@ -6,7 +6,7 @@ uniform sampler2DArray soils;
 // The camera the reflection was drawn with, which may be a frame old.
 uniform vec3 seenFront,seenSide,seenUp;uniform float seenLens;
 const float stoneMap=0.,stoneN=1.,sodMap=2.,sodN=3.,shingle=4.,shingleN=5.;
-vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){return textureGrad(soils,vec3(uv,m),dx,dy);}
+vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){float a=dot(dx,dx),b=dot(dy,dy);return textureLod(soils,vec3(uv,m),max(0.,.5*log2(max(min(a,b),max(a,b)*.04)*1048576.)));}
 vec4 picLod(float m,vec2 uv,float l){return textureLod(soils,vec3(uv,m),l);}
 uniform vec3 eye,side,up,front,sun;
 uniform vec4 viewp,weather,params,other,dive;
@@ -130,7 +130,7 @@ vec3 torchOn(vec3 p,out vec3 l){
 // One flash of burning powder: position and strength. It reaches a few metres
 // and is gone in two frames, so it never lights the hillside.
 uniform vec4 flashAt;
-vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(flashAt.w<0.)return w>100.?vec3(1.,.58,.24)*(w-100.)*sq(max(0.,1.-d2/60.))/(d2+.30):vec3(1.,.030,.060)*w*sq(max(0.,1.-d2/900.))/(d2+9.);return vec3(1.,.74,.42)*w*sq(max(0.,1.-d2/260.))/(d2+.35);}
+vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(flashAt.w<0.)return w>200.?vec3(.60,.74,1.)*(w-200.)*sq(max(0.,1.-d2/150.))/(d2+.45):w>100.?vec3(1.,.58,.24)*(w-100.)*sq(max(0.,1.-d2/60.))/(d2+.30):vec3(1.,.030,.060)*w*sq(max(0.,1.-d2/900.))/(d2+9.);return vec3(1.,.74,.42)*w*sq(max(0.,1.-d2/260.))/(d2+.35);}
 // Rooms put up on the island: a box with its own turn. Sky light fades inside
 // and comes back towards the openings. x of roomN is how many there are.
 uniform vec4 roomMid[3],roomHalf[3];uniform float roomN;
@@ -430,6 +430,26 @@ vec4 leave(vec3 a,vec3 N,float occ,float vis,float gloss,float wrap,float trans,
 float lump(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 a;float r[2];
  for(int k=0;k<2;k++){vec3 j=i+vec3(0.,0.,float(k));a=vec4(rnd(j.xy+37.17*j.z),rnd(j.xy+vec2(1.,0.)+37.17*j.z),rnd(j.xy+vec2(0.,1.)+37.17*j.z),rnd(j.xy+vec2(1.,1.)+37.17*j.z));r[k]=mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y);}
  return mix(r[0],r[1],f.z);}
+// Material ids from tools/forge.py. Wear follows each part through a reload.
+vec3 projectorFinish(vec3 p,float m,out float metal,out float rough){
+ vec3 albedo=m<.5?vec3(.027,.032,.035):m<1.5?vec3(.24,.109,.033):
+  m<2.5?vec3(.139,.147,.134):m<3.5?vec3(.010,.012,.012):
+  m<4.5?vec3(.060,.065,.029):m<5.5?vec3(.41,.102,.012):
+  m<6.5?vec3(.74,.64,.4):m<7.5?vec3(.316,.036,.012):
+  m<8.5?vec3(.042,.030,.04):m<9.5?vec3(.039,.018,.012):m<10.5?vec3(.012,.025,.033):vec3(.003);
+ metal=m<.5?.76:m<1.5?.84:m<2.5?.89:m<3.5?.04:m<4.5?.32:m<5.5?.26:m<6.5?.13:m<7.5?.36:m<8.5?.74:m<9.5?.07:m<10.5?.53:.05;
+ rough=m<.5?.45:m<1.5?.39:m<2.5?.34:m<3.5?.79:m<4.5?.54:m<5.5?.53:m<6.5?.50:m<7.5?.48:m<8.5?.58:m<9.5?.66:m<10.5?.19:.79;
+ float patina=.63*lump(p*62.)+.37*lump(p*119.+3.);
+ float speck=lump(p*485.);
+ albedo*=.37+.63*smoothstep(.23,.62,patina);
+ if(metal>.23){
+  float chip=smoothstep(.71,.765,patina+speck*.085);
+  albedo=mix(albedo,vec3(.215,.176,.134),chip*.71);
+  metal=mix(metal,.89,chip);
+ }
+ rough=clamp(rough+.27*(speck-.5)+.11*(patina-.5),.09,.96);
+ return albedo;
+}
 vec3 blackCamo(vec3 base,vec3 at){
  vec3 p=at+3.;p+=.030*(vec3(lump(p*26.),lump(p*26.+9.),lump(p*26.+21.))-.5);p*=vec3(.82,1.3,.82);
  float a=lump(p*8.5),b=lump(p*12.+17.),c=lump(p*19.+41.),w=.018;

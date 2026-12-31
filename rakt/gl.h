@@ -116,7 +116,7 @@ static void clockRead(){ // after a finished frame
 }
 static void clockTell(int frames){
  std::vector<std::pair<float,std::string>> r;for(auto&k:passMs){float s=0;for(float v:k.second)if(v<100)s+=v;Frame&f=fbs[k.first/2];Tex&t=f.color[0]&&f.draws?texs[f.color[0]]:texs[f.depth];char b[90];snprintf(b,sizeof b,"  %6.2f ms  target %2u %4dx%-4d %s x%.1f",s/frames,k.first/2,t.w,t.h,k.first&1?"pixels  ":"vertices",float(k.second.size())/frames);r.push_back({s,b});}
- std::sort(r.rbegin(),r.rend());for(size_t i=0;i<r.size()&&i<14;i++)puts(r[i].second.c_str());passMs.clear();
+ std::sort(r.rbegin(),r.rend());for(size_t i=0;i<r.size()&&i<30;i++)puts(r[i].second.c_str());passMs.clear();
 }
 #endif
 static bool paintsAll=false; // the draw that opens this pass covers every pixel

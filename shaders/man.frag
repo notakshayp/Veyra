@@ -13,7 +13,9 @@ void main(){
  if(manIs.w>.5 && (world.y>eye.y-.27 || dot(world-eye,world-eye)<.10))discard;
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u); // resolve.frag follows him by this
  vec3 base,N=normalize(nrm);float rough,metal=0.,occ=1.;
- if(manIs.x>1.5){base=vec3(.012);rough=.09;}
+ if(uv.x>9.5){
+  base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
+ }else if(manIs.x>1.5){base=vec3(.012);rough=.09;}
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);
   base=pow(a4.rgb,vec3(2.2));if(manIs.x<.5){

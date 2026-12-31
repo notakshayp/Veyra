@@ -10,7 +10,7 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.35.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
+Veyra 0.40.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
 [c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
 The earlier 494406a snapshot already had the quality controller. The only
 changed kit source was `engine/interface_draw.blood` for text fitting.
@@ -34,7 +34,7 @@ staging byte counts. These counts do not measure presentation rate.
 
     sh rakt/build.sh                 # Blood checks, tests and library (Blood 0.0.19 in PATH or build/blood)
     sh rakt/squad-deps.sh             # compile pinned static libraries for macOS 15
-    sh rakt/app.sh "build/Veyra RAKT.app"
+    sh rakt/app.sh "build/Veyra.app"
     sh rakt/shot.sh                  # test cameras: build/shot-gl and build/shot-rakt
     sh rakt/compare.sh OUT beach,lake falls,forest
 
@@ -49,6 +49,12 @@ staging byte counts. These counts do not measure presentation rate.
 - Repeating textures take whole turns off their coordinates in the shader. Far from the island's centre the sampler otherwise loses the bits it blends with, and gravel turns blocky.
 - Picture textures turn off Metal's lossless compression. It made reads of fine noise slow: 15.0 against 11.5 ms a frame on the headland.
 
+## Fire, paper and the field cards
+
+`tools/bake-gas.sh` runs a small fluid solver (`tools/fluid.cpp`) and writes the four `assets/armed/gas-*.png` flipbooks: a lick, a billow, a burst and smoke. Every flame, muzzle flash and smoke puff is drawn from them. `tools/paper.mm` cuts the torn scraps and ink marks for the cards from `assets/source/field-cards.png`. Neither runs during a normal build.
+
+`tools/deck-test.cpp` drafts whole runs without a renderer. `PACE=1` walks scripted players across the island and reports when their cards arrive. `sh tools/look.sh OUT scenes` renders named moments from the game camera, for example `jet,burn,storm,meteor,horde,hand`. `SOUNDS=1` writes the real mix of each weapon and cue to `OUT/sound` and fails on clipping, a repeating flame or anything left sounding after the mission.
+
 ## Your own voices
 
 At startup the game writes a cue list to `Sounds/READ ME.txt` in its application data folder. Supply a dry take such as `Sounds/voices/boat1.wav` or `Sounds/creatures/hunt-1.wav` and restart. The menu and voices work offline. Avoid baking radio noise into replacements. The receiver adds it during loading. Each take is limited to 40 seconds.
@@ -60,6 +66,8 @@ Run `python3 tools/decode-preview.py` with the Python package `texture2ddecoder`
 ```sh
 AT=1 HOUR=16.2 PITCH=-.055 OFFLINE_GL=1 build/shot-gl build/look --shots manDown3,manDownAim3,manAim3 --size 1152x648 --quality 0 --settle 2
 ```
+
+For a first-person Kiln check, run `build/shot-rakt build/look --kiln`. This picks up the flamethrower at camp and writes `Kiln-Ready.jpg`, `Kiln-Aim.jpg` and `Kiln-Fire.jpg` from the game framebuffer. On a Mac without GPU access, prepare the decoded atlases above, then run `OFFLINE_GL=1 build/shot-gl build/look --kiln --size 1280x720 --quality 0`. The offline camera advances gameplay at 60 Hz, drawing only the last two frames of each pose after warmup. Do not use it for timing.
 
 The MAN test checks the sight ray against the skinned meshes. For the shotgun it also measures the wrist angle and tracks both support hands across 52 frames of pump travel. Set `POSE_DIR` to an existing output folder with `SIMULATE=1 MAN=1` to export the skinned poses as OBJ files instead of running the assertions.
 
@@ -84,7 +92,7 @@ After building the cameras, run these commands from the source root. Simulation 
 
 ```sh
 RADIO=1 build/shot-rakt build/look --selftest
-for t in HUNT RAID MANY FALLS MAN ARMS; do
+for t in HUNT RAID MANY FALLS MAN ARMS POWERS SOUNDS; do
   env SIMULATE=1 "$t"=1 build/shot-rakt build/look --selftest --size 480x300 || exit 1
 done
 CROWD=1 build/shot-rakt build/look --selftest --size 1240x744

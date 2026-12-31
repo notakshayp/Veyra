@@ -59,24 +59,30 @@ static void update(){
  }
  sowAhead();footsteps();
 }
+#ifdef COUNTING
+static size_t drawnTris[2][All];
+#endif
 static void batch(int program,int from,int to){
  bool ready=false;
  for(int m=from;m<=to;m++)if(held[m]){
-#ifdef FIELD_TEST
-  static const char* skip=getenv("SKIP");if(skip&&(((m==Fern||m==FernFar)&&strchr(skip,'f'))||((m<=BladeLow||m==BladeMid)&&strchr(skip,'b'))||(m==Tuft&&strchr(skip,'t'))||(m==Litter&&strchr(skip,'l'))||((m==Dome||m==Shrub||m==Sprig)&&strchr(skip,'d'))||(m>=Stick&&m<Meshes&&strchr(skip,'s'))))continue;
+#ifdef COUNTING
+  const char* skip=trial::skip;if(skip&&(((m==Fern||m==FernFar)&&strchr(skip,'f'))||((m<=BladeLow||m==BladeMid||m==BladeFar)&&strchr(skip,'b'))||(m==Tuft&&strchr(skip,'t'))||(m==Litter&&strchr(skip,'l'))||((m==Dome||m==DomeFar||m==Shrub||m==Sprig)&&strchr(skip,'d'))||(m>=Stick&&m<Meshes&&strchr(skip,'s'))))continue;
 #endif
   U id=programs[program+(passId==0?3:0)];if(!ready){use(id);ready=true;}
   glUniform1i(glGetUniformLocation(id,"mesh"),actsAs(m));glBindVertexArray(vao[m]);
+#ifdef COUNTING
+  drawnTris[passId==0?0:1][m]+=models[m].ni/3*held[m];
+#endif
   glDrawElementsInstanced(GL_TRIANGLES,models[m].ni,GL_UNSIGNED_SHORT,0,held[m]);
  }
 }
 // Solids and grass first: they hide much of the ground and the leaf cards.
 static void draw(int pass){
  if(pass==1){batch(2,Log,Meshes-1);batch(2,Deadfall,Deadfall);batch(2,LogFar,DeadfallFar);batch(1,Shrub,Shrub);return;}
- batch(2,Stick,Meshes-1);batch(2,Deadfall,DeadfallFar);batch(0,Blade,BladeLow);batch(0,BladeMid,BladeMid);batch(1,Tuft,Litter);batch(1,FernFar,FernFar);
+ batch(2,Stick,Meshes-1);batch(2,Deadfall,DeadfallFar);batch(0,Blade,BladeLow);batch(0,BladeMid,BladeFar);batch(1,Tuft,Litter);batch(1,DomeFar,FernFar);
 }
 static void cast(int cascade){
  if(cascade>1)return;
- batch(2,cascade?Log:Stick,Meshes-1);batch(2,Deadfall,Deadfall);batch(2,LogFar,DeadfallFar);if(!cascade)batch(2,Wrack,Wrack);batch(1,cascade?Shrub:Fern,Shrub);if(!cascade)batch(1,FernFar,FernFar); // a fern keeps its shadow when its model is simplified
+ batch(2,cascade?Log:Stick,Meshes-1);batch(2,Deadfall,Deadfall);batch(2,LogFar,DeadfallFar);if(!cascade)batch(2,Wrack,Wrack);batch(1,cascade?Shrub:Fern,Shrub);if(!cascade)batch(1,DomeFar,FernFar); // a fern keeps its shadow when its model is simplified
 }
 }

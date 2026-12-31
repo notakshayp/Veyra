@@ -1,16 +1,15 @@
 #pragma once
 namespace raid {
-struct Stop{V3 pos;bool present=false,won=false;int reward=-1;};
+constexpr int lair=0; // Veil Falls: the waterfall mouth, the tunnels and the hall open to the sky
+struct Stop{V3 pos;bool present=false,won=false;int reward=-1;float stood[4]{};};
 struct CrossingState{
- Stop posts[3];int stand=-1,choice=-1,targets=0,heads=0;
+ Stop posts[3];int stand=-1,targets=0,heads=0;
  float belief=.66f,held=0,limit=0;
  float rankTime=0,rewardTime=0,guideTime=0,readyTime=0,nextGuide=1e6f,remind=0;
  int reward=-1;bool waveReady=false,wasInside=false;
- bool has(int which)const{for(auto&p:posts)if(p.reward==which)return true;return false;}
 };
 static CrossingState route;
 static const char*const stopNames[]={"Signal camp","The Petrel","Stone circle"};
-static const char*const runes[]={"Pierce","Quiet","Shove","Quick reload","Incendiary","Vitality"};
 // Props share the crystal's mesh and passes. Append collision circles to
 // the trunk grid and remove only this suffix when the walk is restored.
 static int firstPost=-1,lastPost=-1;
@@ -96,11 +95,24 @@ static void landmark(int k,V3 center){
  }
  t.n=int(ti.size())-t.first;dirty=true;
 }
+// Veyra's own layout, chosen on the ground and written down. A restart, a guest
+// or another session must never move it. Heights come from the land itself; if
+// the land ever changes under them, this says so and the search below is used.
+struct Authored{float x,y,z,yaw;};
+static const Authored landingPlace={coveX,72.58f,coveZ,-.06f};
+static const Authored standsAt[3]={{-170.9f,19.81f,489.0f,0},{-810.4f,57.61f,33.9f,0},{-1127.2f,44.44f,-104.1f,0}};
+constexpr U layoutKey=5150u;              // rocks and the stone; never enemies or rewards
+static bool pinned(){
+ if(seed!=paleKey)return false;
+ for(auto a:{landingPlace,standsAt[0],standsAt[1],standsAt[2]})if(absf(ground(a.x,a.z)-a.y)>.75f||slopeAt(a.x,a.z)>.3f)return false;
+ return true;
+}
 static void outposts(RNG rng){
  route=CrossingState();armed::mastery=0;armed::reloadRate=1;
  V3 line=ruby-camp;float trip=mx(1,len(line.x,line.z));V3 side={-line.z/trip,0,line.x/trip};
  for(int i=0;i<3;i++){
   auto&post=route.posts[i];float best=1.e8f;
+  if(pinned()){post.pos={standsAt[i].x,ground(standsAt[i].x,standsAt[i].z),standsAt[i].z};post.present=true;continue;}
   for(int j=0;j<1300;j++){
    float f=(i+1)*.24f+(rng.next()-.5f)*.11f;
    V3 q=camp+line*f+side*((rng.next()-.5f)*(j<220?58.f:j<760?270.f:720.f));
@@ -116,49 +128,28 @@ static void outposts(RNG rng){
  for(int i=0;i<3;i++)if(route.posts[i].present)landmark(i,route.posts[i].pos);
  lastPost=trunkCount;
 }
-static constexpr int milestones[]={5,15,30};
-static float power(){return armed::mastery>=3?1.35f:1.f;}
-static void updateReload(){
- armed::reloadRate=(route.has(3)?1.3f:1.f)*(armed::mastery>=2?1.24f:1.f);
-}
+static float power(){return 1;}
+static void updateReload(){auto& b=gifts::self();armed::reloadRate=1+b.val(gifts::QuickHands)+(b.harvest>0?b.val(gifts::Harvest):0);}
 static void progress(float dt){
  auto&r=route;
- r.rewardTime=mx(0,r.rewardTime-dt);r.rankTime=mx(0,r.rankTime-dt);
- r.guideTime=mx(0,r.guideTime-dt);r.readyTime=mx(0,r.readyTime-dt);
- bool ready=armed::charge>=armed::fullCharge&&!armed::waveBlocked;
- if(ready&&!r.waveReady)r.readyTime=3;
- r.waveReady=ready;
- int level=0;
- while(level<3&&horde::killed>=milestones[level])++level;
- if(level>armed::mastery){
-  armed::mastery=level;updateReload();r.rankTime=3.4f;
-  armed::runeFlash=1;foley::send(foley::Bolt,.49f,1.04f+.14f*level);
- }
+ updateReload();r.guideTime=mx(0,r.guideTime-dt);
  if(phase==Crossing){
-  auto&mouth=hollows::site[1];float distance=len(player.x-mouth.x,player.z-mouth.z);
+  auto&mouth=hollows::site[lair];float distance=len(player.x-mouth.x,player.z-mouth.z);
   if(director.hall!=r.wasInside){r.wasInside=director.hall;r.guideTime=5;}
   r.remind+=dt;
-  if(r.remind>46&&r.stand<0&&r.choice<0&&director.beat!=Surge){r.guideTime=3.5f;r.remind=0;}
+  if(r.remind>46&&r.stand<0&&director.beat!=Surge){r.guideTime=3.5f;r.remind=0;}
   if(!director.hall&&distance<=r.nextGuide){
    r.nextGuide=distance>125?distance-100:distance>45?45:-1;
    r.guideTime=4.5f;r.remind=0;
   }
  }
 }
-static bool chooseRune(int key){
- int i=route.choice;
- if(i<0||key<'1'||key>'2'||!raidLives())return false;
- auto&post=route.posts[i];post.reward=2*i+key-'1';route.choice=-1;
- if(post.reward==5)horde::health=100;
- updateReload();route.reward=post.reward;route.rewardTime=3;
- armed::runePower+=.33f;armed::inscribed|=1u<<post.reward;
- announce(runes[post.reward]);foley::send(foley::RubyHit,.44f,1.5f);return true;
-}
 static bool signalPostAt(V3 origin){
- if(phase!=Crossing||!director.armed||director.hall||route.stand>=0||route.choice>=0)return false;
+ if(phase!=Crossing||!director.armed||director.hall||route.stand>=0)return false;
  for(int i=0;i<3;i++){
   auto&p=route.posts[i];
   if(!p.present||p.won||size(p.pos-origin)>=22)continue;
+  for(float& f:p.stood)f=0;
   route.stand=i;route.held=0;route.targets=horde::killed;director.big=true;
   director.start(Build,15);
   announce(stopNames[i]);react(40+3*i);
@@ -174,19 +165,16 @@ static void crossing(float dt){
  r.heads=horde::heads;
  if((D.beat==Surge||r.stand>=0)&&hunting>4&&len(vx,vz)<2.5f)r.belief=mn(1,r.belief+.014f*dt);
  armed::belief=r.belief;
- if(phase!=Crossing||!D.armed||D.hall){r.choice=r.stand=-1;return;}
- for(int i=0;i<3;i++){
-  auto&p=r.posts[i];if(!p.present)continue;
-  float range=size(p.pos-me());
-  if(p.won&&p.reward<0&&range<16){r.choice=i;break;}
- }
- if(r.choice>=0&&size(r.posts[r.choice].pos-me())>=16)r.choice=-1;
+ if(phase!=Crossing||!D.armed||D.hall){r.stand=-1;return;}
  if(r.stand<0)return;
  auto&p=r.posts[r.stand];float range=size(p.pos-horde::targetAt(p.pos));
  if(range>48){r.stand=-1;return;}
  if(D.beat==Surge&&range<28)r.held+=dt;
+ for(int i=0;i<4;i++){auto& b=gifts::party[i];if(b.active&&b.hp>0&&size((i==gifts::local?me():b.at)-p.pos)<34)p.stood[i]+=dt;}
  if(r.held>=18&&(horde::killed>=r.targets+6||r.held>=32)){
-  p.won=true;r.choice=range<16?r.stand:-1;r.stand=-1;
+  p.won=true;p.reward=0;r.stand=-1;
+  gifts::earn(gifts::unitPost); // ten kills' worth, once, for all of them
+  for(int i=0;i<4;i++){auto& b=gifts::party[i];if(!b.active)continue;if(b.hp>0)b.hp=mn(100,b.hp+35);}
   horde::health=mn(100,horde::health+35);r.belief=mn(1,r.belief+.2f);
   foley::send(foley::RubyHit,.51f,1.7f);
   if(D.age>=30)D.left=0;

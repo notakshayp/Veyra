@@ -57,9 +57,12 @@ static int vk(NSEvent* e){
  switch(e.keyCode){case 123:return 37;case 124:return 39;case 125:return 40;case 126:return 38;case 53:return 27;case 36:case 76:return 13;case 48:return 9;case 49:return 32;}
  NSString*c=e.charactersIgnoringModifiers.uppercaseString;return c.length?[c characterAtIndex:0]:-1;
 }
+// The first movement after the mouse is taken can carry the whole way it had
+// come across the desk, and would throw the view at the sky.
+static double lookAfter=0;static void turnBy(double x,double y){if(CACurrentMediaTime()<lookAfter)return;look(std::max(-420.,std::min(420.,x)),std::max(-420.,std::min(420.,y)));}
 static void cursor(bool hide){
  if(grabbed==hide)return;
- grabbed=hide;
+ grabbed=hide;lookAfter=CACurrentMediaTime()+.20;
  if(hide){[NSCursor hide];CGAssociateMouseAndMouseCursorPosition(false);}
  else{CGAssociateMouseAndMouseCursorPosition(true);[NSCursor unhide];}
 }
@@ -146,14 +149,14 @@ static CAMetalDisplayLink* glassLink;
  NSPoint a=[self convertPoint:e.locationInWindow fromView:nil];
  uiPointer(a.x/self.bounds.size.width,1-a.y/self.bounds.size.height,phase);
 }
-- (void)mouseMoved:(NSEvent*)e{if(grabbed)look(e.deltaX,e.deltaY);else [self point:e phase:PointMove];}
-- (void)mouseDragged:(NSEvent*)e{if(grabbed)look(e.deltaX,e.deltaY);else [self point:e phase:PointDrag];}
+- (void)mouseMoved:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);else [self point:e phase:PointMove];}
+- (void)mouseDragged:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);else [self point:e phase:PointDrag];}
 // The press that dismisses a menu or takes the cursor never fires.
-- (void)mouseDown:(NSEvent*)e{if(!grabbed){[self point:e phase:PointDown];}else if(ready&&armed::on)armed::trigger(true);}
+- (void)mouseDown:(NSEvent*)e{if(!grabbed){[self point:e phase:PointDown];}else if(ready&&raid::on&&raid::visionClick()){}else if(ready&&armed::on)armed::trigger(true);}
 - (void)mouseUp:(NSEvent*)e{armed::wantFire=false;if(!grabbed)[self point:e phase:PointUp];}
 - (void)rightMouseDown:(NSEvent*)e{if(grabbed&&ready)armed::wantAim=armed::on;}
 - (void)rightMouseUp:(NSEvent*)e{armed::wantAim=false;}
-- (void)rightMouseDragged:(NSEvent*)e{if(grabbed)look(e.deltaX,e.deltaY);}
+- (void)rightMouseDragged:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);}
 - (void)scrollWheel:(NSEvent*)e{if(ready&&grabbed&&armed::on){static double last=0;if(e.momentumPhase==NSEventPhaseNone&&fabs(e.scrollingDeltaY)>(e.hasPreciseScrollingDeltas?6:.2)&&e.timestamp-last>.35){last=e.timestamp;armed::swap(1-armed::next_);}return;}if(ready)uiWheel(e.hasPreciseScrollingDeltas?e.scrollingDeltaY*.045f:e.scrollingDeltaY);}
 - (void)windowDidResignKey:(NSNotification*)n{cursor(false);
 #ifdef VEYRA_SQUAD
@@ -162,13 +165,21 @@ static CAMetalDisplayLink* glassLink;
  memset(keys,0,sizeof keys);armed::wantFire=armed::wantAim=false;walkMode=0;if(ready){if(raid::on&&!menu&&!photo&&!raid::cine&&raid::phase!=raid::Dead)openMenu();saveGame();syncSound(1,true);soundscape::publish(soundscape::Gain,0);}}
 - (void)windowWillClose:(NSNotification*)n{cursor(false);if(ready){saveGame();}[NSApp terminate:nil];}
 #ifdef VEYRA_RAKT
--(void)metalDisplayLink:(CAMetalDisplayLink*)l needsUpdate:(CAMetalDisplayLinkUpdate*)u{gpu::given=u.drawable;gpu::dueAt=u.targetPresentationTimestamp;[self updateFrame:l];gpu::given=nil;}
+-(void)metalDisplayLink:(CAMetalDisplayLink*)l needsUpdate:(CAMetalDisplayLinkUpdate*)u{gpu::given=u.drawable;gpu::dueAt=u.targetPresentationTimestamp;
+#ifdef FIGHT_TEST
+ {static double sum=0;static int n=0;sum+=gpu::dueAt-CACurrentMediaTime();if(++n==600){fprintf(stderr,"handed out %.1f ms before it is due\n",sum/n*1000);fflush(stderr);sum=n=0;}}
+#endif
+[self updateFrame:l];gpu::given=nil;}
 #endif
 - (void)drawRect:(NSRect)r{if(ready)[self updateFrame:nil];}
 - (void)updateFrame:(id)timer{
  if(!ready)return;
 #ifdef VEYRA_RAKT
+#ifdef START_TEST
+ gpu::dueAt=CACurrentMediaTime();gpu::given=nil; // the check needs no screen: it reads the picture before it would be shown
+#else
  if(!gpu::given)return; // only the link hands out pictures
+#endif
 #endif
  static double last=CACurrentMediaTime();
  health::start();health::wanted=stats==2;
@@ -182,6 +193,9 @@ static CAMetalDisplayLink* glassLink;
  squad::radio.focused=!background&&!menu&&squad::inMission;
  if(!squad::connected()&&squad::microphone)squad::stopMic();
  if(background&&squad::connected()){cursor(false);return;}
+#endif
+#ifdef START_TEST
+ background=false;
 #endif
  if(background){cursor(false);last=CACurrentMediaTime();return;}
  cursor(!menu&&!showMap);fullScreen=mainWin.styleMask&NSWindowStyleMaskFullScreen;
@@ -210,6 +224,14 @@ static CAMetalDisplayLink* glassLink;
  if(width<16||height<16)return;
 #ifdef VEYRA_RAKT
  gpu::resize(width,height);
+#endif
+#ifdef START_TEST
+ { // the real start, from the title to the first shots, with what is on the screen written beside the save
+  static int n=0;static double t0=0;n++;auto shot_=[&](const char*w){std::vector<unsigned char> b(size_t(width)*height*4),f(b.size());glBindFramebuffer(GL_READ_FRAMEBUFFER,0);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,b.data());for(int j=0;j<height;j++)memcpy(&f[size_t(j)*width*4],&b[size_t(height-1-j)*width*4],width*4);CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();CGContextRef c=CGBitmapContextCreate(f.data(),width,height,8,width*4,cs,kCGImageAlphaNoneSkipLast);CGImageRef im=CGBitmapContextCreateImage(c);NSURL*u=[NSURL fileURLWithPath:[dataFolder stringByAppendingFormat:@"/start-%s.jpg",w]];CGImageDestinationRef d=CGImageDestinationCreateWithURL((__bridge CFURLRef)u,CFSTR("public.jpeg"),1,0);CGImageDestinationAddImage(d,im,0);CGImageDestinationFinalize(d);CFRelease(d);CGImageRelease(im);CGContextRelease(c);CGColorSpaceRelease(cs);
+   int spoken_=0;for(auto&r:foley::spokenReady)spoken_+=r.load();FILE*o=fopen([dataFolder stringByAppendingPathComponent:@"start.txt"].fileSystemRepresentation,"a");fprintf(o,"%-8s t %.1f key %u raid on %d phase %d at %.1f %.1f %.1f hour %.1f pitch %.2f | guns loaded %d out %d now %d hidden %d curtain %d act %d rounds %d shots %d shown %d | gun frames %u | voices ready %d mission sound %d volumes %.2f %.2f %.2f %.2f master %.2f saying %d | horde ready %d cast %d gore %d menu %d\n",w,CACurrentMediaTime()-t0,player.key,raid::on,int(raid::phase),player.x,feet,player.z,player.hour,player.pitch,armed::loaded,armed::on,armed::now,armed::gunHidden_,armed::curtain,int(armed::act),armed::rounds[0],armed::shots,armed::shown(),armed::layersDrawn,spoken_,int(foley::mission.load()),foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),player.volume,raid::saying,horde::ready,horde::castN,horde::goreLevel,menu);fclose(o);};
+  if(n==1)t0=CACurrentMediaTime();double t=CACurrentMediaTime()-t0;static int stage=0;
+  if(stage==0&&t>5){shot_("title");cycle(RowWalk,1);stage=1;}else if(stage==1&&t>8){shot_("land");stage=2;}else if(stage==2&&t>14){shot_("beach");armed::wantFire=true;stage=3;}else if(stage==3&&t>14.25){shot_("firing");stage=4;}else if(stage==4&&t>15){armed::wantFire=false;player.yaw+=1.6f;stage=5;}else if(stage==5&&t>20){shot_("around");player.yaw+=1.6f;stage=6;}else if(stage==6&&t>25){shot_("sea");stage=7;[NSApp terminate:nil];return;}
+ }
 #endif
 #ifdef FIELD_TEST
  static int lastW=0,lastH=0;
@@ -359,7 +381,7 @@ static CAMetalDisplayLink* glassLink;
 #ifdef VEYRA_RAKT
  mainWin.title=@"Veyra on RAKT";
 #ifdef VEYRA_SQUAD
- mainWin.title=@"Veyra 0.35.0  ·  The Pale Shore";
+ mainWin.title=@"Veyra 0.40.0  ·  The Pale Shore";
  // Keep the session alive when a display link stops while the host copies a code.
  [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){
   if(ready&&squad::connected()&&(!mainWin.keyWindow||mainWin.isMiniaturized||
@@ -421,7 +443,13 @@ static CAMetalDisplayLink* glassLink;
 #endif
 #ifdef VEYRA_RAKT
  {gpu::linked=true;CAMetalDisplayLink* link=glassLink=[[CAMetalDisplayLink alloc]initWithMetalLayer:(__bridge CAMetalLayer*)(void*)gpu::state[2]];
-  link.delegate=self.view;link.preferredFrameLatency=1;link.preferredFrameRateRange=CAFrameRateRangeMake(30,60,60);
+
+#ifdef START_TEST
+  [NSTimer scheduledTimerWithTimeInterval:1./60 repeats:YES block:^(NSTimer*t){[self.view updateFrame:t];}];
+#else
+  link.delegate=self.view;
+#endif
+  link.preferredFrameLatency=1;link.preferredFrameRateRange=CAFrameRateRangeMake(30,60,60);
   [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 #ifdef FIELD_TEST
   gpu::onGlass=onGlass;

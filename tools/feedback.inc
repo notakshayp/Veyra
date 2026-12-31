@@ -8,7 +8,7 @@
    say_(settled,"settled sights put the first ray on centre for all weapons");
    say_(combatCue(),"the combat overlay is active after pickup");
    countM=0;drawSight();int idleMarks=countM;
-   say_(idleMarks>=8,"open crosshair at hip");
+   say_(idleMarks==0,"nothing marks the centre of the view until a round lands");
    auto*target=place_(7);
    auto&hit=horde::response;
    V3 d{0,0,-1},origin=horde::headTop(*target)-d*100;
@@ -28,15 +28,14 @@
    target->hp=1;horde::shot(chest-d*80,d,90,true);hit.finish(.016f);
    say_(hit.marker==Result::Kill&&!lives(*target),"fatal body hit has its own marker");
    horde::clear();countM=0;
-   float cone=armed::dispersion(0,0,false,0,0);
-   horde::killed=4;progress(.016f);say_(!armed::mastery,"no early upgrade");
-   horde::killed=5;progress(.016f);
-   say_(armed::mastery==1&&armed::dispersion(0,0,false,0,0)<cone,"five kills tighten grouping");
-   horde::killed=15;progress(.016f);say_(armed::reloadRate==1.24f,"fifteen kills speed the reload");
-   route.posts[1].reward=3;updateReload();
-   say_(absf(armed::reloadRate-1.612f)<.001f,"reload rune stacks with the earned bonus");
-   horde::killed=31;progress(.016f);progress(.016f);
-   say_(armed::mastery==3&&power()==1.35f&&route.rankTime<3.4f,"passing thirty adds damage only once");
+   gifts::Build check;
+   for(int n=0;n<90;n++)check.gain(gifts::unitKill);
+   check.progressOffer(.1f,true);
+   int earned=0;for(int t:gifts::threshold)earned+=90>=t;
+   say_(check.pending==1&&earned==4,"90 kills on any weapons bring four visions, one at a time");
+   auto ticket=check.serial;
+   say_(check.choose(ticket,2)&&!check.choose(ticket,0)&&check.level==1,"duplicate choice ignored");
+   check.progressOffer(gifts::pickGap-1,true);say_(!check.pending,"there is always play between two visions");
    horde::killed=kills;horde::heads=heads;armed::charge=charge;armed::mastery=0;
    route=oldRoute;updateReload();armed::dice=oldDice;
   }

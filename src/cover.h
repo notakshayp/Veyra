@@ -9,9 +9,9 @@ namespace cover{
 enum Mesh{Blade,BladeLow,Tuft,Fern,Dome,Shrub,Sprig,Litter,Stick,Log,Stump,Rock,Meshes=Rock+45,
  // Drawn like one of the above: fewer rows to a blade, fewer fronds to a fern,
  // a whole fallen tree, the roots that show round an old one.
- BladeMid=Meshes,FernFar,Deadfall,Roots,Wrack,LogFar,DeadfallFar,All};
+ BladeMid=Meshes,BladeFar,DomeFar,FernFar,Deadfall,Roots,Wrack,LogFar,DeadfallFar,All};
 // Solids: 30 driftwood, 31 fallen wood, 32 whole trees, 33 roots, 34 kelp.
-inline int actsAs(int m){return m<Meshes?m:m==BladeMid?int(Blade):m==FernFar?int(Fern):int(Log);}
+inline int actsAs(int m){return m<Meshes?m:m==BladeMid?int(Blade):m==BladeFar?int(BladeLow):m==FernFar?int(Fern):m==DomeFar?int(Dome):int(Log);}
 constexpr int rockShapes=15; // each at three levels of detail
 static U programs[6];       // grass, leafy cards, solids
 inline bool owns(U id){return id&&(id==programs[0]||id==programs[1]||id==programs[2]||id==programs[3]||id==programs[4]||id==programs[5]);}
@@ -154,7 +154,7 @@ static void card(Model& m,P3 a,P3 b,P3 sag,P3 across,float w0,float w1,P3 heart,
 static void makeMeshes(){
  if(models[0].nv)return;
  const float fine[]={0,.24f,.48f,.70f,.87f},low[]={0,.45f,.80f};
- {const float mid[]={0,.48f,.82f};bladeModel(models[BladeMid],28,mid,3);}bladeModel(models[Blade],28,fine,5);bladeModel(models[BladeLow],14,low,3);
+ {const float mid[]={0,.56f};bladeModel(models[BladeMid],28,mid,2);}bladeModel(models[Blade],28,fine,5);bladeModel(models[BladeLow],14,low,3);{const float bare[]={0,.58f};bladeModel(models[BladeFar],14,bare,2);}
  for(int k=0;k<2;k++){ // crossed, root spread follows the ground
   float c=cos(k*PI/2+.3f),s=sin(k*PI/2+.3f);auto& m=models[Tuft];
   int q[6];for(int j=0;j<3;j++)for(int i=0;i<2;i++){float x=i?.5f:-.5f;q[j*2+i]=m.vert({x*c,j*.5f,x*s,-s,0,c,float(i),j*.5f});}
@@ -175,6 +175,7 @@ static void makeMeshes(){
    P3 root{(float)cos(a)*rad,(big?.02f+.30f*r.next()*(1-q*.6f):0.f),(float)sin(a)*rad};
    P3 side=unit(cross(d,P3{(float)(r.next()-.5f),.25f,(float)(r.next()-.5f)}));
    card(m,root,root+d*L,P3{0,-.03f,0},side,L*.72f,L*.80f,{0,-.18f,0},.34f,1,float(int(r.next()*4)),2);
+   if(!big)card(models[DomeFar],root,root+d*L,P3{0,-.03f,0},side,L*.72f,L*.80f,{0,-.18f,0},.34f,1,float(i&3),1); // the same cushion without the fold in each leaf
   }}
  {RNG r{771};auto& m=models[Sprig];
   for(int i=0;i<6;i++){ // base point in pos.xz, card corner in uv; the shader turns it to the eye
@@ -533,7 +534,7 @@ static void sowHerbs(Layer& l,Tile& t,Instance* out,float){
   float sum=0;for(auto&k_:kinds)sum+=k_.amount;if(sum<.02f)continue;
   float pick=f.tone*mx(1.f,sum)*1.22f; // even a full drift leaves room for the grass
   for(auto&k_:kinds){if(pick<k_.amount*.92f){
-    out[t.count++]={f.x,f.lift,f.z,k_.size+k_.spread*f.big,f.a,fract(f.tone*7.31f)*.998f+Sprig,k_.cell+f.id,mn(l.range,k_.range*(.8f+.3f*f.big))*k};break;}
+    out[t.count++]={f.x,f.lift,f.z,k_.size+k_.spread*f.big,f.a,fract(f.tone*7.31f)*.998f+Sprig,k_.cell+f.id,mn(l.range,k_.range*(.8f+.3f*f.big))*k*(level()<2?.88f:1.f)};break;}
    pick-=k_.amount;}
  }
  byReach(out,t.count);
@@ -587,7 +588,7 @@ static void sowLitter(Layer& l,Tile& t,Instance* out,float){
   float lift=ground(x,z),h=lift-waterAt(x,z);if(h<.3f)continue;
   Site s=look(x,z);int cell=-1;float size=.62f+.24f*big;
   if(s.shoreline>.3f){ // wrack line, where the last high tide left it
-   float line=1-sm(.12f,.55f,absf(h-1.55f-.35f*n(x,z,9,1901)));if(q<.62f*line){cell=Kelp;size=.34f+.36f*big;}
+   continue; // the beaches are clean: no torn weed anywhere
   }else if(s.woods>.12f&&s.slope<.7f){
    float under=sm(.12f,.5f,s.woods);
    if(q<.50f*under)cell=Needles;else if(q<.66f*under)cell=Twigs;else if(q<.86f*under&&n(x,z,4.3f,1951)>.12f)cell=Moss;
@@ -616,14 +617,14 @@ static bool crowdedBy(int X,int Z,float x,float z,float size){
 }
 static void sowStones(Layer& l,Tile& t,Instance* out,float){
  if(t.done)return;t.done=true;int n0=int(l.size);
- for(int i=0;i<laidN;i++){auto&q=laid[i];if(fl(q.x/l.size)!=t.x||fl(q.z/l.size)!=t.z||t.count>=l.cap)continue;float R=.8f*q.s,low=1e9f;for(int k=0;k<8;k++)low=mn(low,ground(q.x+R*cos(k*PI/4),q.z+R*sin(k*PI/4)));
+ for(int i=0;i<laidN;i++){auto&q=laid[i];if(fl(q.x/l.size)!=t.x||fl(q.z/l.size)!=t.z||t.count>=l.cap||coveAt(q.x,q.z,2)>.1f)continue;float R=.8f*q.s,low=1e9f;for(int k=0;k<8;k++)low=mn(low,ground(q.x+R*cos(k*PI/4),q.z+R*sin(k*PI/4)));
   // Its shape follows from where it lies, so nudge it until the dice agree.
   float x=q.x;for(int k=0;k<200;k++,x+=1/64.f)if(int(hash1(U(int(x*64))*31u+U(int(q.z*64)))%rockShapes)==q.shape)break;
   out[t.count++]={x,mn(ground(q.x,q.z)-.18f*q.s,low-.12f*q.s),q.z,q.s,q.turn,.4f*.998f+Rock,q.squat,mn(l.range,250.f)*stretch[level()]};}
  for(int j=0;j<n0;j++)for(int i=0;i<n0;i++){
   int X=t.x*n0+i,Z=t.z*n0+j;RNG r{hash1(98657u*X+Z+seed+5434)};
   float a=r.next();if(a>.44f)continue;
-  float x=X+r.next(),z=Z+r.next(),coast=ground(x,z)-waterAt(x,z);if(coast< -1)continue;
+  float x=X+r.next(),z=Z+r.next(),coast=ground(x,z)-waterAt(x,z);if(coast< -1||coveAt(x,z,2)>.1f)continue;
   float steep=slopeAt(x,z);if(steep>.98f)continue; // loose stones do not cling to a cliff
   float macro=len(relief(x+3,z)-relief(x-3,z),relief(x,z+3)-relief(x,z-3))/6;if(macro>.86f)continue;
   // Why would stones be here? They fall from faces above and gather at their
@@ -709,9 +710,14 @@ inline void show(int mesh,const Instance& v){
  bucket[mesh][held[mesh]++]=v;
 }
 static int stones(){int n=0;for(int m=Rock;m<Meshes;m++)n+=held[m];return n;}
+// A blade needs its full curve only underfoot. Past that the extra rows are
+// smaller than a pixel at the size a frame is really drawn.
+static float bladeNear(){return player.quality==2?6.5f:player.quality==1?3.6f:2.6f;}
+static float bladeLow(){return player.quality==2?34.f:player.quality==1?10.5f:9.f;}
+static float bladeMid(){return player.quality==2?15.f:player.quality==1?9.f:7.f;}
 static void gather(float aspect,bool everything=false){
  auto& p=player;for(int& h:held)h=0;
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=.685f*aspect;
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=mx(.685f,lensNow()*1.12f)*aspect;
  for(int i=0;i<woods;i++){auto&o=grove[i];if(o.s*o.w<9.5f)continue;float X=o.x-p.x,Z=o.z-p.z,D=len(X,Z);if(D>34*stretch[level()]+slack||(!everything&&D>6&&b*X-a*Z<-3))continue;
   show(Roots,{o.x,o.y+.1f,o.z,(.62f+.062f*o.s)*o.w,o.a+1,o.b*.998f+Roots,33,34*stretch[level()]});}
  for(int i=0;i<2;i++){ // what grows on and under the rock
@@ -749,8 +755,12 @@ static void gather(float aspect,bool everything=false){
    bool sorted=k==Herbs||k==Shrubs||k==Floor||k==Stones; // farthest reaching first
    for(int i=0;i<t.count;i++){
     if(v[i].ao+slack+spill<=d){if(sorted)break;continue;}
-    float D=len(v[i].x-p.x,v[i].z-p.z);if(D>v[i].ao+slack)continue;
-    if(k==Lawn)show(D<4.5f+slack?Blade:D<13+slack?BladeMid:BladeLow,v[i]);
+    float vx_=v[i].x-p.x,vz_=v[i].z-p.z,D=len(vx_,vz_);if(D>v[i].ao+slack)continue;
+    if(k==Lawn&&coveAt(v[i].x,v[i].z,-1.2f)>.5f)continue; // trodden flat where the guns lie
+    // A tile is let in whole. What of it lies well outside the view, however the
+    // eye may move before the next look, need not reach the graphics chip.
+    if(!everything&&!solid&&D>9&&!(k==Herbs&&D<16)&&f>-.6f&&f<.6f){float ahead=b*vx_-a*vz_;if(ahead<-4.5f||absf(a*vx_+b*vz_)>mx(0,ahead)*hf/mx(.6f,e-absf(f)*.685f)+.13f*D+4.6f)continue;}
+    if(k==Lawn)show(D<bladeNear()?Blade:D<bladeMid()?BladeMid:D<bladeLow()?BladeLow:BladeFar,v[i]);
     else if(k==Meadow){if(D>10-slack)show(Tuft,v[i]);}
     else{
      int mesh=int(v[i].b);
@@ -759,6 +769,7 @@ static void gather(float aspect,bool everything=false){
       float size=v[i].s/mx(1,D);mesh=Rock+3*shape+(size>.045f&&v[i].s>.10f?0:size>.010f?1:2);
      }
      if(mesh==Fern&&D>14)mesh=FernFar;
+     if(mesh==Dome&&D>(player.quality==2?16.f:7.f))mesh=DomeFar;
      if(D>15+3.2f*v[i].s&&(mesh==Log||mesh==Deadfall))mesh=mesh==Log?LogFar:DeadfallFar;
      // Near by, kelp is a heap of real straps. They settle flat with distance.
      if(mesh==Litter&&int(v[i].w)==Kelp&&D<13+slack){Instance s=v[i];s.w=34+fract(s.w);s.ao=13;s.s*=1.18f;show(Wrack,s);}

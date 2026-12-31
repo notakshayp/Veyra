@@ -14,7 +14,7 @@ def pack(a,out,sized,how):
         # an uncompressed DDS keeps every channel exactly as it is
         hd=struct.pack('<4sIIIIIII44xIIIIIIIIIIIII',b'DDS ',124,0x100f,n,m,m*4,0,0,32,0x41,0,32,0xff,0xff00,0xff0000,0xff000000,0x1000,0,0,0,0)
         open(p+'.dds','wb').write(hd+px.tobytes())
-        r=subprocess.run(['xcrun','TextureConverter','--compression_format=ASTC4x4','--compression_quality=Production','--max_mipmaps=1','--channel_weighting=Linear','--output='+p+'.ktx',p+'.dds'],capture_output=True,text=True)
+        r=subprocess.run(['xcrun','TextureConverter','--compression_format=ASTC4x4','--compression_quality=Production','--max_mipmaps=1','--channel_weighting=Linear','--alpha_mode=Preserve','--output='+p+'.ktx',p+'.dds'],capture_output=True,text=True)
         if not os.path.exists(p+'.ktx'):raise SystemExit(r.stdout+r.stderr)
         k=open(p+'.ktx','rb').read();kv,=struct.unpack('<I',k[60:64]);z,=struct.unpack('<I',k[64+kv:68+kv]);assert z==max(1,n//4)*max(1,m//4)*16,(z,n,m);res+=k[68+kv:68+kv+z]
     open(out,'wb').write(struct.pack('<4sIII',b'PIC1',lv[0].shape[1],lv[0].shape[0],len(lv))+res)

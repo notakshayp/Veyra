@@ -19,7 +19,7 @@ void untile(float C,float M,vec2 uv,vec2 dx,vec2 dy,float k,out vec3 col,out vec
 // two kilometres off is as crisp as one at arm's length, and one copy of the
 // tile always covers a large part of the view.
 void endless(float C,float M,vec2 uv,vec2 dx,vec2 dy,float o,out vec3 col,out vec2 nrm){
- float i=floor(o),t=smoothstep(.12,.88,fract(o)),s=exp2(-i);
+ float i=floor(o),t=quality>1.5?smoothstep(.12,.88,fract(o)):smoothstep(.36,.64,fract(o)),s=exp2(-i); // the two sizes share a narrower band when time is short
  vec2 a=rot(uv,i*1.31)*s+jump(i+3.),ax=rot(dx,i*1.31)*s,ay=rot(dy,i*1.31)*s;
  col=picGrad(C,a,ax,ay).rgb;nrm=rot(picGrad(M,a,ax,ay).xy-.5,-i*1.31);
  if(t>.01){
@@ -32,7 +32,7 @@ void endless(float C,float M,vec2 uv,vec2 dx,vec2 dy,float o,out vec3 col,out ve
 // Height of a broken wall, laid out across and up: tall ribs with rounded
 // backs and sharp clefts, crossed by smaller steps. In metres, about.
 float scarp(vec2 P,float fp,float broken_){
- float a=textureLod(grain,P/vec2(127.,283.),max(3.,log2(fp*4.)+1.)).r,b=textureLod(grain,turn(P,.35)/vec2(71.,49.)+.31,max(2.6,log2(fp*9.)+.8)).g,c=textureLod(grain,turn(P,-.2)/vec2(23.,31.)+.7,max(2.2,log2(fp*20.)+.6)).r;
+ float a=textureLod(grain,P/vec2(127.,283.),max(3.,log2(fp*4.)+1.)).r,b=textureLod(grain,turn(P,.35)/vec2(71.,49.)+.31,max(2.6,log2(fp*9.)+.8)).g,c=quality>1.5?textureLod(grain,turn(P,-.2)/vec2(23.,31.)+.7,max(2.2,log2(fp*20.)+.6)).r:.6;
  return 9.5*(1.-abs(clamp((a-.6)*3.2,-1.,1.)))+4.6*(b-.4)+broken_*2.6*(1.-abs(clamp((c-.6)*3.,-1.,1.)));
 }
 vec2 pj(vec3 v,int ax){return ax==0?v.zy:ax==1?v.xz:v.xy;}
@@ -237,10 +237,11 @@ void main(){later=uvec4(0u);
  // between them, down to a couple of centimetres. Without it soil and moss
  // are one smooth skin, which is what plastic looks like.
  float velvet=0.,pit=1.;
- if(!mirror&&dist<70.&&soil>.02){
-  float n0=smoothr(70.,16.,dist)*soil,n1=n0*smoothr(.030,.008,fp);
+ bool rich=quality>1.5;float reach_=rich?70.:58.;
+ if(!mirror&&dist<reach_&&soil>.02){
+  float n0=smoothr(reach_,16.,dist)*soil,n1=n0*smoothr(.030,.008,fp);
   vec2 gx=dpx.xz,gy=dpy.xz;float sf=strewField(p);
-  vec4 h1=strewn(rot(p,.4),1.7,rot(gx,.4),rot(gy,.4),sf,true),h2=strewn(rot(p,1.9),5.3,rot(gx,1.9),rot(gy,1.9),sf,false),h3=strewn(rot(p,2.7),13.,rot(gx,2.7),rot(gy,2.7),sf,false);
+  vec4 h1=strewn(rot(p,.4),1.7,rot(gx,.4),rot(gy,.4),sf,true),h2=strewn(rot(p,1.9),5.3,rot(gx,1.9),rot(gy,1.9),sf,false),h3=rich||dist<7.?strewn(rot(p,2.7),13.,rot(gx,2.7),rot(gy,2.7),sf,false):h2.gbra;
   // Cushions swell and thin out over a stride or two; no lawn is even.
   float swell_=(c.g-.4)*.16+(b.b-.5)*.12;
   // Never one moss. Five kinds share the ground, each with a colour, a height
@@ -310,7 +311,7 @@ void main(){later=uvec4(0u);
   float grown_=smoothstep(3.,14.,coast)*smoothstep(.80,.93,broadN.y)*smoothr(420.,300.,y),seen=open_*smoothr(4.2,1.3,fp);
   vec2 aw=-normalize(L.xz+1e-4);
   if(seen>.01){
-   vec3 b1=dotted(p+7.*vec2(a.g,a.b),13.,.34+.5*smoothstep(.45,.60,mos2),2.6,aw,fp)*grown_,b2=dotted(rot(p,.7),29.,.62,4.6,aw,fp)*grown_;
+   vec3 b1=quality>1.5?dotted(p+7.*vec2(a.g,a.b),13.,.34+.5*smoothstep(.45,.60,mos2),2.6,aw,fp)*grown_:vec3(0.),b2=dotted(rot(p,.7),29.,.62,4.6,aw,fp)*grown_;
    vec3 s1=dotted(rot(p,1.9),17.,.16+.5*smoothstep(.45,.62,geo.g+.4*edge),1.7,aw,fp),s2=dotted(rot(p,2.6),47.,.42,3.4,aw,fp);
    cov*=1.-.55*max(max(b1.z,b2.z),max(s1.z,s2.z))*seen;
    cov=mix(cov,vec3(.030,.056,.020)*b1.y,b1.x*seen*.92);cov=mix(cov,vec3(.024,.048,.022)*b2.y,b2.x*seen*.92);

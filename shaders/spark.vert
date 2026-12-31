@@ -2,9 +2,32 @@
 // flash. where: place, size. way: direction or drift, kind. tint: colour, share.
 layout(location=0)in vec4 where_;layout(location=1)in vec4 way;layout(location=2)in vec4 tint;layout(location=3)in vec4 more; // more: turn, length, spare, glow
 out float dryFilm;out vec3 core,lies;out vec2 local;out vec4 paint;out vec3 seen;out vec4 kind_;
+vec3 facing(vec2 a){float c=cos(a.y);return vec3(sin(a.x)*c,sin(a.y),cos(a.x)*c);}
 void main(){
  int v=gl_VertexID%6;vec2 c=vec2(v==1||v==3||v==4?1.:-1.,v==2||v==4||v==5?1.:-1.);local=c;dryFilm=more.z;core=where_.xyz;lies=way.xyz;vec3 p=where_.xyz;float s=where_.w,k=way.w;
- if(k>6.5){
+ if(k>8.5&&k<10.5){ // one piece of a joined strip: both ends carry their own direction, width and age
+  bool far_=c.y>0.;vec3 a=where_.xyz,b=way.xyz;p=far_?b:a;
+  vec3 t=facing(far_?tint.zw:tint.xy),to=normalize(eye-p),w=cross(t,to);float l=length(w);
+  s=far_?more.x:where_.w;float px=distance(p,eye)*lens*pixelY;
+  float bits=more.z,seed=mod(bits,32.),la=mod(floor(bits/32.),32.)/31.,lb=mod(floor(bits/1024.),32.)/31.,ds=floor(bits/32768.)*.01;
+  // Gas keeps its girth when seen from behind. A bolt narrows instead of
+  // spreading over the screen, but never below a pixel.
+  if(k<9.5)w=l>1e-4?w/l:side;else{w/=max(l,.16);s=max(s,px*.9);}
+  p+=w*c.x*s;local=vec2(c.x,far_?1.:0.);
+  paint=vec4(far_?fract(more.y)/.996:floor(more.y)/255.,seed,more.w+(far_?ds:0.),far_?lb:la);
+  seen=p;core=b-a;lies=t;dryFilm=time;kind_=vec4(k,s,px,l);gl_Position=project(p);return;
+ }
+ if(k>11.5){ // thrown earth, standing where it was struck. more.x mirrors it
+  vec3 d=normalize(way.xyz),to=normalize(eye-p),w=cross(d,to);w=length(w)>.05?normalize(w):side;p+=d*(c.y*.5+.5)*s*2.*.94-d*s*.10+w*c.x*s;local=vec2(more.x>3.14?-c.x:c.x,c.y);
+  vec3 l=ambient()*1.1+solar()*(.35+.55*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 q;l+=torchOn(p,q)*.7;}if(abs(flashAt.w)>.001){vec3 q;l+=flashOn(p,q)*.5;}
+  paint=vec4(tint.rgb*l,tint.a);seen=p;core=where_.xyz;dryFilm=more.z;kind_=vec4(k,0.,0.,s);gl_Position=project(p);return;
+ }
+ if(k>10.5){ // a lick of flame rooted at its foot
+  vec3 d=normalize(way.xyz),to=normalize(eye-p),w=cross(d,to);w=length(w)>.05?normalize(w):side;
+  float tall=s*mix(.55,1.,length(cross(d,to)));p+=d*(c.y*.5+.42)*tall+w*c.x*tint.w;
+  local=vec2(c.x,c.y*.5+.5);paint=tint;seen=p;core=where_.xyz;dryFilm=more.z;kind_=vec4(k,tint.w,s,0.);gl_Position=project(p);return;
+ }
+ if(k>6.5&&k<7.5){
   p+=side*c.x*s+vec3(0.,(c.y*.5+.5)*more.y,0.);
  }else if((k>.5&&k<1.5)||(k>5.5&&k<6.5)){ // a streak seen from the side, never thinner than a pixel
   vec3 d=normalize(way.xyz),to=normalize(eye-p),w=cross(d,to);w/=max(length(w),more.y>1.?.002:.05);float far=length(p-eye),px=far*lens*pixelY;s=max(s,px*1.1);p+=d*(c.y*.5-.5)*more.y+w*c.x*s;
@@ -17,7 +40,7 @@ void main(){
   p+=axis*c.y*s+crossAxis*c.x*s;
  }
  else{float q=more.x;p+=(side*cos(q)+up*sin(q))*c.x*s+(up*cos(q)-side*sin(q))*c.y*s;}
- vec3 lit=ambient()*1.15+solar()*(.25+.45*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 l;lit+=torchOn(p,l)*.7;}if(abs(flashAt.w)>.001){vec3 l;lit+=flashOn(p,l)*.5;}
+ vec3 lit=ambient()*1.15+solar()*(.25+.45*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 l;lit+=torchOn(p,l)*.7;}if(abs(flashAt.w)>.001){vec3 l,q=flashOn(p,l)*.5;lit+=k<.5?min(q,lit*.45+vec3(.05)):q;} // smoke at the muzzle glows, it does not white out the view
  if(k<2.5&&tint.r>tint.g*4.&&tint.r<.3){
   float backlit=pow(max(0.,dot(normalize(p-eye),sun)),6.);
   lit+=solar()*backlit*.48*(1.-shelterAt(p));

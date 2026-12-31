@@ -96,7 +96,7 @@ static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a ro
 static void burst(Zed&,V3);static void hurt_(Zed&,int,V3,V3,float,bool);
 static bool through(const Zed&z,V3 o,V3 d,float most_,Hit&h){
  V3 mid=(z.b[Hips].p+z.b[Head].p)*.5f;float t=dot(mid-o,d);if(t<-1||t>most_+1||size(o+d*t-mid)>1.25f)return false;float s=z.tall,f;h.far=most_;bool got=false;auto rod=[&](int bone,V3 a,V3 b,float r,float worth,bool head){if(lost(z,bone))return;if(ball(o,d,a,b,r*s+mn(.045f,.0018f*t),f)&&f<h.far){h.far=f;h.bone=bone;h.worth=worth;h.head=head;got=true;}};
- rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);float chest=mx(1,z.sh.shoulders),waist=mx(1,z.sh.hips)+z.sh.belly;
+ rod(Head,z.b[Head].p+z.b[Head].q.turn({0,.03f,.01f}),headTop(z),.115f,9,true);rod(Neck,z.b[Neck].p,z.b[Head].p,.065f,2.2f,false);float chest=mx(1,z.sh.shoulders),waist=mx(1,z.sh.hips)+z.sh.belly+3.f*mx(0,z.sh.fat[0]);chest+=2.2f*mx(0,z.sh.fat[1]);
  rod(Chest,z.b[Chest].p,(z.b[LUp].p+z.b[RUp].p)*.5f,.165f*chest,1,false);
  rod(Hips,z.b[Hips].p,z.b[Chest].p,.145f*waist,.9f,false);
  for(int k=0;k<2;k++){int a=k?RUp:LUp,t_=k?RThigh:LThigh;rod(a,z.b[a].p,z.b[a+1].p,.058f,.5f,false);rod(a+1,z.b[a+1].p,z.b[a+2].p,.045f,.4f,false);rod(t_,z.b[t_].p,z.b[t_+1].p,.085f,.6f,false);rod(t_+1,z.b[t_+1].p,z.b[t_+2].p,.060f,.5f,false);}
@@ -126,12 +126,7 @@ struct Response{
   confirm(heads?Headshot:kills?Kill:Body);
   if(foley::mission.load()){
    if(kills){
-    int old=armed::charge;
-    armed::charge=std::min(armed::fullCharge,old+kills+heads);
-    armed::runeFlash=heads?1.f:.49f;
-    if(!armed::waveBlocked&&old<armed::fullCharge&&armed::charge==armed::fullCharge)
-     foley::send(foley::Bolt,.29f,.93f,0,.4f,foley::Guns,3,.095f);
-    if(chain>=3&&chain%3==0&&armed::charge<armed::fullCharge)foley::send(foley::Bolt,.22f,1.13f,0,.3f,foley::Guns,3,.065f);
+    if(chain>=3&&chain%3==0)foley::send(foley::Bolt,.22f,1.13f,0,.3f,foley::Guns,3,.065f);
    }
    // One tactile close layer behind the shot, never a UI beep.
    foley::send(heads?foley::HitBone:kills?foley::Thud:foley::Flesh,
@@ -142,20 +137,26 @@ struct Response{
 };
 static Response response;
 static void (*bleed)(V3,V3,float)=nullptr;
-static void wound(Zed&z,int bone,V3 at_,float r){V3 l=z.b[bone].q.back().turn(at_-z.b[bone].p)*(1/z.tall)+z.J[bone];z.w[z.wounds<4?z.wounds:int(dice.next()*3.99f)]={l,r};if(z.wounds<4)z.wounds++;}
+static void ruin(Zed&z,int bone,V3 at_,V3 d,float left); // gore.h
+static void wound(Zed&z,int bone,V3 at_,float r){V3 l=z.b[bone].q.back().turn(at_-z.b[bone].p)*(1/z.tall)+z.J[bone];
+ // At the top level a round leaves a real hole, and the next one beside it a larger one.
+ if(goreLevel>=3){bool trunk=bone<=Chest||bone==LClav||bone==RClav;float most_=trunk?.150f:bone==Head?.075f:.060f;r=(trunk?.074f:.050f)*(armed::now==3?1.25f:armed::now==1||armed::now==4?.86f:1.f)*any(.88f,1.12f);
+  for(int k=0;k<z.wounds;k++){V3 o=z.w[k].at-l;if(size(o)<z.w[k].r*.75f+.02f){z.w[k].at=lerp(z.w[k].at,l,.30f);z.w[k].r=mn(most_,__builtin_sqrtf(z.w[k].r*z.w[k].r+r*r*.75f));return;}}
+  r=mn(r,most_);}
+z.w[z.wounds<4?z.wounds:int(dice.next()*3.99f)]={l,r};if(z.wounds<4)z.wounds++;}
 // A shot along d. It goes on through the first bodies, weaker each time, and
 // comes back with how far it got before the world, or a body, stopped it.
 static float shot(V3 o,V3 d,float reach_,bool rifle){
- if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q))h[n++]=q;}if(!n)return reach_;
- std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(armed::rune(0)?2:0);
+ if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece||z.mind.friendId>=0)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q))h[n++]=q;}if(!n)return reach_;
+ std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(gifts::running?int(gifts::party[gifts::owner].val(gifts::Piercing)):0);
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
-  if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*F.previousStep*2.2f);}F.calm=0;}continue;}
-  z.hp-=left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?11:9.f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
+  if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*F.previousStep*2.2f);}F.calm=0;}if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);continue;}
+  float prior=z.hp;z.hp-=(gifts::damage?gifts::damage(q.who):1.f)*left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?14:12.5f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
   if(z.mind.on){
    if(q.head)z.hp=0;
-   if(armed::rune(4))z.mind.burn=1.7f;
+   
    float mass=z.body==Brute?.52f:z.body==Stout?.76f:1.f;
-   float force=armed::now==3?2.6f:armed::now==2?1.38f:armed::now==1?.68f:.95f;
+   float force=armed::now==3?3.6f:armed::now==2?1.95f:armed::now==1?.95f:1.4f;
    if(q.bone>=LThigh){z.mind.knee=.5f;z.stun=mx(z.stun,.44f);}
    if(armed::rune(2)){force+=3.3f;z.stun=mx(z.stun,.37f);}
    z.v=z.v+d*(force*left*mass);
@@ -165,8 +166,11 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
    if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);
   }
   response.hit(z.hp<=0,q.head);
-  if(z.hp<=0){if(q.head)heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}left*=armed::rune(0)?.86f:.62f;}
+  if(z.hp<=0){if(q.head)heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}
+  if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);
+  if(gifts::impact)gifts::impact(q.who,q.head,prior-z.hp,{q.at,q.n,q.bone});
+  left*=gifts::running&&gifts::party[gifts::owner].has(gifts::Piercing)?gifts::party[gifts::owner].alt(gifts::Piercing):.62f;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back
- if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=60;V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});response.hit(z.hp<=0,false);if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
+ if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe||z.mind.friendId>=0)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;z.hp-=60;V3 at_=z.b[Chest].p;z.v=z.v+f*5.5f;z.stun=.6f;z.s=Chase;z.t=-.7f;z.flinch.hit({-7,any(-4,4),any(-2,2)});response.hit(z.hp<=0,false);if(z.hp<=0)drop(i,at_,f,5.f);lastHit=0;}}
 }

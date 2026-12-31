@@ -59,7 +59,7 @@ void main(){
   float i=pos.x,t=pos.y,sideways=pos.z;
   vec4 r=hash4(id*913.7+i*17.31+data.x*41.),q=hash4(id*311.3+i*5.77+data.x*13.);
   // Past 9 m half the blades of a clump retire, one after another.
-  float own=mesh==0&&i>13.5?1.-smoothstep(8.+2.*r.w,11.+2.*r.w,dist):1.;
+  float half_=quality>1.5?8.:6.5,own=mesh==0&&i>13.5?1.-smoothstep(half_+2.*r.w,half_+3.+2.*r.w,dist):1.;
   own*=1.-smoothstep(.52+.20*r.w,.80+.20*r.w,dist/reach);
   if(own<=.01){hide();return;}
   bool tussock=kind==2,wood=kind==3,reed=kind==4;

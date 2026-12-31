@@ -1,4 +1,4 @@
-# Veyra 0.35.0 · How a private squad connects
+# Veyra 0.40.0 · How a private squad connects
 
 Your Mac runs the island for up to three friends. The game has no hosted lobby, cloud server or external voice service. Every guest connects directly to the host. When the host ends the session, everyone disconnects.
 
@@ -42,7 +42,7 @@ sequenceDiagram
 
 A friend can select **Create friend code → Copy friend code** and privately share the resulting VG2 code. The host chooses **Paste friend code** in the online lobby to contact that Mac first. The friend's Mac needs a public route for this to work. The game host stays the same, and the friend joins through the normal authenticated exchange. For each additional friend, repeat the process if the host has no public route.
 
-If both ends reject inbound traffic, direct play can fail. There is no relay. Everyone needs 0.35.0 because 0.34.0 uses a different invitation format.
+If both ends reject inbound traffic, direct play can fail. There is no relay. Everyone needs 0.40.0 because earlier versions use a different invitation format.
 
 ## Who can see what
 

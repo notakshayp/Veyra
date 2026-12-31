@@ -4,7 +4,11 @@ namespace armed{
 struct Bit{V3 p,v;float life,age,size,grow,drag,fall,turn,spin,glow,r,g,b,a,length;int kind;V3 n;};
 static std::vector<Bit> bits;static std::vector<Bit> marks;static int markAt=0;
 struct Case{V3 p,v;Q q;V3 w;float life;bool pistol,lying;};static Case cases[16];static int caseAt=0;static bool newFlash=false;static float flashNow=0;static V3 flashPlace;
-static Bit& bit(int kind,V3 p,V3 v,float life,float size){if(bits.size()>1500)bits.erase(bits.begin(),bits.begin()+40);bits.push_back(Bit());Bit&b=bits.back();b=Bit();b.kind=kind;b.p=p;b.v=v;b.life=life;b.size=size;b.a=1;b.r=b.g=b.b=1;b.turn=any(0,6.28f);return b;}
+static RNG dust{0x51f15e};static float loosely(float a,float b){return a+(b-a)*dust.next();} // never the dice that aim
+static Bit& bit(int kind,V3 p,V3 v,float life,float size){if(bits.size()>1500)bits.erase(bits.begin(),bits.begin()+40);bits.push_back(Bit());Bit&b=bits.back();b=Bit();b.kind=kind;b.p=p;b.v=v;b.life=life;b.size=size;b.a=1;b.r=b.g=b.b=1;b.turn=loosely(0,6.28f);return b;}
+// A plume of earth standing on the surface, and a rolling fireball.
+static Bit& plume_(V3 p,V3 n,float size_,float life,V3 c,float a){Bit&b=bit(12,p,{0,0,0},life,size_);b.n=n;b.r=c.x;b.g=c.y;b.b=c.z;b.a=a;b.grow=size_*.10f;return b;}
+static Bit& fireball(V3 p,V3 v,float size_,float life,float from_,float heat){Bit&b=bit(8,p,v,life,size_);b.r=from_;b.g=heat;b.a=1;b.grow=size_*.55f;b.drag=2.2f;b.fall=-.7f;b.glow=1;return b;}
 enum Stuff{Air,Soil,Stone,Wood,Water,Sand,Snow};
 struct Strike{V3 p,n;float far;Stuff stuff;};
 static void impactSound(const Strike&);static void caseSound();
@@ -19,15 +23,20 @@ static Strike trace(V3 o,V3 d,float range){
   was=t;t+=mx(.22f,mn(1.6f,t*.012f));}
  return{o+d*range,{0,1,0},range,Air};}
 static void puff(V3 p,V3 n,Stuff s){
- V3 a=unit(cross(absf(n.y)<.9f?V3{0,1,0}:V3{1,0,0},n)),b=cross(n,a);auto cone=[&](float up,float out){float q=any(0,6.28f),r=out*__builtin_sqrtf(dice.next());return n*up+a*(r*(float)cos(q))+b*(r*(float)sin(q));};
- if(s==Water){for(int i=0;i<9;i++){Bit&w=bit(0,p,cone(any(1.8f,4.6f),.7f),any(.35f,.6f),any(.05f,.12f));w.grow=.5f;w.fall=9.8f;w.r=w.g=w.b=.62f;w.a=.42f;}for(int i=0;i<12;i++){Bit&w=bit(2,p,cone(any(2,6),1.3f),any(.4f,.8f),any(.006f,.014f));w.fall=9.8f;w.r=w.g=w.b=.7f;w.a=.7f;}return;}
- float c[3]={.105f,.082f,.055f};if(s==Stone)c[0]=.25f,c[1]=.245f,c[2]=.235f;if(s==Wood)c[0]=.26f,c[1]=.18f,c[2]=.10f;if(s==Sand)c[0]=.20f,c[1]=.17f,c[2]=.13f;if(s==Snow)c[0]=c[1]=c[2]=.80f;
+ V3 a=unit(cross(absf(n.y)<.9f?V3{0,1,0}:V3{1,0,0},n)),b=cross(n,a);auto cone=[&](float up,float out){float q=loosely(0,6.28f),r=out*__builtin_sqrtf(dust.next());return n*up+a*(r*(float)cos(q))+b*(r*(float)sin(q));};
+ if(s==Water){for(int i=0;i<9;i++){Bit&w=bit(0,p,cone(loosely(1.8f,4.6f),.7f),loosely(.35f,.6f),loosely(.05f,.12f));w.grow=.5f;w.fall=9.8f;w.r=w.g=w.b=.62f;w.a=.42f;}for(int i=0;i<12;i++){Bit&w=bit(2,p,cone(loosely(2,6),1.3f),loosely(.4f,.8f),loosely(.006f,.014f));w.fall=9.8f;w.r=w.g=w.b=.7f;w.a=.7f;}return;}
+ float c[3]={.105f,.082f,.055f};if(s==Stone)c[0]=.25f,c[1]=.245f,c[2]=.235f;if(s==Wood)c[0]=.26f,c[1]=.18f,c[2]=.10f;if(s==Sand)c[0]=.125f,c[1]=.105f,c[2]=.080f;if(s==Snow)c[0]=c[1]=c[2]=.80f;
+ if(s==Wood)for(int i=0;i<9;i++){Bit&q=bit(1,p,cone(loosely(2.f,7.f),1.1f)+V3{0,loosely(-1.5f,1.5f),0},loosely(.25f,.5f),.0042f);q.fall=9.8f;q.length=loosely(.010f,.022f);q.r=.42f;q.g=.30f;q.b=.17f;} // splinters, along the grain
  bool soft=s==Soil||s==Sand||s==Snow;V3 off=p+n*.05f+unit(eyeAt()-p)*.10f; // a tall quick jet, then a slow cloud that the wind takes
- for(int i=0;i<(soft?11:8);i++){bool jet=i<(soft?6:3);Bit&q=bit(0,off,cone(jet?any(3.2f,soft?9.5f:5.5f):any(.4f,1.8f),jet?.45f:1.1f),jet?any(.35f,.8f):any(.8f,2.1f),any(.05f,.11f));q.grow=jet?any(.35f,.8f):any(.5f,1.2f);q.drag=jet?5.5f:4.f;q.fall=jet?2.2f:.25f;float l=any(1.15f,1.9f);q.r=c[0]*l;q.g=c[1]*l;q.b=c[2]*l;q.a=jet?any(.55f,.85f):any(.25f,.45f);q.spin=any(-1,1);}
- if(s==Soil)for(int i=0;i<9;i++){Bit&q=bit(2,off,cone(any(1.5f,4.5f),any(.5f,1.8f)),any(.7f,1.4f),any(.010f,.024f));q.fall=6;q.drag=1.8f;bool dry=i%3==0;q.r=dry?.34f:.085f;q.g=dry?.27f:.13f;q.b=dry?.12f:.03f;q.spin=any(-9,9);}
- for(int i=0,n_=s==Soil?13:9;i<n_;i++){Bit&q=bit(2,p+n*.02f,cone(any(1.4f,6.2f),any(.6f,2.2f)),any(.5f,1.2f),any(.006f,.020f));q.fall=9.8f;q.drag=.5f;float k=any(.45f,1.f);q.r=c[0]*k;q.g=c[1]*k;q.b=c[2]*k;q.spin=any(-14,14);}
- if(s==Stone)for(int i=0,n_=int(any(4,11));i<n_;i++){Bit&q=bit(1,p,cone(any(2,9),any(1.5f,4)),any(.08f,.30f),.0022f);q.fall=7;q.drag=1.2f;q.glow=1;q.r=26;q.g=13;q.b=4;q.length=.022f;}
- Bit m=Bit();m.kind=3;m.p=p;m.n=n;m.size=s==Soil||s==Sand||s==Snow?any(.045f,.07f):any(.026f,.040f);m.turn=any(0,6.28f);float k=s==Stone?1.25f:.55f;m.r=c[0]*k;m.g=c[1]*k;m.b=c[2]*k;m.a=.92f;m.life=1e9f;if(marks.size()<140)marks.push_back(m);else marks[markAt++%140]=m;}
+ // The ground jumps: one solved plume along the surface normal, leaning back up
+ // the shot, and a thin cloud that the wind takes.
+ V3 col{c[0]*.95f,c[1]*.95f,c[2]*.95f},lean=unit(n*1.6f+unit(eyeAt()-p)*.35f+V3{loosely(-.25f,.25f),0,loosely(-.25f,.25f)});float big=s==Sand?.46f:s==Soil?.42f:s==Snow?.50f:s==Stone?.27f:.20f;
+ plume_(p-n*.02f,lean,big*loosely(.85f,1.2f),s==Sand||s==Snow?.95f:.72f,col,s==Stone||s==Wood?.66f:.80f);
+ for(int i=0;i<(soft?3:2);i++){Bit&q=bit(0,off+n*(big*.5f),n*loosely(.5f,1.3f)+cone(0,.35f),loosely(.9f,1.9f),loosely(.10f,.17f));q.grow=loosely(.35f,.7f);q.drag=2.6f;q.fall=-.05f;q.r=col.x;q.g=col.y;q.b=col.z;q.a=loosely(.20f,.34f);q.spin=loosely(-.5f,.5f);}
+ if(s==Soil)for(int i=0;i<5;i++){Bit&q=bit(2,off,cone(loosely(1.5f,4.5f),loosely(.5f,1.8f)),loosely(.7f,1.4f),loosely(.010f,.024f));q.fall=6;q.drag=1.8f;q.r=.060f;q.g=.066f;q.b=.026f;q.spin=loosely(-9,9);}
+ for(int i=0,n_=s==Soil?20:9;i<n_;i++){Bit&q=bit(2,p+n*.02f,cone(loosely(1.4f,6.2f),loosely(.6f,2.2f)),loosely(.5f,1.2f),loosely(.006f,.020f));q.fall=9.8f;q.drag=.5f;float k=loosely(.45f,1.f);q.r=c[0]*k;q.g=c[1]*k;q.b=c[2]*k;q.spin=loosely(-14,14);}
+ if(s==Stone)for(int i=0,n_=int(loosely(4,11));i<n_;i++){Bit&q=bit(1,p,cone(loosely(2,9),loosely(1.5f,4)),loosely(.08f,.30f),.0022f);q.fall=7;q.drag=1.2f;q.glow=1;q.r=26;q.g=13;q.b=4;q.length=.022f;}
+ Bit m=Bit();m.kind=3;m.p=p;m.n=n;m.size=s==Soil||s==Sand||s==Snow?loosely(.045f,.07f):loosely(.026f,.040f);m.turn=loosely(0,6.28f);float k=s==Stone?1.25f:.55f;m.r=c[0]*k;m.g=c[1]*k;m.b=c[2]*k;m.a=.92f;m.life=1e9f;if(marks.size()<140)marks.push_back(m);else marks[markAt++%140]=m;}
 static float (*struck)(V3,V3,float,bool)=nullptr;static void (*strike_)()=nullptr;static void (*stains)(std::vector<float>&)=nullptr,(*sparks)(std::vector<float>&)=nullptr; // bodies in the way, when there are any: see horde/fall.h
 static float harmNow=54; // what this round does to flesh
 static int lastStuff=0;static float lastFar=0;
@@ -44,14 +53,22 @@ static float dispersion(int w,float speed,bool air,float scope,float bloom){
  float unsteady=clamp(bloom*2+speed*.41f+(air?1.f:0.f));
  return spread*mix(1,unsteady,focus)*(mastery>=1?.76f:1.f);
 }
+static bool softShake=false;static bool raid_soft(){return softShake;}
 static void (*notifyShot)(V3,V3,int)=nullptr;
 static void shoot(){
- auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/g.rpm;sinceShot=0;shots++;if(!endless)rounds[now]--;
+ auto&g=guns[now];auto&p=player;cool=mx(cool,-.012f)+60/(g.rpm*gifts::rate());bool lightPilot=sinceShot>.24f;sinceShot=0;shots++;if(!endless)rounds[now]--;
  memcpy(from,pose,sizeof pose);queue_.assign({g.fire});head_=g.fire.a;act=Firing;fade=0;fadeFor=.018f;
  // Down the middle of the view, a little off when moving or firing long.
- float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;if(notifyShot)notifyShot(eyeAt(),d,now);Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
+ float open=dispersion(now,len(vx,vz),airborne,aim,heat),q=any(0,6.28f),r=open*__builtin_sqrtf(dice.next());V3 d=unit(toWorld({r*(float)cos(q),r*(float)sin(q),-1}));harmNow=g.harm;if(gifts::beginShot)gifts::beginShot(eyeAt(),d,now);if(notifyShot)notifyShot(eyeAt(),d,now);Strike s=trace(eyeAt(),d,g.range);if(struck){float f=struck(eyeAt(),d,s.far,!side());if(f<s.far-.01f){s.p=eyeAt()+d*f;s.far=f;s.stuff=Air;}}
  for(int k=1;k<g.pellets;k++){float a=any(0,6.28f),b=(.024f+open*.38f)*__builtin_sqrtf(dice.next());V3 e=unit(toWorld({b*(float)cos(a),b*(float)sin(a),-1}));Strike t=trace(eyeAt(),e,g.range);bool body=false;if(struck){float f=struck(eyeAt(),e,t.far,!side());if(f<t.far-.01f)body=true;}if(!body&&t.stuff!=Air)puff(t.p,t.n,t.stuff);}
- V3 mz=onWeapon(g.muzzle);if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
+ if(gifts::endShot)gifts::endShot(now,rounds[now]==0&&!endless);
+ V3 mz=onWeapon(g.muzzle);
+ if(now==flame){
+  (void)lightPilot; // the stream has a voice of its own: see raid/fire.h
+  flashPlace=mz+d*mn(s.far,1.55f);flashNow=.58f;heat=mn(1,heat+.11f);
+  kickAt.hit({0,.016f,.079f});kickTurn.hit({.065f,any(-.04f,.04f),.03f});return;
+ }
+ if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
  // Keep the first streak visible even at 25 fps. Its tail starts at the
  // muzzle, and its tip never travels through the surface hit by trace().
  V3 to=s.p-mz;float distance=size(to);
@@ -64,14 +81,19 @@ static void shoot(){
  // Flash, smoke, brass.
  // Spawn at the muzzle after recoil is evaluated. A slow frame previously
  // consumed the entire flash before the first draw.
- static const float plume[]={.135f,.078f,.15f,.18f,.097f};
+ static const float plume[]={.098f,.060f,.118f,.150f,.070f};
  float dim=any(.82f,1.14f);flashNow=dim;flashPlace=mz;newFlash=true;
- {Bit&f=bit(4,mz+d*.018f,{0,0,0},.030f,plume[now]*dim*(1-.63f*aim));
+ // Powder still burning outside the barrel: solved gas, alight for two frames,
+ // then the smoke it leaves, which drifts and is walked through.
+ {float big[]={.056f,.034f,.072f,.110f,.040f};for(int i=0,m=now==3?3:2;i<m;i++){Bit&g_=fireball(mz+d*(.03f+big[now]*1.1f*i)+V3{loosely(-.012f,.012f),loosely(-.012f,.012f),loosely(-.012f,.012f)},d*7.f+V3{vx,0,vz},big[now]*dim*(1-.3f*i)*(1-.35f*aim),.042f,.02f+.05f*i,1.7f);g_.fall=0;g_.turn=loosely(0,6.28f);g_.n=g_.p-mz;g_.length=-1;}}
+ {Bit&f=bit(4,mz+d*.018f,{0,0,0},.026f,plume[now]*.62f*dim*(1-.63f*aim));
   f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
- for(int i=0;i<2;i++){Bit&m=bit(0,mz+d*any(.02f,.12f),d*any(.8f,2.4f)+V3{any(-.2f,.2f),any(.05f,.35f),any(-.2f,.2f)}+V3{vx,0,vz}*.8f,any(.45f,1.1f),any(.018f,.035f));m.grow=any(.22f,.42f);m.drag=5;m.fall=-.25f;m.r=m.g=m.b=.42f;m.a=any(.045f,.095f)*(1-.5f*aim)*(1-.82f*player.rain);m.spin=any(-1,1);}
+ for(int i=0,m=now==3?5:3;i<m;i++){Bit&q_=bit(0,mz+d*loosely(.05f,.35f),d*loosely(.8f,now==3?6.f:3.4f)+V3{loosely(-.25f,.25f),loosely(.05f,.40f),loosely(-.25f,.25f)}+V3{vx,0,vz}*.8f,loosely(.55f,1.5f),loosely(.030f,.055f)*(now==3?1.6f:1));q_.grow=loosely(.24f,.50f);q_.drag=4.2f;q_.fall=-.22f;q_.r=q_.g=q_.b=.50f;q_.a=loosely(.07f,.14f)*(1-.62f*aim)*(1-.7f*player.rain);q_.spin=loosely(-1,1);}
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
- float steady=mix(1.f,.48f,aim)*(mastery>=1?.77f:1.f),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*1.63f}*steady);kickTurn.hit({g.flip*1.14f*steady,side_*.50f*steady*(side()?1.4f:1),any(-1,1)*.95f*steady});
+ float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*2.35f}*steady);kickTurn.hit({g.flip*1.38f*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
+ // The head feels it too: a sharp nod and a tilt that are gone in a tenth of a second.
+ jolt.hit({(now==3?.62f:now==2?.30f:side()?.24f:.21f)*(raid_soft()?.35f:1),any(-1,1)*(now==3?.30f:.13f)*(raid_soft()?.35f:1)*gifts::kick(),0});
  float ramp=sm(.10f,.80f,heat);
  heat=mn(1,heat+(side()?.24f:now==2?.19f:now==4?.128f:.15f));
  float grow=side()||now==3?1.f:.58f+.63f*ramp;
@@ -84,7 +106,7 @@ static void fly(float dt){
  if(still)return;
  bool fresh=newFlash;newFlash=false;
  if(fresh)flashPlace=onWeapon(guns[now].muzzle+V3{0,0,.018f});
- else flashNow=mx(0,flashNow-dt*45);
+ else flashNow=mx(0,flashNow-dt*(now==flame?3.f:45.f));
 
  for(size_t i=0;i<bits.size();){Bit&b=bits[i];if(fresh&&b.age==0){
    if(b.kind==4){
@@ -92,6 +114,7 @@ static void fly(float dt){
     b.n=unit(onWeapon(guns[now].muzzle+V3{0,0,.25f})-flashPlace);
     i++;continue;
    }
+   if(b.kind==8&&b.length<0){b.p=flashPlace+b.n;b.length=0;i++;continue;}
    if(b.kind==1&&b.length>1){
     V3 path=b.n-flashPlace;
     float travel=mx(.01f,size(path)-b.length);
@@ -101,7 +124,7 @@ static void fly(float dt){
     i++;continue;
    }
   }
-  b.age+=dt;if(b.age>=b.life){bits[i]=bits.back();bits.pop_back();continue;}float k=exp(-b.drag*dt);b.v=b.v*k;b.v.y-=b.fall*dt;if(b.kind==0){b.v.x+=player.wind*.86f*dt*1.6f;b.v.z+=player.wind*.51f*dt*1.6f;}b.p=b.p+b.v*dt;b.size+=b.grow*dt*(b.kind==0?exp(-b.age*1.4f):1);b.turn+=b.spin*dt;
+  b.age+=dt;if(b.age>=b.life){bits[i]=bits.back();bits.pop_back();continue;}float k=exp(-b.drag*dt);b.v=b.v*k;b.v.y-=b.fall*dt;if(b.kind==0){b.v.x+=player.wind*.86f*dt*1.6f;b.v.z+=player.wind*.51f*dt*1.6f;}b.p=b.p+b.v*dt;b.size+=b.grow*dt*(b.kind==0||b.kind==8||b.kind==12?exp(-b.age*1.4f):1);b.turn+=b.spin*dt;
   if(b.kind==2&&b.v.y<0&&b.r!=.115f){float g=ground(b.p.x,b.p.z);if(b.p.y<g+.01f){b.p.y=g+.01f;b.v={b.v.x*.3f,-b.v.y*.28f,b.v.z*.3f};b.spin*=.4f;}}i++;}
  for(auto&c:cases){if(c.life<=0)continue;c.life-=dt;if(c.lying)continue;c.v.y-=9.8f*dt;c.p=c.p+c.v*dt;c.q=spin({1,0,0},c.w.x*dt)*spin({0,1,0},c.w.y*dt)*spin({0,0,1},c.w.z*dt)*c.q;float g=inRock(c.p.x,c.p.z)?hollows::stand(c.p.x,c.p.z,feet).floor:ground(c.p.x,c.p.z);if(c.p.y<g+.02f){if(c.v.y<-1.2f){c.p.y=g+.02f;c.v={c.v.x*.45f,-c.v.y*.30f,c.v.z*.45f};c.w=c.w*.6f;if(dice.next()<.5f){
     caseSound();

@@ -23,6 +23,7 @@ constexpr float stepUp=.44f,mantle=2.05f;
 // Steepest ground that can be scrambled up, as a rise over a run: 60 degrees.
 // Anything may be walked, slid or fallen down.
 constexpr float scramble=1.75f,grip=1.12f;
+static float leapBoost=1;
 static float skidX,skidZ,impact;static bool sliding; // impact: how hard the last landing was, in m/s
 static float stepLong=.87f;static bool marching=false; // the length of one step now, and whether it follows the speed as a real one does
 static int foot,walkMode,menu=1,showMap,stats,sel;
@@ -271,7 +272,7 @@ static void settleFeet(float dt,float swim){
   // Out of the air and into deep water: go under as far as the fall carries.
   if(airborne&&lift_<-3){impact=-lift_;float deep=waterAt(p.x,p.z)-standing(p.x,p.z).floor;dive=mx(dive,clamp(.17f*(-lift_-3),0,mx(0,mn(5.f,deep-1.1f))));}
   feet=standing(p.x,p.z).floor;airborne=leap=sliding=false;lift_=skidX=skidZ=0;return;}
- if(leap&&!airborne&&!climbing){airborne=true;lift_=3.35f;feet=mx(feet,g)+.01f;}
+ if(leap&&!airborne&&!climbing){airborne=true;lift_=3.35f*leapBoost;feet=mx(feet,g)+.01f;}
  leap=false;
  // Rock overhead ends a jump or a climb.
  if(inRock(p.x,p.z)){auto s=standing(p.x,p.z);if(s.roof<1e5f&&s.under&&feet>mx(s.floor,s.roof-1.84f)){feet=mx(s.floor,s.roof-1.84f);lift_=mn(lift_,0);climbing=false;}}
@@ -281,7 +282,7 @@ static void settleFeet(float dt,float swim){
  if(!airborne&&feet-g<(steep>1.9f?.05f:.26f)){feet=g>feet+.30f?mn(g,feet+(3.5f+5*(g-feet)+2.2f*len(skidX,skidZ))*dt):g;lift_=0;return;}
  // Air holds a falling body back more and more, up to about 50 m/s.
  airborne=true;lift_-=9.8f*(1-mn(1,sq(lift_/50.f)))*dt;feet+=lift_*dt;
- if(feet<=g){feet=g;airborne=false;impact=mx(0,-lift_);
+ if(feet<=g){feet=g;airborne=false;impact=mx(0,-lift_)/leapBoost;
   // On a slope part of the fall turns into a slide.
   if(steep>grip){float turn=impact*steep/(1+steep*steep);skidX+=gx*turn;skidZ+=gz*turn;sliding=true;float s=len(skidX,skidZ);if(s>13){skidX*=13/s;skidZ*=13/s;}}
   lift_=0;}

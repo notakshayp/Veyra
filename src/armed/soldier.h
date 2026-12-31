@@ -283,12 +283,12 @@ void solve(float dt,const Driver& p){
   Pose W=eye*hold*root;
   // Pin a long gun to the pocket inside the deltoid. Shotgun has a pistol
   // grip. Let both hands carry it through the pump stroke.
-  if(now==0||now==2||now==4){
-   V3 butt=now==0?V3{0,.050f,-.255f}:now==2?V3{0,.022f,-.277f}:V3{0,.042f,-.274f};
+  if(now==0||now==2||now==4||now==flame){
+   V3 butt=(now==0||now==flame)?V3{0,.050f,-.255f}:now==2?V3{0,.022f,-.277f}:V3{0,.042f,-.274f};
    V3 joint=bone[Spine2].at(bind[ArmR+Up1]-bind[Spine2]);
    V3 pocket=joint+chest.turn({.066f+.014f*weld,.032f+.043f*weld,.093f});
    // Allow room for the plate and collar as the stock slides inboard.
-   pocket=pocket+(W*pose[0]).q.turn({0,0,mix(now==0?.089f:.065f,.066f,weld)});
+   pocket=pocket+(W*pose[0]).q.turn({0,0,mix((now==0||now==flame)?.089f:.065f,.066f,weld)});
    // In ready stance tip the barrel down about the butt. During aiming,
    // position the optic under the model's right eye in the camera basis.
 
@@ -374,7 +374,7 @@ static void step(float dt){
   eyeHeight,stride,aim,run,shouldered,pickup,dip.x,lift.x,root,pose});
 }
 #ifdef VEYRA_SQUAD
-struct Companion{Actor actor;int weapon=0;bool visible=false;};
+struct Companion{Actor actor;int weapon=0;bool visible=false;float poured=0;};
 static Companion squadmates[4];
 #endif
 

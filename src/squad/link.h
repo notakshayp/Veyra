@@ -74,11 +74,11 @@ struct Invite {
   memcpy(raw,pass.data(),16);memcpy(raw+16,&target.addr.sin6_port,2);
   memcpy(raw+18,target.addr.sin6_addr.s6_addr+(four?12:0),four?4:16);
   char out[60];sodium_bin2base64(out,sizeof out,raw,four?22:34,sodium_base64_VARIANT_URLSAFE_NO_PADDING);
-  return std::string(reverse?"VG2-":"VS2-")+out;
+  return std::string(reverse?"VG6-":"VS6-")+out;
  }
  bool decode(const std::string& s){
-  reverse=s.compare(0,4,"VG2-")==0;
-  if((s.size()!=34&&s.size()!=50)||(!reverse&&s.compare(0,4,"VS2-")))return false;
+  reverse=s.compare(0,4,"VG6-")==0;
+  if((s.size()!=34&&s.size()!=50)||(!reverse&&s.compare(0,4,"VS6-")))return false;
   Byte raw[34];size_t n;
   if(sodium_base642bin(raw,sizeof raw,s.data()+4,s.size()-4,nullptr,&n,nullptr,sodium_base64_VARIANT_URLSAFE_NO_PADDING)||!(n==22||n==34))return false;
   memcpy(pass.data(),raw,16);memcpy(&target.addr.sin6_port,raw+16,2);
@@ -87,7 +87,7 @@ struct Invite {
   return target.valid()&&encode()==s;
  }
 };
-enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Knock};
+enum Type:Byte {Hello=1, Welcome, Full, Ping, Bye, Input, Scene, Crowd, Voice, Effects, Knock};
 constexpr int payload=1100;
 struct Message {
  uint64_t seq;
@@ -256,7 +256,7 @@ struct Link {
      p=Peer();handle(i,Bye,msg,0);continue;
     }
     if(!p.live){p.live=true;for(auto& c:calls)if(c.to==from)c=Call{};handle(i,Welcome,msg,0);}
-    if(msg.kind>=Input&&msg.kind<=Voice)handle(i,Type(msg.kind),msg,n);
+    if(msg.kind>=Input&&msg.kind<=Effects)handle(i,Type(msg.kind),msg,n);
    }else if((i==4||!p.live)&&unlock(entry)){
     if(server&&msg.kind==Hello&&n==32){
      Key guest;memcpy(guest.data(),msg.data,32);accept(from,guest,now);

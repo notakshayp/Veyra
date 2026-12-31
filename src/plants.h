@@ -81,7 +81,7 @@ static void grow(){
    float lone=0;if(k<.06f&&climb<=0){if(luck>.03f*edge)continue;float damp=sm(1.75f,1.08f,basin(x,z)),lee=sm(1.5f,7,relief(x+18,z+6)-h),cup=sm(.5f,2.6f,(relief(x+16,z)+relief(x-16,z)+relief(x,z+16)+relief(x,z-16))*.25f-h);
     float family=sm(.30f,.62f,n(x,z,58,6151)+.35f*n(z,x,17,6152));lone=edge*(.0010f+.0075f*family*(.35f+damp+lee+cup));if(luck>lone)continue;}
    float soil=soilAt(x,z);if(r.next()>soil*1.6f)continue;
-   if((shape.wild?len(x-places[0].x,z-places[0].z):len(x+345,z-1816))<59||len(x+1346,z-679)<16||slopeAt(x,z)>.67f)continue;
+   if((shape.wild?len(x-places[0].x,z-places[0].z):len(x+345,z-1816))<59||len(x+1346,z-679)<16||coveAt(x,z,4)>0||slopeAt(x,z)>.67f)continue;
    Stand s=standAt(x,z,k,h);float thin=(1-.54f*sm(162,limit,h))*(.90f+.22f*shelter),q=r.next(),big=r.next(),exposed=sm(150,235,h)*(1-shelter)+sm(.75f,1.f,h/limit);
    // Dying is part of it: more among the old, and in the crush of the poles.
    auto fate=[&](float alive,float odds){return q<odds*.55f?float(Dead):q<odds?float(Snapped):alive;};

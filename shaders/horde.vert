@@ -21,7 +21,15 @@ vec3 warp(int y_,vec3 p){
  float t=smoothstep(e.x,mix(e.x,e.y,.7),p.y),side=mix(mix(b.y,b.x,t),b.z,k),x=min(ax,e.w)*side+max(0.,ax-e.w)*mix(side,a.w,arm);
  return vec3(sg*x,min(y,e.x)*a.x+(clamp(y,e.x,e.y)-e.x)*a.y+(clamp(y,e.y,e.z)-e.y)*a.z+max(0.,y-e.z)*b.z,z*mix(mix(b.w,c.x,leg),b.z,k)*(1.-arm)+z*arm);}
 void main(){
- int y=int(row.x+.5);vec4 about=texelFetch(herd,ivec2(47,y),0);fit=warp(y,at);raw_=0.;vec3 v=fit*about.x;
+ int y=int(row.x+.5);vec4 about=texelFetch(herd,ivec2(47,y),0);fit=warp(y,at);
+ {vec4 w=texelFetch(herd,ivec2(64,y),0);if(dot(abs(w),vec4(1.))>1e-4){vec4 e=texelFetch(herd,ivec2(52,y),0);float ax=abs(at.x),arm=smoothstep(e.w-.02,e.w+.09,ax)*step(e.x+.1,at.y),up_=(at.y-e.x)/max(e.y-e.x,.1);
+  float trunk=smoothstep(-.16,.10,up_)*(1.-smoothstep(.86,1.04,up_))*(1.-arm),low=(1.-smoothstep(-.02,.10,up_))*(1.-arm),head_=smoothstep(e.y+.01,e.z+.01,at.y)*(1.-arm),front_=smoothstep(-.05,.09,at.z);
+  float belly=bell((up_-.24)/.27)*trunk,seat=bell((up_+.08)/.17)*(1.-front_);
+  vec3 n=normalIn.xyz;float grow=w.x*(belly*(.42+.58*front_)+.55*seat*(1.-arm))+w.y*trunk*(.55+.45*bell((up_-.72)/.25))+w.z*(low*smoothstep(-1.02,-.25,up_)*1.35+arm*(1.-smoothstep(e.w+.30,e.w+.52,ax)))+w.w*head_*bell((at.y-e.z-.028)/.052);
+  fit+=n*grow;fit.z+=w.x*.62*belly*front_;fit.y-=max(0.,w.x)*.34*bell((up_-.14)/.16)*front_*trunk;}}raw_=0.;vec3 whole_=fit;
+ // Where rounds have torn a hole the flesh is really gone: the skin sinks in.
+ if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<10.)break;w.w-=10.;vec3 o=whole_-w.xyz;o.z*=.42;float l=dot(o,o)/(w.w*w.w);if(l<1.)fit-=normalIn.xyz*(min(.62*w.w,.078)*(1.-l)*(1.-l*.35));}
+ vec3 v=fit*about.x;fit=whole_;
  bool off_=false;vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);for(int k=0;k<3;k++){vec4 c=texelFetch(herd,ivec2(56+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%32,e=(code/32)%32,p=code/1024;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(herd,ivec2(by*2,y),0);d=texelFetch(herd,ivec2(by*2+1,y),0);v=stump*about.x;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normalIn.xyz);tng=turned(r,tangentIn.xyz);
  if(pass<.5&&row.y>=0.){int oldRow=int(row.y+.5);vec4 r2,d2;carryWas(oldRow,r2,d2);if(off_){r2=texelFetch(herdWas,ivec2(by*2,oldRow),0);d2=texelFetch(herdWas,ivec2(by*2+1,oldRow),0);}o=moved(r2,d2,v);}
  world=p+stood.xyz;gone=pass<.5&&row.y>=0.?p-o+(stood.xyz-stoodWas.xyz):vec3(0.);cast_=world-gone*stood.w;sewn=at;uv=uvIn;flip_=tangentIn.w;row_=row.x;shade_=normalIn.w;gl_Position=herdIs.x>.5&&(about.y>.5||off_)?vec4(2.,2.,2.,1.):project(world);gl_ClipDistance[0]=pass>.5&&pass<1.5?world.y-level+.02:1.;

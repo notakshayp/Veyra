@@ -83,11 +83,11 @@ static Type sans(float align=0,float track=0){Type t;t.align=align;t.track=track
 struct Plate{float x,y,w,h;};
 static float menuX,menuYy,menuW,menuH,menuPad;static Plate rowAt_[rowCount];
 static bool slider(int i){return (i>=RowGuns&&i<=RowBed)||i==RowHour||i==RowSound||i==RowLook;}
-static bool stepper(int i){return i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
-static const char* sectionOf(int i){return i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
+static bool stepper(int i){return (i>=RowMode&&i<=RowShake)||i==RowText||i==RowGore||i==RowDay||i==RowWeather||i==RowLamp||i==RowScreen||i==RowColour||i==RowDetail||i==RowStats;}
+static const char* sectionOf(int i){return i==RowMode?"PLAY":i==RowHour?"WORLD":i==RowScreen?"PICTURE":i==RowSound?"SOUND AND MOUSE":nullptr;}
 constexpr float slideX=104,slideW=112;
-static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","X","Camp","Wreck","Circle","Cmd F","Esc"},
- *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Shove when seal glows","1 Pierce    2 Quiet","1 Shove    2 Quick reload","1 Fire         2 Vitality","Full screen","Menu"};
+static const char*const keyNames[]={"W A S D","Shift","Space","Mouse","M","L","O","C","T","F","H","G","Click","R","1 – 5","E","F","Tab","1 – 3","Hold C","N","Cmd F","Esc"},
+ *const keyDoes[]={"Walk and swim","Run","Jump","Look around","Map. Click it to go there","Headlight","Photo mode","Weather","Time of day","Colours","Frame rate and heat","Weapons out or away","Fire. Right click aims","Reload","Switch weapon","Take, strike or escape","Signal a stand","Open or fold your cards","Take a card, once open","Quiet steps","Body camera or clear view","Full screen","Menu"};
 constexpr int keyLines=sizeof keyNames/sizeof *keyNames;
 static_assert(keyLines==sizeof keyDoes/sizeof *keyDoes);static float keyStep(){return clamp((uy-215)/keyLines,18,27);}
 static float slideAt(int i){auto&p=player;if(i>=RowGuns&&i<=RowBed)return foley::volume[i-RowGuns].load();return i==RowHour?p.hour/24:i==RowSound?p.volume:(p.sensitivity-.00055f)/(.006f-.00055f);}
@@ -97,9 +97,9 @@ static float headOf(){return page==PageSquad?145:page==PageStart?146:page==PageP
 static void layoutMenu(){
  bool band=rootPage==PageStart;menuX=band?0:34;menuW=page==PageSquad?462:band?404:326;menuPad=band?54:27;
  for(auto&r:rowAt_)r={0,0,0,0};
- bool small=page==PageSettings||page==PageMix;float y=headOf();
+ bool small=page==PageSettings||page==PageMix;float y=headOf(),row_=page==PageSettings?clamp((uy-318)/16.f,20,31):31.f;
  if(page==PageControls)y+=keyLines*keyStep()+12;
- for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?31:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
+ for(int i:rowsOf(page)){if(small&&sectionOf(i))y+=page==PageSettings?mn(29,row_*.86f):29;if(i==RowBack)y+=10;float h=small&&i!=RowBack?row_:41;rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+20;menuYy=band?mx(16,(uy-menuH)*.46f):mx(20,(uy-menuH)*.5f);
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
 }
@@ -107,6 +107,13 @@ static const char* valueOf(int i,char*a){
  auto&p=player;int t=(int)(p.hour*60);
  switch(i){
  case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
+ case RowMode:return wayNames[wayChosen];
+ case RowBlur:return smear?"On":"Off";
+ case RowWorn:return cam::wanted?"Body camera":"Clear";
+ case RowWild:return wildWanted?"On":"Off";
+ case RowMotion:return calmPaper||uiCalm?"Calm":"Full";
+ case RowFlash:return calmFlash?"Soft":"Full";
+ case RowShake:return calmShake?"Soft":"Full";
  case RowDay:return p.fixed?"Held":"Moving";
  case RowWeather:return climates[p.preset];
  case RowLamp:return lampOn?"On":"Off";
@@ -126,11 +133,11 @@ static const char* valueOf(int i,char*a){
   if(!squad::inviteCode().empty())return "Ready";
   return !squad::online?"No local address":squad::gateway.reason?"No public route":"Checking...";
 #endif
- case RowGore:return horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
+ case RowGore:return horde::goreLevel>=3?"Extreme":horde::goreLevel==2?"Full":horde::goreLevel?"Reduced":"Off";
  case RowSound:sprintf(a,"%d%%",int(p.volume*100+.5f));return a;
  case RowLook:sprintf(a,"%.1f\xC3\x97",p.sensitivity/.0023f);return a;
  case RowAgain:sprintf(a,"%d down",horde::killed-raid::killedAt);return a;
- case RowWalk:if(hordeOn())return "";return worlds.empty()?"":worlds[0].name;
+ case RowWalk:if(hordeOn()||(rootPage==PageStart&&wayChosen==PaleShore))return "";return worlds.empty()?"":worlds[0].name;
  }
  if(i>=RowWorld&&i<RowRename&&i-RowWorld+worldTop==0)return "Here";
  return "";
@@ -143,6 +150,14 @@ static const char* labelOf(int i,bool band){
  if(i==RowAgain&&squad::inMission)return "Restart together";
 #endif
  if(i==RowHorde&&hordeOn())return "Leave the island";
+ if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Land on the island":firstWalk?"Start walking":"Continue";
+ if(i==RowMode)return "Play";
+ if(i==RowBlur)return "Motion blur";
+ if(i==RowWorn)return "View";
+ if(i==RowWild)return "Fire and lightning (trial)";
+ if(i==RowMotion)return "Paper motion";
+ if(i==RowFlash)return "Storm flashes";
+ if(i==RowShake)return "Camera shake";
  if(i<RowWorld)return i==RowQuit&&!band?"Save and quit":i==RowNew&&page==PageWorlds?"New world":names[i];
  if(i<RowRename){size_t k=size_t(i-RowWorld+worldTop);return k<worlds.size()?worlds[k].name:"";}
  return i==RowRename?"Rename this world":i==RowCreate?(renaming?"Keep this name":"Create world"):i==RowShuffle?"Suggest another name":"Back";
@@ -152,7 +167,7 @@ static void drawMenu(float dt){
  layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
- if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,"From the sea to the summit",15.5f,soft,serif());}
+ if(page==PageStart){type(L-3,Y+72,"Veyra",78,cream,serif(-.8f));type(L+1,Y+104,wayLines[wayChosen],15.5f,soft,serif());}
 #ifdef VEYRA_SQUAD
  else if(page==PageSquad){
   char line[110];
@@ -166,6 +181,7 @@ static void drawMenu(float dt){
  else if(page==PagePause&&squad::inMission)type(L-1,Y+53,"Squad in play",31,cream,serif());
 #endif
  else type(L-1,Y+53,page==PageMix?"Mission settings":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",32,cream,serif(-.2f));
+ if(page==PageSettings)type(X+menuW-menuPad,Y+53,hordeOn()?"Play changes at the next start":"",12.5f,soft,sans(1));
  if(page==PageControls)for(int i=0;i<keyLines;i++){float y=Y+headOf()+17+i*keyStep();type(L,y,keyNames[i],14,cream);type(L+82,y,keyDoes[i],14,soft);}
  if(page==PageName){ // one line to write on
   float x=L-14,y=Y+headOf()-60,w=menuW-2*menuPad+28;type(L,y-13,renaming?"A new name for this world":"Give it a name",14,soft);
@@ -355,7 +371,7 @@ static void drawStats(){
 }
 // Optional accessibility captions. All combat information lives in the scene.
 static void drawCaptions(){
- veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
+ veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":l.who=='Y'?"YOU":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-(point+5)*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),point,c,t);y+=point+5;}}
 }
 static void drawPhotoBar(){
@@ -441,7 +457,7 @@ void initUI(){
  glGenVertexArrays(1,&uiVA);glBindVertexArray(uiVA);glGenBuffers(1,&uiVB);glBindBuffer(GL_ARRAY_BUFFER,uiVB);
  for(int i=0;i<5;i++){glEnableVertexAttribArray(i);glVertexAttribPointer(i,4,GL_FLOAT,0,sizeof(Mark),(void*)(long long)(16*i));glVertexAttribDivisor(i,1);}
  glassP=program(quad_vert,glass_frag);glGenTextures(2,glassT);glGenFramebuffers(2,glassF);
- glUseProgram(ui);glUniform1i(glGetUniformLocation(ui,"veilTex"),43);glUniform1i(glGetUniformLocation(ui,"chartTex"),42);
+ glUseProgram(ui);glUniform1i(glGetUniformLocation(ui,"veilTex"),43);glUniform1i(glGetUniformLocation(ui,"chartTex"),42);glUniform1i(glGetUniformLocation(ui,"fieldPaper"),41);glUniform1i(glGetUniformLocation(ui,"fieldInk"),40);
 }
 static void softenScene(){
  static int w,h;int W=mx(16,width/8),H_=mx(16,height/8);
@@ -519,6 +535,7 @@ void drawUI(){
  if(!raid::on&&hintE.v>0)drawHint();
  if(!raid::on&&toastE.v>0)drawToast();
  if(menuE.v>0)drawMenu(dt);
+ if(menuE.v>0&&page==PagePause&&raid::on)drawBuild();
  if(mapE.v>0){drawMap();wasMap=true;}else wasMap=false;
  if(islandAsked){
   veilA=1;shiftX=shiftY=0;put(9,0,0,ux,uy,{.50f,.52f,.51f,.90f});float x=ux*.5f,y=uy*.5f;
@@ -532,6 +549,7 @@ void drawUI(){
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_DEPTH_TEST);
  use(ui);glUniform4f(glGetUniformLocation(ui,"panel"),ux,uy,unitPx,chartE/mx(1,sheetS));
  glUniform4f(glGetUniformLocation(ui,"sheet"),sheetX,sheetY+(mapE.v>0?mapE.slide(12):0),sheetS,sheetS);
+ if(combat&&armed::paperAtlas){glActiveTexture(GL_TEXTURE0+41);glBindTexture(GL_TEXTURE_2D,armed::paperAtlas);glActiveTexture(GL_TEXTURE0+40);glBindTexture(GL_TEXTURE_2D,armed::inkAtlas);glActiveTexture(GL_TEXTURE0);}
  if(mapE.v>0){glActiveTexture(GL_TEXTURE0+42);glBindTexture(GL_TEXTURE_2D,chartT);glActiveTexture(GL_TEXTURE0);}
  flush();glDisable(GL_BLEND);
 }

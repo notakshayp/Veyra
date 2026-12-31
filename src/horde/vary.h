@@ -4,7 +4,7 @@
 // and the joints under it, so the recorded steps fit whoever wears them.
 #include "people.h"
 namespace horde{
-struct Shape{float legs=1,trunk=1,neck=1,arms=1,shoulders=1,hips=1,head=1,deep=1,limb=1,belly=0,f[7]={};float hipY=.9f,neckY=1.45f,headY=1.52f,shX=.17f,shY=1.4f,shZ=0,thX=.09f;};
+struct Shape{float legs=1,trunk=1,neck=1,arms=1,shoulders=1,hips=1,head=1,deep=1,limb=1,belly=0,f[7]={};float fat[4]={}; /* belly, chest and back, limbs, face: metres of flesh, or less than none */ float hipY=.9f,neckY=1.45f,headY=1.52f,shX=.17f,shY=1.4f,shZ=0,thX=.09f;};
 static V3 warp(const Shape&s,V3 p){
  float ax=absf(p.x),sg=p.x<0?-1.f:1.f,arm=sm(s.shX,s.shX+.10f,ax),leg=sm(s.hipY-.02f,s.hipY-.18f,p.y)*(1-arm),k=sm(s.neckY,s.headY,p.y)*(1-arm);
  float y=mix(p.y,s.shY+(p.y-s.shY)*s.limb,arm),z=mix(p.z,s.shZ+(p.z-s.shZ)*s.limb,arm);ax=mix(ax,s.thX+(ax-s.thX)*s.limb,leg);
