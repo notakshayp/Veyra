@@ -183,8 +183,8 @@ void main(){
   }
   base*=mix(mix(.62,1.,cav),1.,hole_);
  }
- if(human_&&herdIs.x<.5){if(cloth){float y1=dot(base,vec3(.3,.59,.11));base=mix(mix(vec3(y1)*vec3(1.04,1.,.92),base,.60)*mix(.70,.50,smoothstep(.06,.30,y1)),base,max(hole_,.85*stain));}base*=1.;}
- if(human_){if(!cloth&&herdIs.x<.5)base*=mix(.74,1.,hole_);float top1=max(base.r,max(base.g,base.b)),most1=mix(cloth?.20:.30,.46,hole_);base*=min(1.,most1/max(top1,1e-4));}else base=min(base,vec3(.215));rough=clamp(rough,.15,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
+ if(human_&&herdIs.x<.5){if(cloth){float y1=dot(base,vec3(.3,.59,.11));base=mix(mix(vec3(y1)*vec3(1.04,1.,.92),base,.60)*mix(.86,.63,smoothstep(.06,.30,y1)),base,max(hole_,.85*stain));}base*=1.;}
+ if(human_){if(!cloth&&herdIs.x<.5)base*=mix(.86,1.,hole_);float top1=max(base.r,max(base.g,base.b)),most1=mix(cloth?.20:.30,.46,hole_);base*=min(1.,most1/max(top1,1e-4));}else base=min(base,vec3(.215));rough=clamp(rough,.15,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));w*=1.-stain;base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.2?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);vis*=clamp(shade_*1.02,0.,1.);
@@ -194,7 +194,7 @@ void main(){
  if(human_){ // The sky is not the same on every side. It is brightest over where the sun stands and
   // dark towards the ground and the far side, and that is what gives a face its planes, a sleeve its
   // roundness and a coat its folds under a grey sky. Skin lets a little red through where it turns away.
-  float side_=dot(N,normalize(vec3(L.x,.80,L.z)))*.5+.5,turn_=side_*side_*(3.-2.*side_);form_=mix(.30,1.52,turn_)*mix(.55,1.,smoothstep(.35,.95,cav));
+  float side_=dot(N,normalize(vec3(L.x,.80,L.z)))*.5+.5,turn_=side_*side_*(3.-2.*side_);form_=mix(.58,1.44,turn_)*mix(.55,1.,smoothstep(.35,.95,cav));
   if(!cloth&&herdIs.x<.5)bleed_=base*ambient()*vec3(.34,.085,.055)*smoothstep(.0,.45,side_)*smoothstep(.95,.40,side_);
   rim_=ambient()*(cloth?base*2.2+.012:vec3(.055))*pow(1.-nv,3.2)*smoothstep(-.35,.55,N.y)*(.35+.65*turn_);
  }
@@ -216,8 +216,8 @@ void main(){
   // No independent glow or new distance marker.
   float cloudy=human_?smoothstep(.22,.75,fract(about.w*7.2+step(0.,sewn.x)*.43)):0.;
   float veil_=cloudy*face_*(1.-smoothstep(2.,7.,dist))*(1.-smoothstep(.004,.010,length(q*vec2(1.,1.7))));
-  soft=mix(soft,ambient()*vec3(.46,.50,.47)*inside,veil_*.76);
-  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-cloudy)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
+  soft=mix(soft,ambient()*vec3(.18,.21,.20)*inside*low,veil_*.53);
+  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-cloudy)*(human_?.18:1.)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
  }
  if(drawn>.5&&!ally){ // brows, eyes, nostrils and mouth are what is darker than the skin round it
   float hi=dot(crisp_,vec3(.33)),lo=dot(texture(skinA,uv,3.2).rgb,vec3(.33)),mark=smoothstep(.90,.70,hi/max(lo,.02))*(1.-smoothstep(9.,26.,dist))*(herdIs.x>.5?.35:cloth?.55:1.);

@@ -379,7 +379,14 @@ auto&p=player;
 #endif
  
   // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
-  const float least=easeTop<1&&p.quality==0?.56f:worn()?(p.quality==2?.58f:.66f):easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  // A startup spike can take Fine below Balanced for a whole minute.
+  // Reserve emergency scaling for missed deadlines or thermal pressure.
+  bool fineMission=easeTop<1&&p.quality==2;
+  bool emergency=thermal>=2||(shown>=12&&late>.13f*shown);
+  bool saturated=shown>=18&&ownMs>21.f*shown;
+  float least=fineMission?(emergency?.58f:saturated?.65f:.70f):
+    easeTop<1&&p.quality==0?.56f:worn()?.66f:easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;
+  if(ease>easeTop)ease=easeTop;
   if(span>.40f&&shown>9&&(late>.5f*shown||ownMs/shown>16.35f)&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__
@@ -391,7 +398,13 @@ auto&p=player;
    float most=thermal>=2?12.5f:14.6f; // million cycles: 60 frames a second at the clock a warm chip can hold
    float share=late/shown;bool heavy=frameWork>most*1.03f,behind=share>.12f;
    if((heavy||(behind&&(frameWork<=0||frameWork>most*.8f)))&&ease>(behind?least:mx(least,.74f))+.001f){ease=mx(behind?least:mx(least,.74f),ease-(frameWork>most*1.15f||share>.4f?.07f:.035f));if(calm<20)patience=mn(60,patience*1.5f);calm=0;}
-   else if(calm>patience&&ease<easeTop-.001f&&!behind&&frameWork<most*.92f){ease=mn(easeTop,ease+.035f);calm=0;}
+   else if(!behind&&ease<easeTop-.001f&&frameWork<most*.92f){
+    // Recover a few percent at a time. Require genuine GPU headroom
+    // when frame counters are unavailable, especially after a thermal drop.
+    bool spare=ownMs>0&&ownMs/shown<14.6f&&thermal<2;
+    float wait=fineMission&&spare?(ease<.70f?3.f:8.f):patience;
+    if(calm>wait){ease=mn(easeTop,ease+.035f);calm=0;}
+   }
    span=late=ownMs=0;shown=0;}
  }else span=late=ownMs=0,shown=0;
  // Tape resolves about 760 points across. Drawing much more under it is
@@ -406,9 +419,12 @@ auto&p=player;
  // Reduce only the mission's shadow atlas under sustained GPU pressure.
  int shadowSize=p.quality==2?2048:p.quality==1?1536:1024;
  if(easeTop<1&&!photoHold&&p.quality==1)shadowSize=ease<=.68f?1024:ease<=.78f?1280:1536;
+ // Spend the Fine budget on the scene. A full 4 x 2048 atlas and
+ // native gun layer used to push the terrain below Balanced's resolution.
+ if(easeTop<1&&!photoHold&&p.quality==2)shadowSize=ease<=.71f?1024:ease<=.79f?1280:1536;
  if(lean)shadowSize=mn(shadowSize,1024);
  if(pressure.shadows&&!photoHold&&easeTop<1){
-  int cap=p.quality==2?1536:p.quality==1?1280:768;
+  int cap=p.quality?1280:768;
   if(shadowSize>cap)shadowSize=cap;
  }
  // Only the depth atlas depends on its tile size. Avoid recreating the
@@ -420,7 +436,7 @@ auto&p=player;
  }
  if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
   oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
-  float os=mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
+  float os=mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
   mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
   frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
   light::resize(tex[4],worldF);

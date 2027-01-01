@@ -441,7 +441,7 @@ struct Layer{
  Instance* items(Tile& t){return pool+(&t-tiles)*cap;}
 };
 static U season=1;
-static const float thick[3]={.85f,1,1.25f},stretch[3]={.92f,1,1.18f}; // by quality
+static const float thick[3]={.85f,1,1.16f},stretch[3]={.92f,1,1.08f}; // by quality
 static int level(){return player.quality;}
 // Density falls with distance. Candidates come in a fixed order, so each
 // one has the single radius at which it retires and nothing pops.
@@ -646,6 +646,12 @@ static void sowStones(Layer& l,Tile& t,Instance* out,float){
   float above=0;if(macro<.72f){float dx=relief(x+3,z)-relief(x-3,z),dz=relief(x,z+3)-relief(x,z-3),m=len(dx,dz);if(m>.12f){dx/=m;dz/=m;for(float d:{14.f,30.f,58.f})above=mx(above,sm(.62f,1.05f,(relief(x+dx*(d+7),z+dz*(d+7))-relief(x+dx*(d-7),z+dz*(d-7)))/14)*(1.15f-d/75));}}
   float train=sm(.30f,.56f,n(x*.42f+z*.9f,z*.42f-x*.9f,17,977)*.7f+.6f*n(x,z,64,978)),shore=.82f*sm(5,1,coast);
   float k=mn(1.35f,shore+.95f*above+.62f*train+.34f*sm(.25,.84,steep)+.10f*sm(.15f,.59f,n(x,z,21,976)));
+  // On exposed turf, let a few glacial stones break through in
+  // clusters. Reuse the same ground, path, slab and planting checks.
+  if(coast>6&&macro<.42f&&a<.067f){
+   float seams=sm(.16f,.48f,n(x,z,31,3291)+.42f*n(x,z,7,3292));
+   k=mx(k,.69f*seams);
+  }
   if(a>.012f+.3f*k)continue;
   float size=.024f+pow(r.next(),4.)*(.24f+1.06f*k);
   if(size>.28f&&(gravel(x,z)<2.8f||macro>.70f))continue;
@@ -725,9 +731,9 @@ inline void show(int mesh,const Instance& v){
 static int stones(){int n=0;for(int m=Rock;m<Meshes;m++)n+=held[m];return n;}
 // A blade needs its full curve only underfoot. Past that the extra rows are
 // smaller than a pixel at the size a frame is really drawn.
-static float bladeNear(){return player.quality==2?6.5f:player.quality==1?3.6f:2.6f;}
-static float bladeLow(){return player.quality==2?34.f:player.quality==1?10.5f:9.f;}
-static float bladeMid(){return player.quality==2?15.f:player.quality==1?9.f:7.f;}
+static float bladeNear(){return player.quality==2?4.7f:player.quality==1?3.6f:2.6f;}
+static float bladeLow(){return player.quality==2?16.f:player.quality==1?10.5f:9.f;}
+static float bladeMid(){return player.quality==2?11.f:player.quality==1?9.f:7.f;}
 static void gather(float aspect,bool everything=false){
  auto& p=player;for(int& h:held)h=0;
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=mx(.685f,lensNow()*1.12f)*aspect*(viewRoll!=0?1.35f:1.f);

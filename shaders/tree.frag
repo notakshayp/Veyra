@@ -24,6 +24,9 @@ vec3 foliage(int m,float g){
 vec3 tinge(vec3 c,float t,float seed){
  float leafy=sat((c.g-max(c.r,c.b))*26.);
  c*=mix(vec3(1.),mix(vec3(.80,.86,.96),vec3(1.22,1.14,.92),t),leafy);
+ // Keep fresh birch growth distinct without neon crowns under grey sky.
+ float green_=max(0.,c.g-max(c.r,c.b));
+ c+=vec3(.07,-.11,.20)*green_;
  return c;
 }
 #ifdef OUTLINE

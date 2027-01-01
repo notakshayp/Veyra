@@ -153,15 +153,15 @@ void main(){
   bend+=nod*vec2(sin(beat)+.35*sin(beat*2.3+id*9.),.8*cos(beat*.83+id*23.));
   float tip=(kind==15?.85:.45)*sat(to.y/max(length(to),.1))*tex.y*tex.y;
   p=vec3(spot.x,fall_(spot)+inst.y-.01,spot.y);
-  p.xz+=vec2(-f.y,f.x)*(tex.x-.5)*.5*max(s,px*4.)*(localN.x>0.?1.:-1.)-f*tip*s*.6+bend+step_.xy*tex.y*s*.7;
+  p.xz+=vec2(-f.y,f.x)*(tex.x-.5)*.5*max(s,px*2.2)*(localN.x>0.?1.:-1.)-f*tip*s*.6+bend+step_.xy*tex.y*s*.7;
   p.y+=tex.y*s*(1.-.3*tip)*(1.-.75*sat(step_.z));
   n=normalize(vec3(f.x*.4,1.,f.y*.4));
   // Distant white petals used to stay at full contrast even when a
   // single fragment covered most of the plant. Return energy to the turf.
   float footprint=smoothstep(.12,.63,px/max(s,.03));
-  float fade_=max(footprint,.7*smoothstep(8.,48.,dist));
+  float fade_=max(footprint,.84*smoothstep(3.,24.,dist));
   vec3 age_=mix(vec3(.81,.75,.57),vec3(.98,.97,.91),fract(id*43.));
-  uv=tex;tint=vec4(age_*(.9+.2*localN.z)*(1.-.65*fade_),1.);
+  uv=tex;tint=vec4(age_*(.62+.25*localN.z)*(1.-.82*fade_),1.);
   attr=vec4(localN.z,.55+.45*tex.y,tex.y,dist);
  }else if(mesh==7){
   // Litter lies in the same 25 cm lattice as the finest terrain mesh, so it

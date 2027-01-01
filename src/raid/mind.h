@@ -33,13 +33,27 @@ static bool stared(const Zed&z){ // whether anybody has it in view
 static void rouse(Zed&z,V3 at,float k){ // it heard something, there
  if(!lives(z)||!z.mind.on||z.mind.friendId>=0)return;auto&m=z.mind;m.wake=mn(2.2f,m.wake+k);m.heard=at+V3{any(-1,1),0,any(-1,1)}*(.06f*size(at-z.p));m.since=0;if(m.mood==horde::Rest&&m.wake>.22f){m.mood=horde::Listen;m.t=any(5.f,9.f);horde::voice(4,z,.8f);}
  if(m.wake>=1&&(m.mood==horde::Rest||m.mood==horde::Listen)){m.relay=true;m.sleeper=false;m.mood=m.caller?horde::Call:horde::Hunt;m.t=m.caller?1.7f:0;if(m.caller){voice(foley::PaleCall,z.p,1.04f);}else horde::voice(0,z,.81f);}}
-static void noise(V3 at,float reach,float loud){if(loud>=1)broadcast(at,reach);for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach)rouse(z,at,loud*(1-d/reach));}
+static void hearStep(Zed&z,V3 at){
+ auto&m=z.mind;
+ V3 delta=at-m.stepAt;delta.y=0;
+ float age=m.stepAge;m.stepAge=0;m.stepAt=at;
+ // Reject overlapping squad members, a turn, or a broken trail.
+ float speed=size(delta)/mx(.01f,age);
+ if(age<.105f||age>.55f||speed<3.f||speed>10.f){m.steady=0;m.course={};return;}
+ V3 v=delta*(1.f/age);
+ if(m.steady&&dot(v,m.course)<.84f*speed*size(m.course))m.steady=0;
+ m.course=m.steady?lerp(m.course,v,.45f):v;m.steady=int(mn(8,m.steady+1));
+}
+static void noise(V3 at,float reach,float loud,bool step=false){if(loud>=1)broadcast(at,reach);for(auto&z:zed)if(lives(z)){float d=size(z.p-at);if(d<reach){
+  rouse(z,at,loud*(1-d/reach));
+  if(step&&z.mind.on&&z.mind.friendId<0)hearStep(z,at);
+ }}
  for(auto&d:dens)if(!d.out&&d.n>0){float r=len(d.x-at.x,d.z-at.z);if(r<reach)d.hear(at,loud*(1-r/reach));}}
 // Only real movement attracts a patrol. Silent steps never spend this budget.
 static float stepsToPatrol=0;
 static void footNoise(V3 at,bool sprint,bool quiet){
  if(quiet&&!sprint)return;
- noise(at,sprint?39.f:12.f,sprint?.88f:.38f);
+ noise(at,sprint?39.f:12.f,sprint?.88f:.38f,sprint);
  if(!director.armed||director.beat==Relief||director.hall||hunting>director.scaled(18,8))return;
  stepsToPatrol+=sprint?3.f:1.f;
  if(stepsToPatrol>=9){
@@ -194,15 +208,38 @@ static void tactics(Zed&z,float dt,float flat,V3 target){
  }else if(temper==Stalker&&m.nerve<11&&flat<30&&flat>9){                  // hangs back while it is watched
   m.nerve+=dt;if(watched>.80f){m.hide=mn(1,m.hide+dt*3);goal=z.p+side*((h>>9&1)?6.f:-6.f)+to*(flat>17?3.f:-1.5f);m.want=mn(m.want,2.6f);plain=false;}else{m.hide=mx(0,m.hide-dt*2);m.want*=1.18f;}
  }else if(flat>9&&!m.heavy){goal=goal+side*(sinf(z.age*(1.1f+.5f*agile)+h%31)*(1.6f+1.6f*agile));plain=flat>40;} // never quite straight
- // Meet a runner where he will be.
- if(mine&&flat>12&&flat<90){float v=len(vx,vz);if(v>3.4f&&dot(V3{vx,0,vz},to*-1.f)<v*.82f){goal=goal+V3{vx,0,vz}*mn(3.2f,flat/9.f);plain=false;}}
+ // Flankers cross the line of repeated footfalls. Once committed they
+ // run through the old intersection even if the player changes direction.
+ // Rushers follow close behind. A quiet player leaves no new samples.
+ if(!m.stalk&&!m.heavy&&rules::now.hard!=rules::Story&&m.mood==horde::Hunt){
+  if(m.commit>0){goal=m.cutTo;plain=false;}
+  else if(m.stepAge<.47f&&m.steady>=2&&flat<40.f){
+   V3 relative=m.stepAt-z.p;relative.y=0;
+   float range=size(relative);V3 axis=relative*(1.f/mx(.1f,range));
+   float away=dot(axis,m.course),speed=size(m.course);
+   bool cross=away<.82f*speed;
+   if(cross&&(temper==Flanker||m.charging||flat<13)){
+#ifdef VEYRA_BLOOD
+    float lead=vport::checked(veyra_intercept(range,z.pace-away,m.steady));
+#else
+    float lead=mn(m.steady<4?.72f:1.65f,range/mx(4,z.pace-away));
+#endif
+    float side=m.flank*mn(1.15f,range*.07f);
+    goal=m.heard+m.course*(lead+m.stepAge)+V3{-axis.z,0,axis.x}*side;
+    m.cutTo=goal;m.commit=clamp(lead*.45f,.22f,.62f);plain=false;
+    m.want=mx(m.want,z.pace);
+   }else if(!cross||flat<9){
+    goal=m.heard+m.course*m.stepAge;plain=false;m.want=mx(m.want,z.pace);
+   }
+  }
+ }
  // Fire is gone round, not through: the straightest way that stays out of it.
  if(hots){V3 way_=unit(V3{goal.x-z.p.x,0,goal.z-z.p.z});auto burns=[&](V3 w){float worst=0;for(int i=0;i<hots;i++){V3 o=hot[i].p-z.p;o.y=0;float along=dot(o,w),r=hot[i].r+.75f;if(size(o)>9+r||along<-r*.3f)continue;V3 off=o-w*clamp(along,0.f,9.f);worst=mx(worst,r-size(off));}return worst;};
   if(burns(way_)>0){float best=1e9f;V3 pick=way_;for(float a:{.4f,-.4f,.8f,-.8f,1.2f,-1.2f,1.6f,-1.6f}){V3 w=armed::spin({0,1,0},a*(m.flank>=0?1:-1)).turn(way_);float c=absf(a)+6*mx(0,burns(w));if(c<best)best=c,pick=w;}goal=z.p+pick*6.f;plain=false;}}
  m.goal=goal;m.direct=plain;
 }
 static void think(Zed&z,float dt){
- auto&m=z.mind;const float S=z.tall;V3 target=horde::targetAt(z.p),to=target-z.p;float flat=len(to.x,to.z),d=size(to);m.t-=dt;m.since+=dt;m.wake=mx(0,m.wake-dt*(m.mood==horde::Hunt?.035f:.12f));if(m.rise>0)m.rise=mx(0,m.rise-dt*.9f);bool there=raidLives();
+ auto&m=z.mind;const float S=z.tall;V3 target=horde::targetAt(z.p),to=target-z.p;float flat=len(to.x,to.z),d=size(to);m.t-=dt;m.since+=dt;m.stepAge+=dt;m.commit=mx(0,m.commit-dt);m.wake=mx(0,m.wake-dt*(m.mood==horde::Hunt?.035f:.12f));if(m.rise>0)m.rise=mx(0,m.rise-dt*.9f);bool there=raidLives();
  if(!m.sleeper)m.prone=mx(0,m.prone-dt*1.6f);
  if(m.warning>=0)m.warning+=dt;
  if(there&&d<1.7f&&m.mood<=horde::Listen)rouse(z,target,1.4f); // it felt you
@@ -230,6 +267,7 @@ static void think(Zed&z,float dt){
   m.want=z.pace;m.goal=m.heard;m.look=m.heard+V3{0,1.4f,0};
   float remaining=size(m.heard-z.p);
   if(m.charging&&remaining<32&&remaining>5&&m.burst<4.f){m.burst+=dt;m.want=8.35f;}
+  else if(m.stepAge>2)m.burst=mx(0,m.burst-dt*.70f);
   if(m.stalk){ // it stands still for as long as it is looked at
    bool seen_=stared(z);z.call=2;m.warning=-1;m.charging=false;
    if(flat<3.4f){m.stalk=false;m.warning=.9f;horde::voice(1,z,1.3f);foley::send(foley::PaleCall,.5f,1.12f,0,.3f,foley::Dead,3);}
@@ -237,7 +275,10 @@ static void think(Zed&z,float dt){
    else{m.want=mn(7.2f,4.2f+flat*.10f);m.heard=target;m.since=0;}
   }
   if(m.prone>0||m.rise>0)m.want=0;
+  // A quiet turn should break prediction. Once the last sound goes
+  // stale, leave the live player path field and search its origin.
   if(!m.sees&&wayIn(z,target)){}
+  else if(!m.sees&&!m.stalk&&m.since>.78f){m.direct=false;m.commit=0;}
   else if(!m.sees&&remaining>46&&m.since<4){ // a front, not a file
    V3 dir=unit(V3{m.heard.x-z.p.x,0,m.heard.z-z.p.z});m.direct=false;
    m.goal=m.goal+V3{-dir.z,0,dir.x}*(m.flank*mn(22,remaining*.34f));

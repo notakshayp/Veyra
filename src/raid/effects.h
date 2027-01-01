@@ -126,7 +126,7 @@ static void show(Event e){
  case Splinter:for(int i=0;i<6;i++){auto& b=armed::bit(1,p+V3{0,fireRandom(-.3f,.2f),0},(unit(d-p)+V3{fireRandom(-.18f,.18f),fireRandom(-.1f,.2f),fireRandom(-.18f,.18f)})*fireRandom(7,12),.14f,.005f);b.r=.21f;b.g=.14f;b.b=.075f;b.length=.022f;}cue(foley::ThornTick,p,.36f);break;
  case Knock:{V3 o=unit(d);for(int i=0;i<6;i++){V3 w=armed::spin({0,1,0},fireRandom(-.65f,.65f)).turn(o);heave(p+w*.7f,w,3.1f,3);}cue(foley::Thud,p,.72f,.7f);break;}
  case Mend:{V3 way=d-p;float far=size(way),t=clamp(far/9.f,.14f,.55f);for(int i=0;i<5;i++){auto& b=armed::bit(2,p+V3{fireRandom(-.12f,.12f),fireRandom(-.2f,.2f),fireRandom(-.12f,.12f)},way*(1/t)*fireRandom(.85f,1.05f),t*.9f,fireRandom(.004f,.009f));b.r=.085f;b.g=.008f;b.b=.007f;b.a=.8f;}if(mine)foley::send(foley::Recover,.13f,1,0,.2f,foley::Dead,2);break;}
- case Thread:if(e.extra==local)foley::send(foley::Recover,.26f,1.05f,0,.2f,foley::Dead,3);break;
+ case Thread:break; // A medic can trigger several heals per burst.
  case Veil:cue(foley::Latch,p,.42f,e.card==Guardian?.84f:1.f);break;
  case Shed:chips(p,{0,.3f,0},13,2.2f,{.60f,.68f,.74f},.15f,.006f,.018f,5);cue(foley::Crust,p,.62f,.86f);break;
  case Rise:{heave(p,{0,1,0},1.6f,14);smoke(p+V3{0,.5f,0},{0,.5f,0},6,.30f,{.16f,.14f,.12f},.45f,1.4f);cue(foley::RiseUp,p,.70f);break;}

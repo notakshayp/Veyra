@@ -685,7 +685,7 @@ void tick(float dt){
  dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
  opticalDT=dt;elapsed+=dt;ttl-=dt;
  if(!raid::on)gifts::wild=wildWanted;
- {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on?raid::still:0;d[1]=raid::on?raid::tired:0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
+ {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on?raid::still:0;d[1]=0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
  if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
  // The lamp is strapped to the head: it trails a quick look by a moment and
  // nods with each step. Its light swells over a tenth of a second.

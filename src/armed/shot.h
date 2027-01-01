@@ -75,10 +75,10 @@ static void shoot(){
  // muzzle, and its tip never travels through the surface hit by trace().
  V3 to=s.p-mz;float distance=size(to);
  if(distance>5){
-  float streak=mn(6.5f,distance*.34f);
-  Bit&t=bit(1,mz,{},.18f,.0075f); // fly() resolves the muzzle after the pose update
-  t.n=s.p;t.length=streak;t.glow=1;bool hot=!side()&&shots%3==0;
-  t.r=hot?29:8;t.g=hot?16:5.5f;t.b=hot?7:3.5f;t.a=(hot?.88f:.42f)*(1-.46f*aim);
+  float streak=clamp(distance*.14f,1.05f,3.8f);
+  Bit&t=bit(1,mz,{},.18f,.0038f); // fly() resolves the muzzle after the pose update
+  t.n=s.p;t.length=streak;t.glow=1;bool hot=!side()&&shots%5==0;
+  t.r=hot?13:3;t.g=hot?6:1.65f;t.b=hot?2:.8f;t.a=(hot?.50f:.13f)*(1-.46f*aim);
  }
  // Flash, smoke, brass.
  // Spawn at the muzzle after recoil is evaluated. A slow frame previously

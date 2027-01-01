@@ -1,5 +1,8 @@
 // Executed in the actual camera world, including terrain, bodies and movement.
 using namespace raid;
+if(getenv("RUN_ROUTE")){
+#include "run-route.inc"
+}
 int bad=0;
 auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FAIL",what);};
 {
@@ -68,6 +71,29 @@ base(1);
 base(1);quick=true;begin();quick=false;hush();armed::take(0);
 {
  auto saved=director;bool light=lampOn;
+ auto mode=rules::now;rules::now.hard=rules::Nightmare;
+ float ox=vx,oz=vz;bool held=keys[16],air=airborne;
+ vx=7.85f;vz=0;keys[16]=true;airborne=false;
+ for(int i=0;i<240;i++)breathe(1.f/60);
+ expect(legs()>.99f,"retain the initial four-second escape");
+ for(int i=0;i<600;i++)breathe(1.f/60);
+ expect(legs()<.65f&&legs()>.55f&&lungs==0,"a held sprint settles to a jog");
+ keys[16]=false;vx=0;for(int i=0;i<285;i++)breathe(1.f/60);
+ expect(lungs>.99f&&legs()==1,"resting restores sprint reserve");
+ keys[16]=held;airborne=air;vx=ox;vz=oz;tired=rested=0;lungs=1;
+ // A flanker can extrapolate heard movement but can be wrong-footed.
+ Zed probe{};auto&m=probe.mind;probe.p=me()+V3{11,0,0};probe.pace=6;
+ m.mood=horde::Hunt;m.on=true;m.charging=true;m.wary=5;m.heard=me();m.since=0;
+ for(int i=4;i>=0;i--){if(i<4)m.stepAge=.25f;hearStep(probe,me()+V3{0,0,1.5f*i});}
+ tactics(probe,.016f,11,me());auto cut=m.goal;
+ expect(m.commit>0&&cut.z<me().z-3,"repeated audible steps lead to a cutoff");
+ m.stepAge=.25f;hearStep(probe,me()+V3{1.6f,0,0});
+ tactics(probe,.016f,11,me());
+ expect(m.steady==1&&size(cut-m.goal)<.01f,"a sharp turn can fool a committed flanker");
+ m.since=1;m.heard=me()+V3{0,0,3};m.warning=1;
+ think(probe,.016f);
+ expect(!m.direct&&m.commit==0&&size(m.goal-m.heard)<.01f,"silent movement leaves only a last known position");
+ rules::now=mode;
  horde::clear();dens.clear();director.armed=true;director.start(Surge,45);lampOn=true;
  auto*b=spawn(player.x+6,player.z);b->p.y=feet;
  for(int i=0;i<80;i++){ambience(.5f,800);people_(.5f);}

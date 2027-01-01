@@ -113,7 +113,7 @@ void main(){
  vec2 then=vec2(dot(dir,prevSide)/(aspect*lens),dot(dir,prevUp)/lens)/max(zf,.01);
  vec2 vel=(ndc-then)*.5*shutter;
  // Running throws the edges of the view outward; the middle stays readable.
- vel+=ray*dot(ray,ray)*.035*dream.z;if(chest)vel*=.70+.95*r2; // what is at the rim crosses more of the glass
+ vel+=ray*dot(ray,ray)*.014*dream.z;if(chest)vel*=.70+.95*r2; // what is at the rim crosses more of the glass
  float span=length(vel/px);
  vec3 c=base;
  if(span>.75&&zf>.5&&comic<.5){
@@ -226,7 +226,7 @@ void main(){
   float hold=.64*max(key+1.75,0.);
   stops+=cave*(lift-hold);
  }
- float gain=exp2(stops+(chest?mix(.80,.40,daylight()):0.))*(film?1.046:1.)*1.72; // a chest camera meters for the ground in front of it and lets the sky go
+ float gain=exp2(stops+(chest?mix(.80,.27,daylight()):0.))*(film?1.046:1.)*1.72; // a chest camera meters for the ground in front of it and lets the sky go
  float falloff=chest?.16*lensIs.z:field?.395:film?.266:wide?.34:fuji?.25:.2;
  c*=gain*(1.-falloff*r2*(.64+.36*r2));
  // Roll high radiance down by a common factor to retain stone colour.
@@ -234,6 +234,12 @@ void main(){
  if(cave>0.&&peak>1.){
   float shoulder=1.+2.25*log2(1.+(peak-1.)*.308);
   c*=mix(1.,shoulder/peak,cave);
+ }
+ // A softer shoulder at the top of the response keeps overcast
+ // skies from clipping while leaving the centre of the exposure alone.
+ if(chest){
+  float head=max(c.r,max(c.g,c.b)),over_=max(head-1.25,0.);
+  c*=1.-(over_/max(head,.01))*(1.-inversesqrt(1.+.34*over_));
  }
  c=aces(clamp(c,0.,64.));
  c=pow(clamp(c,0.,1.),vec3(.454545));
@@ -278,7 +284,15 @@ void main(){
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
  if(chest){ // a good sensor and an honest developer: deep blacks, clean whites, colour as it was
-  c*=balance.rgb;l=luminance(c);c=mix(vec3(l),c,1.09*sensor.w);c=mix(c,c*c*(3.-2.*c),.42);c=clamp(.40+(c-.40)*sensor.z,0.,1.);
+  c*=balance.rgb;l=luminance(c);
+  // The second S curve was crushing the infected into silhouettes and
+  // whitening the sky. Keep a gentler toe and neutralise yellow-green spill.
+  float leaf_=max(0.,c.g-max(c.r,c.b));
+  c+=vec3(.11,-.115,.14)*leaf_;
+  c=mix(vec3(l),c,1.025*sensor.w);
+  c=mix(c,c*c*(3.-2.*c),.18);
+  c+=vec3(.004,.008,.011)*(1.-smoothstep(.06,.39,l));
+  c=clamp(.40+(c-.40)*sensor.z,0.,1.);
   // The barrel of the lens, seen only in the far corners.
   float rr=sqrt(r2);c*=1.-min(1.,.80*lensIs.z)*smoothstep(mix(.90,.78,sat(lensIs.z-1.)),1.10,rr);
  }

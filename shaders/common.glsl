@@ -206,7 +206,10 @@ vec3 air(vec3 c,vec3 d,float dist,float y){
  // Clean air thins with height, so a summit sees far. What it scatters is
  // blue, what it lets through turns warm: the two are worked out apart.
  float thin=airMass(lo*.00085,hi*.00085);
+ // Low-altitude aerial perspective. Preserve close contrast and
+ // separate successive ridges in diffuse light without extra texture reads.
  float clean=dist*.000060*thin;
+ clean+=.000145*min(dist,1450.)*smoothstep(34.,340.,dist)*groundFog*daylight();
  float depth=dist*(.00010*clouds*clouds*thin+.00019*rain+layer)+banks(d,dist);
  // Showers hang in curtains. Some hills stand clear while others vanish.
  if(rain>.02&&dist>500.){

@@ -9,7 +9,7 @@ const vec4 cells[21]=vec4[21](vec4(0,0,512,256),vec4(512,0,512,256),vec4(0,256,5
  vec4(0,768,256,256),vec4(256,768,256,256),vec4(512,768,256,256),vec4(1024,512,512,512),vec4(1536,512,512,512));
 void main(){
  vec4 c=cells[clamp(kind,0,20)];
- vec4 leaf=texture(coverTex,(c.xy+clamp(uv,.006,.994)*c.zw)/vec2(2048.,1024.),pass>.5?0.:-1.);
+ vec4 leaf=texture(coverTex,(c.xy+clamp(uv,.006,.994)*c.zw)/vec2(2048.,1024.),pass>.5?0.:mesh==6?-.18:-.68);
  if(mesh==7&&any(greaterThan(abs(uv-.5),vec2(.495))))discard;
  float grain_=fract(rnd(gl_FragCoord.xy)+frameId*.61803399);
  if(pass>1.5){if(leaf.a<.5)discard;color=vec4(1.);return;}

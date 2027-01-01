@@ -1,0 +1,37 @@
+namespace veyra
+
+// A full dash survives the opening seconds. Holding sprint settles into
+// a jog. Walking and aiming use their own speed, even with empty lungs.
+@export("veyra_stride")
+pub fn stride(reserve: f32, tier: u32) -> f32 {
+    let floor = if tier == 2 { 0.61f32 } else { if tier == 1 { 0.68f32 } else { 0.84f32 } }
+    let x = if reserve >= 0.52 { 1.0f32 } else { if reserve <= 0.0 { 0.0f32 } else { reserve / 0.52 } }
+    floor + (1.0 - floor) * x * x * (3.0 - 2.0 * x)
+}
+
+// Seconds to lead a trail. Closing head-on shortens the estimate.
+// Behind the runner, spend speed on closing distance, not on weaving.
+@export("veyra_intercept")
+pub fn intercept_time(distance: f32, closing: f32, consistent: u32) -> f32 {
+    if consistent < 2 || distance < 3.0 { return 0.0 }
+    let speed = if closing > 4.0 { closing } else { 4.0f32 }
+    let cap = if consistent < 4 { 0.72f32 } else { 1.65f32 }
+    let eta = distance / speed
+    if eta > cap { cap } else { eta }
+}
+
+test "dash, exhaustion and difficulty" {
+    assert stride(1.0,2) == 1.0
+    assert stride(0.6,1) == 1.0
+    assert stride(0.0,2) < stride(0.0,1)
+    assert stride(0.0,1) < stride(0.0,0)
+    assert stride(0.25,2) > stride(0.0,2)
+}
+
+test "hunters need repeat footfalls and limit speculation" {
+    assert intercept_time(16.0,8.0,1) == 0.0
+    assert intercept_time(16.0,8.0,2) == 0.72
+    assert intercept_time(16.0,8.0,5) == 1.65
+    assert intercept_time(6.0,12.0,4) == 0.5
+    assert intercept_time(2.0,6.0,4) == 0.0
+}

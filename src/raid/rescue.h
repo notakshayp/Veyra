@@ -57,7 +57,7 @@ static void buildLab(){ // one poured slab lying in the grass, older than anybod
 // ---- Waking up -----------------------------------------------------------------------
 struct Wake{float t=-1;V3 stand,lie;float yaw=0,out=0;};static Wake wake_;constexpr float wakeFor=7.4f;
 static bool waking(){return wake_.t>=0;}
-static void wakeUp(){int s=gifts::local;V3 a=standIn(s);wake_={0,fromLab(a),fromLab(a+V3{.1f,.24f,.55f}),campYaw,atan2f(pad.x-camp.x,camp.z-pad.z)};if(armed::on)armed::bring(false);black=1;foley::send(foley::Boom,.55f,.55f,0,2.5f,foley::Ambience,4,.15f);foley::send(foley::BreatheHard,.5f,.85f,0,.1f,foley::Dead,4,1.1f);foley::send(foley::Ping,.20f,.5f,0,.4f,foley::Ambience,3,.2f);}
+static void wakeUp(){int s=gifts::local;V3 a=standIn(s);wake_={0,fromLab(a),fromLab(a+V3{.1f,.24f,.55f}),campYaw,atan2f(pad.x-camp.x,camp.z-pad.z)};if(armed::on)armed::bring(false);black=1;foley::send(foley::Boom,.55f,.55f,0,2.5f,foley::Ambience,4,.15f);foley::send(foley::Cloth,.18f,.92f,0,.1f,foley::Ambience,2,.42f);foley::send(foley::Ping,.20f,.5f,0,.4f,foley::Ambience,3,.2f);}
 static void wakeTick(float dt){
  auto& w=wake_;if(w.t<0)return;w.t+=dt;float t=w.t;
  // The lids come up twice before they stay; then he turns over and gets to his feet.

@@ -10,6 +10,8 @@ enum Mood{Gone,Chase,Climb,Swipe,Falling,Lying,Piece};
 // What it knows, for those who are not simply after you: see raid/mind.h.
 enum Will{Rest,Listen,Hunt,Call};struct Mind{int friendId=-1;bool frozen=false,slow=false,dragged=false;float jolt=0;bool on=false,sees=true,roams=false,caller=false;Will mood=Rest;float burn=0,wake=0,t=0,since=99,want=0,face=0,rise=0;int den=-1;
  bool heavy=false,sleeper=false,relay=false,charging=false,ambush=false;
+ // Last audible steps, plus a short, committed line through an intersection.
+ V3 stepAt{},course{},cutTo{},swipeDir{};float stepAge=9,commit=0,carry=0;int steady=0;
  int step_=-1;bool direct=true;float dodge=0,wary=0,nerve=0,hide=0;V3 aside; // how it comes at you
  V3 checkpoint,divert;float checkIn=.91f,avoid=0,turnStep=0,knee=0,memory=48,burst=0,warning=-1,flank=0,prone=0,leap=-1,leapRest=0;bool stalk=false,struck=false;V3 leapTo;V3 heard,home,goal,look;};
 struct Cut_{int from,to;};
@@ -309,7 +311,9 @@ static void crowd(float dt){
   if(z.mind.on)pace*=footing(z,dt,ahead,pace);
   if(z.crawl>0)pace=mn(z.mind.on?z.mind.want:z.pace,.95f)*(z.stun>0?.3f:1)*(.55f+.45f*absf((float)sin(TAU*z.phase)));
   if(allowed<pace&&z.crawl<=0){float side_=absf(sideways)>.3f?(sideways>0?1.f:-1.f):(list[a]*2654435761u>>16&1)?1.f:-1.f;want=unit(want+V3{-want.z,0,want.x}*(side_*(d<9?1.05f:.55f)*mn(1,(pace-allowed)*.45f)));if(z.mind.on)pace=mx(allowed,mn(pace,.35f));} // go round to an open side
-  if(d<2.2f&&!free_)pace*=clamp((d-.95f)/.9f,0,1);V3 go=want*pace+push*1.25f;float top=mx(pace,free_?.45f:1.f)*1.15f,l=size(go);if(l>top)go=go*(top/l);
+  // A hunter closing on a retreating runner keeps its stride into reach.
+  bool chaseRun=m.on&&rules::now.hard!=rules::Story&&m.mood==Hunt&&m.stepAge<.48f&&m.steady>=2&&dot(m.course,to)>2.f*d;
+  if(d<2.2f&&!free_&&!chaseRun)pace*=clamp((d-.95f)/.9f,0,1);V3 go=want*pace+push*1.25f;float top=mx(pace,free_?.45f:1.f)*1.15f,l=size(go);if(l>top)go=go*(top/l);
   if(z.mind.slow)go=go*.52f;if(z.mind.dragged)go=go*.24f;
   // Out of the line of fire: low, sideways, and fast enough to matter.
   float quickly=5.5f;if(z.mind.dodge>0&&z.s==Chase&&z.crawl<=0){z.mind.dodge-=dt;go=go*.45f+z.mind.aside*5.4f;quickly=13;}
@@ -323,6 +327,9 @@ static void crowd(float dt){
    else{m.leap=-1;m.leapRest=any(6,11);if(!m.struck){z.stun=mx(z.stun,.75f);z.flinch.hit({-8,1,2});}}}
   if(z.s==Climb)go=want*1.1f;if(z.s==Swipe){
    go=go*.35f;
+   // Commit through the swing. Sidestepping or stunning still beats it.
+   if(m.carry>0&&z.stun<=0&&z.crawl<=0&&z.t<.44f)
+    go=m.swipeDir*(m.carry*sm(.44f,.28f,z.t));
    if(z.mind.on)go=go+unit(to)*(sm(.08f,.23f,z.t)*sm(.41f,.25f,z.t)*2.6f);
   }
   if(z.slip.down&&z.slip.weight>0)go=go*(1-z.slip.weight);
@@ -347,14 +354,15 @@ static void crowd(float dt){
   z.pivot=mix(z.pivot,angular,1-exp(-dt*10));
   z.bank=mix(z.bank,clamp(z.going*z.pivot*.017f,-.22f,.22f),1-exp(-dt*8));
   z.weightShift=mix(z.weightShift,clamp((pace-z.going)*.027f,-.080f,.10f),1-exp(-dt*9));
-  if(m.on&&m.charging&&m.leap<0&&m.leapRest<=0&&m.mood==Hunt&&m.friendId<0&&!m.stalk&&z.s==Chase&&z.crawl<=0&&z.stun<=0&&z.swim<.1f&&z.slip.time<0&&d>3.3f&&d<6.4f&&absf(rise)<1.1f&&z.going>4.2f&&z.room>.55f&&lastLeap<=0&&(sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.86f*d){
+  if(!chaseRun&&m.on&&m.charging&&m.leap<0&&m.leapRest<=0&&m.mood==Hunt&&m.friendId<0&&!m.stalk&&z.s==Chase&&z.crawl<=0&&z.stun<=0&&z.swim<.1f&&z.slip.time<0&&d>3.3f&&d<6.4f&&absf(rise)<1.1f&&z.going>4.2f&&z.room>.55f&&lastLeap<=0&&(sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.86f*d){
    m.leap=0;lastLeap=rules::now.hard==rules::Story?5.5f:rules::now.hard==rules::Nightmare?1.6f:3.f;if(speak)speak(1,z,1.25f);}
   // Within arm's reach they strike.
   float extra=z.body==Tall?.22f:z.body==Brute?.12f:0.f;
   bool near__=!free_&&d<(z.crawl>0?1.25f:1.45f+extra)&&absf(rise)<1.5f;z.grab+=((!free_&&absf(rise)<2.4f?(1-sm(1.6f,3.15f,d))*z.room:0.f)-z.grab)*(1-exp(-dt*5));
   if(m.friendId<0&&m.leap<0&&z.s!=Swipe&&near__&&z.t>.35f&&biting<(z.mind.on?7:5)&&z.stun<=0&&
    (!z.mind.on||(z.mind.warning>=(z.body==Brute?1.25f:.92f)&&z.mind.prone<=0&&z.mind.rise<=0&&
-    (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.60f*d))){z.s=Swipe;z.t=0;z.hitDone=false;biting++;if(speak)speak(1,z,.9f);}
+    (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.60f*d))){z.s=Swipe;z.t=0;z.hitDone=false;
+    m.swipeDir=unit(to);m.carry=chaseRun?mn(5.6f,z.going):0;biting++;if(speak)speak(1,z,.9f);}
   if(z.s==Swipe){if(z.t>.34f&&!z.hitDone){z.hitDone=true;if(d<1.65f+extra&&absf(rise)<1.6f&&z.mind.friendId<0&&bite&&z.stun<=0&&(!z.mind.on||
      (sin(z.yaw)*to.x-cos(z.yaw)*to.z)>.55f*d)){
      bite(any(5,8.5f)*strikeScale(z.body),z.p);

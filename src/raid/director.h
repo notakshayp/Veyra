@@ -11,7 +11,7 @@ struct Director {
  }
  int hallGoal()const{return int(mn(cap,scaled(104,36)));}
  float age=0, left=42, span=42, quiet=0, time=0, budget=1, frame=16, adapt=0, fear=0;
- int heardCalls=0,good=0;float wallBed=0,breath=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
+ int heardCalls=0,good=0;float wallBed=0,painRest=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
  int pushed=0;bool spent=false; // how many this surge has sent, and whether that was all of them
  bool broke=false;bool hall=false, big=false, mouth=false, stress=false, armed=false;

@@ -343,7 +343,7 @@ static void hurt(int id,float damage_){
  float absorb=mn(b.shield,damage_);if(absorb>0){b.shield-=absorb;if(b.shield<=0){b.shield=0;emit(Shed,b.at+V3{0,1.1f,0},{},Sanctuary);if(b.has(Sanctuary))b.barrier=b.alt(Sanctuary);}}
  float prior=b.hp;b.hp=mx(0,b.hp-(damage_-absorb));b.regen=3.2f;
  if(b.has(Retaliation)&&b.retort<=0){b.retort=2.5f;auto n=closest(b.at+V3{0,1,0},b.val(Retaliation)+1);V3 face=n?unit(n->p-b.at):V3{0,0,1};emit(Knock,b.at+V3{0,.9f,0},face,Retaliation,0,nobody,b.rank(Retaliation));Zed* z[24];int m=around(b.at,b.val(Retaliation),z,24);for(int i=0;i<m;i++){if(b.rank(Retaliation)<3&&dot(unit(z[i]->p-b.at),face)<.2f)continue;stagger(*z[i],b.at,4.4f,.6f);if(b.alt(Retaliation)>0)spread(*z[i],b.alt(Retaliation),b.gun,b.at);}}
- if(b.hp<=0&&b.has(SecondWind)&&!b.second){b.hp=b.val(SecondWind);b.second=true;b.grace=2;if(id==local)foley::send(foley::Recover,.62f,1.1f,0,.2f,foley::Dead,5);emit(Veil,b.at,{},SecondWind,id);}
+ if(b.hp<=0&&b.has(SecondWind)&&!b.second){b.hp=b.val(SecondWind);b.second=true;b.grace=2;if(id==local)foley::send(foley::Recover,.22f,1.1f,0,.2f,foley::Dead,5);emit(Veil,b.at,{},SecondWind,id);}
  if(b.hp<=0){b.down=7;b.streak=0;}
  else if(prior>=30&&b.hp<30&&!b.low){ // once, until you are well clear of it again
   b.low=true;
@@ -370,10 +370,11 @@ static void maintain(int id,float dt){
  if(b.shield<=0)b.barrier=mx(0,b.barrier-dt);
  if(b.chain<=0)b.streak=0;
  b.mend=mn(14,b.mend+dt*3.2f);
- if(!b.regen)heal(b,dt*9);
+ // Recover at a walk. Kill-based healing still works at full speed.
+ if(!b.regen)heal(b,dt*(!b.sprinting||rules::now.hard==rules::Story?9.f:rules::now.hard==rules::Normal?3.f:0.f));
  if(b.hp>48)b.low=false;
  bool edge=members()>1?living()==1:(b.hp<30||(b.stand&&b.hp<52));
- if(edge&&!b.stand&&b.has(LastStand)&&id==local)foley::send(foley::BreatheSlow,.34f,.92f,0,.2f,foley::Dead,3);b.stand=edge;
+ if(edge&&!b.stand&&b.has(LastStand)&&id==local)foley::send(foley::Cloth,.14f,.94f,0,.2f,foley::Ambience,2);b.stand=edge;
  b.fire=1+mn(rateCap,b.val(Frenzy)+(b.haste>0?.16f:0)+(b.chain>0?b.val(Bloodlust)*mn(1,b.streak/5.f):0));
  if(b.has(Sanctuary)&&b.shield<=0&&!b.barrier)shield(id,b.val(Sanctuary),Sanctuary);
  if(b.has(Guardian)&&!b.guardian){

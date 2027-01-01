@@ -6,7 +6,13 @@ raid::loadStudio(@"assets/horde");raid::loadCast(@"assets/horde",nil);raid::leng
 std::string dir=outDir+"/sound";mkdir(dir.c_str(),0755);
 base(1);printf("ids: Tumble %d PaleBreath %d Boom %d Shell %d Rush %d Distant %d Clap %d Creak %d ShotRifle %d Brass %d\n",foley::Tumble,foley::PaleBreath,foley::Boom,foley::Shell,foley::Rush,foley::Distant,foley::Clap,foley::Creak,foley::ShotRifle,foley::Brass);player.volume=.8f;quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;for(auto& d:dens)d.n=0;for(int w=0;w<armed::gunsN;w++)armed::have[w]=true;armed::take(0);armed::rest(.01f);director.start(Calm,900);
 std::vector<short> tape;int most_=0;double busy=0,worstBlock=0;int blocks=0;
-auto run=[&](float s,auto each){for(int f=0;f<int(s*60);f++){each(f);g::self().hp=horde::health=100;::tick(1/60.f);short b[1600]={};double t=CACurrentMediaTime();sound(b,800);fieldMix(b,800);bootsMix(b,800);t=(CACurrentMediaTime()-t)*1000;busy+=t;worstBlock=mx(worstBlock,t);blocks++;tape.insert(tape.end(),b,b+1600);int n=0;for(auto& v:foley::bus.v)n+=v.t!=nullptr;most_=std::max(most_,n);}};
+int pants=0;
+auto run=[&](float s,auto each){for(int f=0;f<int(s*60);f++){each(f);g::self().hp=horde::health=100;::tick(1/60.f);
+ for(unsigned e=foley::tail.load();e!=foley::head.load();e++){
+  int k=foley::line[e%foley::Q].kind;
+  if(k>=foley::BreatheSlow&&k<=foley::BreatheFear)pants++;
+ }
+ short b[1600]={};double t=CACurrentMediaTime();sound(b,800);fieldMix(b,800);bootsMix(b,800);t=(CACurrentMediaTime()-t)*1000;busy+=t;worstBlock=mx(worstBlock,t);blocks++;tape.insert(tape.end(),b,b+1600);int n=0;for(auto& v:foley::bus.v)n+=v.t!=nullptr;most_=std::max(most_,n);}};
 auto keep=[&](const char* name){
  int peak=0,flat=0;double e=0;for(size_t i=0;i<tape.size();i++){int v=abs(int(tape[i]));peak=std::max(peak,v);e+=double(v)*v;if(i>4&&v>=32700&&abs(int(tape[i-2]))>=32700)flat++;}
  float rms=20*log10(sqrt(e/mx(1,tape.size()))/32768+1e-9),pk=20*log10(peak/32768.+1e-9);
@@ -28,4 +34,8 @@ run(16,[&](int f){if(f==0)for(int i=0;i<60;i++){float a=i*.7f;V3 p=me()+V3{cosf(
  if(horde::alive<45)for(int i=0;i<4;i++){float a=f*.31f+i*1.7f;V3 p=me()+V3{cosf(a)*13,0,sinf(a)*13};if(auto* z=raid::spawn(p.x,p.z)){z->mind.mood=horde::Hunt;z->mind.since=0;z->mind.heard=me();}} steady(f,7,true);if(f==500){armed::wantFire=false;armed::swap(armed::flame);}if(f==640)printf("  late in the fight: %s (act %d, trigger %d, rounds %d), flame at %.2f\n",armed::guns[armed::now].called,int(armed::act),int(armed::wantFire),armed::rounds[armed::now],foley::burners[0].want.load());if(f%5==0)raid::voice(foley::ShotRifle,me()+V3{4,0,3},.8f);if(f%7==0)raid::voice(foley::ShotSmg,me()+V3{-5,0,2},.8f);if(f%9==0)raid::voice(foley::ShotAk,me()+V3{2,0,-6},.8f);if(f%80==40)foley::send(foley::Boom,.5f,1.2f,2,6);if(f==700)raid::say(raid::Go1,false);});keep("busy-fight");
 printf("mixer: mean %.3f ms, worst %.3f ms for 16.7 ms of sound, %u shots dropped\n",busy/blocks,worstBlock,foley::gunDrops);
 raid::leave();run(1.2f,none);for(int s_=0;s_<5;s_++){std::map<int,int> k;for(auto& v:foley::bus.v)if(v.t)k[v.kind]++;printf("  +%d s:",s_);for(auto& q:k)printf(" kind %d x%d",q.first,q.second);printf("  burners %.2f %.2f, on %d, hunters %d\n",foley::burners[0].want.load(),foley::burners[1].want.load(),int(raid::on),horde::alive);run(1,none);}tape.clear();run(4,none);bool quiet=true;for(auto& f:foley::burners)quiet&=f.want.load()==0;for(auto& v:foley::bus.v)quiet&=!v.t||v.kind<foley::Grounds||v.kind==foley::Creak||v.kind==foley::Rustle||v.kind==foley::Twig||v.kind==foley::Pebble;keep("after-leaving");printf("%s nothing of the fight is still sounding after leaving\n",quiet?"PASS":"FAIL");bad+=!quiet;
+quick=true;raid::begin(7021);quick=false;raid::hush();keys[16]=keys['W']=true;
+ run(14,none);keys[16]=keys['W']=false;run(4,none);keep("sprint-recovery");
+ printf("Automatic panting events across the sound suite: %d\n",pants);bad+=pants!=0;
+ raid::leave();
 printf("sounds: %d failed\n",bad);return bad!=0;
