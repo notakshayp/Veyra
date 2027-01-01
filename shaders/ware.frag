@@ -71,9 +71,10 @@ void hind(){
  float pane=(1.-smoothstep(-3.,-1.8,sewn.z))*smoothstep(.54,.93,sewn.y)*(1.-smoothstep(.035,.15,grey_));
  float metal=a.a*.8,rough=mix(clamp(b.z+.055+.12*soot,.25,1.),.21,pane),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
- float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyShade(world):0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
+ float skyAccess=skyShade(world);
+ float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyAccess:0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
  vec3 f0=mix(vec3(.04),base,metal),F=f0+(1.-f0)*pow(1.-sat(dot(V,H)),5.);vec3 direct=(base*(1.-metal)*nl+q*q/(d*d)*F/max(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k),.03)*nl)*dir*vis;
- float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.235,.225,.175),amb=mix(under_,ambient()*1.05,up_),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+ float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.235,.225,.175),amb=islandBounce(N,L,dir,skyAccess),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 soft=(base*(1.-metal)*amb+mirror_*Fr*(1.-.55*rough))*occ,own=vec3(0.);
  soft+=mirror_*pane*(.013+.047*smoothstep(-.055,.082,R.y))*vec3(.64,.87,1.);
  soft+=base*ambient()*.20*up_*occ;

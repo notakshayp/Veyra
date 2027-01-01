@@ -138,7 +138,31 @@ horde::clear();dens.clear();
  for(bool seen:roles)stable&=seen;
  expect(stable&&goal[Interceptor].z<goal[Flanker].z-1.f&&size(goal[Rusher]-me())<.1f&&size(goal[Drifter]-me())>.5f,
    "five stable temperaments with distinct direct, leading, wide and wandering targets");
- bool valid=true;float peakMotion=0;int heads=0;
+ if(human){
+  float leastJacobian=1e6f,mostOffset=0;int n=0;bool geometry=true;
+  for(int i=0;i<castN;i++){
+   const auto& p=people[i];auto a=profile(i);
+   for(auto& l:p.lod)for(int k=l.base;k<l.base+l.nv;k++){
+    const auto& v=vtx[k];V3 r=V3{v.x,v.y,v.z}-p.J[Head];
+    if(absf(r.x)>.115f||r.y<-.07f||r.y>.2f||r.z<.01f)continue;
+    auto axis=[&](V3 d){return (sculpt(r+d,a,p.eye)-sculpt(r-d,a,p.eye))*500.f;};
+    V3 x=axis({.001f,0,0}),y=axis({0,.001f,0}),z=axis({0,0,.001f});
+    leastJacobian=mn(leastJacobian,dot(cross(x,y),z));
+    mostOffset=mx(mostOffset,size(sculpt(r,a,p.eye)-r));n++;
+   }
+   Zed broad{},lean{};broad.who=lean.who=i;broad.body=Brute;lean.body=horde::Tall;
+   horde::dice.v=100+i;vary(broad);horde::dice.v=100+i;vary(lean);
+   geometry&=broad.sh.shoulders>lean.sh.shoulders*1.15f&&broad.sh.deep>lean.sh.deep*1.10f;
+  }
+  printf("sampled %d facial points, minimum local determinant %.3f, peak offset %.1f mm\n",n,leastJacobian,mostOffset*1000);
+  expect(n>10000&&leastJacobian>.10f&&mostOffset<.025f,"head profiles preserve local orientation at sampled points");
+  expect(geometry,"broad and lean builds have different shoulder and torso dimensions on every rig");
+ }
+ rules::now.hard=rules::Normal;expect(absf(rules::bite()-.92f)<.0001f,"Normal softens incoming strikes by eight percent");
+ rules::now.hard=rules::Story;expect(rules::bite()==.55f,"Story damage stays fixed");
+ rules::now.hard=rules::Nightmare;expect(rules::bite()==1.5f,"Nightmare damage stays fixed");
+ horde::dice=before_;
+ bool valid=true;float peakMotion=0,clearance=100;int heads=0;
  for(int i=0;i<castN;i++){
   Zed z{};z.who=i;z.tint=i+123;z.mind.on=true;z.mind.mood=Hunt;z.p=me()+V3{0,0,-1.3f};z.away=1.3f;z.s=Swipe;
   horde::vary(z);float closed=0,open=0;
@@ -154,7 +178,15 @@ horde::clear();dens.clear();
    }
   }
   heads+=open>closed+.11f&&z.jaw<open-.10f;
+  if(human){
+   z.away=.66f;z.p=me()+V3{0,0,-z.away};z.grab=.44f;
+   for(int k=9;k<=31;k++){
+    z.age=z.t=k/60.f;horde::pose(z,1.f/60);
+    for(int b:{int(LHand),int(RHand)})clearance=mn(clearance,size(z.b[b].p-(me()+V3{0,1.55f,0})));
+   }
+  }
  }
+ if(human)expect(clearance>.20f,"close grapples reach around the camera");
  printf("facial cycles %d/%d, peak single-frame head displacement %.4f m\n",heads,castN,peakMotion);
  expect(valid&&heads==castN&&peakMotion<.14f,"all cast members snarl and release without stretching bones");
  horde::clear();

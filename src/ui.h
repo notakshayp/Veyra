@@ -111,6 +111,7 @@ static const char* helpOf(int i){
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
  case RowTune+cam::Fov:return "How wide the camera sees.";
+ case RowDenoise:return "Calms fine shimmer in clear view. Body camera grain has its own control.";
  case RowBlur:return "Smears the picture a little when you run.";
  case RowStats:return "Shows frames a second in the corner. H switches it.";
  case RowRig:return "Lens, light, grain, signal and body movement.";
@@ -173,6 +174,7 @@ static const char* valueOf(int i,char*a){
  switch(i){
  case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
  case RowMode:return wayNames[wayChosen];
+ case RowDenoise:return denoise?"On":"Off";
  case RowBlur:return smear?"On":"Off";
  case RowWorn:return cam::wanted?"Body camera":"Clear";
  case RowComic:return comicWanted>0?"Anime":"Realistic";
@@ -248,6 +250,7 @@ static const char* labelOf(int i,bool band){
  switch(i){case RowHost:return "Host game";case RowEnter:case RowGo:return "Join game";case RowCode:return "Code";case RowInvite:return "Copy code";case RowMission:return "Mission";case RowHard:return "Difficulty";case RowSize:return "Horde size";case RowSky:return "Time and weather";case RowFriendly:return "Friendly fire";case RowLeaveRoom:return page==PageLobby?"Leave squad":"Leave the squad";case RowLobby:return "Back to the lobby";case RowTalkVolume:return "Voice chat";case RowAimSpeed:return "Aiming speed";case RowInvert:return "Invert look";case RowResetTab:return "Reset this page";}
  if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Play solo":firstWalk?"Start walking":"Continue";
  if(i==RowMode)return "Play";
+ if(i==RowDenoise)return "Noise reduction";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
  if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";

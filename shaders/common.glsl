@@ -355,6 +355,13 @@ float shadow(vec3 p){
 // Brightness in steps, with an edge just soft enough not to crawl.
 vec3 steps_(vec3 c,float n){float l=max(dot(c,vec3(.2126,.7152,.0722)),1e-4),x=log2(l)*n,q=(floor(x)+smoothstep(.36,.64,fract(x))-.5)/n;return c*(exp2(q)/l);}
 vec3 flatPaint(vec3 a){float l=dot(a,vec3(.2126,.7152,.0722));return steps_(max(mix(vec3(l),a,1.38),0.),1.15);}
+// Grass, rock, cloth and skin see the same sky hemisphere and ground bounce.
+vec3 islandBounce(vec3 N,vec3 L,vec3 dir,float open){
+ float toSun=dot(N.xz,L.xz)/max(length(L.xz),.05);
+ vec3 amb=ambient()*(.5+.5*N.y)*(1.+.2*toSun*(1.-clouds));
+ amb+=(dir*sat(L.y)*open*.8+ambient())*vec3(.135,.125,.082)*(.5-.5*N.y)*(1.+1.3*sat(-N.y)); // a face turned to the ground sees nothing but lit grass
+ return amb;
+}
 // Wrap softens the terminator on thin, scattering foliage. Transmission
 // lets sunlight through needles and blades when the eye faces the sun.
 vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float trans){
@@ -373,9 +380,7 @@ vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float
  // Sky light from above, brighter towards the sun, plus sunlight and sky
  // light returned by the ground. Undersides glow instead of going grey.
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
- float toSun=dot(N.xz,L.xz)/max(length(L.xz),.05);
- vec3 amb=ambient()*(.5+.5*N.y)*(1.+.2*toSun*(1.-clouds));
- amb+=(dir*sat(L.y)*open*.8+ambient())*vec3(.135,.125,.082)*(.5-.5*N.y)*(1.+1.3*sat(-N.y)); // a face turned to the ground sees nothing but lit grass
+ vec3 amb=islandBounce(N,L,dir,open);
  // Under a roof the sky arrives through its openings, and sunlight that
  // has already struck something comes with it.
  if(open_<.999)amb=mix((ambient()*1.10+dir*sat(L.y)*.27*(1.-.8*clouds))*(skyOn(roofed,N)+.35*min(roofed.x,.03)),amb,open_);

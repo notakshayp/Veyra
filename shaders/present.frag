@@ -1,21 +1,23 @@
 // Upscale the developed frame to the window with a Catmull-Rom filter,
 // which stays sharp where bilinear goes soft, then add fine sensor grain.
-uniform sampler2D ldrTex;
+uniform sampler2D ldrTex;uniform float denoise;
 in vec2 uv;
 out vec4 color;
-vec3 catmull(vec2 p){
+vec3 reconstruct(vec2 p,out vec3 n0,out vec3 n1,out vec3 n2,out vec3 n3){
  vec2 size=vec2(textureSize(ldrTex,0));
  vec2 pos=p*size,c=floor(pos-.5)+.5,f=pos-c;
  vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f);
  vec2 w12=w1+w2,o12=w2/w12;
  vec2 t0=(c-1.)/size,t3=(c+2.)/size,t12=(c+o12)/size;
- vec3 r=textureLod(ldrTex,vec2(t12.x,t0.y),0.).rgb*(w12.x*w0.y)
-       +textureLod(ldrTex,vec2(t0.x,t12.y),0.).rgb*(w0.x*w12.y)
-       +textureLod(ldrTex,t12,0.).rgb*(w12.x*w12.y)
-       +textureLod(ldrTex,vec2(t3.x,t12.y),0.).rgb*(w3.x*w12.y)
-       +textureLod(ldrTex,vec2(t12.x,t3.y),0.).rgb*(w12.x*w3.y);
+ n0=textureLod(ldrTex,vec2(t0.x,t12.y),0.).rgb;
+ n1=textureLod(ldrTex,vec2(t3.x,t12.y),0.).rgb;
+ n2=textureLod(ldrTex,vec2(t12.x,t0.y),0.).rgb;
+ n3=textureLod(ldrTex,vec2(t12.x,t3.y),0.).rgb;
+ vec3 r=n2*(w12.x*w0.y)+n0*(w0.x*w12.y)+textureLod(ldrTex,t12,0.).rgb*(w12.x*w12.y)
+       +n1*(w3.x*w12.y)+n3*(w12.x*w3.y);
  return r/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y);
 }
+vec3 catmull(vec2 p){vec3 a,b,c,d;return reconstruct(p,a,b,c,d);}
 // Camcorder. The picture goes through what a tape machine does to it: fine
 // brightness but smeared, late colour, hard edge halos, a little wobble from
 // line to line, tape noise that lives in the shadows. No text, no frame.
@@ -84,14 +86,29 @@ void main(){
  if(grade==7.){color=vec4(clamp(tape(uv),0.,1.),1.);return;}
  ivec2 size=textureSize(ldrTex,0),at=ivec2(gl_FragCoord.xy);
  vec2 e=1./vec2(size);
- // At matching sizes one fetch is exact.
- vec3 c=abs(fwidth(uv.x)*float(size.x)-1.)<.002?texelFetch(ldrTex,at,0).rgb:max(catmull(uv),0.);
- // Restore the acutance a lens and sensor would keep. Limited by local
- // contrast, so edges never ring.
- vec3 n0=textureLod(ldrTex,uv+vec2(e.x,0),0.).rgb,n1=textureLod(ldrTex,uv-vec2(e.x,0),0.).rgb,n2=textureLod(ldrTex,uv+vec2(0,e.y),0.).rgb,n3=textureLod(ldrTex,uv-vec2(0,e.y),0.).rgb;
+ // The cubic filter already reads the four outer taps. Use them again
+ // for the edge estimate, saving four texture reads per output pixel.
+ vec3 n0,n1,n2,n3,c;
+ if(denoise>.5){
+  c=max(reconstruct(uv,n0,n1,n2,n3),0.);
+ }else{
+  c=abs(fwidth(uv.x)*float(size.x)-1.)<.002?texelFetch(ldrTex,at,0).rgb:max(catmull(uv),0.);
+  n0=textureLod(ldrTex,uv+vec2(e.x,0),0.).rgb;n1=textureLod(ldrTex,uv-vec2(e.x,0),0.).rgb;
+  n2=textureLod(ldrTex,uv+vec2(0,e.y),0.).rgb;n3=textureLod(ldrTex,uv-vec2(0,e.y),0.).rgb;
+ }
  vec3 lo=min(c,min(min(n0,n1),min(n2,n3))),hi=max(c,max(max(n0,n1),max(n2,n3)));
  vec3 amt=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.))*.185;
- c=clamp((c-(n0+n1+n2+n3)*amt)/(1.-4.*amt),lo,hi);
+ // Reuse the reconstruction taps. A one-pixel excursion surrounded
+ // by similar colours is noise. Keep continuous edges and weapon sights.
+ vec3 around=(n0+n1+n2+n3)*.25;
+ if(denoise>.5){
+  vec3 delta=abs(n0-n1)+abs(n2-n3);
+  float edge=smoothstep(.034,.17,dot(delta,vec3(.25,.5,.25)));
+  float quiet=1.-smoothstep(.045,.19,dot(hi-lo,vec3(.25,.5,.25)));
+  c=mix(c,around,quiet*(.27-.25*edge));
+  amt*=mix(.12,.53,edge);
+ }
+ c=clamp((c-4.*around*amt)/(1.-4.*amt),lo,hi);
  float l=dot(c,vec3(.2126,.7152,.0722));
  // Temporal grain, stronger in the shadows as on a real sensor. It also
  // dithers the 8-bit output so skies never band.
@@ -102,6 +119,7 @@ void main(){
  // Film grain has a size of its own and shows most in the middle tones.
  if(grade==8.){vec2 k=gl_FragCoord.xy/1.6+floor(fract(time*3.7)*64.)*vec2(17.,29.),i=floor(k),f=fract(k);f=f*f*(3.-2.*f);
   float a=mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y)-.5;c+=(a*.052+n*.008)*(4.*l*(1.-l)*.8+.2);strength=0.;}
+ if(grade==0.&&denoise>.5)strength=.0016;
  c+=n*strength*(.45+.55*(1.-l));
  color=vec4(clamp(c,0.,1.),1.);
 }

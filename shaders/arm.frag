@@ -107,9 +107,10 @@ void main(){
  vec3 p=eye+toWorld(held),W=toWorld(N),v=toWorld(V),L=lightVec(),Ls=vec3(dot(L,side),dot(L,up),-dot(L,front));
  vec4 roofed=hollowLight(p);float open=smoothstep(.30,.54,roofed.x),occ=cloth==2?1.:sat(sky_*1.02)*packed_;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
- float vis=dot(N,Ls)>0.?ownShade(held,N)*skyShade(p)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(p+W*.03);
+ float skyAccess=skyShade(p);
+ float vis=dot(N,Ls)>0.?ownShade(held,N)*skyAccess*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(p+W*.03);
  vec3 f0=mix(vec3(.04+.012*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;
- float up_=.5+.5*W.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,W)*1.1+.02*roofed.x,1.,open);
+ vec3 amb=islandBounce(W,L,dir,open*skyAccess);float inside=mix(skyOn(roofed,W)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(-v,W);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);vec2 ab=vec2(-1.04,1.04)*(min(sq(1.-rough),exp2(-9.28*nv))*(1.-rough)+.0425-.0275*rough)+vec2(1.-rough*.0275-.572*rough,rough*.022);ab.x=1.-rough*.45;
  inside*=1.-.58*canopyNear;
  c+=(base*(1.-metal)*amb*occ+around(R,rough,dir,open)*F*ab.x*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;

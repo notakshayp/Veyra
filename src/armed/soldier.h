@@ -87,7 +87,12 @@ static Q nod(float up){return spin({1,0,0},-up);}
 static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.x,player.z)-feet)<.55f;}
 // The immutable meshes and animation clips are shared. Each soldier owns his
 // IK, stride history, recoil pose, and current/previous skinning palettes.
-struct Winch { V3 offset{},previous{},hook{},harness{};V3 pull{};float grip=0,load=0,time=0;bool attached=false,inside=false; };
+struct Winch {
+ static constexpr int links=18;
+ V3 offset{},previous{},hook{},chest{},harness{},pull{},swing{},velocity{},node[links+1]{};
+ float grip=0,load=0,time=0;
+ bool attached=false,inside=false;
+};
 static Winch winch[5]; // four remote slots and the local view
 struct Driver{
  int gun,foot;
@@ -348,18 +353,27 @@ void solve(float dt,const Driver& p){
   V3 axis=aimQ.turn({1,0,0}),pivot=bone[ArmR+Up1].p;
   Q lower=spin(axis,(.92f+.08f*sinf(w.time*3))*w.grip);
   swivel(ArmR+Up1,LegL,pivot,lower);
-  for(int g=0;g<8;g++)for(int j=0;j<4;j++){
-   float* m=gunMats+12*g+j;V3 center=j==3?pivot:V3{};
-   V3 v=center+lower.turn(V3{m[0],m[4],m[8]}-center);m[0]=v.x;m[4]=v.y;m[8]=v.z;
-  }
-  V3 sh=bone[ArmL+Up1].p,target=bone[Spine2].p+w.pull*.57f+aimQ.turn({.045f,0,.065f});
+  auto moveGun=[&](V3 about,Q rotation){
+   for(int g=0;g<8;g++)for(int j=0;j<4;j++){
+    float* m=gunMats+12*g+j;V3 center=j==3?about:V3{};
+    V3 v=center+rotation.turn(V3{m[0],m[4],m[8]}-center);m[0]=v.x;m[4]=v.y;m[8]=v.z;
+   }
+  };
+  moveGun(pivot,lower);
+  // The harness bears the load. Centre of mass trails the moving hook.
+  V3 chestAt=bone[Spine2].p+w.chest;
+  V3 hang=unit(V3{0,1,0}+w.pull*.69f-w.velocity*.105f);
+  Q rockBody=slerp(Q(),arc({0,1,0},hang),w.load)*
+       spin({0,1,0},w.load*(dot(w.swing,axis)*.32f+.14f*sinf(w.time*2.7f)));
+  swivel(0,Bones,chestAt,rockBody);moveGun(chestAt,rockBody);
+  V3 sh=bone[ArmL+Up1].p,target=chestAt+w.pull*.44f;
   auto bent=reach(sh,target,aimQ.turn({.72f,.03f,.51f}),bind[ArmL+Up1],bind[ArmL+Fore1],bind[ArmL+Hand],{0,0,-1});
   swivel(ArmL+Up1,ArmR,sh,slerp(Q(),arc(bone[ArmL+Fore1].p-sh,bent.mid-sh),w.grip));
   V3 elbow=bone[ArmL+Fore1].p;
   swivel(ArmL+Fore1,ArmR,elbow,slerp(Q(),arc(bone[ArmL+Hand].p-elbow,bent.end-bent.mid),w.grip));
   swivel(Neck1,ArmL,bone[Neck1].p,spin(axis,-.45f*w.grip));
   for(int j=0;j<2;j++){
-   int b=LegL+6*j;V3 across=hipQ.turn({1,0,0});float rock=sinf(3*w.time+PI*j);
+   int b=LegL+6*j;V3 across=hipQ.turn({1,0,0});float rock=sinf(3*w.time+PI*j)+.45f*dot(w.velocity,hipQ.turn({0,0,1}));
    swivel(b,b+6,bone[b].p,spin(across,-(.36f+.16f*rock+.22f*j)*w.load));
    swivel(b+Calf1,b+6,bone[b+Calf1].p,spin(across,(.56f+.18f*rock+.31f*j)*w.load));
   }

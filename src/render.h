@@ -543,7 +543,7 @@ auto&p=player;
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
 
- glUseProgram(present);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,comicWanted>0?0.f:cam::dial[cam::Squeeze],comicWanted>0?0.f:cam::dial[cam::Grain],cam::dial[cam::Sharp]);
+ glUseProgram(present);glUniform1f(glGetUniformLocation(present,"denoise"),denoise&&comicWanted<=0?1.f:0.f);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,comicWanted>0?0.f:cam::dial[cam::Squeeze],comicWanted>0?0.f:cam::dial[cam::Grain],cam::dial[cam::Sharp]);
  quad(present);
 #ifdef __APPLE__
 #endif

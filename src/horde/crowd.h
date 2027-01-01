@@ -148,9 +148,34 @@ static void vary(Zed&z){
   s.fat[0]=.010f+.034f*w;s.fat[1]=.026f;s.fat[2]=.017f;s.fat[3]=.003f*w;}
 
  if(z.who==1&&s.fat[0]>.072f){s.fat[0]=.072f+mx(0,s.fat[0]-.072f)*.35f;s.belly*=.6f;} // an open shirt hangs; it cannot be stretched as far
- if(human){ // they are people already: only a little taller or shorter, a little heavier or lighter
-  for(float&v:s.f)v=0;float full=s.fat[0];for(float&v:s.fat)v*=.42f;s.belly*=.4f;s.legs=mix(1,s.legs,.4f);s.trunk=mix(1,s.trunk,.4f);s.arms=mix(1,s.arms,.4f);s.neck=1;s.head=mix(1,s.head,.4f);s.deep=mix(1,s.deep,.35f);s.limb=mix(1,s.limb,.35f);s.shoulders=mix(1,s.shoulders,.45f);s.hips=mix(1,s.hips,.45f);(void)full;}
- z.sh=s;for(int b=0;b<bonesN;b++)z.J[b]=warp(s,P.J[b]);z.leg=size(z.J[LThigh]-z.J[LCalf])+size(z.J[LCalf]-z.J[LFoot]);z.sole=z.J[LFoot].y;z.toe=z.J[LToe].y;{float h=z.J[Head].y+.20f*s.head,want=z.body==Tall?in(1.92f,2.04f):z.body==Brute?in(1.92f,2.03f):clamp(h*z.tall,1.60f,1.90f);if(human)want=h*(1+in(-.022f,.022f))*(z.body==Tall?in(1.045f,1.08f):z.body==Brute?in(1.05f,1.085f):in(.965f,1.03f));z.tall=want/h;} // grown people, all of them
+ if(human){
+  // The imported profile supplies the landmarks. Keep small individual
+  // differences on top. Preserve hand/foot contact by moving the joints too.
+  for(float&v:s.f)v*=.50f;
+  for(float&v:s.fat)v*=.62f;
+  s.fat[3]*=.43f;s.belly*=.52f;
+  s.legs=mix(1,s.legs,.73f);s.trunk=mix(1,s.trunk,.72f);s.arms=mix(1,s.arms,.74f);
+  s.head=mix(1,s.head,.67f);s.deep=mix(1,s.deep,.69f);s.limb=mix(1,s.limb,.70f);
+  if(z.body==Tall){s.shoulders=mn(.955f,s.shoulders*.934f);s.deep=mn(.97f,s.deep);s.hips*=.945f;s.neck*=1.055f;}
+  if(z.body==Brute){s.shoulders=mx(1.11f,s.shoulders*1.025f);s.neck*=.93f;}
+  if(z.body==Stout){s.hips*=1.038f;s.trunk*=.971f;s.legs*=.982f;}
+  if(z.body==Regular){
+   float build=clamp(fat*1.65f,-1,1);
+   s.shoulders*=1+.068f*build;s.hips*=1+.042f*build;
+   s.deep*=1+.033f*build;s.neck*=1-.049f*build;
+  }
+ }
+ z.sh=s;for(int b=0;b<bonesN;b++)z.J[b]=warp(s,P.J[b]);
+ z.leg=size(z.J[LThigh]-z.J[LCalf])+size(z.J[LCalf]-z.J[LFoot]);z.sole=z.J[LFoot].y;z.toe=z.J[LToe].y;
+ {float h=z.J[Head].y+.20f*s.head,want=z.body==Tall?in(1.92f,2.04f):z.body==Brute?in(1.92f,2.03f):clamp(h*z.tall,1.60f,1.90f);if(human)want=h*(1+in(-.022f,.022f))*(z.body==Tall?in(1.045f,1.08f):z.body==Brute?in(1.05f,1.085f):in(.965f,1.03f));
+  // The longer bind skeleton already accounts for part of their height.
+  // Keep full height inside the range the hit and reach tests use.
+  if(human){
+   float baseHeight=P.J[Head].y+.20f;
+   if(z.body==Tall)want=clamp(want,1.037f*baseHeight,1.103f*baseHeight);
+   if(z.body==Brute)want=clamp(want,1.042f*baseHeight,1.114f*baseHeight);
+  }
+  z.tall=want/h;}
  auto&k=z.skin;static const float tones[][3]={
   {1.12f,1.02f,.93f},{.90f,.85f,.82f},{1.12f,.93f,.78f},{.82f,.65f,.53f},
   {1.16f,.91f,.81f},{.66f,.49f,.39f},{.43f,.30f,.24f},{.55f,.43f,.38f},{1.22f,1.14f,1.08f}};
@@ -650,6 +675,14 @@ static void pose(Zed&z,float dt){
    V3 upper=unit(d+V3{side*(.42f+.45f*back-swing*hit),-.30f+.54f*hit+.17f*flight-.37f*gather,-.99f*back});
    V3 fore=unit(d+V3{-side*(.14f+swing*hit),.39f+.36f*back-.55f*hit+.14f*flight,.20f});
    float amount=want*(first?1.f:.78f+.22f*hit);
+   // In a grapple, flex the elbow and reach around the shoulders.
+   // Ease out with the attack so releasing the grip cannot snap the wrists.
+   if(human&&z.s!=Climb&&z.away<1.17f){
+    float close=sm(1.17f,.72f,z.away);
+    upper=unit(lerp(upper,unit(V3{side*(.60f+.25f*hit),-.78f,.14f}),close));
+    fore=unit(lerp(fore,unit(V3{side*.085f,.08f+.26f*hit,.94f}),close));
+    amount=mx(amount,close*.98f*sm(.01f,.19f,want));
+   }
    if(z.s==Climb){upper=unit(V3{side*.25f,.9f+.3f*sinf(z.age*8+k*3),.7f});fore=unit(V3{0,.35f,1});amount=1;}
    V3 side_{side,0,0};
    A.q[u]=near_(A.q[u],armed::man::arc(A.q[u].turn(side_),upper)*A.q[u],amount);

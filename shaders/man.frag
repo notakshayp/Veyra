@@ -35,9 +35,10 @@ void main(){
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight()),face=normalize(nrm);
- float vis=dot(N,L)>0.?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012)*mix(.35,1.,occ);
+ float skyAccess=skyShade(world);
+ float vis=dot(N,L)>0.?landShadow(world)*skyAccess*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012)*mix(.35,1.,occ);
  vec3 f0=mix(vec3(.04),base,metal),direct=lobe(N,V,L,f0,base,rough,metal)*dir*vis;
- float up_=.5+.5*N.y;vec3 amb=mix((dir*max(L.y,0.)*.5*open+ambient())*vec3(.135,.125,.085),ambient()*1.05,up_);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);
+ vec3 amb=islandBounce(N,L,dir,open*skyAccess);float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open);
  vec3 R=reflect(v,N);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 soft=(base*(1.-metal)*amb*occ+sheen(R,rough,dir,open)*F*(1.-rough*.45)*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;
  if(manIs.x<.5&&manIs.z<4.5)soft+=base*ambient()*pow(1.-nv,3.)*.5*occ*inside; // cloth keeps a pale edge

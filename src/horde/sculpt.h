@@ -1,0 +1,68 @@
+#pragma once
+// HRD2 bind pose, X left, Z forward. Offsets in millimetres except for
+// proportional widths. Move the dental arches, hair and ears with the face.
+// Only at import. All four LODs sample the same continuous displacement.
+namespace horde {
+struct Profile {
+ float jaw,chin,drop,cheek,hollow,bridge,brow,socket,temple,twist;
+};
+static Profile profile(int who){
+ static constexpr Profile shape[]={
+  {-.15f,  5, 7, 4, 9, 4, 5, 4,-.045f, 3}, // long, narrow mandible
+  { .15f,  3,-1, 2, 4,-5, 7, 5, .045f,-2}, // heavy brow, broad chin
+  {-.07f, -5, 4, 6,10, 1, 3, 5, .015f,-4}, // recessed chin, high zygoma
+  { .05f,  7, 6,-2, 6, 6, 4, 3,-.060f, 2},
+  {-.10f, -3,-3, 5, 5,-6, 2, 4, .060f, 4},
+  { .11f,  5, 4, 2, 8,-2, 6, 5,-.040f,-3},
+  {-.13f,  0, 6, 3, 7, 7, 3, 3, .035f,-2}
+ };
+ Profile a=shape[who%7];
+ int group=who/7;
+ a.twist*=group==1?-1.f:group==2?.52f:1.f;
+ a.bridge+=group==1?1.5f:group==2?-1.5f:0.f;
+ a.chin+=group==1?-1.5f:group==2?1.5f:0.f;
+ return a;
+}
+static V3 sculpt(V3 r,Profile a,V3 eye){
+ float x=r.x,ax=absf(x),y=r.y,z=r.z;
+ float face=sm(-.02f,.08f,z)*sm(-.075f,-.018f,y)*(1-sm(.14f,.205f,y))*(1-sm(.088f,.122f,ax));
+ if(face<=0)return r;
+ auto mound=[](float d,float radius){return sm(radius,0,absf(d));};
+ float side=clamp(x/.052f,-1,1),ear=sm(.024f,.066f,ax);
+ float lower=1-sm(.002f,.067f,y);
+ float chin=mound(y+.006f,.042f)*sm(.062f,.104f,z);
+ float arch=mound(y-eye.y+.020f,.032f)*mound(ax-.046f,.041f);
+ float hollow=mound(y-eye.y+.057f,.037f)*mound(ax-.049f,.032f);
+ float brow=mound(y-eye.y-.024f,.029f)*mound(ax-.026f,.044f);
+ float socket=mound(y-eye.y,.027f)*mound(ax-eye.x,.035f);
+ float nose=mound(ax,.024f)*mound(y-eye.y+.035f,.047f)*sm(.092f,.118f,z);
+ float temple=mound(y-eye.y-.03f,.068f)*ear;
+ float skew=a.twist*lower;
+ V3 delta={x*(a.jaw*.85f*lower+a.temple*temple)+.001f*(side*(.49f*a.cheek*arch-.47f*a.hollow*hollow)+skew+1.2f*nose*a.twist*.5f),
+  .001f*(-a.drop*chin-.32f*a.brow*brow+.53f*skew*side),
+  .001f*(a.chin*chin+a.bridge*nose+a.brow*brow-a.socket*socket+
+         .60f*a.cheek*arch-a.hollow*hollow*(.64f+.044f*a.twist*side))};
+ return r+delta*face;
+}
+static void sculptCast(){
+ for(int i=0;i<castN;i++){
+  auto &p=people[i];auto a=profile(i);
+  for(auto& l:p.lod)for(int k=l.base;k<l.base+l.nv;k++){
+   auto& v=vtx[k];V3 r=V3{v.x,v.y,v.z}-p.J[Head];
+   if(absf(r.x)>.124f||r.y<-.077f||r.y>.207f||r.z<-.022f)continue;
+   auto deformed=[&](V3 q){return sculpt(q,a,p.eye);};
+   V3 at=deformed(r)+p.J[Head];v.x=at.x;v.y=at.y;v.z=at.z;
+   // Transport the imported smooth normals by the cofactor of the
+   // deformation gradient. UV splits keep their original tangent sign.
+   auto axis=[&](V3 d){return (deformed(r+d)-deformed(r-d))*500.f;};
+   V3 X=axis({.001f,0,0}),Y=axis({0,.001f,0}),Z=axis({0,0,.001f});
+   auto pack=[](signed char* out,V3 u){
+    float d=size(u);if(d<.00001f)return;
+    u=u*(127.f/d);out[0]=lroundf(u.x);out[1]=lroundf(u.y);out[2]=lroundf(u.z);
+   };
+   pack(v.n,cross(Y,Z)*v.n[0]+cross(Z,X)*v.n[1]+cross(X,Y)*v.n[2]);
+   pack(v.t,X*v.t[0]+Y*v.t[1]+Z*v.t[2]);
+  }
+ }
+}
+}

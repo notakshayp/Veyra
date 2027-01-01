@@ -1,3 +1,23 @@
+// Winch dynamics at several render rates, independent of the mission clock.
+{
+ V3 samples[3];int test=0;
+ for(int rate:{24,60,120}){
+  armed::man::Winch line;float slack=0,taut=0,swingOut=0,swingBack=0;
+  bool endpoints=true;
+  for(int j=1;j<=rate*5;j++){
+   float t=float(j)/rate;reel(line,{},V3{0,8,0},V3{1,0,0},0,t);
+   float bow=size(line.node[line.links/2]-lerp(line.harness,line.hook,.5f));
+   if(t<1)slack=mx(slack,bow);if(t>1.7f)taut=mx(taut,bow);
+   swingOut=mx(swingOut,line.offset.x);swingBack=mn(swingBack,line.offset.x);
+   if(j==rate*2)samples[test]=line.offset;
+   endpoints&=size(line.node[0]-line.harness)<.001f&&size(line.node[line.links]-line.hook)<.001f;
+  }
+  printf("winch %d Hz bow %.2f loaded %.2f excursion %.2f to %.2f m\n",rate,slack,taut,swingOut,swingBack);
+  say_(endpoints&&slack>.4f&&taut<.18f&&swingOut>.7f&&swingBack<-.1f,"line takes up slack and rider swings back");
+  test++;
+ }
+ say_(size(samples[0]-samples[2])<.04f&&size(samples[1]-samples[2])<.04f,"lift trajectory agrees at 24, 60 and 120 Hz");
+}
 // The real beginning and end: anywhere on the island, and the flight home.
 {bool far_=true,dry=true,apart=true,clear_=true,land=true;V3 last{};float lo=1e9f,hi=0;homeGround=false;
  for(U s=1;s<=14;s++){raid::leave();raid::quick=true;raid::begin(s*104729u);raid::quick=false;V3 a=camp,b=pad;float d=armed::size(V3{b.x-a.x,0,b.z-a.z});lo=mn(lo,d);hi=mx(hi,d);far_&=d>900&&d<1600;for(V3 p:{a,b})dry&=ground(p.x,p.z)>waterAt(p.x,p.z)+.5f&&!inRock(p.x,p.z);dry&=slopeAt(b.x,b.z)<.25f;dry&=slopeAt(a.x,a.z)<.19f&&a.y<131&&b.y<151;apart&=s==1||armed::size(a-last)>120;last=a;

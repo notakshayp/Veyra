@@ -139,6 +139,46 @@ static void depart(int who){
 static void fromAbove(V3 p,V3 way,float roll){ // the walker keeps his place: only the picture is taken from here
  auto keep=player;float eye_=eyeHeight,feet_=feet;float yaw_=atan2f(way.x,-way.z),pitch_=asinf(clamp(way.y,-.99f,.99f));showFrom(p,viewQ(yaw_,pitch_)*armed::spin({0,0,1},roll+1e-4f));
  drone[0]=player.x;drone[1]=eyeHeight;drone[2]=player.z;drone[3]=player.yaw;drone[4]=player.pitch;player=keep;eyeHeight=eye_;feet=feet_;droneOn=true;}
+// A short slack phase, then a damped pendulum with a shortening radius.
+// Integrate in seconds so a slow frame cannot kick the load across the hull.
+static void reel(armed::man::Winch& line,V3 belt,V3 hook,V3 along,int i,float t){
+ const float start=.93f+.085f*i;
+ float u=sm(start,5.48f,t),lower=.72f+.28f*sm(-.18f,start,t);
+ V3 side{-along.z,0,along.x},up{0,1,0},drop=hook-belt;
+ float sign=(i&1)?-1.f:1.f;
+ if(line.time<=start&&t>start)line.velocity=along*(sign*1.82f)+side*.62f;
+ float remaining=mx(0,t-mx(start,line.time));
+ while(remaining>.00001f){
+  float dt=mn(remaining,1.f/120),at=t-remaining;
+  float length=mx(1.3f,size(drop)*(1-sm(start,5.48f,at)));
+  V3 gust=side*(.78f*sinf(3.2f*at+i))+along*(.34f*cosf(4.6f*at+i));
+  line.velocity=line.velocity+(gust-line.swing*(9.81f/length)-line.velocity*.48f)*dt;
+  line.swing=line.swing+line.velocity*dt;remaining-=dt;
+ }
+ line.time=t;line.grip=sm(.49f,start+.08f,t);line.load=sm(start,start+.55f,t);
+ V3 axis=unit(drop);
+ // Remove motion along the cable. The arc raises the rider slightly at its ends.
+ V3 transverse=line.swing-axis*dot(line.swing,axis);
+ transverse=transverse*(line.load*(1-sm(.72f,.995f,u)));
+ float reach=mx(.01f,size(drop)*(1-u));
+ float arcRise=dot(transverse,transverse)/mx(.2f,reach+__builtin_sqrtf(mx(0,reach*reach-dot(transverse,transverse))));
+ line.offset=drop*u+transverse+axis*arcRise;
+ line.hook=hook;
+ float slack=1-sm(start-.10f,start+.50f,t);
+ line.harness=lerp(hook,belt+line.offset,lower)+along*(sign*1.35f*sinf(PI*lower))+side*(slack*.27f*sinf(t*6.1f+i));
+ line.attached=size(hook-line.harness)>.045f;
+ // The middle of the line bows downwind, with a smaller travelling ripple.
+ // Wind deflection falls off as tension builds and the free length shortens.
+ float span=size(hook-line.harness);
+ V3 wind=along*(sign*(.73f*slack+.095f))+side*(.34f*slack+.050f);
+ for(int k=0;k<=line.links;k++){
+  float v=float(k)/line.links;
+  float ripple=sinf(4.15f*t-4.6f*v+i);
+  V3 bow=wind*(1+.37f*ripple)+side*((.14f*slack+.035f)*sinf(7.8f*t+7.f*v))-up*(.24f*slack);
+  line.node[k]=lerp(line.harness,hook,v)+bow*(4*v*(1-v)*sm(.25f,5.6f,span));
+ }
+ line.pull=unit(line.node[1]-line.node[0]);
+}
 static void retrieve(const Flight& f,float t){
  for(int i=0;i<4;i++)if(aboard&(1<<i)){
   const bool own=i==gifts::local;
@@ -152,22 +192,26 @@ static void retrieve(const Flight& f,float t){
   if(!own)continue;
 #endif
   if(!actor->placed)continue;
-  V3 belt=actor->anchor+actor->bone[armed::man::Spine2].p;
+  line.chest=armed::man::yawQ(actor->hipYaw).turn({.090f,.045f,.155f});
+  V3 belt=actor->anchor+actor->bone[armed::man::Spine2].p+line.chest;
   V3 hook=f.p+shipQ(f).turn({(i&1)?-1.58f:1.58f,.83f,(i&2)?-.30f:-1.38f});
-  float u=sm(.92f+.11f*i,5.48f,t),pendulum=sinf(u*PI);
-  V3 shift=hook-belt;
-  line.time=t;line.grip=sm(.37f,.94f,t);line.load=sm(.97f,1.93f,t);
-  line.pull=size(shift)>.1f?unit(shift):V3{0,1,0};
-  line.offset=shift*u+V3{.15f*sinf(2.9f*t+i)*pendulum,-.26f*pendulum,.11f*cosf(3.1f*t+i)*pendulum};
-  line.hook=hook;line.harness=lerp(hook,belt+line.offset,sm(.04f,.86f,t));
-  line.attached=size(hook-line.harness)>.05f;
+  reel(line,belt,hook,comesFrom(),i,t);
  }
 }
 static void drawCables(std::vector<float>& fx){
  if(!cine||gone_)return;
+ auto strand=[&](V3 p,V3 end,float radius,V3 color){
+  V3 d=end-p;if(dot(d,d)<1e-8f)return;
+  // Small overlaps prevent pinholes at the mitres.
+  p=p-d*.015f;d=d*1.03f;
+  for(float n:{p.x,p.y,p.z,radius,d.x,d.y,d.z,14.f,color.x,color.y,color.z,1.f,0.f,size(d),0.f,0.f})fx.push_back(n);
+ };
  for(auto& w:armed::man::winch)if(w.attached){
-  V3 p=w.hook,d=w.harness-p;
-  for(float n:{p.x,p.y,p.z,.016f,d.x,d.y,d.z,14.f,.023f,.024f,.022f,1.f,0.f,size(d),0.f,0.f})fx.push_back(n);
+  for(int j=0;j<w.links;j++)strand(w.node[j],w.node[j+1],.0125f,{.026f,.029f,.027f});
+  if(size(w.harness-w.hook)>.45f){
+   strand(w.harness,w.harness+w.pull*.15f,.026f,{.078f,.070f,.054f});
+   strand(w.harness+w.pull*.13f,w.harness+w.pull*.20f,.024f,{.34f,.19f,.038f});
+  }
  }
 }
 static void film(float dt){
@@ -185,7 +229,12 @@ static void film(float dt){
  V3 first=unit(nearSide-in*(.82f-.76f*pull));
  V3 last=unit(side_+go*(.72f+.62f*sm(15,22,clock_))),direction=unit(lerp(first,last,sweep));
  V3 subject=lerp(stoodAt+up*1.42f,f.p-up*.54f,rise);
- float distance=mix(6.8f,17.4f,pull)+7.8f*sweep;
+ // Follow a fraction of the swing, keeping the rest visible in frame.
+ if(!gone_){
+  auto& hoist=armed::man::winch[lead==gifts::local?4:lead];
+  if(hoist.attached)subject=lerp(subject,hoist.harness,.46f*sm(.85f,1.65f,t)*(1-sm(3.6f,5.24f,t)));
+ }
+ float distance=mix(6.15f,17.4f,pull)+7.8f*sweep;
  from=subject+direction*distance+up*(1.7f+3.6f*pull+5.8f*sweep);
  from.y=mx(from.y,mx(ground(from.x,from.z),waterAt(from.x,from.z))+2.4f);
  float frame=sm(12.2f,15.f,t);

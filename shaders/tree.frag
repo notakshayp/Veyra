@@ -52,7 +52,7 @@ void main(){
   float step_=6.2831853/16.,a=card.x/step_,near_=floor(a+.5+(h*1.7-.85)*.22);
   float off=(a-near_)*step_,co=cos(off),so=sin(off),ce=cos(card.z),se=sin(card.z);
   float i=mod(near_+64.,16.);vec2 cell=vec2(i/16.,card.y/18.),one_=vec2(1./16.,1./18.);
-  vec2 lodx=ux/vec2(.78*card.w,1.04)*one_*.62,lody=uy/vec2(.78*card.w,1.04)*one_*.62;
+  vec2 lodx=ux/vec2(.78*card.w,1.04)*one_*.82,lody=uy/vec2(.78*card.w,1.04)*one_*.82;
   // Nothing of the crown anywhere near: leave before the costly part.
   if(textureLod(crownA,cell+one_*clamp(vec2(uv.x/card.w/.78+.5,(uv.y/ce+.52)/1.04),.02,.98),3.5).r<.012)discard;
   float x=uv.x/card.w,yy=uv.y/ce,d=0.,px_=x,py_=.5+yy;vec2 q=vec2(0.);
@@ -97,7 +97,7 @@ void main(){
  }
 #else
  if(m>=4){
-  vec4 leaf=texture(leaves,uv,pass>.5||bake>0?0.:-1.1);
+  vec4 leaf=texture(leaves,uv,pass>.5||bake>0?0.:-.36);
   vec3 face=cross(wx,wy);
   // A spray seen exactly edge on would shimmer as a dotted line.
   float facing=abs(dot(face,normalize(bake>0?vec3(cos(bakeTurn),0.,sin(bakeTurn)):world-eye)))/max(length(face),1e-12);
@@ -106,9 +106,9 @@ void main(){
   col=foliage(m,leaf.g);
   float d=ux.x*uy.y-ux.y*uy.x;
   vec3 T=(wx*uy.y-wy*ux.y)*sign(d),B=(wy*ux.x-wx*uy.x)*sign(d);vec2 k=leaf.ba*2.-1.;
-  n=normalize(normalize(N)+(k.x*T/max(length(T),1e-9)+k.y*B/max(length(B),1e-9))*(m==6?.85:.6)+vec3(0.,.22,0.));
+  n=normalize(normalize(N)+(k.x*T/max(length(T),1e-9)+k.y*B/max(length(B),1e-9))*(m==6?.65:.49)+vec3(0.,.22,0.));
   occ*=.72+.28*leaf.g;
-  wrap=m==6?.45:.32;trans=m==6?.85:.42;gloss=m==6?.05:.025;
+  wrap=m==6?.45:.32;trans=m==6?.72:.40;gloss=m==6?.05:.025;
  }else{
   if(pass>1.5){color=vec4(1.);return;}
   vec4 b=texture(barkMap,vec3(uv,float(m)));

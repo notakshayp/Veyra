@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.48.0
+## Playing 0.49.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
@@ -8,7 +8,7 @@ You carry every gun from the start, with the M4 in your hands. The opening recor
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 
-Choose **Settings → Picture → Bodycam preset** for seven looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
+In clear view, **Settings → Picture → Noise reduction** reduces shimmer on leaves and clothing. Turn it off if you prefer stronger sharpening. Choose **Settings → Picture → Bodycam preset** for seven looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
 
 ### The crossing
 

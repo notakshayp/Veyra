@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.48.0
+## Play · 0.49.0
 
-[Release notes](docs/releases/0.48.0.md) · [Combat, camera and performance audit](docs/0.48-audit.md)
+[Release notes](docs/releases/0.49.0.md) · [Combat, camera and performance audit](docs/0.49-audit.md)
 
 | Key | |
 | --- | --- |
@@ -46,7 +46,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | X | bring out the flare pistol, or put it away. Click fires it where you point |
 | Esc | menu |
 
-The opening fades from grainy monochrome to clear daylight. Press **N** for the body camera. Choose **Settings → Picture → Bodycam preset** for seven looks. Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
+The opening fades from grainy monochrome to clear daylight. **Settings → Picture → Noise reduction** reduces fine shimmer in the clear view. Press **N** for the body camera. Choose **Settings → Picture → Bodycam preset** for seven looks. Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
 
 **Settings, Art style** switches to a drawn, anime look. It is an early preview: rough, and slower than the realistic one.
 
