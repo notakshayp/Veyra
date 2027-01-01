@@ -65,7 +65,7 @@ static void findSun(bool jump){
 static std::vector<GLsizei> drawN_;static std::vector<const void*> drawAt_;
 // pass 2: into shadow cascade `box` metres wide.
 static void draw(int pass,float box=0){
- auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch)*(pass==1?-1:1),vf=lensNow()*(pass==1?1.14f:1.f)*1.05f,hf=vf*width/height;
+ auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch)*(pass==1?-1:1),vf=lensNow()*(pass==1?1.14f:1.f)*1.05f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);
  float E[3]={p.x,pass==1?2*mirrorHeight-eyeHeight:eyeHeight,p.z},F[3]={b*e,f,-a*e},S[3]={a,0,b},T[3]={-b*f,e,a*f};if(pass==1)for(float&v:T)v=v;
  bool set=false;
  for(int i=0;i<2;i++){

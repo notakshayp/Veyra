@@ -125,7 +125,7 @@ static void shadowLand(float r){glBindVertexArray(landVA);use(overCave(player.x-
 static void drawLand(int pass){
  glBindVertexArray(landVA);
  static std::vector<GLsizei> holedN;static std::vector<const void*> holedAt;holedN.clear();holedAt.clear();
- auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=absf(sin(p.pitch)),vf=lensNow()*(pass==1?1.14f:1.f)*1.04f,hf=vf*width/height;
+ auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=absf(sin(p.pitch)),vf=lensNow()*(pass==1?1.14f:1.f)*1.04f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);
  drawN.clear();drawAt.clear();
  for(auto&q:blocks_){
   float s=.25f*(1<<q.level),ax=fl(p.x/s)*s-p.x,az=fl(p.z/s)*s-p.z,cx=ax+.5f*(q.x0+q.x1)*s,cz=az+.5f*(q.z0+q.z1)*s,r=23.f*s+2;
@@ -208,7 +208,7 @@ void uploadWorld(){
 // The reflection is drawn on every second frame. Ripples hide the lag, and the
 // water looks it up through the camera that drew it.
 static float seen_[10];static bool mirrorDrawn;
-static void rememberMirror(){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);const float v[10]={b*e,f,-a*e,a,0,b,-b*f,e,a*f,lensNow()};memcpy(seen_,v,sizeof v);}
+static void rememberMirror(){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);float v[10]={b*e,f,-a*e,a,0,b,-b*f,e,a*f,lensNow()};rolled(v+3,v+6);memcpy(seen_,v,sizeof v);}
 static bool mirrorDue(){
  static U cameTo=~0u;static float level_=-9;static int wide=0;static bool last=false;auto&p=player;
  float dot_=seen_[0]*sin(p.yaw)*cos(p.pitch)+seen_[1]*sin(p.pitch)-seen_[2]*cos(p.yaw)*cos(p.pitch);
@@ -227,8 +227,7 @@ void use(U id){
  glUniform3f(glGetUniformLocation(id,"eye"),p.x,g<0?2*mirrorHeight-eyeHeight:passId==1?mirrorHeight+.06f:eyeHeight,p.z);
  glUniform4fv(glGetUniformLocation(id,"dive"),1,surf::view);
  glUniform3f(glGetUniformLocation(id,"front"),b*e,f*g,-a*e);
- glUniform3f(glGetUniformLocation(id,"side"),a,0,b);
- glUniform3f(glGetUniformLocation(id,"up"),-b*f,e*g,a*f);
+ {float sd[3]={a,0,b},u_[3]={-b*f,e,a*f};rolled(sd,u_);glUniform3f(glGetUniformLocation(id,"side"),sd[0],sd[1]*g,sd[2]);glUniform3f(glGetUniformLocation(id,"up"),u_[0],u_[1]*g,u_[2]);}
  glUniform3fv(glGetUniformLocation(id,"seenFront"),1,seen_);glUniform3fv(glGetUniformLocation(id,"seenSide"),1,seen_+3);glUniform3fv(glGetUniformLocation(id,"seenUp"),1,seen_+6);glUniform1f(glGetUniformLocation(id,"seenLens"),seen_[9]);
  glUniform3f(glGetUniformLocation(id,"sun"),c,.7846f*s,.62f*s);
  glUniform4f(glGetUniformLocation(id,"viewp"),(float)width/height,passId==1&&dive?1.25f:lensNow()*(passId==1?1.14f:1.f),elapsed,passId);
@@ -502,7 +501,7 @@ auto&p=player;
  // Develop at render resolution, then upscale to the window.
  {
   float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);
-  float now[9]={b*e,f,-a*e,a,0,b,-b*f,e,a*f};
+  float now[9]={b*e,f,-a*e,a,0,b,-b*f,e,a*f};rolled(now+3,now+6);
   // A cut, a teleport or a menu leaves no trail.
   bool cut=prevCam[0]*now[0]+prevCam[1]*now[1]+prevCam[2]*now[2]<.9f||menu||showMap;
   const float* was=cut?now:prevCam;

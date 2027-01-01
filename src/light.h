@@ -96,7 +96,7 @@ namespace light{
  }
  static void temporal(){
   float a=cos(player.yaw),b=sin(player.yaw),e=cos(player.pitch),f=sin(player.pitch),zoom=lensNow();
-  float c[13]={player.x,eyeHeight,player.z,b*e,f,-a*e,a,0,b,-b*f,e,a*f,zoom};
+  float c[13]={player.x,eyeHeight,player.z,b*e,f,-a*e,a,0,b,-b*f,e,a*f,zoom};rolled(c+6,c+9);
   // A jump or a cut starts a new history.
   bool cut=fresh||len(c[0]-cam[0],c[2]-cam[2])>4||c[3]*cam[3]+c[4]*cam[4]+c[5]*cam[5]<.6f;
   const float*w=cut?c:cam;

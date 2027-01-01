@@ -730,7 +730,7 @@ static float bladeLow(){return player.quality==2?34.f:player.quality==1?10.5f:9.
 static float bladeMid(){return player.quality==2?15.f:player.quality==1?9.f:7.f;}
 static void gather(float aspect,bool everything=false){
  auto& p=player;for(int& h:held)h=0;
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=mx(.685f,lensNow()*1.12f)*aspect;
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=mx(.685f,lensNow()*1.12f)*aspect*(viewRoll!=0?1.35f:1.f);
  for(int i=0;i<woods;i++){auto&o=grove[i];if(o.s*o.w<9.5f)continue;float X=o.x-p.x,Z=o.z-p.z,D=len(X,Z);if(D>34*stretch[level()]+slack||(!everything&&D>6&&b*X-a*Z<-3))continue;
   show(Roots,{o.x,o.y+.1f,o.z,(.62f+.062f*o.s)*o.w,o.a+1,o.b*.998f+Roots,33,34*stretch[level()]});}
  for(int i=0;i<2;i++){ // what grows on and under the rock

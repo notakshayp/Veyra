@@ -17,7 +17,7 @@ static void ageFlares(float dt){
  flareWait=mx(0,flareWait-dt);armed::flareW=0;float best=0;
  for(auto& f:lit){if(f.age>=flareLife)continue;f.age+=dt;V3 p=flareNow(f);
   if(!f.lies&&f.age>f.rise){ // it comes down on whatever is there, and burns on where it lies
-   bool rock=inRock(p.x,p.z);float low=(rock?hollows::stand(p.x,p.z,p.y).floor:mx(mx(ground(p.x,p.z),waterAt(p.x,p.z)),solidTop?solidTop(p.x,p.z):-1e9f))+.10f;if(p.y<low){p.y=low;f.lies=true;f.rest=p;}}
+   float low=mx(armed::man::under(p.x,p.z,p.y),inRock(p.x,p.z)?-99.f:waterAt(p.x,p.z))+.10f;if(p.y<low){p.y=low;f.lies=true;f.rest=p;}}
   if(!f.burst&&f.age>=f.rise){f.burst=true;cue(foley::Kindle,p,1.f);if(!client)raid::noise({p.x,ground(p.x,p.z),p.z},135,1.35f);}
   f.spent+=dt*(f.age<f.rise?60:9);while(f.spent>1){f.spent-=1;V3 c=flareInk(f.who);auto& b=armed::bit(0,p+V3{fireRandom(-.1f,.1f),fireRandom(-.1f,.1f),fireRandom(-.1f,.1f)},{player.wind*1.2f,.5f,.2f},fireRandom(2.6f,5.f),fireRandom(.12f,.28f));b.grow=.55f;b.drag=.5f;b.fall=-.04f;b.r=.22f+.16f*c.x;b.g=.22f+.16f*c.y;b.b=.22f+.16f*c.z;b.a=.30f;}
   if(f.burst&&fireRandom(0,1)<dt*26){auto& b=armed::bit(1,p,{fireRandom(-1.4f,1.4f),fireRandom(-2.f,.4f),fireRandom(-1.4f,1.4f)},fireRandom(.5f,1.3f),.012f);V3 c=flareInk(f.who);b.fall=3;b.glow=1;b.r=9*c.x+2;b.g=9*c.y+2;b.b=9*c.z+2;b.length=.10f;}

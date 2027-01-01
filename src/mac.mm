@@ -154,7 +154,7 @@ static CAMetalDisplayLink* glassLink;
 - (void)mouseMoved:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);else [self point:e phase:PointMove];}
 - (void)mouseDragged:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);else [self point:e phase:PointDrag];}
 // The press that dismisses a menu or takes the cursor never fires.
-- (void)mouseDown:(NSEvent*)e{if(!grabbed){[self point:e phase:PointDown];}else if(ready&&raid::on&&raid::visionClick()){}else if(ready&&armed::on)armed::trigger(true);}
+- (void)mouseDown:(NSEvent*)e{if(!grabbed){[self point:e phase:PointDown];}else if(ready&&raid::on&&raid::loose.on)raid::watchNext();else if(ready&&raid::on&&raid::visionClick()){}else if(ready&&armed::on)armed::trigger(true);}
 - (void)mouseUp:(NSEvent*)e{armed::wantFire=false;if(!grabbed)[self point:e phase:PointUp];}
 - (void)rightMouseDown:(NSEvent*)e{if(grabbed&&ready)armed::wantAim=armed::on;}
 - (void)rightMouseUp:(NSEvent*)e{armed::wantAim=false;}

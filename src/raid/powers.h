@@ -344,7 +344,7 @@ static void hurt(int id,float damage_){
  float prior=b.hp;b.hp=mx(0,b.hp-(damage_-absorb));b.regen=3.2f;
  if(b.has(Retaliation)&&b.retort<=0){b.retort=2.5f;auto n=closest(b.at+V3{0,1,0},b.val(Retaliation)+1);V3 face=n?unit(n->p-b.at):V3{0,0,1};emit(Knock,b.at+V3{0,.9f,0},face,Retaliation,0,nobody,b.rank(Retaliation));Zed* z[24];int m=around(b.at,b.val(Retaliation),z,24);for(int i=0;i<m;i++){if(b.rank(Retaliation)<3&&dot(unit(z[i]->p-b.at),face)<.2f)continue;stagger(*z[i],b.at,4.4f,.6f);if(b.alt(Retaliation)>0)spread(*z[i],b.alt(Retaliation),b.gun,b.at);}}
  if(b.hp<=0&&b.has(SecondWind)&&!b.second){b.hp=b.val(SecondWind);b.second=true;b.grace=2;if(id==local)foley::send(foley::Recover,.62f,1.1f,0,.2f,foley::Dead,5);emit(Veil,b.at,{},SecondWind,id);}
- if(b.hp<=0){b.down=12;b.streak=0;}
+ if(b.hp<=0){b.down=7;b.streak=0;}
  else if(prior>=30&&b.hp<30&&!b.low){ // once, until you are well clear of it again
   b.low=true;
   if(b.has(TimeFracture)&&b.time<=0){b.slow=b.val(TimeFracture);b.time=30;emit(Drag,b.at,{11,b.slow,0},TimeFracture,0,nobody,b.rank(TimeFracture));}
@@ -364,9 +364,7 @@ static void maintain(int id,float dt){
  auto& b=party[id];Scope sc(root,1,id);
  if(!b.active)return;
  if(b.hp<=0){
-  bool helped=false;for(int j=0;j<4;j++)if(j!=id&&party[j].active&&party[j].hp>0&&size(party[j].at-b.at)<2.6f)helped=true;
-  if((b.down-=dt*(helped?4:1))<=0&&living()){b.hp=55;b.grace=2.5f;b.low=false;emit(Veil,b.at,{},Count,id);}
-  return;
+  b.down=mx(0,b.down-dt);return; // dead is dead: this only times how long the others are told
  }
  for(auto t:{&b.grace,&b.regen,&b.chain,&b.haste,&b.harvest,&b.ghost,&b.phase,&b.slow,&b.retort,&b.well,&b.guardian,&b.trail,&b.thorns,&b.judgement,&b.twin,&b.echo,&b.raise,&b.sacrifice,&b.time,&b.payoff,&b.field,&b.calledFor})*t=mx(0,*t-dt);
  if(b.shield<=0)b.barrier=mx(0,b.barrier-dt);

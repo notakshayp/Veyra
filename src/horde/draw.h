@@ -23,7 +23,7 @@ static void pair_(float*o,Q q,V3 t){o[0]=.5f*(t.x*q.w+t.y*q.z-t.z*q.y);o[1]=.5f*
 static int stageRows(){
  anchorWas=anchor;auto&p=player;
  anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
  for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone||(z.s==Piece&&goreLevel<2)){lastRow[i]=0;continue;}V3 c=(z.s==Piece?z.b[z.keepA].p:(z.b[Hips].p+z.b[Head].p)*.5f)-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m]={d,i,seen};
   rowFor[i]={float(m),z.fresh?-1.f:float(lastRow[i]-1)};
   lastRow[i]=m+1;z.fresh=false;
@@ -74,7 +74,7 @@ static U program_(){return ready?prog:~0u;}
 // The nearest heads, as the lens sees them: middle, half height, distance.
 constexpr int facesMost=20;float faces[facesMost*4];int facesN=0;
 void findFaces(){
- facesN=0;if(!on||!foley::mission.load()||!shown_)return;auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),t=lensNow(),asp=width/float(height);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};
+ facesN=0;if(!on||!foley::mission.load()||!shown_)return;auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),t=lensNow(),asp=width/float(height);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f};rolled(&sd.x,&up_.x);V3 eye{p.x,eyeHeight,p.z};
  struct Seen{float d,x,y,r;};static Seen seen[most];int n=0;
  for(auto&z:zed){if(z.s==Gone||z.s==Piece||z.mind.friendId>=0||lost(z,Head))continue;V3 c=z.b[Head].at({0,.045f*z.tall,.050f*z.tall})-eye;float d=dot(c,fr);if(d<.25f||d>42)continue;
   float turned=dot(z.b[Head].q.turn({0,0,1}),unit(c))*-1,show=sm(-.62f,-.20f,turned);if(show<=0)continue; // the back of a head says nothing

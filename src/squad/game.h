@@ -132,7 +132,7 @@ struct Person{
   present=true;latest=s;updated=seconds();
  }
  void animate(int i,float dt){
-  auto& c=armed::man::squadmates[i];c.visible=present&&i!=link.slot&&
+  auto& c=armed::man::squadmates[i];c.visible=present&&i!=link.slot&&gifts::party[i].hp>0&&
    !raid::cine&&armed::size(latest.at-raid::me())<230;
   poured=mx(0,poured-dt);c.poured=poured;if(!c.visible){c.actor.placed=false;c.poured=0;return;}
   float t=1-expf(-dt*19);auto old=shown;shown=latest;
@@ -432,6 +432,7 @@ static void enter(){
  if(!raid::on){pending=true;leave("Mission unavailable");return;}
  inMission=true;startedAt=seconds();endedAt=0;gifts::local=gifts::owner=link.slot;gifts::client=guest();gifts::farHit=link.server?[](int who,bool dead){auto& r=players[who&3].result;++r.hit;r.kill+=dead;}:nullptr;horde::nearestSoldier=link.server?gifts::target:nullptr;
  gifts::fedElsewhere=link.server?[](int who,int gun,float share){auto& p=players[who&3];int full=armed::guns[gun].mag;p.ammo[gun]=std::max(p.ammo[gun],std::min(full,p.ammo[gun]+int(ceilf(full*share))));p.refed[gun]=seconds();}:nullptr;
+ raid::mateAt=[](int i,float& yaw,float& pitch){auto& s=players[i&3].shown;yaw=s.yaw;pitch=s.pitch;return s.at;};
  raid::visibleToGuest=link.server?guestCanSee:nullptr;
  raid::staredByGuest=link.server?[](V3 at){for(int i=1;i<4;i++)if(players[i].present&&gifts::party[i].hp>0){auto& s=players[i].latest;V3 d=at+V3{0,1.3f,0}-V3{s.at.x,s.eye,s.at.z};float l=armed::size(d);if(l<75&&armed::dot(d*(1/mx(.1f,l)),V3{sinf(s.yaw)*cosf(s.pitch),sinf(s.pitch),-cosf(s.yaw)*cosf(s.pitch)})>.77f)return true;}return false;}:nullptr;
  raid::askFlare=guest()?[](V3 d){input.flares=gifts::flareCount(input.flares,d);}:nullptr;
@@ -450,7 +451,7 @@ static void leave(const char* reason=nullptr){
  closeRoom();
  if(hostActivity)hostActivity(false);
  gateway.stop();forwardTarget.reset();link.stop();radio.end();scores.clear();muting=online=false;notice=reason;fatal=nullptr;
- horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;raid::staredByGuest=nullptr;raid::askFlare=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
+ horde::nearestSoldier=nullptr;raid::visibleToGuest=nullptr;raid::staredByGuest=nullptr;raid::askFlare=nullptr;raid::mateAt=nullptr;armed::notifyShot=nullptr;gifts::farHit=nullptr;gifts::fedElsewhere=nullptr;for(auto& b:foley::burners)b.want.store(0);
  if(raid::on&&inMission)raid::leave();
  if(inMission||pending){
   returningHome=true;menu=1;showMap=0;turnTo(PageStart);
@@ -563,7 +564,7 @@ static void pollSession(){
      if(inMission){Kept& k=kept[keptAt++%6];k.token=who.token;k.build=gifts::party[j];}
      link.ticker.clear(j);link.peers[j]=Peer();tokens[j]=0;scores.resetSlot(j);radio.reset(j);players[j]={};gifts::linkGrace[j]=false;gifts::party[j]={};gifts::party[j].rng=hash1(mission+j);
     }
-    if(inMission)for(auto& k:kept)if(k.token==who.token){auto& b=gifts::party[i];b=k.build;b.hp=mx(b.hp,55);b.down=0;b.grace=3;b.active=false;k.token=0;announce("A soldier is back");break;}}
+    if(inMission)for(auto& k:kept)if(k.token==who.token){auto& b=gifts::party[i];b=k.build;b.down=0;b.grace=3;b.active=false;k.token=0;announce("A soldier is back");break;}}
   }else if(type==Ready||type==Lobby||type==Removed)hearLobby(i,type,msg,n);
   else if(guest()&&type==Standings){
    auto old=scores.latest.mask;

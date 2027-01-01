@@ -206,7 +206,7 @@ static void gather(){
  static int pick[3][2*forms][6000];static Site packed[30000];
  auto&p=player;int count[3][2*forms]={};
  static int where[130000];static unsigned char bin[130000];int far_n=0,fill_[257]={};
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=.72f*width/height,d1=detailEnd(p.quality),d2=modelEnd(p.quality);
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=(viewRoll!=0?1.4f:.72f)*width/height,d1=detailEnd(p.quality),d2=modelEnd(p.quality);
  auto put=[&](int list,int kind,int i){int&n=count[list][kind];if(n<6000)pick[list][kind][n++]=i;};
  for(int i=0;i<planted;i++){
   auto&t=site[i];float x=t.x-p.x,z=t.z-p.z,q=x*x+z*z,d=__builtin_sqrtf(q);int k=int(t.form);

@@ -340,6 +340,9 @@ void solve(float dt,const Driver& p){
  if(fresh_){memcpy(matsWas,mats,sizeof mats);memcpy(gunWas,gunMats,sizeof gunMats);anchorWas=anchor;fresh_=false;}
 }
 };
+}}
+#include "corpse.h"
+namespace armed{namespace man{
 static Actor local{};
 static auto& anchor=local.anchor;
 static auto& anchorWas=local.anchorWas;

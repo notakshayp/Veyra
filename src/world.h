@@ -27,6 +27,9 @@ inline float absf(float a){return a<0?-a:a;}
 inline float mix(float a,float b,float t){return a+(b-a)*t;}
 inline float sq(float a){return a*a;}
 inline float len(float a,float b){return __builtin_sqrtf(a*a+b*b);}
+// The view seen turned about its own axis: only when nobody holds the camera.
+static float viewRoll=0;
+static void rolled(float*side,float*up){if(viewRoll==0)return;float c=__builtin_cosf(viewRoll),s=__builtin_sinf(viewRoll);for(int i=0;i<3;i++){float a=side[i],b=up[i];side[i]=a*c+b*s;up[i]=b*c-a*s;}}
 inline float sm(float a,float b,float x){x=clamp((x-a)/(b-a));return x*x*(3-2*x);}
 inline int fl(float a){return (int)a-(a<(int)a);}
 inline float fract(float a){return a-fl(a);}

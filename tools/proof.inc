@@ -140,6 +140,13 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
    int n_[5]={0,1,2,3,5};for(int k=0;k<5;k++)for(int j=0;j<n_[k];j++){V3 o=armed::eyeAt(),at_=who[k]->b[j%2?horde::Spine:horde::Chest].p+V3{armed::any(-.10f,.10f),armed::any(-.08f,.10f),0};armed::now=0;armed::harmNow=54;horde::shot(o,unit(at_-o),40,true);}
    for(int i=0;i<110;i++){for(auto& z:horde::zed)if(raid::lives(z)){z.yaw=atan2(player.x-z.p.x,z.p.z-player.z);z.v={};z.stun=1;}player.pitch=-.12f;cam::blood=0;frame(false);}save("hits");
    player.pitch=.02f;V3 d=who[3]->b[horde::Head].p-me();player.x+=d.x*.55f;player.z+=d.z*.55f;resetMotion();look_(who[3]->b[horde::Chest].p+V3{0,.2f,0});for(int i=0;i<20;i++){for(auto& z:horde::zed)z.stun=1;cam::blood=0;frame(false);}save("hits-close");armed::curtain=false;}
+  if(n=="death"){ // as the camera saw it, for a few different ends
+   for(int k=0;k<3;k++){enter(0);field(9,9);armed::dice.v=hash1(900+k*37+(getenv("SEED")?atoi(getenv("SEED")):0));player.pitch=-.02f;step();iris();for(int i=0;i<7;i++){auto* z=body(ahead(1.6f+.5f*(i%3),(i-3)*.7f),horde::Regular,i%7);z->mind.mood=horde::Hunt;z->mind.memory=99;z->mind.heard=me();}
+    for(int i=0;i<12;i++){step();++frameNo;}begin_();gifts::self().grace=0;raid::harm(400,ahead(1.4f));for(int i=0;i<300;i++){step();++frameNo;if(i==2||i==12||i==24||i==38||i==56||i==84||i==130||i==290)tiles.push_back(grab(cell,th)),stamps+=".";}out(("death-"+std::to_string(k)).c_str(),4);
+    printf("rest at %.1f m, still %d, roll %.2f pitch %.2f\n",armed::size(loose.p-loose.body),loose.still,viewRoll,player.pitch);raid::leave();}}
+  if(n=="body"){ // the same from where a friend stands
+   enter(0);field(9,9);player.hour=13;step();iris();armed::curtain=true;for(int k=0;k<3;k++){auto& c=armed::man::corpses[k];c.fall(nullptr,ahead(2.3f,(k-1)*1.7f),player.yaw+PI+.4f*k,unit(V3{sinf(player.yaw)+.4f*(k-1),0,-cosf(player.yaw)}),hash1(50+k));}
+   begin_();player.pitch=-.52f;for(int i=0;i<150;i++){for(auto& c:armed::man::corpses)c.tick(1/60.f);step();if(i==3||i==20||i==40||i==149)tiles.push_back(grab(cell,th));}out("body",2);armed::curtain=false;}
   if(n=="signal"){ // the whole of it: out, fired, broken open, fed, shut, and the rifle back
    enter(getenv("WEAPON")?atoi(getenv("WEAPON")):0);field(9,9);player.pitch=.02f;g::local=getenv("INK")?atoi(getenv("INK")):0;step();iris();settle_(40);begin_();frame(true);
    keyEvent('X',true);keyEvent('X',false);settle_(9);frame(true);settle_(14);frame(true);settle_(12);player.pitch=.16f;frame(true);armed::trigger(true);frame(true);armed::trigger(false);for(int i=0;i<3;i++){settle_(2);frame(true);}

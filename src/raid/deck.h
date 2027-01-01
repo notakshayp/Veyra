@@ -58,7 +58,7 @@ static constexpr Card cards[]={
  {"Thorns",Starter,Armor,0,{"Close foes get hurt","Reaches further","Staggers them too"},{1.9f,2.7f,2.9f},{0,0,.35f}},
  {"Iron Skin",Starter,Armor,0,{"Take 6% less","Take 12% less","Take 18% less"},{.06f,.12f,.18f},{}},
  {"Vampire",Starter,Free,0,{"Kills restore 1 health","Kills restore 2 health","Kills restore 3 health"},{1,2,3},{}},
- {"Second Wind",Advanced,Free,of(Defense),{"Once: rise with 25 health","Once: rise with 40 health","Once: rise with 55 health"},{25,40,55},{}},
+ {"Second Wind",Advanced,Free,of(Defense),{"Once: survive with 25 health","Once: survive with 40 health","Once: survive with 55 health"},{25,40,55},{}},
  {"Sanctuary",Branch,Free,0,{"A shield of 14 returns","A shield of 21 returns","A shield of 28 returns"},{14,21,28},{18,17,16}},
  {"Retaliation",Starter,Armor,0,{"Hurt: stagger them","Hurt: wound them too","Reaches wider"},{3,3,4.8f},{0,34,40}},
 

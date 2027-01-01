@@ -22,7 +22,8 @@ static void broadcast(V3 at,float radius){
  trail={at,radius,11.f,int(mn(limit,trail.left+response))};
 }
 static bool lives(const Zed&z){return z.s>=horde::Chase&&z.s<=horde::Swipe;}
-static V3 me(){return{player.x,feet,player.z};}
+static bool meGone=false;static V3 meLay; // where he lies, once the camera is no longer on him
+static V3 me(){return meGone?meLay:V3{player.x,feet,player.z};}
 static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void seize(const Zed&);static bool (*staredByGuest)(V3)=nullptr;
 static bool stared(const Zed&z){ // whether anybody has it in view

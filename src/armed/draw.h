@@ -54,7 +54,7 @@ static void drawActor(const Actor& actor,int now,int pass,bool all){
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);
  glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,actor.mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,actor.matsWas);glBindVertexArray(va_);
  for(auto&p:pieces_){if(p.group>2?all||p.group!=3:p.group!=1&&!all)continue;glUniform4f(glGetUniformLocation(prog,"manIs"),p.mat==8?2:0,p.mat>=6&&p.mat<8,p.mat+1,all?0:1);if(pass!=2&&p.mat<8)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
- if(all){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,actor.gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,actor.gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
+ if(all&&now>=0){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,actor.gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,actor.gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
   const V3 ink=signalPaint[actor.ink&3];glUniform4f(glGetUniformLocation(prog,"ownInk"),ink.x,ink.y,ink.z,0);
   for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||!(actor.sig.held&&now==1?signalPart(p.name,actor.sig):!strncmp(p.name,guns[now].parts,strlen(guns[now].parts))))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
  glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
@@ -65,6 +65,7 @@ static void draw(int pass){
 #ifdef VEYRA_SQUAD
  for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true);
 #endif
+ for(auto& c:corpses)if(c.here&&size(c.at-V3{player.x,c.at.y,player.z})<120){drawActor(c.body,-1,pass,true);drawActor(c.part,-1,pass,true);}
  if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||photo);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
@@ -77,7 +78,7 @@ static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUn
  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[w].parts,strlen(guns[w].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
 static U program_(){return ready?prog:~0u;}
 static void after(){
- shadeLate=true;local.remember();
+ shadeLate=true;local.remember();for(auto& c:corpses)if(c.here){c.body.remember();c.part.remember();}
 #ifdef VEYRA_SQUAD
  for(auto& c:squadmates)if(c.visible)c.actor.remember();
 #endif

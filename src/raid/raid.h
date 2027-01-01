@@ -10,6 +10,7 @@ namespace raid{
 enum Phase{Off,Boat,Camp,Crossing,Heart,Breaking,Quiet_,Dead};static Phase phase=Off;static bool on=false,quick=false;static ::State before;static float clock_=0,black=0,rubyLeft=1,wave=-1,flicker=0,hurry=0,stepped=0,trailed=0;static int seamsLeft=3,pointed=-1;static V3 camp,ruby,above,beacon,landing;static float campYaw=0,shake_=0;static bool cine=false,lured=false;static U boltSeed=1;static float boltT=0;static float seamHp[3];
 static void (*askFlare)(V3)=nullptr;static float flareSays=0;static char flareLine[48];
 static void announceFlare(int left,bool none){flareSays=2.6f;if(none)snprintf(flareLine,48,"No flares left");else snprintf(flareLine,48,"%d flare%s left",left,left==1?"":"s");}
+static V3 struckFrom; // where the last blow came from
 static float nightfall=0,squall=0; // the hour and the weather this mission was given
 static bool hiddenOnWall[armed::gunsN];static bool holds(){for(int w=0;w<armed::gunsN;w++)if(armed::armed_have(w))return true;return false;}static int killedAt=0;
 struct Breakwater{
@@ -58,7 +59,7 @@ static void die(){
  horde::health=0;phase=Dead;clock_=0;armed::wantFire=armed::wantAim=false;
  memset(keys,0,sizeof keys);walkMode=0;hush();said[Dead1]=false;
 }
-static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==Dead||photo)return;int id=gifts::nearestPlayer(from);if(id<0)return;
+static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==Dead||photo)return;int id=gifts::nearestPlayer(from);if(id<0)return;if(id==gifts::local)struckFrom=from;
  gifts::hurt(id,much*rules::bite()*(1+mn(.44f,director.time/1500.f)));
  if(!gifts::living())die();
  if(id!=gifts::local)return;
@@ -67,6 +68,9 @@ static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==
   float*r=horde::rakeNow+k*4;r[0]=clamp(.5f+(side_>0?1:-1)*armed::any(.10f,.30f),.12f,.88f);r[1]=(side_>0?1.f:-1.f)*armed::any(.35f,1.05f);r[2]=1;r[3]=clamp(much/16,.45f,1)+int(armed::any(1,60));}
  if(director.breath<1){foley::send(much>20?foley::Pain:foley::Ache,.63f,1,0,.14f,foley::Dead,3);director.breath=2.4f;}float a=atan2(from.x-player.x,player.z-from.z)-player.yaw,soft_=lowShake?.35f:1.f;armed::kickTurn.hit({armed::any(-1,1)*1.2f*soft_,(float)sin(a)*-1.6f*soft_,(float)sin(a)*1.4f*soft_});player.pitch=clamp(player.pitch+armed::any(-.03f,.02f)*soft_,-1.45f,1.45f);if(horde::health>0&&horde::health<38&&horde::health+much>=38)remark(Hurt1);
 }
+}
+#include "last.h"
+namespace raid{
 static bool raidLives(){return on&&phase!=Dead&&!cine&&!photo;}
 static float shot(V3 o,V3 d,float reach,bool rifle);
 static void thrown(const Zed& z,V3 way){ // somebody landed on you
@@ -116,7 +120,7 @@ static void setSky(){
  if(sky==rules::Storm){squall=1;player.hour=16.6f;player.cloud=.97f;player.rain=.82f;player.mist=.26f;player.wind=.92f;player.preset=3;}
 }
 static void begin(U sessionSeed=0){
- gifts::clearFlares();nextStalk=armed::any(55,85);nextWake=24;dread=0;
+ gifts::clearFlares();clearDead();nextStalk=armed::any(55,85);nextWake=24;dread=0;
  if(!on&&!sessionSeed){rules::now=rules::wanted;rules::now.wild=wildWanted;}
  if(on||photo||islandAsked||!horde::ready)return;ware::load();gifts::init(sessionSeed?sessionSeed:hash1(seed+U(elapsed*1000)),true);tide=Breakwater();armed::charge=0;oldLamp=lampOn;before=player;savedWalk=&before;on=true;foley::mission=true;director=Director();called=hunting=0;horde::killed=horde::heads=0;raidAsked=false;lowMotion=calmPaper;lowFlash=calmFlash;armed::softShake=lowShake=calmShake;horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::fade=0;hush();radioRest=0;trail={};hand=Hand();still=0;tired=0;lungs=1;spent_=false;memset(said,0,sizeof said);telling=Telling();for(int w=0;w<armed::gunsN;w++)armed::have[w]=hiddenOnWall[w]=false;if(armed::on)armed::bring(false);armed::next_=0;armed::curtain=false;for(bool&h:armed::have)h=true;armed::bring(true); // every gun is carried from the start, the M4 in your hands
  RNG r{sessionSeed?sessionSeed:hash1(seed*13u+U(elapsed*1000)*7u+1)};r.next();director.random.v=r.v;director.start(Calm,director.draw(8,14));director.storm=director.draw(90,135);heartOf();RNG place_{layoutKey};place_.next();beach(place_,ruby);build(seed^layoutKey);ways_();settle_(camp,ruby,r,1);outposts(place_);thing[RubyT]={true,ruby,Q(),.55f,thing[RubyT].first,thing[RubyT].n,{}};
@@ -124,7 +128,7 @@ static void begin(U sessionSeed=0){
  V3 p=atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();setSky();
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;}
 static void leave(){
- if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);gifts::clearFlares();armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;horde::knocked=nullptr;staredByGuest=nullptr;dread=0;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
+ if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);gifts::clearFlares();clearDead();armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;horde::knocked=nullptr;staredByGuest=nullptr;dread=0;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;} // the same island, the same beach
 // ---- The stone -------------------------------------------------------------------------
@@ -212,7 +216,7 @@ static bool use(){
  armed::rigs[w].sample(cut.a,armed::pose);armed::play({cut},armed::Drawing,.02f);
  armed::man::placed=false;armed::inspect=first;armed::pickup=seconds;return true;}
 static void tick(float dt,bool replica=false){
- if(!on)return;dt=mn(dt,.05f);
+ if(!on)return;dt=mn(dt,.05f);deadTick(dt);
  if(phase==Camp||phase==Crossing||phase==Heart)visionTick(dt);else still=0;
  if(float k=flowing();k<1){if(k<=0){radio(dt);return;}dt*=k;}
  tide.cool=mx(0,tide.cool-dt);
@@ -339,6 +343,6 @@ hots=0;for(auto&b:gifts::blazes)if(b.left>.15f&&hots<56)hot[hots++]={b.p,b.r};
   break;}
  case Breaking:break;
  case Quiet_:black=mx(0,black-dt*.4f);if(clock_>26&&clock_<32&&!talking())say(Reactions+58+int(director.landed*2>=director.fired));if(clock_>75&&!talking()&&!menu){menu=1;showMap=0;turnTo(PageFallen);clock_=-1e6f;}break;
- case Dead:black=mn(1,black+dt*.45f);if(clock_>2.2f)say(Dead1);if(clock_>6.5f&&!menu){menu=1;showMap=0;turnTo(PageFallen);}break;
+ case Dead:if(clock_>6.2f)black=mn(1,black+dt*.5f);if(clock_>3.2f)say(Dead1);if(clock_>9.f&&!menu){menu=1;showMap=0;turnTo(PageFallen);}break;
  default:break;}}
 }
