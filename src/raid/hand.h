@@ -35,7 +35,7 @@ static void visionTick(float dt){
  auto& b=gifts::self();auto& h=hand;bool on_=holding();
  if(on_&&still<=0){waitedFor=0;foley::send(foley::Suck,.62f,.55f,0,.4f);foley::send(foley::Hollow_,.52f,.50f,0,-.6f,foley::Guns,3,.30f);armed::wantFire=armed::wantAim=armed::pulled=false;horde::sting=0;
   // The stone speaks first, once in a while.
-  if(phase!=Heart&&h.seen%2==0)for(int k=0;k<3;k++)if(!said[Reactions+75+k]){hush();say(Reactions+75+k);break;}}
+  if(phase!=Heart&&!talking()&&h.seen%2==0)for(int k=Reactions;k<Ask1;k++)if(lines[k].who=='X'&&!said[k]){say(k);break;}}
  float was=still;still=clamp(still+(on_?dt/.60f:-dt/.50f));if(lowMotion&&on_&&still>.3f)still=mx(still,.98f);
  if(was>0&&still<=0&&on){director.immunity=mx(director.immunity,1.6f);if(!gifts::client)for(auto& q:gifts::party)if(q.active)q.grace=mx(q.grace,1.4f);foley::send(foley::Surge_,.40f,.8f,0,.4f);}
  h.soak+=dt;h.dusk+=dt;

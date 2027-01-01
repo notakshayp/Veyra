@@ -87,6 +87,8 @@ static Q nod(float up){return spin({1,0,0},-up);}
 static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.x,player.z)-feet)<.55f;}
 // The immutable meshes and animation clips are shared. Each soldier owns his
 // IK, stride history, recoil pose, and current/previous skinning palettes.
+struct Winch { V3 offset{},previous{},hook{},harness{};V3 pull{};float grip=0,load=0,time=0;bool attached=false,inside=false; };
+static Winch winch[5]; // four remote slots and the local view
 struct Driver{
  int gun,foot;
  Act action;
@@ -94,6 +96,7 @@ struct Driver{
  float x,z,yaw,pitch,feet,eye,stride,aim,run,shouldered,pickup,dip,lift;
  Pose root;
  const Pose* pose;
+ int slot=4;
 };
 struct Actor{
  Signal sig;Reach sigHand;int ink=0; // the signal pistol, when it is out, and what the left hand does about it
@@ -336,6 +339,31 @@ void solve(float dt,const Driver& p){
  // Loose pouches lag a little behind the hips.
  {V3 h=bone[Hip].p+anchor,nv=(h-hp)*(1/mx(dt,1e-3f));hp=h;if(size(nv)>30)nv=hv={0,0,0};V3 ac=hipQ.back().turn(nv-hv);hv=nv;loose.go({clamp(ac.z*.035f,-.3f,.3f),0,clamp(-ac.x*.035f,-.3f,.3f)},17,.28f,dt);V3 l=loose.at();
   for(int k=0;k<4;k++){Q q=bone[Hip].q*spin({1,0,0},clamp(l.x,-.35f,.35f)*(k==1||k==2?.45f:1))*spin({0,0,1},clamp(l.z,-.35f,.35f));V3 at_=bone[Hip].at(bind[Pouch+k*2]-bind[Hip]);bone[Pouch+k*2]={at_,slerp(bone[Hip].q,q,.5f)};bone[Pouch+k*2+1]={bone[Pouch+k*2].at(bind[Pouch+k*2+1]-bind[Pouch+k*2]),q};}}
+ // Release the foregrip, catch the cable and let the legs trail under load.
+ const auto& w=winch[p.slot];
+ if(w.grip>0&&!w.inside){
+  auto swivel=[&](int first,int end,V3 pivot,Q q){
+   for(int b=first;b<end;b++){auto& j=bone[b];j.p=pivot+q.turn(j.p-pivot);j.q=q*j.q;}
+  };
+  V3 axis=aimQ.turn({1,0,0}),pivot=bone[ArmR+Up1].p;
+  Q lower=spin(axis,(.92f+.08f*sinf(w.time*3))*w.grip);
+  swivel(ArmR+Up1,LegL,pivot,lower);
+  for(int g=0;g<8;g++)for(int j=0;j<4;j++){
+   float* m=gunMats+12*g+j;V3 center=j==3?pivot:V3{};
+   V3 v=center+lower.turn(V3{m[0],m[4],m[8]}-center);m[0]=v.x;m[4]=v.y;m[8]=v.z;
+  }
+  V3 sh=bone[ArmL+Up1].p,target=bone[Spine2].p+w.pull*.57f+aimQ.turn({.045f,0,.065f});
+  auto bent=reach(sh,target,aimQ.turn({.72f,.03f,.51f}),bind[ArmL+Up1],bind[ArmL+Fore1],bind[ArmL+Hand],{0,0,-1});
+  swivel(ArmL+Up1,ArmR,sh,slerp(Q(),arc(bone[ArmL+Fore1].p-sh,bent.mid-sh),w.grip));
+  V3 elbow=bone[ArmL+Fore1].p;
+  swivel(ArmL+Fore1,ArmR,elbow,slerp(Q(),arc(bone[ArmL+Hand].p-elbow,bent.end-bent.mid),w.grip));
+  swivel(Neck1,ArmL,bone[Neck1].p,spin(axis,-.45f*w.grip));
+  for(int j=0;j<2;j++){
+   int b=LegL+6*j;V3 across=hipQ.turn({1,0,0});float rock=sinf(3*w.time+PI*j);
+   swivel(b,b+6,bone[b].p,spin(across,-(.36f+.16f*rock+.22f*j)*w.load));
+   swivel(b+Calf1,b+6,bone[b+Calf1].p,spin(across,(.56f+.18f*rock+.31f*j)*w.load));
+  }
+ }
  for(int b=0;b<Bones;b++)put(mats+b*12,bone[b].q,bone[b].p,bind[b],(b>=ArmL+Hand&&b<ArmR)||(b>=ArmR+Hand&&b<LegL)?handSize:1);
  if(fresh_){memcpy(matsWas,mats,sizeof mats);memcpy(gunWas,gunMats,sizeof gunMats);anchorWas=anchor;fresh_=false;}
 }
@@ -344,6 +372,9 @@ void solve(float dt,const Driver& p){
 #include "corpse.h"
 namespace armed{namespace man{
 static Actor local{};
+// The winch moves the visible actor, including old-frame motion vectors.
+// The host continues to test boarding against the actual pad position.
+static void releaseWinches(){for(auto& w:winch)w=Winch{};}
 static auto& anchor=local.anchor;
 static auto& anchorWas=local.anchorWas;
 static auto& vel=local.vel;
@@ -375,7 +406,7 @@ static auto& fresh_=local.fresh_;
 static void step(float dt){
  if(!on)return;
  local.sig=signal_;local.ink=signalInk;if(signal_.held){static Pose b[52];memcpy(b,pose,sizeof b);local.sigHand=signalPose(signal_,b,sinceShot);}
- local.solve(dt,{now,foot,act,airborne,false,player.x,player.z,player.yaw,player.pitch,feet,
+ local.solve(dt,{now,foot,act,airborne||winch[4].offset.y>.16f,false,player.x,player.z,player.yaw,player.pitch,feet,
   eyeHeight,stride,aim,run,shouldered,pickup,dip.x,lift.x,root,pose});
 }
 #ifdef VEYRA_SQUAD

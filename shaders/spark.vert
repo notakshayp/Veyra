@@ -17,6 +17,23 @@ void main(){
   paint=vec4(far_?fract(more.y)/.996:floor(more.y)/255.,seed,more.w+(far_?ds:0.),far_?lb:la);
   seen=p;core=b-a;lies=t;dryFilm=time;kind_=vec4(k,s,px,l);gl_Position=project(p);return;
  }
+ if(k>13.5){
+  vec3 delta=way.xyz;
+  p+=delta*(.5+.5*c.y);
+  vec3 right_=cross(delta,eye-p);
+  float px_=distance(p,eye)*lens*pixelY;
+  p+=(length(right_)>.0001?normalize(right_):side)*c.x*max(s,1.58*px_);
+  paint=tint;seen=p;kind_=vec4(k,s,px_,0.);gl_Position=project(p);return;
+ }
+ if(k>12.5){
+  // Conservative bounds only. The fragment intersects the world-space capsule.
+  lies=normalize(way.xyz);
+  vec3 mid=p-lies*(.5*more.y),viewDir=normalize(mid-eye);
+  float px=distance(mid,eye)*lens*pixelY;
+  float bound=.54*more.y*length(cross(viewDir,lies))+3.*max(px,s);
+  p=mid+(side*c.x+up*c.y)*bound;
+  paint=tint;seen=p;kind_=vec4(k,s,more.y,px);gl_Position=project(p);return;
+ }
  if(k>11.5){ // thrown earth, standing where it was struck. more.x mirrors it
   vec3 d=normalize(way.xyz),to=normalize(eye-p),w=cross(d,to);w=length(w)>.05?normalize(w):side;p+=d*(c.y*.5+.5)*s*2.*.94-d*s*.10+w*c.x*s;local=vec2(more.x>3.14?-c.x:c.x,c.y);
   vec3 l=ambient()*1.1+solar()*(.35+.55*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 q;l+=torchOn(p,q)*.7;}if(abs(flashAt.w)>.001){vec3 q;l+=flashOn(p,q)*.5;}

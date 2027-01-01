@@ -108,14 +108,16 @@ static void ambience(float dt,float distance){
  unease::danger=mix(unease::danger,clamp(mx(D.fear,hunting/30.f)),mn(1,dt*2));
  float rain=sm(D.storm,D.storm+18,D.time)*(1-sm(D.storm+52,D.storm+87,D.time));
  player.rain=mx(rain*.76f,squall*.72f);player.wind=.33f+.31f*D.fear+.27f*mx(rain,squall);
- player.cloud=mn(.96f,(nightfall>20?.44f:.66f)+.24f*mx(rain,squall*1.15f)+.08f*D.fear);
- player.mist=.065f+.23f*D.fear+.16f*rain+.08f*near;
+ const bool clearDay=rules::now.sky==rules::ClearDay;
+ player.cloud=clearDay?.18f+.57f*rain+.045f*D.fear:mn(.96f,(nightfall>20?.44f:.66f)+.24f*mx(rain,squall*1.15f)+.08f*D.fear);
+ player.mist=clearDay?.031f+.062f*D.fear+.18f*rain+.03f*near:.065f+.23f*D.fear+.16f*rain+.08f*near;
  float dusk=sm(0,1,mx(D.time/380.f,1-distance/mx(1,len(camp.x-pad.x,camp.z-pad.z))));
- player.hour=mx(player.hour,mn(player.hour+dt*.024f,17.35f+1.85f*dusk));
+ player.hour=mx(player.hour,mn(player.hour+dt*.024f,clearDay?14.6f+1.7f*dusk:17.35f+1.85f*dusk));
  (void)near;
 }
 static void setSky(){
  nightfall=squall=0;int sky=rules::now.sky;if(sky==rules::Any)sky=int(hash1(U(elapsed*1000)+91u)%3);
+ if(sky==rules::ClearDay){player.hour=14.6f;player.cloud=.18f;player.mist=.031f;}
  if(sky==rules::Night){nightfall=22.2f;player.hour=21.7f;player.cloud=.42f;lampOn=true;}
  if(sky==rules::Storm){squall=1;player.hour=16.6f;player.cloud=.97f;player.rain=.82f;player.mist=.26f;player.wind=.92f;player.preset=3;}
 }
@@ -127,12 +129,12 @@ static void begin(U sessionSeed=0){
  cine=false;killedAt=horde::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=lab?fromLab(standIn(gifts::local)):atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();setSky();
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;
- if(!homeGround){for(int i=0;i<6;i++)horde::onGround(fromLab({armed::any(-1.5f,1.5f),.4f,armed::any(-4.2f,-.8f)}),armed::any(.14f,.38f));if(!quick)wakeUp();else beamUp=1;for(int k=Lab1;k<=Lab7&&!quick;k++)say(k);if(quick)said[Lab7]=true;}}
-static void leave(){wake_.t=-1;rotorWash[3]=0;droneOn=gone_=shownEnd=false;
+ if(!homeGround){for(int i=0;i<6;i++)horde::onGround(fromLab({armed::any(-1.5f,1.5f),.4f,armed::any(-4.2f,-.8f)}),armed::any(.14f,.38f));if(!quick)wakeUp();else beamUp=1;if(!quick)gap=1.18f;for(int k=Lab1;k<=Lab7&&!quick;k++)say(k);if(quick)said[Lab7]=true;}}
+static void leave(){armed::man::releaseWinches();wake_.t=-1;rotorWash[3]=0;droneOn=gone_=shownEnd=false;
  if(!on)return;hush();cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);gifts::clearFlares();clearDead();armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;wake_=Wake();ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;horde::knocked=nullptr;staredByGuest=nullptr;dread=0;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
-static void again(){if(!on)return;leave();quick=true;begin();quick=false;} // the same island, the same beach
-static void sparks(std::vector<float>&fx){if(!on)return;gifts::drawEffects(fx);beacon_(fx);}
+static void again(){if(!on)return;leave();quick=true;begin();quick=false;static unsigned nextCall;int exchanges[]={7,3,6};tell(exchanges[nextCall++%3]);} // the same island, the same beach
+static void sparks(std::vector<float>&fx){if(!on)return;gifts::drawEffects(fx);beacon_(fx);drawCables(fx);}
 static float shot(V3 o,V3 d,float reach,bool rifle){
  if(director.salvo!=armed::shots){
   director.salvo=armed::shots;director.fired++;if(reportAt(o,armed::now,1)&&phase==Crossing)remark(Shot1);
@@ -240,6 +242,12 @@ hots=0;for(auto&b:gifts::blazes)if(b.left>.15f&&hots<56)hot[hots++]={b.p,b.r};
    if(D.broke){D.broke=false;if(D.armed){hush_=1;float a=armed::any(0,TAU);for(int i=0;i<3;i++)foley::send(i?foley::PaleHunt:foley::PaleCall,i?.62f:.95f,armed::any(.80f,1.02f),9*sinf(a+i*2.1f),9*cosf(a+i*2.1f),foley::Dead,3,i*.42f);foley::send(foley::Rush,.72f,.82f,0,6,foley::Dead,2,.5f);}}}
   bool loud=hunting>=8||D.stand>0;
   {if(phase==Crossing&&!talking()&&clock_>3)tell(0);if(horde::killed-killedAt>=1)tell(2);
+   if(phase==Crossing){
+    if(gifts::self().level>0)tell(4);
+    if(clock_>32&&hunting==0)tell(3);
+    if(clock_>66)tell(5);
+    if(clock_>100&&under_<260)tell(6);
+   }
    storyTick(dt,hunting>=3||D.stand>0||gifts::holding());}
   foley::radioLoss=.15f;
   // Drop stray transmissions immediately under fire, even before a full surge.
@@ -286,7 +294,7 @@ hots=0;for(auto&b:gifts::blazes)if(b.left>.15f&&hots<56)hot[hots++]={b.p,b.r};
    if(z.mind.mood==horde::Call){remark(Caller1);continue;}
    if(f<.93f||z.away>16||!horde::canSee(z.p.x,z.p.y+1.5f,z.p.z))continue;
    if(z.crawl>0)remark(Crawl1);
-   else if(!hunting&&z.mind.mood==horde::Rest)tell(3);
+   else if(!hunting&&z.mind.mood==horde::Rest)tell(1);
   }
   break;}
  case Breaking:break;

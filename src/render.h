@@ -83,7 +83,7 @@ static int shadowIndices;
 // Rings of square cells round the walker, each twice as coarse as the last.
 // The far rings are wide, so ridges two kilometres off are still drawn every
 // 8 m. The index buffer is cut into blocks and only those in view are drawn.
-static float lensNow();static bool worn();namespace surf{extern float view[4];}
+static void archiveSettings(float*);static float lensNow();static bool worn();namespace surf{extern float view[4];}
 struct Block_{float x0,z0,x1,z1;int first,count,level;}; // in cells
 constexpr int rings=8,ringWide[rings]={96,96,96,96,128,192,192,192};
 static std::vector<Block_> blocks_;static std::vector<GLsizei> drawN;static std::vector<const void*> drawAt;
@@ -536,6 +536,7 @@ auto&p=player;
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
   horde::findFaces();glUniform1i(glGetUniformLocation(post,"facesN"),horde::facesN);if(horde::facesN)glUniform4fv(glGetUniformLocation(post,"faces[0]"),horde::facesN,horde::faces);
   if(worn())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
+  float archive[4];archiveSettings(archive);glUniform4fv(glGetUniformLocation(post,"archive"),1,archive);
   quad(post);
   memcpy(prevCam,now,sizeof now);
  }

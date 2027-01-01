@@ -122,6 +122,75 @@ for(int gun=0;gun<5;gun++){
  for(auto&z:zed)if(lives(z))expect(int(z.mind.mood)==heard[gun][j++],"wake / investigate / ignore");
 }
 horde::clear();dens.clear();
+{
+ using namespace horde;
+ auto before_=horde::dice;auto mode_=rules::now;rules::now.hard=rules::Nightmare;
+ bool roles[5]={};V3 goal[5]{};bool stable=true;
+ for(unsigned i=1;i<500;i++){
+  Zed probe{};auto&m=probe.mind;probe.p=me()+V3{16,0,0};probe.pace=6;probe.tint=i;probe.age=3;
+  m.mood=Hunt;m.on=true;m.wary=9;m.heard=me();m.since=0;m.flank=.73f;
+  int role=temperOf(probe);if(roles[role])continue;
+  roles[role]=true;
+  for(int j=4;j>=0;j--){if(j<4)m.stepAge=.25f;hearStep(probe,me()+V3{0,0,1.5f*j});}
+  tactics(probe,.016f,16,me());goal[role]=m.goal;
+  stable&=m.commit>0?role==Interceptor||role==Flanker:true;
+ }
+ for(bool seen:roles)stable&=seen;
+ expect(stable&&goal[Interceptor].z<goal[Flanker].z-1.f&&size(goal[Rusher]-me())<.1f&&size(goal[Drifter]-me())>.5f,
+   "five stable temperaments with distinct direct, leading, wide and wandering targets");
+ bool valid=true;float peakMotion=0;int heads=0;
+ for(int i=0;i<castN;i++){
+  Zed z{};z.who=i;z.tint=i+123;z.mind.on=true;z.mind.mood=Hunt;z.p=me()+V3{0,0,-1.3f};z.away=1.3f;z.s=Swipe;
+  horde::vary(z);float closed=0,open=0;
+  for(int k=0;k<=53;k++){
+   z.age=z.t=k/60.f;horde::pose(z,1.f/60);z.fresh=false;
+   if(k==0)closed=z.jaw;if(k==21)open=z.jaw;
+   for(int b=1;b<bonesN;b++){
+    int p=horde::parent[b];
+    float error=absf(size(z.b[b].p-z.b[p].p)-size(z.J[b]-z.J[p])*z.tall);
+    valid&=error<.003f;
+    if(k>0&&b==Head)peakMotion=mx(peakMotion,size(z.b[b].p-z.was[b]));
+    z.was[b]=z.b[b].p;
+   }
+  }
+  heads+=open>closed+.11f&&z.jaw<open-.10f;
+ }
+ printf("facial cycles %d/%d, peak single-frame head displacement %.4f m\n",heads,castN,peakMotion);
+ expect(valid&&heads==castN&&peakMotion<.14f,"all cast members snarl and release without stretching bones");
+ horde::clear();
+ int i=horde::add(player.x,player.z-5,6,true);auto& jumper=zed[i];
+ jumper.p.y=feet;jumper.mind.on=true;jumper.mind.mood=Hunt;jumper.mind.leap=.351f;
+ jumper.mind.heard=me();jumper.mind.goal=me();jumper.mind.want=6;jumper.age=3;
+ horde::crowd(.029f);
+ expect(size(jumper.mind.leapTo)>6&&jumper.lift>0,"uneven delta crossing 360 ms launches once");
+ horde::clear();
+ int id=horde::add(player.x,player.z-1.32f,6,true);auto& victim=zed[id];
+ victim.mind.on=victim.mind.sees=true;victim.mind.mood=Hunt;victim.mind.want=6;
+ victim.p.y=feet;victim.s=Swipe;victim.age=3;victim.t=.21f;victim.stun=.22f;
+ victim.body=Regular;victim.v={};victim.mind.leap=-1;
+ horde::reactToHit(victim,Chest,victim.b[Chest].p,{0,0,-1},1.f);
+ float startZ=victim.p.z;
+ for(int k=0;k<9;k++){horde::crowd(1.f/60);victim.kick.age+=1.f/60;}
+ printf("mid-swing pushback %.3f m\n",startZ-victim.p.z);
+ expect(victim.p.z<startZ-.12f&&victim.p.z>startZ-.33f,"a hit displaces a striking attacker through ordinary movement");
+ horde::clear();horde::dice=before_;rules::now=mode_;
+}
+if(getenv("RING_TEST")){
+ for(int moving=0;moving<2;moving++){
+  int sides[3]={},far=0;
+  for(int i=0;i<32;i++){
+   player.yaw=i*TAU/32;vx=moving*6*sinf(player.yaw);vz=-moving*6*cosf(player.yaw);
+   director=Director();director.random.v=3291+i;horde::dice.v=186+i;
+   horde::clear();pack(12,me(),100);
+   for(auto&z:zed)if(lives(z)){
+    float d=(z.p.x-player.x)*sinf(player.yaw)-(z.p.z-player.z)*cosf(player.yaw);
+    sides[d>z.away*.45f?0:d<z.away*-.45f?2:1]++;far+=z.away>=96;
+   }
+  }
+  printf("%s front %d side %d rear %d distant %d\n",moving?"running":"stopped",sides[0],sides[1],sides[2],far);
+ }
+ return 0;
+}
 int at=0;
 for(int i=0;i<12;i++){
  player.yaw=i*PI/6;
@@ -259,7 +328,8 @@ expect(drift<.012f,"fall preserves joint lengths");
  auto press=[](int key){keyEvent(key,true);keyEvent(key,false);};
  horde::clear();hush();closeMenu();showMap=0;photo=false;
  wakeUp();press(13);
- expect(!waking()&&!menu&&beamUp>0,"skip the opening without entering the menu");
+ expect(!waking()&&!menu&&beamUp>0&&queued==1&&queue_[0]==Lab6,"skip clears the footage and retains Rao's pickup call");
+ hush();
 #ifdef VEYRA_BLOOD
  auto prior=lengthOf;lengthOf=[](int){return 2.f;};
  telling=Telling();radioRest=0;memset(said,0,sizeof said);

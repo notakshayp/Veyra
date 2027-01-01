@@ -94,7 +94,7 @@ struct World {
 static_assert(sizeof(World)<=payload);
 struct Infected {
  V3 at;U tint;uint16_t id;int16_t yaw;
- Byte look,skin,tall,mood,going,phase,time,prone,fall,flags,damage,spare; // look: body 2, step 2, shirt 3 bits
+ Byte look,skin,tall,mood,going,phase,time,prone,fall,flags,damage,gesture; // look: body 2, step 2, shirt 3 bits
 };
 constexpr int groupSize=32;
 struct Pack{U runId;int count;Infected item[groupSize];};
@@ -144,7 +144,7 @@ struct Person{
   Pose bones[52]{};armed::rigs[s.gun].sample(s.frame,bones);
   {auto now_=flareFrom(latest.quiet);auto& a=c.actor;if(now_.u>=0&&a.sig.held&&a.sig.u>=0)now_.u=mn(now_.u+.07f,a.sig.u+dt/armed::signalTakes*(now_.u>a.sig.u?1.5f:.7f));a.sig=now_;a.ink=i;if(a.sig.held&&s.gun==1)a.sigHand=armed::signalPose(a.sig,bones,1);}
   c.actor.solve(dt,{s.gun,int(s.footstep&1),armed::Act(s.act),bool(s.air),true,
-     s.at.x,s.at.z,s.yaw,s.pitch,s.at.y,s.eye,s.step,s.aim,s.run,s.shoulder,0,0,0,s.weapon,bones});
+     s.at.x,s.at.z,s.yaw,s.pitch,s.at.y,s.eye,s.step,s.aim,s.run,s.shoulder,0,0,0,s.weapon,bones,int(i)});
  }
 };
 struct Replica {V3 at;float yaw;uint64_t seq;double updated;};
@@ -340,6 +340,10 @@ static void sendCrowd(){
   b.at=z.p;b.tint=z.tint;b.id=i;b.yaw=int16_t(armed::man::round_(z.yaw)*10430);
   b.look=Byte((z.who&3)|z.kind<<2|z.shirt<<4);b.skin=Byte((z.sick?1:0)|(z.eaten?2:0)|(z.chilled?4:0)|(z.mind.dragged?8:0)|(z.who>>2&7)<<4);b.tall=normalized(z.tall-.5f);b.mood=z.s;
   b.going=normalized(z.going/12);b.phase=normalized(z.phase);b.time=normalized(z.t);
+  // Use the existing spare byte for intent, leading shoulder and
+  // takeoff progress. The host remains authoritative for all hits.
+  int leap=z.mind.leap<0?0:1+int(clamp(z.mind.leap/1.6f)*30+.5f);
+  b.gesture=Byte(int(z.mind.mood)|(z.mind.flank<0?4:0)|(leap<<3));
   b.prone=normalized(z.mind.prone);b.fall=normalized(z.slip.weight);
   b.flags=(z.slip.down?1:0)|(z.slip.side<0?2:0)|(z.crawl>0?4:0)|(z.mind.heavy?8:0)|
      (z.s==horde::Falling&&z.fall>=0&&horde::fall[z.fall].headHit?16:0);
@@ -381,6 +385,8 @@ static void crowdUpdate(const Message& m,int n){
   z.phase+=drift*.45f;z.phase-=floorf(z.phase);
   z.s=horde::Mood(b.mood);z.hp=float(b.damage);z.kind=b.look>>2&3;z.sick=b.skin&1;z.eaten=b.skin&2;z.chilled=b.skin&4;z.mind.dragged=b.skin&8;z.going=b.going*12.f/255;
   z.t=b.time/255.f;z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
+  z.mind.mood=horde::Will(b.gesture&3);z.mind.flank=b.gesture&4?-.7f:.7f;
+  int leap=b.gesture>>3;z.mind.leap=leap?(leap-1)*(1.6f/30.f):-1.f;
   z.slip.down=b.flags&1;z.slip.weight=b.fall/255.f;z.slip.side=(b.flags&2)?-1:1;
   z.slip.span=z.slip.down?1.43f:.64f;z.slip.time=z.slip.weight*.3f*z.slip.span;
  }
@@ -392,6 +398,7 @@ static void animateCrowd(float dt){
   auto& g=ghosts[i];if(!g.seq||now-g.updated>1.1){z.s=horde::Gone;continue;}
   float k=1-expf(-dt*21);auto next=armed::lerp(z.p,g.at,k);z.v=(next-z.p)*(1/mx(dt,.001f));z.p=next;
   z.yaw+=armed::man::round_(g.yaw-z.yaw)*k;z.age+=dt;z.t+=dt;
+  if(z.mind.leap>=0)z.mind.leap+=dt;
   z.away=armed::size(z.p-raid::me());z.mind.look=z.p+V3{2*sinf(z.yaw),1.45f,-2*cosf(z.yaw)};
   if(z.away<30&&(z.call-=dt)<0){horde::voice(0,z,.86f);z.call=horde::any(3,11);}
   horde::alive++;

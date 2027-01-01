@@ -10,12 +10,13 @@ for(int i=0;i<raid::linesN;i++){
  if(foley::spokenReady[i]){verify(foley::spoken[i]);++voices;}
 }
 for(auto&t:foley::pursuit)verify(t);
-for(auto&group:foley::cast)for(auto&t:group)verify(t);
+int throats=8;for(int i=0;i<8;i++)for(int j=0;j<foley::castSize[i];j++){verify(foley::cast[i][j]);++throats;}
 for(auto&t:foley::studio)if(!t.empty()){verify(t);++fx;}
-printf("%d voiced lines, %d effect mappings, 8 x 8 creature takes plus 8 pursuit efforts\n",voices,fx);
-if(voices!=43||fx!=40)fail("incomplete sound bank");
+printf("%d voiced lines, %d effect mappings, %d creature takes including pursuit\n",voices,fx,throats);
+if(voices<92||fx!=40||throats!=83)fail("incomplete sound bank");
 auto file=fopen((outDir+"/radio.pcm").c_str(),"wb");if(!file)fail("cannot write audition");
-for(int id:{raid::Shot1,raid::Go1,raid::Go2,raid::Seen,raid::Tall,raid::Hurt1}){
+for(int i=0;i<=raid::Dead1;i++)if(!foley::spokenReady[i])fail("missing mission dialogue");
+for(int id:{raid::Lab1,raid::Lab2,raid::Lab3,raid::Lab4,raid::Lab5,raid::Lab6,raid::Lab7,raid::Out1,raid::Out2,raid::Out3}){
  const auto&t=foley::spoken[id];verify(t);
  printf("%s %.2f s\n",raid::lines[id].id,t.size()/48000.);
  if(fwrite(t.data(),2,t.size(),file)!=t.size())fail("short recording");
@@ -31,13 +32,21 @@ for(auto&gun:foley::real)for(auto&take:gun){
 if(getenv("MIXTEST")){
  foley::ready=true;foley::mission=true;soundscape::engine.c[soundscape::Gain]=.65f;
  FILE* mix=fopen((outDir+"/action.pcm").c_str(),"wb");if(!mix)fail("cannot open mix");
- for(int f=0;f<600;f++){
+ raid::lengthOf=[](int id){return foley::spoken[id].size()/48000.f;};
+ raid::hush();raid::say(raid::Lab2);raid::say(raid::Lab6);
+ double dialog=0;int calls=0;
+ for(int f=0;f<900;f++){
+  raid::radio(1.f/60,f>=87&&f<340);
+  if(raid::saying==raid::Lab6)calls++;
+
   if(f%69==0)foley::send(foley::PaleHunt,.62f,1,(f/69)%2?.5f:-.5f,2,foley::Dead,1,0,1,(f/69)%8);
   if(f==210||f==254||f==260||f==266||f==429||f==441||f==453||f==465)
    foley::report(f<429?foley::ShotRifle:f==429?foley::ShotPump:f==441?foley::ShotAk:f==453?foley::ShotPistol:foley::ShotSmg,1.18f,1,foley::Woodland);
   short data[1600]={};foley::bus.render(data,800);
+  if(f>10&&f<62)for(auto q:data)dialog+=double(q)*q;
   if(fwrite(data,2,1600,mix)!=1600)fail("short mix");
  }
+ if(calls<180||dialog<1e8)fail("Rao lost in the mixer or interrupted by combat");
  if(fclose(mix))fail("cannot close mix");
 }
 puts("PASS radio");return 0;

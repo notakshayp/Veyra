@@ -1,14 +1,14 @@
 # Veyra · The Pale Shore
 
-## Playing 0.45.0
+## Playing 0.48.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
-You carry every gun from the start, with the M4 in your hands. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
+You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. Daylight and a clear view are the defaults on a fresh install. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
-The camera moves because the body under it does: breath, each boot coming down, weight in a turn, a stop that runs on a little, the shove of a shot a moment after the hands feel it. The gun is held apart from it. The mouse moves the hands first and the chest follows, so rounds go where the barrel points, not to the middle of the picture. Close to rock or a trunk the gun comes back into the body. The picture is a clean one, sharp to the rim of a very wide lens, with flares from the sun and the muzzle and, rarely, a slice of signal lost.
+The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 
-**Settings, Advanced camera** opens every number of it. **Look** switches between 4K stream, Clean, Cinema and Raw body camera. **Lens and light** holds field of view, fisheye, flare, glow, colour fringes, dark corners, soft edges and dirt. **Picture and signal** holds resolution, sharpness, exposure, shutter speed, grain, contrast, colour, white balance, glitches and static. Changes show at once behind the menu. **Copy my settings** puts all the numbers on the clipboard. **N** goes back to a clear view. The code is in `src/chest.h`, `shaders/finish.frag` and `shaders/present.frag`; the numbers are in `src/world.h`.
+Choose **Settings → Picture → Bodycam preset** for seven looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
 
 ### The crossing
 
@@ -55,7 +55,7 @@ Those are the base hearing ranges. Fire, the flamethrower and the lightning powe
 
 **Read the steel.** The small bronze rune on the receiver shapes belief into fresh ammunition. Its glow warms toward red as the magazine runs low. A pulse runs along the engraving as each reload finishes. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
 
-**Read the impact.** A white X confirms a hit, a longer red X confirms a kill and a split gold X confirms a headshot kill. Misses and hits on bodies already down leave the sight clear. Watch for a flinch, a head snapping back or a leg folding. Listen for a distinct close impact under the gun report. Rapid kills earn a bolt accent every third kill, with the chain dropping after 2.45 seconds. There is no visible chain counter. Blood can stay on the gun while ground traces fade. When you are hurt, use breathing, pain and the direction of the blow to decide when to back off. After 3.2 seconds without a hit, health recovers.
+**Read the impact.** A hit can stop a lunge, turn a shoulder or buckle a knee. Watch the direction of the recoil and listen for the impact under the gun report. Rapid kills earn a bolt accent every third kill. The chain drops after 2.45 seconds. The best streak appears on the solo extraction report. Blood can stay on the gun while ground traces fade. On Normal and Nightmare, sprinting slows or pauses healing.
 
 ### Three optional stands
 
@@ -63,7 +63,7 @@ Press **F** within 22 metres of a site to signal the stand. Walking past it in s
 
 ### The way out
 
-Reach the red smoke and the wait begins: a little under three minutes. They can hear you from all over, and they come from every side. The helicopter is in sight for the last half minute. When it is overhead and everyone still alive is within about thirty metres of the smoke, you are out; if somebody strays, it waits about half a minute and then leaves with whoever is there. The ending is seen from the air, and your results come up over it.
+Reach the red smoke and hold for 165 seconds. The helicopter appears in the last 32 seconds. When everyone still alive is within 30 metres of the smoke, the crew winches you aboard. If someone strays, the pilot waits up to 28 seconds and leaves with whoever is there. The score appears over the flight out.
 
 ### Dying
 

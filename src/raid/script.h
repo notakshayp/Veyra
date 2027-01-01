@@ -2,7 +2,7 @@
 // What is said on the radio. Each line has a name; a recording with that name
 // takes precedence over bundled radio takes (see rakt/README.md, "Your own voices").
 namespace raid{
-struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X Stone, L unknown transmission
+struct Line{const char*id;char who;const char*text;}; // who: R Rao, D Dispatch, F Finch, X Stone, L unknown transmission
 enum Say{Lab1,Lab2,Lab3,Lab4,Lab5,Lab6,Lab7,Way1,NoGun,Go1,Go2,Seen,Blind,Shot1,Tall,Caller1,Hurt1,Crawl1,Blood1,Hold1,Hold2,Hold3,Hold4,Hold5,Hold6,Out1,Out2,Out3,Out4,Dead1,Reactions,
  Ask1=Reactions+60,Ans1,Ask2,Ask3,Ans3,Ask3b,Ask4,Ask5,Ask6,Ans6,Ask6b,Ans6b,Ask7,Ans7,Ask7b,Ans7b,Ask8,Ans8,Ask9,Ask9b,Lost,linesN=Lost+12};
 static_assert(linesN<=128,"speech bank capacity");
@@ -10,22 +10,22 @@ static const Line lines[linesN]={
  {"lab1",'Y',"Rao? I just woke up, outside the lab. The bunker's sealed itself behind me."},
  {"lab2",'R',"Four? Thank God. We lost all of you at once. Who else got out?"},
  {"lab3",'Y',"Nobody. We were too late. It's out. The whole island is infected."},
- {"lab4",'F',"That's bad, mate. That's really bad."},
+ {"lab4",'D',"That's bad, mate. That's really bad."},
  {"lab5",'Y',"We need an extraction. Now."},
  {"lab6",'R',"I'm sending a helicopter. It can't land near you, so look for red smoke. That's your pickup point."},
  {"lab7",'R',"Get to that smoke, Four. Don't stop for anyone."},
  {"way1",'Y',"I see the smoke. That's a long way."},
- {"nogun",'R',"Four. The guns. You are not walking in there with your hands empty."},
- {"go1",'R',"See the red light? That's all the map you get. Everything we fly over that island comes back blank."},
- {"go2",'R',"Walk. Don't run unless you mean it. They hear running."},
- {"seen",'R',"Stop. Look at its eyes. Nobody's behind them. It can't see you, Four."},
- {"blind",'R',"They can't see you. Don't make a sound."},
- {"shot1",'R',"Ah, hell. They heard that."},
- {"tall",'R',"Some of them were the first team. I knew their names. Don't look for long."},
- {"caller1",'R',"That one's screaming for the others. They come to it. Don't let it finish."},
- {"hurt1",'R',"Four! Hey, hey. Breathe. I'm here."},
- {"crawl1",'R',"Legs don't stop them. I should have said."},
- {"blood1",'R',"I can see your trail from here. The whole ground's gone dark behind you."},
+ {"nogun",'D',"Four. The guns. You are not walking in there with your hands empty."},
+ {"go1",'D',"See the red light? That's all the map you get. Everything we fly over that island comes back blank."},
+ {"go2",'D',"Walk. Don't run unless you mean it. They hear running."},
+ {"seen",'D',"Stop. Look at its eyes. Nobody's behind them. It can't see you, Four."},
+ {"blind",'D',"They can't see you. Don't make a sound."},
+ {"shot1",'D',"Ah, hell. They heard that."},
+ {"tall",'D',"Some of them were the first team. I knew their names. Don't look for long."},
+ {"caller1",'D',"That one's screaming for the others. They come to it. Don't let it finish."},
+ {"hurt1",'D',"Four! Hey, hey. Breathe. I'm here."},
+ {"crawl1",'D',"Legs don't stop them. I should have said."},
+ {"blood1",'D',"I can see your trail from here. The whole ground's gone dark behind you."},
  {"hold1",'Y',"I'm at the smoke. Where are you?"},
  {"hold2",'F',"On my way. Just under three minutes. Stay there and stay alive."},
  {"hold3",'R',"They can hear you from all over. Keep your back covered."},
@@ -115,7 +115,7 @@ static const Line lines[linesN]={
  {"ask7b",'Y',"And?"},
  {"ans7b",'R',"We cut a piece off it."},
  {"ask8",'Y',"Is anyone coming back for me?"},
- {"ans8",'R',"Finch will be at the shore. I made him promise."},
+ {"ans8",'R',"Finch will be at the shore. I made her promise."},
  {"ask9",'Y',"There's a cave beside the water. The light goes in through the roof."},
  {"ask9b",'Y',"And if I don't come out?"},
  {"lost01",'L',"Is anybody still on this channel?"},
@@ -134,7 +134,8 @@ static const Line lines[linesN]={
 // One short exchange at a time, each waiting for its moment and for quiet. A
 // fight cuts it off, and it picks up at the line that was lost.
 struct Exchange{int line[5];};
-static const Exchange tale[]={{{Way1,Go2,-1}},{{Ask4,Seen,-1}},{{Ask5,Tall,-1}}};
+static const Exchange tale[]={{{Way1,Go2,-1}},{{Ask4,Seen,-1}},{{Ask5,Tall,-1}},
+ {{Ask3,Ans3,Ask3b,-1}},{{Ask6,Ans6,Ask6b,Ans6b,-1}},{{Ask7,Ans7,Ask7b,Ans7b,-1}},{{Ask8,Ans8,-1}},{{Ask1,Ans1,-1}}};
 constexpr int tales=sizeof tale/sizeof tale[0];
 static bool voiced(int k); // nobody but the soldier is ever only read: an exchange waits until its answers are recorded
 struct Telling{unsigned due=0,told=0;int now=-1,at=0;float calm=0,rest=0;bool spoken=false;};
@@ -187,13 +188,14 @@ static bool react(int base,int count=3){
 }
 static void hush(){telling.spoken=false;foley::radioEpoch.fetch_add(1);queued=0;saying=-1;left_=0;gap=0;}
 static float reading(int id){float s=lengthOf?lengthOf(id):0;return s>.3f?s:1.1f+.062f*strlen(lines[id].text);}
+static bool essential(int k){return (k>=Lab1&&k<=Lab7)||(k>=Hold1&&k<=Dead1);}
 static void radio(float dt,bool busy=false){
  radioRest=mx(0,radioRest-dt);
  if(busy){
-  if(saying>=0&&lines[saying].who!='X'){saying=-1;left_=0;foley::radioEpoch.fetch_add(1);}
-  int keep=0;for(int i=0;i<queued;i++)if(lines[queue_[i]].who=='X')queue_[keep++]=queue_[i];queued=keep;
+  if(saying>=0&&!essential(saying)&&lines[saying].who!='X'){saying=-1;left_=0;foley::radioEpoch.fetch_add(1);}
+  int keep=0;for(int i=0;i<queued;i++)if(essential(queue_[i])||lines[queue_[i]].who=='X')queue_[keep++]=queue_[i];queued=keep;
  }
- if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;if(subtitleSize<0&&lengthOf&&lengthOf(saying)<=0){saying=-1;return;}left_=reading(saying)+.05f;if(lines[saying].who!='Y'&&lengthOf&&lengthOf(saying)<=0)foley::send(foley::KeyDown,.45f);foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:.80f);}}
+ if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;if(subtitleSize<0&&lengthOf&&lengthOf(saying)<=0){saying=-1;return;}left_=reading(saying)+.05f;if(lines[saying].who!='Y'&&lengthOf&&lengthOf(saying)<=0)foley::send(foley::KeyDown,.45f);foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:essential(saying)?1.13f:.96f,1,0,0,foley::Speech,4);}}
 static bool talking(){return saying>=0||queued;}
 static bool voiced(int k){if(!lengthOf)return true;for(int i=0;i<5&&tale[k].line[i]>=0;i++){int id=tale[k].line[i];if(lines[id].who!='Y'&&lengthOf(id)<=0)return false;}return true;}
 static void tell(int k){telling.due|=1u<<k;} // its moment has come
@@ -201,7 +203,7 @@ static void storyTick(float dt,bool loud){
  auto& t=telling;t.calm=loud?0:t.calm+dt;t.rest=mx(0,t.rest-dt);
  if(loud){t.spoken=false;return;}                      // the line that was cut off is said again
  if(talking())return;
- if(t.now>=0&&t.spoken){t.spoken=false;++t.at;t.calm=0;if(t.at>=5||tale[t.now].line[t.at]<0){t.told|=1u<<t.now;t.now=-1;t.rest=11;}}
+ if(t.now>=0&&t.spoken){t.spoken=false;++t.at;t.calm=0;if(t.at>=5||tale[t.now].line[t.at]<0){t.told|=1u<<t.now;t.now=-1;t.rest=18;}}
  if(t.now<0){if(t.rest>0||t.calm<2)return;for(int k=0;k<tales;k++)if((t.due&~t.told)>>k&1&&voiced(k)){t.now=k;t.at=0;break;}if(t.now<0)return;}
  int id=tale[t.now].line[t.at];
  if(t.calm>(t.at?.55f:.9f)){say(id,false);t.spoken=true;}

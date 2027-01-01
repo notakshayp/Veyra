@@ -5,27 +5,6 @@ static bool combatCue(){if(raid::on&&raid::flareSays>0)return true;
  return raid::raidLives()&&(raid::phase==raid::Camp||raid::phase==raid::Crossing||raid::phase==raid::Heart)
   &&!armed::man::whole&&!raid::droneOn&&!menu&&!showMap&&!islandAsked&&!worldBusy&&raid::black<.45f;
 }
-static void drawSight(){
- float cx=ux*.5f,cy=uy*.5f,px=mx(1,1/unitPx);
- auto stroke=[&](float x,float y,float gap,float length,float weight,Color ink){
-  float a=cx+x*gap,b=cy+y*gap,c=a+x*length,d=b+y*length;
-  rule(a,b,c,d,weight+.74f*px,{.002f,.004f,.006f,ink.a*.76f});
-  rule(a,b,c,d,weight,ink);
- };
- // Nothing marks the centre of the view: a gun is aimed with its own sights.
- // Only a round that lands says so.
- using Hit=horde::Response;
- auto&hit=horde::response;
- if(hit.life<=0||hit.marker==Hit::None||worn())return; // nothing is drawn over what a camera records
- bool head=hit.marker==Hit::Headshot,kill=hit.marker==Hit::Kill;
- float left=hit.life/hit.duration,alpha=sm(0,.48f,left);
- Color ink=head?Color{1,.70f,.23f,alpha}:kill?Color{1,.22f,.14f,alpha}:Color{1,1,1,alpha};
- float gap=5+(head?10:kill?7:4)*left*left;
- for(int x:{-1,1})for(int y:{-1,1}){
-  stroke(x*.7071f,y*.7071f,gap,head?11:kill?9:6,(kill||head?1.12f:.85f)*px,ink);
-  if(head)stroke(x*.7071f,y*.7071f,gap+9,3.5f,px,ink);
- }
-}
 #include "cards.h"
 // A compass tape, small and plain, as on an old instrument. A red line on it is
 // where the smoke stands. No arrows, no numbers, nobody else.
@@ -40,7 +19,7 @@ static void drawStrip(){
  rule(cx,y-6,cx,y-.5f,2.9f,{0,0,0,.36f});rule(cx,y-5.4f,cx,y-1,1.3f,cream);
 }
 static void drawCombat(){
- veilA=1;shiftX=shiftY=0;drawSight();
+ veilA=1;shiftX=shiftY=0;
  if(worn()){ // what such a camera writes over its own picture
   static char day[16]={};if(!day[0]){time_t now=time(nullptr);strftime(day,sizeof day,"%Y-%m-%d",localtime(&now));}
   static float began=-1;static int wasRun=0;if(began<0||horde::killed<wasRun)began=elapsed;wasRun=horde::killed;int s=(int(player.hour*60)*60+int(elapsed-began))%86400;char t[64];Type a=sans(1,.9f);a.halo=7;a.around={0,0,0,.88f};Color ink{.97f,.98f,.96f,.96f};

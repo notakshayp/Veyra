@@ -44,7 +44,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.47.0"
+#define VEYRA_VERSION "0.48.0"
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
 static float lensNow();
@@ -78,7 +78,7 @@ static float snap(int i,float v){auto&k=knob[i];return clamp(k.lo+fl((v-k.lo)/k.
 static void say(int i,char*a){auto&k=knob[i];float v=dial[i];if(k.unit==Percent)sprintf(a,"%d%%",int(v*100+.5f));else if(k.unit==Degrees)sprintf(a,"%d\xC2\xB0",int(v+.5f));else if(k.unit==Kelvin)sprintf(a,"%d K",int(v+.5f));else if(k.unit==Speed)sprintf(a,"1/%d",speeds[int(v+.5f)]);else sprintf(a,absf(v)<.05f?"0":"%+.1f",v);}
 static float open(float dt){return dt>1e-4f?mn(1.6f,1/(speeds[int(clamp(dial[Shutter],0,8)+.5f)]*dt)):0;} // the share of a frame the shutter stays open
 static float zoom=0,freeX=0,freeY=0; // how far the gun points away from where the chest does, in radians
-static bool wanted=true;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
+static bool wanted=false;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
 inline float coveAt(float x,float z,float more=0){return seed==paleKey?sm(coveR+2.5f+more,coveR+more,len(x-coveX,z-coveZ)):0;}
 inline float noise(float x,float z,U k=0){
  int a=fl(x),b=fl(z);x-=a;z-=b;x=x*x*(3-2*x);z=z*z*(3-2*z);

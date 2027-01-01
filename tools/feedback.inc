@@ -7,8 +7,10 @@
     settled&=armed::dispersion(w,0,false,1,0)==0&&armed::dispersion(w,3,false,0,1)>0;
    say_(settled,"settled sights put the first ray on centre for all weapons");
    say_(combatCue(),"the combat overlay is active after pickup");
-   countM=0;drawSight();int idleMarks=countM;
-   say_(idleMarks==0,"nothing marks the centre of the view until a round lands");
+   auto cleanView=[](){
+    auto& h=horde::response;auto saved=h;countM=0;drawCombat();int with=countM;
+    h=Result{};countM=0;drawCombat();h=saved;return countM==with;
+   };
    auto*target=place_(7);
    auto&hit=horde::response;
    V3 d{0,0,-1},origin=horde::headTop(*target)-d*100;
@@ -18,7 +20,7 @@
    say_(hit.marker==Result::None&&lives(*target),"no marker on a distant miss");
    horde::shot(origin,d,120,true);hit.finish(.016f);
    say_(hit.marker==Result::Headshot&&!lives(*target),"confirmed headshot at 100 m");
-   {bool was=cam::wanted;cam::wanted=false;countM=0;drawSight();say_(countM==idleMarks+16,"gold split hit marker drawn in the clear view");cam::wanted=was;}
+   {bool was=cam::wanted;cam::wanted=false;say_(cleanView(),"no overlay on a confirmed hit in clear view");cam::wanted=was;}
    { // every number of the camera, and what a look is
     bool fits=true;for(int k=0;k<cam::Looks;k++)for(int i=0;i<cam::Dials;i++)fits&=cam::look_[k][i]>=cam::knob[i].lo-1e-4f&&cam::look_[k][i]<=cam::knob[i].hi+1e-4f&&absf(cam::snap(i,cam::look_[k][i])-cam::look_[k][i])<cam::knob[i].step*.3f;say_(fits,"every look can be reached with its sliders");
     float keep[cam::Dials];memcpy(keep,cam::dial,sizeof keep);bool named=true;for(int k=0;k<cam::Looks;k++){cam::wear(k);named&=cam::lookNow()==k;}cam::dial[cam::Flare]=1.9f;named&=cam::lookNow()==cam::Looks;say_(named,"a look knows its name, and one changed is your own");
@@ -36,7 +38,7 @@
    }
    { // the hands lead and the chest follows
     bool was=cam::wanted;float ease_=easeTop,yaw_=player.yaw,pitch_=player.pitch;easeTop=mn(easeTop,.9f);cam::wanted=true;cam::freeX=cam::freeY=0;bool menu_=menu;menu=0;
-    if(worn()){countM=0;int m=countM;drawSight();say_(countM==m,"nothing drawn over the body view when a round lands");}
+    if(worn()){say_(cleanView(),"nothing drawn over the body view when a round lands");}
     if(armed::strapped()&&!armed::busy()){
      float y0=player.yaw;V3 before=unit(armed::aimed());look(300,0);float want=300*player.sensitivity*mix(1.f,aimZoom*.86f,armed::aim)*horde::cling();
      say_(absf(player.yaw+cam::freeX-y0-want)<1e-4f&&cam::freeX>0,"the hands take their share of the mouse and none is lost");
@@ -55,8 +57,16 @@
    target->hp=250;
    horde::shot(chest-d*80,d,90,true);hit.finish(.016f);
    say_(hit.marker==Result::Body&&target->hp<250&&lives(*target),"body hit at 80 m");
+   {auto base=*target,jolt=base;float travel=0;
+    for(int i=0;i<12;i++){travel+=dot(d,horde::recoilStep(jolt.kick,1.f/60));jolt.kick.age+=1.f/60;}
+    auto pellet=*target;V3 push=pellet.kick.dir;float power=pellet.kick.power;
+    horde::reactToHit(pellet,horde::LUp,chest,{-1,0,0},1.5f);
+    say_(dot(push,pellet.kick.dir)>.99f&&power==pellet.kick.power,"a simultaneous pellet cannot stack or reverse a reaction");
+    jolt.kick.age=.074f;base.kick.age=1;horde::pose(base,1.f/60);horde::pose(jolt,1.f/60);
+    say_(travel>.065f&&travel<.34f&&dot(d,jolt.b[horde::Head].p-base.b[horde::Head].p)>.02f,"body hit drives the root and throws the head back");
+   }
    target->hp=1;horde::shot(chest-d*80,d,90,true);hit.finish(.016f);
-   say_(hit.marker==Result::Kill&&!lives(*target),"fatal body hit has its own marker");
+   say_(hit.marker==Result::Kill&&!lives(*target),"fatal body hit reported internally");
    horde::clear();countM=0;
    gifts::Build check;
    for(int n=0;n<90;n++)check.gain(gifts::unitKill);

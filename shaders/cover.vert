@@ -106,7 +106,9 @@ void main(){
   green=mix(green,green.yyz*vec3(.92,1.04,.9),.35*r.y);
   vec3 dry=reed?vec3(.30,.215,.095):wood?vec3(.20,.165,.070):mix(vec3(.36,.285,.135),vec3(.27,.185,.085),q.y);
   float ripe=smoothstep(.30,.96,age+(stalk?.35:0.)+.12*(q.w-.5));
-  vec3 c=mix(green,dry,ripe)*1.12;
+  // Drier clumps roll towards straw. Let deep wet growth cool off.
+  vec3 c=mix(green*vec3(.92,.99,1.13),dry,ripe)*1.09;
+  c*=mix(vec3(.83,.92,1.03),vec3(1.18,1.02,.81),smoothstep(.16,.87,age));
   // Older tips bleach together in patches while the wet roots stay green.
   float bleach=smoothstep(.48,.95,t+(.5-lush)*.45)*(.14+.46*ripe)*(1.-.65*wet);
   c*=mix(vec3(.77,.86,.83),vec3(1.),smoothstep(.04,.48,t));
@@ -161,7 +163,7 @@ void main(){
   float footprint=smoothstep(.12,.63,px/max(s,.03));
   float fade_=max(footprint,.84*smoothstep(3.,24.,dist));
   vec3 age_=mix(vec3(.81,.75,.57),vec3(.98,.97,.91),fract(id*43.));
-  uv=tex;tint=vec4(age_*(.62+.25*localN.z)*(1.-.82*fade_),1.);
+  uv=tex;tint=vec4(age_*(.53+.24*localN.z)*(1.-.93*fade_),1.);
   attr=vec4(localN.z,.55+.45*tex.y,tex.y,dist);
  }else if(mesh==7){
   // Litter lies in the same 25 cm lattice as the finest terrain mesh, so it

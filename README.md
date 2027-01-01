@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Veyra</h1>
-<p align="center">A horde shooter on an island made of mathematics, seen through a camera on your chest.<br>For Apple silicon Macs. Alone, or with up to three friends.</p>
+<p align="center">A horde shooter on an island made of mathematics, with an optional body camera.<br>For Apple silicon Macs. Alone, or with up to three friends.</p>
 <p align="center"><a href="https://github.com/notakshayp/Veyra/releases/latest"><b>Download for Mac</b></a> · <a href="docs/the-pale-shore.md">Guide</a> · <a href="docs/co-op-architecture.md">How co-op connects</a></p>
 
 ![Low sun over the headland, through the body camera](docs/sun.jpg)
@@ -27,7 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.47.0
+## Play · 0.48.0
+
+[Release notes](docs/releases/0.48.0.md) · [Combat, camera and performance audit](docs/0.48-audit.md)
 
 | Key | |
 | --- | --- |
@@ -44,7 +46,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | X | bring out the flare pistol, or put it away. Click fires it where you point |
 | Esc | menu |
 
-Choose **Settings → Picture → Bodycam preset** for seven looks. Patrol is the new default, Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
+The opening fades from grainy monochrome to clear daylight. Press **N** for the body camera. Choose **Settings → Picture → Bodycam preset** for seven looks. Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
 
 **Settings, Art style** switches to a drawn, anime look. It is an early preview: rough, and slower than the realistic one.
 

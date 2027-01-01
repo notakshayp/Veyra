@@ -44,7 +44,7 @@ static void leave(){ // back to the walk, exactly where it was left
 static void tick(float dt,bool replica=false){
  if(!on)return;dt=mn(dt,.05f);clock_+=dt;static float slow=1;slow+=((phase==Fallen?.22f:1.f)-slow)*(1-exp(-dt*5));float d=dt*slow;
  for(auto&z:zed)if(z.s>=Chase&&z.s<=Falling&&!z.fresh)for(int b=0;b<bonesN;b++)z.was[b]=z.b[b].p;
- if(!replica)crowd(d);elbows(d);for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){z.flinch.go({0,0,0},15,.55f,d);float was=z.phase;pose(z,d);if(z.away<16&&z.going>.8f&&((was<.5f)!=(z.phase<.5f))&&dice.next()<.55f){int k=foley::under.load();if(z.mind.on){
+ if(!replica)crowd(d);elbows(d);for(auto&z:zed)if(z.s>=Chase&&z.s<=Swipe){z.flinch.go({0,0,0},15,.55f,d);float was=z.phase;pose(z,d);z.kick.age+=d;if(z.away<16&&z.going>.8f&&((was<.5f)!=(z.phase<.5f))&&dice.next()<.55f){int k=foley::under.load();if(z.mind.on){
    float x=z.p.x,y=z.p.z;
    k=waterAt(x,y)>z.p.y+.02f?foley::Splash:inRock(x,y)?foley::Cave:z.p.y<3?foley::Sand:slopeAt(x,y)>.45f?foley::Stone:foley::Moss;
    float s=cos(player.yaw)*(x-player.x)+sin(player.yaw)*(y-player.z),f=sin(player.yaw)*(x-player.x)-cos(player.yaw)*(y-player.z);

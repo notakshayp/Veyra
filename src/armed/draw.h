@@ -49,8 +49,11 @@ static void load(const std::string&dir){
  std::vector<Vert>().swap(vtx);std::vector<unsigned>().swap(idx);ready=true;}
 // pass 0 is the world, 1 its mirror, 2 a shadow. In the player's own view only
 // the trunk and legs are drawn here: the arms and the weapon have their layer.
-static void drawActor(const Actor& actor,int now,int pass,bool all){
- use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);glUniform4f(glGetUniformLocation(prog,"stood"),actor.anchor.x,actor.anchor.y,actor.anchor.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),actor.anchorWas.x,actor.anchorWas.y,actor.anchorWas.z,0);
+static void drawActor(const Actor& actor,int now,int pass,bool all,const Winch* lift_=nullptr){
+ if(lift_&&lift_->inside)return;
+ V3 anchor_=actor.anchor,was_=actor.anchorWas;
+ if(lift_){anchor_=anchor_+lift_->offset;was_=was_+lift_->previous;}
+ use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);glUniform4f(glGetUniformLocation(prog,"stood"),anchor_.x,anchor_.y,anchor_.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),was_.x,was_.y,was_.z,0);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);
  glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,actor.mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,actor.matsWas);glBindVertexArray(va_);
  for(auto&p:pieces_){if(p.group>2?all||p.group!=3:p.group!=1&&!all)continue;glUniform4f(glGetUniformLocation(prog,"manIs"),p.mat==8?2:0,p.mat>=6&&p.mat<8,p.mat+1,all?0:1);if(pass!=2&&p.mat<8)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
@@ -63,10 +66,10 @@ static void draw(int pass){
  if(pass==2)shadeLate=false;
  if(!ready||!loaded)return;
 #ifdef VEYRA_SQUAD
- for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true);
+ for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true,&winch[&c-squadmates]);
 #endif
  for(auto& c:corpses)if(c.here&&size(c.at-V3{player.x,c.at.y,player.z})<120){drawActor(c.body,-1,pass,true);drawActor(c.part,-1,pass,true);}
- if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||photo||raid::droneOn);
+ if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||photo||raid::droneOn,&winch[4]);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
 // rest of the time every second frame will do, as for everything else.
@@ -86,8 +89,24 @@ static void after(){
 }
 static void shell(){ // a spent case, turned on a lathe, sixteen times over
  const float prof[][2]={{-.0225f,0},{-.0225f,.0046f},{-.0213f,.0048f},{-.0208f,.0041f},{-.0198f,.0041f},{-.0192f,.0048f},{.0120f,.0045f},{.0165f,.0032f},{.0225f,.0031f},{.0225f,.0025f},{.0060f,.0025f}};const int S=14,R=11;caseFirst=(int)index_.size();
- for(int c=0;c<16;c++){int base=(int)verts.size();for(int k=0;k<R;k++)for(int i=0;i<=S;i++){float a=TAU*i/S;int q=k?k:1;float dz=prof[q][0]-prof[q-1][0],dr=prof[q][1]-prof[q-1][1];V3 m=unit({(float)cos(a)*dz,(float)sin(a)*dz,-dr});Vert v{};v.x=prof[k][1]*cos(a);v.y=prof[k][1]*sin(a);v.z=prof[k][0];v.n[0]=(signed char)(127*m.x);v.n[1]=(signed char)(127*m.y);v.n[2]=(signed char)(127*m.z);v.n[3]=127;v.t[2]=127;v.t[3]=127;v.bone[0]=c;v.share[0]=255;verts.push_back(v);}
-  for(int k=0;k+1<R;k++)for(int i=0;i<S;i++){unsigned a=base+k*(S+1)+i,b=a+S+1;for(unsigned q:{a,b,a+1,a+1,b,b+1})index_.push_back(q);}}
+ // Duplicate rings at the rim and shoulder so the end cap normal never
+ // bleeds down the cylindrical wall. Keep a smooth tangent around each ring.
+ for(int c=0;c<16;c++)for(int k=0;k+1<R;k++){
+  unsigned base=unsigned(verts.size());
+  float dz=prof[k+1][0]-prof[k][0],dr=prof[k+1][1]-prof[k][1];
+  for(int end=0;end<2;end++)for(int i=0;i<S;i++){
+   float a=TAU*i/S,x=cosf(a),y=sinf(a);
+   V3 m=unit({x*dz,y*dz,-dr});const auto& ring=prof[k+end];
+   Vert v{};v.x=ring[1]*x;v.y=ring[1]*y;v.z=ring[0];
+   v.n[0]=(signed char)(127*m.x);v.n[1]=(signed char)(127*m.y);v.n[2]=(signed char)(127*m.z);v.n[3]=127;
+   v.t[0]=(signed char)(-127*y);v.t[1]=(signed char)(127*x);v.t[3]=127;
+   v.bone[0]=c;v.share[0]=255;verts.push_back(v);
+  }
+  for(unsigned i=0;i<S;i++){
+   unsigned a=base+i,b=base+(i+1)%S;
+   for(unsigned q:{a,b,a+S,b,b+S,a+S})index_.push_back(q);
+  }
+ }
  caseN=(int)index_.size()-caseFirst;}
 static void load(const std::string&dir){
  if(loaded||!loadKit(dir))return;shell();man::load(dir);picture(dir+"/field-paper.png",paperAtlas,false,true);picture(dir+"/field-ink.png",inkAtlas,false);{const char*b[]={"/gas-lick.png","/gas-billow.png","/gas-burst.png","/gas-smoke.png"};for(int i=0;i<4;i++)if(!picture(dir+b[i],gas[i],true))return;} // solved once by tools/fluid.cpp
@@ -168,7 +187,7 @@ static void draw(){ // after the world is resolved, before it is developed
  glActiveTexture(GL_TEXTURE0+16);glBindTexture(GL_TEXTURE_2D,light::depthT);glActiveTexture(GL_TEXTURE0);
  if(!fx.empty()){glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(sparkP);glUniform2f(glGetUniformLocation(sparkP,"sparkSize"),layerW,layerH);{const char*g[]={"gasLick","gasBillow","gasBurst","gasSmoke"};for(int i=0;i<4;i++){glActiveTexture(GL_TEXTURE0+72+i);glBindTexture(GL_TEXTURE_2D,gas[i]);glUniform1i(glGetUniformLocation(sparkP,g[i]),72+i);}glActiveTexture(GL_TEXTURE0);}glBindVertexArray(fxVA);glBindBuffer(GL_ARRAY_BUFFER,fxVB);glBufferData(GL_ARRAY_BUFFER,fx.size()*4,fx.data(),GL_STREAM_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,6,(int)fx.size()/16);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);}
  // Spent cases still in the air near the hands, then arms and weapon.
- {static float cb[56*12];memset(cb,0,sizeof cb);bool some=false;float k=armZoom()/lensNow();for(int i=0;i<16;i++){auto&s=cases[i];if(s.life<=0||s.lying)continue;V3 d=s.p-eyeAt();V3 v{dot(d,sd)*k,dot(d,u)*k,-dot(d,fr)};if(v.z>-.05f||v.z<-3.2f)continue;float hide=v.y<-1.1f?0:1,sc=(s.pistol?.40f:.55f)*hide;V3 ax[3]={s.q.turn({1,0,0}),s.q.turn({0,1,0}),s.q.turn({0,0,1})};for(int j=0;j<3;j++){V3 t=ax[j]*sc;if(j==2&&s.pistol)t=t*.62f;cb[i*12+j]=dot(t,sd);cb[i*12+4+j]=dot(t,u);cb[i*12+8+j]=-dot(t,fr);}cb[i*12+3]=v.x;cb[i*12+7]=v.y;cb[i*12+11]=v.z;some=true;}
+ {static float cb[56*12];memset(cb,0,sizeof cb);bool some=false;float k=armZoom()/lensNow();for(int i=0;i<16;i++){auto&s=cases[i];if(s.life<=0||s.lying)continue;V3 d=s.p-eyeAt();V3 v{dot(d,sd)*k,dot(d,u)*k,-dot(d,fr)};if(v.z>-.05f||v.z<-3.2f)continue;float hide=v.y<-1.1f?0:1,sc=(s.pistol?.36f:.47f)*hide;V3 ax[3]={s.q.turn({1,0,0}),s.q.turn({0,1,0}),s.q.turn({0,0,1})};for(int j=0;j<3;j++){V3 t=ax[j]*sc;if(j==2&&s.pistol)t=t*.62f;cb[i*12+j]=dot(t,sd);cb[i*12+4+j]=dot(t,u);cb[i*12+8+j]=-dot(t,fr);}cb[i*12+3]=v.x;cb[i*12+7]=v.y;cb[i*12+11]=v.z;some=true;}
   common();glBindVertexArray(va);if(some){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,cb);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),2);glDrawElements(GL_TRIANGLES,caseN,GL_UNSIGNED_INT,(void*)(size_t(caseFirst)*4));glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);}
   if(shown())pieces();}
  if(now==0&&shown()&&!gunHidden_){ // the lit ring in the window of the sight

@@ -33,7 +33,7 @@ static void overRadio(std::vector<float>&v,char who,U key){ // a small speaker, 
    for(size_t i=o.size();i-->d;)o[i]+=g*o[i-d];
   }
   v.swap(o);float z=0;for(float&x:v){z+=.54f*(x-z);x=z;}
- }else{
+ }else if(who!='Y'){
   float lo=0,mid=0,hi=0,high=0,env=.08f,hiss=0;
   float treble=1-expf(-TAU*(who=='F'?5350:4690)/48000),bass=1-expf(-TAU*198/48000);
   size_t lead=4600+int(r.next()*2400),tail=7300;
@@ -105,7 +105,7 @@ static void loadCast(NSString*base,NSString*voices){
   NSString*p=voices?ownFile(voices,lines[id].id):nil;if(!p)p=ownFile(cast,lines[id].id);
   std::vector<float> v;if(!p||!readSound(p,v))continue;
   overRadio(v,lines[id].who,id);if(v.size()<480)continue;
-  store(foley::spoken[id],v);foley::direct[id]=lines[id].who=='X';foley::spokenReady[id].store(true,std::memory_order_release);
+  store(foley::spoken[id],v);foley::direct[id]=lines[id].who=='X'||lines[id].who=='Y'||essential(id);foley::spokenReady[id].store(true,std::memory_order_release);
  }
 }
 static void prepareSpeech(NSString*data){

@@ -67,7 +67,7 @@ static void bodies(float dt){
    if(excess>0)for(int i=0;i<pointsN;i++)F.o[i].y+=excess;
   }
   float move=0;for(int i=0;i<pointsN;i++)move=mx(move,size(F.p[i]-F.o[i])/h);F.calm=move<.22f?F.calm+dt:0;standUp(F,z);
-  if(F.t<.16f){float k=F.t/.16f;k=k*k*(3-2*k);V3 slide_=z.b[Hips].p-F.from[Hips].p;for(int b=0;b<bonesN;b++)z.b[b].q=slerp(F.from[b].q,z.b[b].q,k);(void)slide_;}
+  if(F.t<.065f){float k=F.t/.065f;k=k*k*(3-2*k);V3 slide_=z.b[Hips].p-F.from[Hips].p;for(int b=0;b<bonesN;b++)z.b[b].q=slerp(F.from[b].q,z.b[b].q,k);(void)slide_;}
   if(F.headHit&&F.t<.34f){
    // Fast extension then a slack return. Keep the head attached to the neck.
    float shock=sm(0,.046f,F.t)*(1-sm(.055f,.20f,F.t));
@@ -162,16 +162,18 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
  std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(gifts::running?int(gifts::party[gifts::owner].val(gifts::Piercing)):0);
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*F.previousStep*2.2f);}F.calm=0;}if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);continue;}
-  float prior=z.hp;z.hp-=(gifts::damage?gifts::damage(q.who):1.f)*left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);V3 l=armed::man::yawQ(z.yaw).back().turn(d);z.flinch.hit(V3{-l.z*(q.bone>=Chest&&q.bone<=RHand?1.f:.4f),any(-1,1)*1.2f+(q.bone==LUp?2.f:q.bone==RUp?-2.f:0),-l.x*.8f}*(left*(q.head?14:12.5f)));z.v=z.v*(q.bone>=LThigh?.25f:.50f)+V3{d.x,0,d.z}*(left*.7f);if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
+  float prior=z.hp;z.hp-=(gifts::damage?gifts::damage(q.who):1.f)*left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);
+  float force=armed::now==3?1.40f:armed::now==2?1.19f:armed::now==1?.84f:1.f;
+  if(z.mind.on&&armed::rune(2)){force+=.45f;z.stun=mx(z.stun,.37f);}
+  if(z.kick.age>=.045f){
+   reactToHit(z,q.bone,q.at,d,left*force);
+   V3 out=z.kick.dir;z.v=z.v-out*mn(0,dot(z.v,out))+out*(.94f*z.kick.power);
+  }
+  if(q.bone>=LThigh)z.limp=mn(.75f,z.limp+.3f);
   if(z.mind.on){
    if(q.head)z.hp=0;
    
-   float mass=z.body==Brute?.52f:z.body==Stout?.76f:1.f;
-   float force=armed::now==3?3.6f:armed::now==2?1.95f:armed::now==1?.95f:1.4f;
-   if(q.bone>=LThigh){z.mind.knee=.5f;z.stun=mx(z.stun,.44f);}
-   if(armed::rune(2)){force+=3.3f;z.stun=mx(z.stun,.37f);}
-   z.v=z.v+d*(force*left*mass);
-   z.flinch.hit({-l.z*force,(q.at.x-z.p.x)*force*5,-l.x*force});
+   if(q.bone>=LThigh)z.stun=mx(z.stun,.44f);
    if(z.hp>0&&speak)speak(5,z,1);
    foley::send(q.head?foley::HitBone:foley::Flesh,.52f,q.head?1.3f:.9f,0,mn(24,z.away),foley::Dead,2);
    if(!q.head)foley::send(foley::Cloth,.32f,.85f,0,mn(16,z.away),foley::Dead,1);

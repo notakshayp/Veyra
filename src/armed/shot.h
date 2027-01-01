@@ -71,14 +71,10 @@ static void shoot(){
   kickAt.hit({0,.016f,.079f});kickTurn.hit({.065f,any(-.04f,.04f),.03f});return;
  }
  if(s.stuff!=Air)puff(s.p,s.n,s.stuff);lastStuff=s.stuff;lastFar=s.far;
- // Keep the first streak visible even at 25 fps. Its tail starts at the
- // muzzle, and its tip never travels through the surface hit by trace().
- V3 to=s.p-mz;float distance=size(to);
- if(distance>5){
-  float streak=clamp(distance*.14f,1.05f,3.8f);
-  Bit&t=bit(1,mz,{},.18f,.0038f); // fly() resolves the muzzle after the pose update
-  t.n=s.p;t.length=streak;t.glow=1;bool hot=!side()&&shots%5==0;
-  t.r=hot?13:3;t.g=hot?6:1.65f;t.b=hot?2:.8f;t.a=(hot?.50f:.13f)*(1-.46f*aim);
+ // The ray already dealt damage. Only occasional long rifle shots burn visibly.
+ if(!side()&&now!=3&&shots%5==0&&size(s.p-mz)>20.f){
+  Bit&t=bit(13,mz,{},.12f,.0036f);
+  t.n=s.p;t.length=.38f;t.glow=1;t.r=9;t.g=3.8f;t.b=1.45f;t.a=.52f;
  }
  // Flash, smoke, brass.
  // Spawn at the muzzle after recoil is evaluated. A slow frame previously
@@ -157,12 +153,10 @@ static void fly(float dt){
     i++;continue;
    }
    if(b.kind==8&&b.length<0){b.p=flashPlace+b.n;b.length=0;i++;continue;}
-   if(b.kind==1&&b.length>1){
-    V3 path=b.n-flashPlace;
-    float travel=mx(.01f,size(path)-b.length);
-    b.v=unit(path)*mn(490,travel/.055f);
-    b.life=mn(.18f,travel/mx(.001f,size(b.v)));
-    b.p=flashPlace+unit(path)*b.length;
+   if(b.kind==13){
+    V3 path=b.n-flashPlace;float span=size(path),start=mn(span,8.f);
+    b.v=unit(path)*780.f;b.life=mn(.12f,(span-start)/780.f);
+    b.p=flashPlace+unit(path)*start;
     i++;continue;
    }
   }

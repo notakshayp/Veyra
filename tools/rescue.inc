@@ -13,11 +13,22 @@
  sprintf(t,"held on, at most %d after you, first seen %.0f s before it came",peak,first_);say_(peak>=60&&route.limit==0&&seen_&&phase==raid::Heart,t);say_(!cine,"it waits for you to come back to the smoke");
  player.x=pad.x+1.5f;player.z=pad.z;resetMotion();gifts::self().hp=horde::health=100;for(int i=0;i<60*3&&!cine;i++){gifts::self().hp=horde::health=100;gifts::self().grace=1;::tick(1/60.f);}say_(cine&&aboard==1&&phase==Breaking,"and takes you when you do");
  V3 here_=me();int ring=0;for(auto& z:horde::zed)ring+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<75;sprintf(t,"with %d of them closing in",ring);say_(ring>=80,t);
- bool put_=true,over=true,drawn_=true;float hp_=gifts::self().hp;int close_=0;for(int i=0;i<60*6;i++){::tick(1/60.f);if(gone_)break;put_&=size(me()-here_)<.3f;over&=droneOn&&drone[1]-ground(drone[0],drone[2])>12;drawn_&=armed::on&&!armed::shown();int n=0;for(auto& z:horde::zed)n+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<14;close_=mx(close_,n);}
- say_(put_&&drawn_,"you stand where you stood, and can be seen");say_(over,"the camera is in the air");say_(gifts::self().hp>=hp_-.1f,"and nothing can hurt you now");sprintf(t,"%d of them get within reach",close_);say_(close_>=10,t);
+ bool put_=true,over=true,drawn_=true,taut=false;
+ float liftHeight=0,lowShot=1e5f,highShot=-1e5f,largestStep=0;V3 previousShip=flight_.p;
+ float hp_=gifts::self().hp;int close_=0;for(int i=0;i<60*6;i++){::tick(1/60.f);largestStep=mx(largestStep,size(flight_.p-previousShip));previousShip=flight_.p;
+ if(gone_)break;
+ auto& sling=armed::man::winch[4];
+ taut|=sling.attached&&sling.grip>.95f&&sling.load>.8f;
+ liftHeight=mx(liftHeight,sling.offset.y);
+ lowShot=mn(lowShot,drone[1]);highShot=mx(highShot,drone[1]);
+ put_&=size(me()-here_)<.3f;over&=droneOn&&drone[1]-ground(drone[0],drone[2])>2.39f;drawn_&=armed::on&&!armed::shown();int n=0;for(auto& z:horde::zed)n+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<14;close_=mx(close_,n);}
+ say_(put_&&drawn_,"the ground simulation stays anchored during boarding");
+ say_(taut&&liftHeight>6,"the harness takes the load and rises into the aircraft");
+ say_(largestStep<.15f,"no sudden jump from the hover height at takeoff");
+ say_(over&&highShot-lowShot>6,"the camera tracks the ascent and clears the terrain");say_(gifts::self().hp>=hp_-.1f,"and nothing can hurt you now");sprintf(t,"%d of them get within reach",close_);say_(close_>=10,t);
  run(1);say_(gone_&&!armed::on&&cine,"then you are gone");for(int i=0;i<60*12&&phase==Breaking;i++)::tick(1/60.f);say_(phase==Quiet_&&cine&&menu&&page==PageFallen&&black<.01f,"the result comes up over the island, not over black");
  V3 was_=flight_.p;float d0=drone[3];run(6);int left_=0;for(auto& z:horde::zed)left_+=lives(z)&&len(z.p.x-pad.x,z.p.z-pad.z)<90;sprintf(t,"behind it the helicopter flies on (%.0f m away) and %d of the dead are left there",size(flight_.p-pad),left_);say_(size(flight_.p-was_)>100&&drone[3]!=d0&&left_>=60,t);
- menu=0;raid::leave();say_(!droneOn&&!cine&&viewRoll==0,"and the camera comes back to you");
+ menu=0;raid::leave();say_(!droneOn&&!cine&&viewRoll==0&&!armed::man::winch[4].inside&&armed::man::winch[4].grip==0,"and the camera comes back to you");
  // Dead is dead.
  raid::leave();homeGround=true;raid::quick=true;raid::begin();raid::quick=false;run(.5f);V3 stood=me();gifts::self().grace=0;harm(500,me()+V3{1,0,0});run(.05f);say_(phase==raid::Dead&&loose.on&&armed::man::corpses[0].here&&!armed::on,"a killing blow drops the body and looses the camera");run(5);sprintf(t,"the camera comes to rest %.1f m from him",size(loose.p-stood));say_(loose.still&&size(loose.p-stood)<14&&loose.p.y-ground(loose.p.x,loose.p.z)>.33f&&loose.p.y-ground(loose.p.x,loose.p.z)<1.1f&&viewRoll!=0,t);say_(size(me()-stood)<.5f&&gifts::self().hp<=0,"he does not get up");run(6);say_(menu&&page==PageFallen,"and that is the end of it");menu=0;
  raid::again();run(.3f);say_(!loose.on&&!armed::man::corpses[0].here&&viewRoll==0&&gifts::self().hp>0,"a new try starts clean");}

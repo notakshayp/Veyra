@@ -118,7 +118,7 @@ static const char* helpOf(int i){
  case RowGuns:return "Shots, reloads and hits.";
  case RowDead:return "Everything the zombies say.";
  case RowBed:return "Sea, wind, rain and footsteps.";
- case RowVoices:return "Rao and Finch on the radio.";
+ case RowVoices:return "Rao, Finch and dispatch on the radio.";
  case RowTalkVolume:return "How loud your friends are.";
  case RowVoice:return "Hold to talk uses the key in Controls. It is off until you choose it.";
  case RowListen:return "Turn everyone off without leaving.";
@@ -138,6 +138,13 @@ static const char* helpOf(int i){
 }
 static bool helped(){return page==PageSettings||page==PageMission;}
 static bool wideMenu(){return page==PageSquad||page==PageTunnelGuide||page==PageCredits||roomy()||page==PageJoin||page==PageLobby||page==PageMission;}
+static bool evacReport(){
+#ifdef VEYRA_SQUAD
+ if(squad::inMission)return false;
+#endif
+ return page==PageFallen&&raid::on&&raid::phase==raid::Quiet_;
+}
+static float evacWidth(){return mn(1100,ux-68);}
 static float headOf(){return page==PageTunnelGuide?422:page==PageSquad?145:page==PageStart?150:page==PagePause?96:page==PageName?166:page==PageSettings?142:page==PageJoin||page==PageLobby||page==PageMission?122:page==PageFallen?92:88;}
 static Plate tabPlate[5];
 static float tallOf(int i,float row_){
@@ -150,6 +157,12 @@ static void layoutMenu(){
  if(page==PageCredits)y+=thanksN*thankStep()+8;
  for(int i:rows){if(i==RowBack||(i==RowResetTab&&roomy()))y+=8;float h=tallOf(i,row_);rowAt_[i]={menuX+menuPad-14,y,menuW-2*menuPad+28,h};y+=h;}
  menuH=y+(helped()?52:20);menuYy=band?mx(12,(uy-menuH)*.46f):mx(12,(uy-menuH)*.5f);
+ if(evacReport()){
+  menuYy=mx(12,uy-menuH-38);
+  float left=(ux-evacWidth())*.5f;
+  for(auto&r:rowAt_)if(r.w>0)r.x+=left-menuX;
+  menuX=left;
+ }
  for(auto&r:rowAt_)if(r.w>0)r.y+=menuYy;
  {float x=menuX+menuPad-14,w=(menuW-2*menuPad+28)/tabsN;for(int i=0;i<5;i++)tabPlate[i]=page==PageSettings&&i<tabsN?Plate{x+w*i,menuYy+80,w,38}:Plate{0,0,0,0};}
 }
@@ -278,7 +291,7 @@ static void drawTunnelGuide(float x,float y,float right){
 static void drawMenu(float dt){
  layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
- if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,menuW,menuH,18);
+ if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,evacReport()?evacWidth():menuW,menuH,18);
  if(page==PageStart){{auto&m=put(13,L+184,Y-34,150,150,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=fmodf(elapsed,600);m.a=.45f;m.b=0;}type(L-3,Y+72,"Veyra",82,cream,letters());type(L+1,Y+104,wayLines[wayChosen],mn(14.5f,14.5f*(menuW-menuPad-22)/mx(1,measure(wayLines[wayChosen],14.5f,1))),soft,serif());}
 #ifdef VEYRA_SQUAD
  else if(page==PageTunnelGuide)drawTunnelGuide(L,Y,X+menuW-menuPad);
@@ -298,7 +311,7 @@ static void drawMenu(float dt){
   type(L,Y+86,t,mn(16,16.f*(menuW-2*menuPad)/mx(1,measure(t,16))),page==PageLobby&&squad::countdown()>0?ember:cream);
  }
 #endif
- else type(L-1,Y+53,page==PageMission?"Mission":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"You made it out":"You died"):renaming?"Rename":"New world",35,cream,letters());
+ else type(L-1,Y+53,page==PageMission?"Mission":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"Extracted":"You died"):renaming?"Rename":"New world",35,cream,letters());
  if(page==PageSettings)for(int i=0;i<tabsN;i++){auto&q=tabPlate[i];bool on=tabAt(i)==tab;float mid=q.x+q.w*.5f;
   type(mid,q.y+24,tabNames[tabAt(i)],16,on?cream:soft,sans(.5f));rule(q.x+3,q.y+36,q.x+q.w-3,q.y+36,on?1.4f:.5f,on?ember:fade(soft,.35f));}
  if(helped()){const char*t=helpOf(sel);if(*t){float room=menuW-2*menuPad;type(L,Y+menuH-22,t,mn(14,14*room/mx(1,measure(t,14))),soft);}}
@@ -516,7 +529,7 @@ static void drawStats(){
 }
 // Optional accessibility captions. All combat information lives in the scene.
 static void drawCaptions(){
- veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":l.who=='Y'?"YOU":l.who=='L'?"UNKNOWN":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
+ veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='D'?"DISPATCH":l.who=='F'?"FINCH":l.who=='Y'?"YOU":l.who=='L'?"UNKNOWN":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-(point+5)*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),point,c,t);y+=point+5;}}
 }
 static void drawPhotoBar(){
@@ -682,6 +695,27 @@ static void drawResults(){
   for(int i=0;i<4;i++)if(board.present(i)){auto&r=board.rows[i];l[n++]={board.label(i),r.kills,r.heads,r.damage,r.runes,i==squad::link.slot};}}
 #endif
  if(!n){auto&b=gifts::self();l[n++]={"You",unsigned(mx(0,b.total)),unsigned(mx(0,b.heads)),unsigned(b.damageDealt+.5),unsigned(b.level),true};}
+ if(evacReport()){
+  shiftX=menuE.slide(-16);
+  float y=menuYy,x=menuX+menuW+42,right=menuX+evacWidth()-34,cell=(right-x)/4;
+  rule(x-32,y+28,x-32,y+menuH-28,.6f,fade(soft,.32f));
+  type(x,y+52,"The Pale Shore",29,cream,letters());
+  char row[80];snprintf(row,sizeof row,"%d:%02d",int(t)/60,int(t)%60);
+  type(right,y+52,row,24,cream,sans(1));
+  rule(x,y+73,right,y+73,.55f,fade(soft,.35f));
+  const char* titles[]={"Kills","Headshots","Accuracy","Best streak"};
+  unsigned scores[]={l[0].kills,l[0].heads,unsigned(mn(100,100.f*raid::director.landed/mx(1,raid::director.fired))+.5f),unsigned(horde::response.best)};
+  for(int j=0;j<4;j++){
+   snprintf(row,sizeof row,j==2?"%u%%":"%u",scores[j]);
+   type(x+cell*j,y+127,row,36,cream);
+   type(x+cell*j,y+151,titles[j],15,soft);
+  }
+  snprintf(row,sizeof row,"%s    /    %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"Normal":rules::now.size==rules::Huge?"Huge":"Smaller");
+  type(x,y+menuH-29,row,14,soft);
+  snprintf(row,sizeof row,"%u damage    /    %u %s",l[0].damage,l[0].runes,l[0].runes==1?"rune":"runes");
+  type(right,y+menuH-29,row,14,soft,sans(1));
+  shiftX=0;return;
+ }
  int best=0;for(int i=1;i<n;i++)if(l[i].kills>l[best].kills)best=i;
  float H=166+n*50+58,Y=(uy-H)*.5f;glass(X,Y,W,H,18);char a[80];int s_=int(t);
  type(X+30,Y+54,won?"Extraction report":"Last transmission",32,cream,letters());

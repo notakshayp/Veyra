@@ -429,6 +429,9 @@ void main(){later=uvec4(0u);
   float cut_=smoothstep(.18,.69,hollow+.32*seep+.38*geo.b-.26*ribs);
   float sunward=sat(.5+.55*dot(norm,sun));
   S*=mix(vec3(1.),mix(vec3(1.13,1.065,.98)*(.93+.24*sunward),vec3(.59,.66,.74),cut_),relief);
+  // Mineral runoff follows fissures instead of repeating with the albedo.
+  float iron=smoothstep(.39,.75,stain+.15*thick+.20*crack-.11)*relief;
+  S*=mix(vec3(1.),vec3(1.12,.91,.78),iron*(1.-seep));
   S*=1.-.42*seep;wetness=max(wetness,seep*.30*rock);
   S*=(1.+.42*tone1)*(1.-.62*crack);
   rockBump+=vec3(leanN.x,0.,leanN.y)*1.5;

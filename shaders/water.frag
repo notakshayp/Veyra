@@ -267,7 +267,13 @@ void main(){
   blur=max(blur,min(4.5,log2(max(1.,max(spread.x,spread.y)))));
   // Ripples smear a reflection towards the viewer far more than sideways.
   float smear=(.010+.05*ruffle)*smoothstep(.02,.45,-d.y)+.004;
-  blur+=fresh?.55+1.1*smoothstep(.10,.55,-d.y):.35;
+  // At low wind the near bank stays legible in the lake. Keep the
+  // gradient floor above for steep waves and the smaller mirror buffer.
+  if(fresh){
+   float calm_=(1.-smoothstep(.27,.81,wind))*(1.-smoothstep(.04,.52,rain));
+   smear*=mix(1.,.43,calm_);
+   blur+=mix(.55,.20,calm_)+.87*smoothstep(.10,.55,-d.y);
+  }else blur+=.35;
   vec3 mirror=.40*textureLod(mirrorTex,clamp(tc,.001,.999),blur).rgb
              +.30*textureLod(mirrorTex,clamp(tc+vec2(0.,smear),.001,.999),blur+.3).rgb
              +.30*textureLod(mirrorTex,clamp(tc-vec2(0.,smear*1.3),.001,.999),blur+.3).rgb;

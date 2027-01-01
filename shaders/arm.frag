@@ -32,7 +32,14 @@ void main(){
    float w=mix(1.25,.35,clamp(along/15.5,0.,1.)),hand=(1.-smoothstep(w-aa*.5,w+aa*.5,off))*step(-4.5,along)*step(along,15.8);hand=max(hand,1.-smoothstep(2.3-aa*.5,2.3+aa*.5,r));
    base=mix(base,mix(vec3(.30,.020,.010),vec3(.02),step(r,2.3)),hand);rough=mix(rough,.40,hand);
    base=mix(base,base*vec3(1.25,.55,.45),.55*smoothstep(.78,1.,kiln.y)*(.6+.4*sin(kiln.w*19.)));}
- }else if(cloth==2){base=vec3(.78,.50,.20);rough=.24;metal=1.;}
+ }else if(cloth==2){
+  float radius_=length(sewn.xy);
+  float inside_=step(.005,sewn.z)*(1.-smoothstep(.00250,.00288,radius_));
+  float neck=smoothstep(.012,.021,sewn.z);
+  float primer=(1.-smoothstep(.0016,.0024,radius_))*(1.-step(-.0224,sewn.z));
+  base=mix(vec3(.76,.49,.19),vec3(.53,.46,.36),primer)*(1.-.27*neck-.68*inside_);
+  rough=.24+.16*neck+.25*inside_;metal=1.-.76*inside_;
+ }
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.),n=n4.xyz*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));N=normalize(T*n.x+B*n.y+N*n.z);
   base=pow(a4.rgb,vec3(2.2));if(cloth>=3){
@@ -106,6 +113,15 @@ void main(){
  vec3 R=reflect(-v,W);float nv=max(dot(N,V),0.);vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);vec2 ab=vec2(-1.04,1.04)*(min(sq(1.-rough),exp2(-9.28*nv))*(1.-rough)+.0425-.0275*rough)+vec2(1.-rough*.0275-.572*rough,rough*.022);ab.x=1.-rough*.45;
  inside*=1.-.58*canopyNear;
  c+=(base*(1.-metal)*amb*occ+around(R,rough,dir,open)*F*ab.x*mix(occ,1.,.25)*sat(occ+.35*nv))*inside;
+ if(cloth==2){
+  // Dark receiver and a narrow strip of bright sky roll across the
+  // cylindrical wall as the case tumbles. The recessed primer is dull.
+  float rim_=1.-sat(nv),skyLine=1.-smoothstep(.06,.38,abs(R.y-.32));
+  float receiver_=smoothstep(.58,.95,dot(R,normalize(-side+front*.3)));
+  c*=mix(.48,1.08,smoothstep(-.75,.9,W.y))*(1.-.62*receiver_);
+  c+=ambient()*inside*base*metal*(.95*skyLine+.43*rim_*rim_);
+  c*=1.-.58*(1.-smoothstep(.0004,.0013,length(sewn.xy)));
+ }
  // Cloth keeps a pale edge where its fibres catch the sky.
  if(cloth==1||cloth==3)c+=base*ambient()*pow(1.-nv,3.)*.55*occ*inside;
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}

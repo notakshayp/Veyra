@@ -53,7 +53,11 @@ void main(){
   ao=mix(.42,1.,smoothstep(-.02,.10+.24*size,above))*(.80+.20*smoothstep(-.4,.5,y));
   // No dry stone returns more than about a quarter of the light.
   float shine=max(col.r,max(col.g,col.b));col*=min(1.,mix(.27,.24,1.-daylight())/max(shine,1e-3));
-  gloss=.018*(1.-mossy);
+  // Pale mineral inclusions break through on dry fractured edges.
+  float fleck=smoothstep(.60,.78,.62*c.r+.38*a.b);
+  float mineral=(1.-.76*woods)*fine*fleck*(1.-mossy)*(1.-shoreDamp);
+  col=mix(col,vec3(.24,.215,.178),.37*mineral);
+  gloss=.018*(1.-mossy)+.041*mineral;
   if(damp>.005&&dist<76.){
    vec3 V=normalize(eye-world);float exposure=1.-.76*woods;
    float sheet=damp*(.35+.65*smoothstep(.16,.73,a.g+c.g*.38))*(1.-.7*mossy),f=pow(1.-sat(dot(V,n)),5.);

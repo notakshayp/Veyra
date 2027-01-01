@@ -11,7 +11,12 @@ void main(){
  col*=1.+close*(.14*(1.-smoothstep(.02,.2,edge))-.09*edge+.05*sin(uv.x*23.));
  col=mix(col,col*vec3(1.24,1.04,.72),close*smoothstep(.72,1.,t)*(.3+.5*ripe));
  vec3 n=normalize(N);
- float film=0.,gloss=.040*(1.-.7*ripe);
+ // Backscatter increases along the thin tip. The dry ribs scatter
+ // broadly and the waxy sides reflect more as they get wet.
+ float thin_=smoothstep(.04,.91,t);
+ float film=0.,gloss=mix(.019,.050,thin_)*(1.-.70*ripe);
+ float transmit=(.31+.38*thin_)*(1.-.51*ripe);
+ ao*=.85+.15*smoothstep(.0,.38,t);
  if(wet>.008&&dist<22.){
   float near=1.-smoothstep(4.,22.,dist),up=smoothstep(-.26,.57,reflect(normalize(world-eye),n).y);
   vec2 bead=vec2((uv.x-.1)*2.,(fract(t*7.+attr.x*31.)-.5)*3.);
@@ -21,8 +26,8 @@ void main(){
  col*=1.-.3*wet;
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
 #ifdef DEFER
- color=leave(col,n,ao,tint.a,gloss,.36,.62*(1.-.45*ripe),film,sway);
+ color=leave(col,n,ao,tint.a,gloss,.36,transmit,film,sway);
 #else
- color.rgb=shade(col,n,world,ao,tint.a,gloss,.36,.62*(1.-.45*ripe))+ambient()*film*(below(normalize(world-eye))?0.:1.);color.a=sunShare;
+ color.rgb=shade(col,n,world,ao,tint.a,gloss,.36,transmit)+ambient()*film*(below(normalize(world-eye))?0.:1.);color.a=sunShare;
 #endif
 }

@@ -10,9 +10,9 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.47.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
+Veyra 0.48.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
 The bridge also wraps probe and finish dispatch. The game selects quiet radio
-traffic in `veyra/relay.blood`. The stride curve and intercept time live in `veyra/pursuit.blood`. See the [pursuit and rendering audit](../docs/0.47-audit.md).
+traffic in `veyra/relay.blood`. The stride curve and intercept time live in `veyra/pursuit.blood`. The reach and recovery timing lives in `veyra/attack.blood`. See the [0.48 audit](../docs/0.48-audit.md).
 
 The mission passes 12 completed frame samples at a time through
 `rakt.quality.observe`. CPU time ends before submission. The GPU timing comes
@@ -56,7 +56,7 @@ staging byte counts. These counts do not measure presentation rate.
 
 ## Your own voices
 
-At startup the game writes a cue list to `Sounds/READ ME.txt` in its application data folder. Supply a dry take such as `Sounds/voices/boat1.wav` or `Sounds/creatures/hunt-1.wav` and restart. The menu and voices work offline. Avoid baking radio noise into replacements. The receiver adds it during loading. Each take is limited to 40 seconds.
+At startup the game writes a cue list to `Sounds/READ ME.txt` in its application data folder. Supply a dry take such as `Sounds/voices/lab2.wav` or `Sounds/creatures/hunt-1.wav` and restart. The menu and voices work offline. Avoid baking radio noise into replacements. The receiver adds it during loading. Each take is limited to 40 seconds.
 
 ## Still cameras
 

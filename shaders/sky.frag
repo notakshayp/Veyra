@@ -103,11 +103,14 @@ void main(){later=uvec4(0u);
     // Billows bulge upward and outward; the base frays into wisps.
     // Two upright slices through the noise, one along each axis, make lumps
     // that are as varied from bottom to top as they are from side to side.
-    vec2 w=q.xz+drift;vec4 a=.5*(textureLod(grain,vec2(w.x+.37*w.y,q.y*1.25)/1210.,0.)+textureLod(grain,vec2(w.y-.31*w.x,q.y*1.25+400.)/1370.,0.));
-    vec4 b=.5*(textureLod(grain,vec2(w.x+.5*w.y,q.y*1.1-time*2.)/357.,0.)+textureLod(grain,vec2(w.y-.6*w.x,q.y*1.1+90.-time*2.)/311.,0.));
+    // Filter the smallest eddies to the angular footprint at the horizon.
+    // Rotate the section planes off the world grid.
+    float mip_=clamp(log2(max(1.,t*lens*pixelY*1.22)),0.,4.);
+    vec2 w=mat2(.8944,.4472,-.4472,.8944)*(q.xz+drift);vec4 a=.5*(textureLod(grain,vec2(w.x+.37*w.y,q.y*1.25)/1210.,mip_*.45)+textureLod(grain,vec2(w.y-.31*w.x,q.y*1.25+400.)/1370.,mip_*.45));
+    vec4 b=.5*(textureLod(grain,vec2(w.x+.5*w.y,q.y*1.1-time*2.)/357.,mip_)+textureLod(grain,vec2(w.y-.6*w.x,q.y*1.1+90.-time*2.)/311.,mip_));
     float curl=(a.r-.6)*2.1+(.4-a.g)*1.1+((b.r-.6)*1.05+(.4-b.g)*.85)*mix(.8,1.2,sat(y));
     float body=hump+curl*.62-max(y,0.)*1.02;
-    float dens=smoothstep(0.,.20,body)*smoothstep(-.02,.09+.10*b.g,y);
+    float dens=smoothstep(-.026*mip_,.20+.028*mip_,body)*smoothstep(-.02,.09+.10*b.g,y);
     if(dens<.004)continue;
     // How much cloud stands between this point and the sun.
     float g1=(cloudField(u+lean_*tall*.34/11020.)-edge)*(7.2-3.*clouds)-(y+.34),g2=(cloudField(u+lean_*tall*.8/11020.)-edge)*(7.2-3.*clouds)-(y+.8);

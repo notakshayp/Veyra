@@ -68,6 +68,8 @@ static void show(Event e){
  case FlareUp:lightFlare(e.a,e.b,e.extra&3);break;
  case Hit:case Head:{ // a small tear in the direction of the shot
   V3 out=unit(d);bool head_=e.kind==Head;float far_=size(p-armed::eyeAt());
+  if(client&&e.body<horde::most&&e.extra<horde::bonesN&&raid::lives(horde::zed[e.body]))
+   horde::reactToHit(horde::zed[e.body],e.extra,p,out,1.f);
   // Dust knocked out of the cloth, back along the shot. It is there with the
   // blood turned off as well, so a hit can always be seen.
   smoke(p-out*.06f,out*-.9f+V3{0,.25f,0},2,.045f,{.20f,.175f,.150f},.30f,.26f);

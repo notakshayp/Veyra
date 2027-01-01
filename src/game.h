@@ -172,7 +172,7 @@ static void readPrefs(){
  while(fscanf(f,"%23s %f",n,&v)==2){if(!(v>=-1&&v<=255))continue;std::string s=n;int k=int(v);auto part=[&](std::atomic<float>&a){a=clamp(v);};auto pick=[&](unsigned char&c,int most){if(k>=0&&k<most)c=(unsigned char)k;};
   if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
   else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
-  else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,4);else if(s=="friendly")pick(rules::wanted.friendly,2);
+  else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,rules::SkyCount);else if(s=="friendly")pick(rules::wanted.friendly,2);
   else if(s.compare(0,3,"key")==0){int i=atoi(n+3);if(i>=0&&i<bindsN&&((k>='A'&&k<='Z')||k==32))binds[i].key=(unsigned char)k;}}
  fclose(f);for(int i=0;i<bindsN;i++)for(int j=0;j<i;j++)if(binds[i].key==binds[j].key){for(int q=0;q<bindsN;q++)binds[q].key=was[q];return;}
 }
@@ -438,6 +438,10 @@ static void visitHollow(int i){
 }
 #include "horde/waves.h"
 #include "raid/raid.h"
+static void archiveSettings(float* a){
+ a[0]=raid::waking()&&!photo?sm(raid::wakeFor-.12f,4.48f,raid::wake_.t):0.f;
+ a[1]=raid::lowFlash?.22f:1.f;a[2]=raid::lowMotion||raid::lowShake?0.f:1.f;a[3]=raid::wake_.t;
+}
 static bool hordeOn(){return raid::on;}
 // The stone belongs in the middle. If this island keeps its caves near its edge
 // another is raised that does not.
@@ -473,7 +477,7 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=true;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=true;stats=0;writeDials();}
+ if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=true;stats=0;writeDials();}
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -520,7 +524,7 @@ void cycle(int i,int d){
  case RowMission:turnTo(PageMission);return;
  case RowHard:rules::wanted.hard=(unsigned char)((rules::wanted.hard+3+d)%3);writePrefs();break;
  case RowSize:rules::wanted.size=(unsigned char)((rules::wanted.size+3+d)%3);writePrefs();break;
- case RowSky:rules::wanted.sky=(unsigned char)((rules::wanted.sky+4+d)%4);writePrefs();break;
+ case RowSky:rules::wanted.sky=(unsigned char)((rules::wanted.sky+rules::SkyCount+d)%rules::SkyCount);writePrefs();break;
  case RowFriendly:rules::wanted.friendly^=1;writePrefs();break;
  case RowTalkVolume:talkVolume=clamp(talkVolume.load()+d*.05f);writePrefs();break;
  case RowAimSpeed:aimSpeed=mn(2,mx(.2f,aimSpeed+d*.05f));writePrefs();break;
@@ -616,7 +620,7 @@ void keyEvent(int k,bool down){
   if(!squad::inMission)
 #endif
   {
-   if(raid::waking()){raid::wake_.t=raid::wakeFor;raid::wakeTick(0);raid::hush();raid::beamUp=1;return;}
+   if(raid::waking()){raid::wake_.t=raid::wakeFor;raid::wakeTick(0);raid::hush();raid::gap=.36f;raid::say(raid::Lab6,false);raid::beamUp=1;return;}
    if(raid::phase==raid::Breaking&&raid::clock_>.8f){
     raid::hush();raid::said[raid::Out2]=raid::said[raid::Out3]=true;
     raid::clock_=raid::cutAt+9.61f;return;

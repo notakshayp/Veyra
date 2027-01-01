@@ -70,10 +70,10 @@
    bool liveFlash=false;for(const auto&b:armed::bits)liveFlash|=b.kind==4&&b.age==0;
    if(gun==armed::flame)check(armed::flashNow>.1f&&!liveFlash,"projector has continuous light without a ballistic flash");
    else check(armed::flashNow>.1f&&liveFlash,"first muzzle flash survives a 40 ms frame");
-   for(auto&b:armed::bits)if(b.age==0&&b.kind==1&&b.length>1){
-    V3 tail=b.p-armed::unit(b.v)*b.length;
-    check(size(tail-armed::flashPlace)<.001f&&size(b.v)*b.life<=size(b.n-b.p)+.002f,
-      "tracer starts at the flashed muzzle and ends by the impact");
+   for(auto&b:armed::bits)if(b.age==0){
+    if(b.kind==1)check(b.length<.1f,"splinters stay short");
+    if(b.kind==13)check(b.length<.5f&&size(b.p-armed::flashPlace)>7.f&&size(b.v)>700.f&&size(b.v)*b.life<=size(b.n-b.p)+.002f,
+      "tracer lights downrange and ends by the impact");
    }
    ::tick(.04f);if(gun==armed::flame)for(int i=0;i<6;i++)::tick(.040f);
    check(armed::flashNow<=.001f,"muzzle light decays after the shot");

@@ -545,7 +545,9 @@ static void sowHerbs(Layer& l,Tile& t,Instance* out,float){
   if(t.count>=l.cap)break;
   Bloom kinds[5];drifts(f.x,f.z,f.lift,f.h,s_.fresh,kinds);
   float sum=0;for(auto&k_:kinds)sum+=k_.amount;if(sum<.02f)continue;
-  float pick=f.tone*mx(1.f,sum)*1.22f; // even a full drift leaves room for the grass
+  // Bare swathes between herb colonies keep the slopes readable at a distance.
+  float patch=sm(-.26f,.31f,n(f.x,f.z,22,1419)+.31f*n(f.x,f.z,4,1421));
+  float pick=f.tone*mx(1.f,sum)*mix(3.9f,1.42f,patch); // even a full drift leaves room for the grass
   for(auto&k_:kinds){if(pick<k_.amount*.92f){
     out[t.count++]={f.x,f.lift,f.z,k_.size+k_.spread*f.big,f.a,fract(f.tone*7.31f)*.998f+Sprig,k_.cell+f.id,mn(l.range,k_.range*(.8f+.3f*f.big))*k*(level()<2?.88f:1.f)};break;}
    pick-=k_.amount;}

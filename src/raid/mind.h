@@ -134,14 +134,19 @@ static int pack(int n,V3 source,float radius,bool rise=false){
  // small group rises wherever the ring is thinnest, measured on the ground and
  // not by where anybody looks: turning, or running one way, moves the gap nowhere.
  // In a squad every soldier takes a turn at being the one they come for.
- float going=len(vx,vz),course=atan2(vx,-vz);bool running=going>3.2f&&!below;
+ float going=len(vx,vz),course=atan2(vx,-vz);bool running=going>3.2f&&!below&&d.soldiers==1;
  V3 from=below?source:lerp(source,me(),.75f);
  if(!below&&d.soldiers>1){float a=d.draw(0,TAU);from=horde::targetAt(from+V3{sinf(a)*60,0,cosf(a)*60});}
  constexpr int sides=8;float ring[sides]={};
  for(auto&z:zed)if(lives(z)&&z.mind.friendId<0&&z.mind.mood==horde::Hunt){float x=z.p.x-from.x,u=z.p.z-from.z,l=len(x,u);if(l>105)continue;
   float t=atan2(x,-u)*sides/TAU;int k=int(fl(t+.5f));ring[(k+sides*4)%sides]+=l<14?.6f:1.f;}
  // What is behind a runner drops out of the fight, so more has to stand ahead.
- if(running)for(int k=0;k<sides;k++)ring[k]*=mix(1.5f,.62f,.5f+.5f*(float)cos(k*TAU/sides-course));
+ if(running)for(int k=0;k<sides;k++){
+  // A multiplier alone cannot distinguish eight empty sectors. Give
+  // diagonal approaches a head start even on the very first pack.
+  float c=cosf(k*TAU/sides-course);
+  ring[k]=ring[k]*(1.f-.42f*c)+.34f*absf(c-.59f);
+ }
  bool shut[sides]={};
  while(made<n){
   int side_=-1;float least=1e9f;for(int k=0;k<sides;k++)if(!shut[k]){float q=ring[k]+d.draw(0,1.2f);if(q<least)least=q,side_=k;}
@@ -149,7 +154,7 @@ static int pack(int n,V3 source,float radius,bool rise=false){
   int want=int(mn(n-made,d.soldiers>1?5:4)),got=0;float facing=cos(side_*TAU/sides-course);bool ahead_=running&&facing>.55f;
   float reach_=below?radius:mx(radius,ahead_?128.f:74.f);
   for(int trial=0;trial<9&&got<want;trial++){
-   float a=(side_+((trial&1?1:-1)*.12f*((trial+1)/2)))*TAU/sides,r=ahead_?d.draw(62,104):trial>5?d.draw(62,112):d.draw(37,below?54:62);if(r>=reach_)reach_=r+8;
+   float a=(side_+((trial&1?1:-1)*.12f*((trial+1)/2)))*TAU/sides,r=ahead_?(trial<5?d.draw(42,70):d.draw(96,112)):trial>5?d.draw(62,112):d.draw(37,below?54:62);if(r>=reach_)reach_=r+8;
    for(int j=0;j<(below?6:9)&&got<want;j++){
     float x=from.x+sin(a)*r+d.draw(-6,6),z=from.z-cos(a)*r+d.draw(-6,6),y;
     if(len(x-from.x,z-from.z)>reach_||!hidden(x,z,below,y)||size(V3{x,y,z}-from)>reach_*1.2f)continue;
@@ -159,6 +164,12 @@ static int pack(int n,V3 source,float radius,bool rise=false){
     bool far_=len(x-player.x,z-player.z)>90;
     ++made;++got;++d.arrivals;b->mind.rise=rise||far_?1.f:0;
     rouse(*b,d.soldiers>1&&!below?from:source,1.3f);
+    // Only a position and a short prediction, never a live waypoint.
+    if(running&&facing>.12f&&rules::now.hard!=rules::Story){
+     auto role=horde::temperOf(*b);
+     float t=role==horde::Interceptor?2.4f:role==horde::Flanker?1.65f:0.f;
+     b->mind.heard=b->mind.heard+V3{vx,0,vz}*t;
+    }
     horde::pose(*b,0);
    }
   }
@@ -171,8 +182,7 @@ static int pack(int n,V3 source,float radius,bool rise=false){
 struct Line_{V3 from,way;float age=9;bool fire=false;};static Line_ lines_[4];
 static void firedAlong(int who,V3 from,V3 way,bool flame){if(who>=0&&who<4)lines_[who]={from,way,0,flame};}
 struct Hot{V3 p;float r;};static Hot hot[56];static int hots=0; // ground that burns, filled by raid.h
-enum Temper{Rusher,Flanker,Stalker};
-static int temperOf(const Zed&z){unsigned h=hash1(z.tint^0x7a31u)%100;return z.mind.heavy?Rusher:h<46?Rusher:h<84?Flanker:Stalker;}
+using horde::Rusher;using horde::Flanker;using horde::Interceptor;using horde::Drifter;using horde::Stalker;
 // The way in under the hill: past the falls, or straight down the open roof.
 static V3 mouthWay[8];static int mouthN=0;static V3 roofAt;static bool roofOpen=false;
 // Getting to somebody who has gone inside. True while it is still on its way in.
@@ -203,8 +213,21 @@ static void tactics(Zed&z,float dt,float flat,V3 target){
  V3 goal=m.heard;bool plain=true;int temper=temperOf(z);
  bool empty_=mine&&armed::act==armed::Reloading;V3 look{(float)sin(player.yaw),0,-(float)cos(player.yaw)};float watched=mine?dot(look,to)*-1.f:0; // 1: looked straight at
  if(empty_&&flat<24){m.want*=1.16f;m.nerve=9;}                           // that sound means now
- else if(temper==Flanker&&m.nerve<8&&flat<46&&flat>5){                    // round the side, then in from behind
-  m.nerve+=dt;float R=clamp(flat*.80f,7.f,24.f),turn_=(m.flank>=0?1.f:-1.f)*(watched>.2f?.95f:.35f);V3 back=armed::spin({0,1,0},turn_).turn(to*-1.f);goal=target+back*R;plain=false;m.want*=1.10f;if(watched<-.35f)m.nerve=9;
+ else if(temper==Rusher){
+  // Follow the shortest navigable line. No weave or anticipation.
+  goal=m.heard;
+ }else if(temper==Drifter&&flat>7){
+  // Pick one side for an entire stride sequence. The next choice depends
+  // on the creature, not the frame count, and converges near contact.
+  unsigned step=unsigned(z.age/(1.15f+.13f*float(h%5)));
+  float j=float(hash1(h+step)&255)/127.5f-1;
+  goal=m.heard+side*(j*mn(10.f,(flat-6)*.72f));plain=false;
+  m.want*=.90f+.12f*absf(j);
+ }else if(temper==Flanker&&m.nerve<6&&flat<46&&flat>6){
+  m.nerve+=dt;
+  float sign_=m.flank>=0?1.f:-1.f;
+  goal=m.heard+side*(sign_*mn(11.f,(flat-5.f)*.58f));
+  plain=false;
  }else if(temper==Stalker&&m.nerve<11&&flat<30&&flat>9){                  // hangs back while it is watched
   m.nerve+=dt;if(watched>.80f){m.hide=mn(1,m.hide+dt*3);goal=z.p+side*((h>>9&1)?6.f:-6.f)+to*(flat>17?3.f:-1.5f);m.want=mn(m.want,2.6f);plain=false;}else{m.hide=mx(0,m.hide-dt*2);m.want*=1.18f;}
  }else if(flat>9&&!m.heavy){goal=goal+side*(sinf(z.age*(1.1f+.5f*agile)+h%31)*(1.6f+1.6f*agile));plain=flat>40;} // never quite straight
@@ -218,13 +241,19 @@ static void tactics(Zed&z,float dt,float flat,V3 target){
    float range=size(relative);V3 axis=relative*(1.f/mx(.1f,range));
    float away=dot(axis,m.course),speed=size(m.course);
    bool cross=away<.82f*speed;
-   if(cross&&(temper==Flanker||m.charging||flat<13)){
+   if(cross&&(temper==Interceptor||temper==Flanker||m.charging)){
 #ifdef VEYRA_BLOOD
     float lead=vport::checked(veyra_intercept(range,z.pace-away,m.steady));
 #else
     float lead=mn(m.steady<4?.72f:1.65f,range/mx(4,z.pace-away));
 #endif
-    float side=m.flank*mn(1.15f,range*.07f);
+    float side=m.flank*mn(.9f,range*.07f);
+    if(temper==Interceptor)lead=mn(1.95f,lead*1.18f);
+    if(temper==Flanker&&range>7){
+     // Cut across one shoulder rather than stacking at the same point.
+     side=(m.flank<0?-1.f:1.f)*mn(4.f,.37f*(range-7));
+     lead*=.79f;
+    }
     goal=m.heard+m.course*(lead+m.stepAge)+V3{-axis.z,0,axis.x}*side;
     m.cutTo=goal;m.commit=clamp(lead*.45f,.22f,.62f);plain=false;
     m.want=mx(m.want,z.pace);
@@ -306,8 +335,10 @@ static void think(Zed&z,float dt){
  }}
 // ---- What makes the quiet worse -----------------------------------------------
 static float nextStalk=75,nextWake=24,wakeCheck=0,dread=0; // dread: how near one of the quiet ones is
-static bool behindYou(float&x,float&z){
- for(int t=0;t<24;t++){float a=player.yaw+PI+any(-.9f,.9f),r=any(37,58),y;x=player.x+r*sinf(a);z=player.z-r*cosf(a);if(!inRock(x,z)&&slopeAt(x,z)<.7f&&waterAt(x,z)<=ground(x,z)&&hidden(x,z,false,y))return true;}
+static bool concealedApproach(float&x,float&z){
+ // Try a wooded shoulder or a blind bend first, then the wider ring.
+ float side=any(0,1)<.5f?-1.f:1.f;
+ for(int t=0;t<24;t++){float a=player.yaw+(t<14?side*(t%2?1:-1)*any(.63f,1.73f):any(-PI,PI)),r=any(37,58),y;x=player.x+r*sinf(a);z=player.z-r*cosf(a);if(!inRock(x,z)&&slopeAt(x,z)<.7f&&waterAt(x,z)<=ground(x,z)&&hidden(x,z,false,y))return true;}
  return false;}
 static void unquiet(float dt){
  auto&D=director;nextStalk-=dt;nextWake-=dt;float close=1e9f;
@@ -315,7 +346,7 @@ static void unquiet(float dt){
  for(auto&z:zed)if(lives(z)&&z.mind.stalk)close=mn(close,z.away);
  dread+=((close<34?1-close/34:0)-dread)*mn(1,dt*1.8f);
  if(nextStalk<=0){nextStalk=8;float x,z;
-  if((D.beat==Calm||D.beat==Relief)&&!D.hall&&hunting<4&&close>1e8f&&D.armed&&behindYou(x,z))if(auto*k=spawn(x,z)){
+  if((D.beat==Calm||D.beat==Relief)&&!D.hall&&hunting<4&&close>1e8f&&D.armed&&concealedApproach(x,z))if(auto*k=spawn(x,z)){
    k->mind.stalk=true;k->mind.mood=horde::Hunt;k->mind.heard=horde::targetAt(k->p);k->mind.since=0;k->mind.memory=60;nextStalk=any(75,130)*haste;foley::send(foley::Twig,.5f,.9f,2*sinf(k->yaw),-4,foley::Ambience,3);}}
  if((wakeCheck-=dt)<=0){wakeCheck=.4f;if(nextWake<=0)for(auto&z:zed)if(z.s==horde::Lying&&z.mind.on&&z.rest>7&&z.torn<70&&!horde::lost(z,horde::Head)&&!horde::lost(z,horde::LUp)&&!horde::lost(z,horde::RUp)){
   V3 at=horde::targetAt(z.p);float d=len(z.p.x-at.x,z.p.z-at.z);if(d>2.6f||d<.8f||any(0,1)>.45f)continue;

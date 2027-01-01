@@ -43,6 +43,15 @@ void main(){
   else if(mesh==3){trans=.60;ao=.30+.70*ao*(.45+.55*y);}
   else{ao=.36+.64*ao;trans=.28;}
  }
+ if(mesh>=3&&mesh<=5){
+  // Fold the cutout along its stem in surface space, never the screen.
+  float rib=(uv.x-.5)*(1.-smoothstep(3.,15.,dist));
+  n=normalize(n+vec3(n.z,0.,-n.x)*rib*.70);
+  float leafAge=sat(leaf.g*1.8-leaf.r*.7);
+  trans*=.62+.42*leafAge;
+  gloss+=leafAge*(.012+.058*wet);
+  col*=mix(vec3(.91,.94,1.),vec3(1.06,1.03,.88),leafAge);
+ }
  col*=1.-.32*wet;
  if(wet>.01)film+=wet*.018*smoothstep(-.1,.6,reflect(normalize(world-eye),n).y)*(1.-smoothstep(15.,60.,dist));
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));

@@ -101,6 +101,23 @@ void bolt(){
  if(max(c.r,max(c.g,c.b))<.004)discard;color=vec4(c,0.);
 }
 void main(){
+ if(kind_.x>13.5){
+  if(dot(seen-eye,front)>ahead(gl_FragCoord.xy/sparkSize)+.02)discard;
+  float a=(1.-smoothstep(.34,1.,abs(local.x)))*min(1.,kind_.y/max(kind_.z,.0001));
+  color=vec4(paint.rgb*(.6+sat(local.x+.5))*a,a);return;
+ }
+ if(kind_.x>12.5){
+  vec3 ray=normalize(seen-eye),origin=eye-core;
+  vec3 transverse=lies-ray*dot(ray,lies);
+  float u=clamp(dot(origin,transverse)/max(dot(transverse,transverse),1e-8),-kind_.z,0.);
+  vec3 delta=origin-u*lies;float range_=-dot(delta,ray);
+  if(range_<0.||range_*dot(ray,front)>ahead(gl_FragCoord.xy/sparkSize))discard;
+  vec3 normal_=delta+range_*ray;
+  float width_=max(kind_.y,kind_.w*1.28);
+  float r2=dot(normal_,normal_)/(width_*width_);
+  float energy=exp(-1.66*r2)*(.98+.62*u/kind_.z)*min(1.,kind_.y*2./width_);
+  color=vec4(paint.rgb*paint.a*energy,0.);return;
+ }
  if(kind_.x>11.5){earth();return;}
  if(kind_.x>10.5){lick();return;}
  if(kind_.x>9.5){bolt();return;}

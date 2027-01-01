@@ -8,7 +8,7 @@ void main(){
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
  vec4 n4=texture(skinN,uv);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own
- vec3 N=face,base=pow(a4.rgb,vec3(2.2));float rough=n4.z,gloss_=0.,stain=0.,hole_=0.;
+ vec3 N=face,base=pow(a4.rgb,vec3(2.2));float enamel=0.,throat=0.,tearFilm=0.,rough=n4.z,gloss_=0.,stain=0.,hole_=0.;
  if(herdIs.y<.5&&drawn<.5){vec3 n;n.xy=(n4.xy*2.-1.)*(herdIs.w>.5?1.65:1.);n.xy*=min(1.,.93/max(length(n.xy),1e-3));n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  vec4 person=texelFetch(herd,ivec2(47,y),0);float over=sewn.y-texelFetch(herd,ivec2(52,y),0).z;
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
@@ -73,8 +73,10 @@ void main(){
  base*=mix(.45,1.,shade_);if(herdIs.y<.5){float dirt=smoothstep(.42,.75,lump(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*(human_&&cloth?.35+.65*about.z:about.z));}
  if(herdIs.y<.5&&dot(world-eye,world-eye)<25.){
   float nearSkin=1.-smoothstep(1.5,5.,length(world-eye));
-  float grain_=lump(sewn*vec3(225.,295.,222.));
-  float fold=lump(sewn*vec3(67.,181.,61.)+grain_*.6);
+  vec2 poresUV=vec2(sewn.x+sewn.z*.61,sewn.y-sewn.z*.47);
+  vec4 relief_=texture(grain,poresUV*vec2(2.3,3.1));
+  float grain_=relief_.b;
+  float fold=relief_.g;
   float pores=(grain_-.5)*nearSkin;
   float finish=herdIs.x>.5?.66:cloth?mix(.77,.95,fold):clamp(.48+.24*pores+.15*fold,.39,.83);
   rough=mix(rough,finish,nearSkin*.78);
@@ -185,6 +187,75 @@ void main(){
  }
  if(human_&&herdIs.x<.5){if(cloth){float y1=dot(base,vec3(.3,.59,.11));base=mix(mix(vec3(y1)*vec3(1.04,1.,.92),base,.60)*mix(.86,.63,smoothstep(.06,.30,y1)),base,max(hole_,.85*stain));}base*=1.;}
  if(human_){if(!cloth&&herdIs.x<.5)base*=mix(.86,1.,hole_);float top1=max(base.r,max(base.g,base.b)),most1=mix(cloth?.20:.30,.46,hole_);base*=min(1.,most1/max(top1,1e-4));}else base=min(base,vec3(.215));rough=clamp(rough,.15,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
+ // At arm's length the skull, lips and dental arches have different
+ // finishes. All coordinates are in the undeformed head, in metres.
+ if(human_&&herdIs.y<.5&&herdIs.x<.5&&!ally&&drawn<.5&&dist<5.&&abs(sewn.x)<.093&&over>-.12){
+  vec3 h_=vec3(sewn.x,over,sewn.z-herdEye.w);
+  float front_=smoothstep(.060,.102,h_.z)*(1.-smoothstep(2.2,5.,dist));
+  float mouthY=herdEye.w<0.?.025:.021;
+  float ax_=abs(h_.x),dy_=h_.y-mouthY;
+  vec2 xy_=vec2(h_.x,h_.y)+h_.z*vec2(.31,.24);
+  vec4 breakup=texture(grain,xy_*1.6+about.yz);
+  vec4 cracks=texture(grain,xy_*.47+about.w);
+  float damage=sat(1.-stain-hole_);
+  float asym=fract(about.w*19.7)>.5?1.:-1.;
+  vec2 socket=vec2(ax_-herdEye.x,h_.y-herdEye.y);
+  float orbit=length(socket*vec2(1.,1.40));
+  float cheek=1.-smoothstep(.009,.035,length(vec2(ax_-.044,h_.y-herdEye.y+.050)));
+  float ridge=1.-smoothstep(.003,.018,length(vec2(ax_-.043,(h_.y-herdEye.y+.024)*1.46)));
+  float recess=1.-smoothstep(.010,.029,orbit);
+  float cheekSide=smoothstep(-.026,.019,asym*h_.x);
+  float mottled=smoothstep(.27,.76,.63*cracks.g+.37*breakup.b);
+  float pallid=(.17+.39*cheekSide+.17*about.w)*mottled;
+  float web=1.-smoothstep(.012,.056,abs(cracks.r+.15*breakup.g-.65));
+  vec3 ivory=vec3(1.12,1.08,.89)*dot(base,vec3(.30,.59,.11));
+  base=mix(base,ivory,pallid*front_*damage);
+  base*=1.+front_*damage*(.35*ridge-.36*cheek-.24*recess-.32*web*(cheek+recess)+.30*(breakup.b-.46));
+  // Dry clots and fresher streaks down the chin respect the gore setting.
+  float mess=texelFetch(herd,ivec2(55,y),0).x;
+  vec2 drain=vec2(h_.x+.0035*(cracks.r-.5),h_.y*.16);
+  float wick=texture(grain,drain*vec2(2.2,1.7)+about.zy).g;
+  float rim=length(vec2(h_.x*.55,dy_));
+  float smear=(1.-smoothstep(.012,.041,rim+.043*(breakup.g-.5)));
+  float trail=smoothstep(.51,.75,wick+.19*breakup.b)*smoothstep(-.06,.005,dy_)*(1.-smoothstep(-.003,.007,dy_))*(1.-smoothstep(.015,.038,ax_));
+  float gore=sat((smear*.57+trail+cheek*cheekSide*smoothstep(.51,.78,cracks.r+.21*breakup.g))*mess*1.65)*damage*front_;
+  base=mix(base,mix(vec3(.023,.004,.003),vec3(.093,.005,.004),breakup.g),gore);
+  // Some faces have lost tissue along the zygoma. The ridge, the
+  // recessed edge and the dried halo share the same deformation space.
+  float weathered=smoothstep(.38,.72,fract(about.w*17.33));
+  vec2 wound=vec2((asym*h_.x-.044)/.024,(dy_-.022)/.033);
+  float cut=dot(wound,wound)+1.45*(breakup.g-.46)+1.02*(cracks.g-.55);
+  float sideRot=front_*damage*weathered;
+  float ulcer=(1.-smoothstep(.55,1.12,cut))*sideRot;
+  float exposed=(1.-smoothstep(.15,.54,cut+.46*web))*sideRot;
+  float bone=exposed*smoothstep(.31,.66,breakup.r+.32*ridge);
+  base*=1.-.49*ulcer;
+  vec3 cavity=mix(vec3(.021,.009,.008),vec3(.12,.013,.008),breakup.b);
+  base=mix(base,cavity,ulcer*step(.01,mess));
+  base=mix(base,vec3(.33,.247,.157)*(.66+.69*breakup.g),bone*step(.01,mess));
+  N=normalize(N+ulcer*(tng*(breakup.r-.54)+cross(N,tng)*(cracks.g-.5))*.51);
+  rough=mix(rough,mix(.38,.77,bone),ulcer);
+  float lip=1.-smoothstep(.006,.014,length(vec2(ax_*.39,dy_)));
+  tearFilm=max(lip,.72*recess)*front_*damage;
+  rough=mix(rough,.26,tearFilm);
+  rough=mix(rough,mix(.58,.21,wick),gore);
+  sheen_+=.24*tearFilm;
+  // Existing upper and lower teeth were blacked out by accumulated AO.
+  if(uv.x>.498&&uv.x<.61&&uv.y>.32&&uv.y<.50&&ax_<.036&&abs(dy_)<.026&&h_.z>.064){
+   throat=damage*(1.-smoothstep(2.2,5.,dist));
+   float arch=dy_>0.?1.:0.;
+   float segment=h_.x*mix(161.,139.,arch)+.38*arch;
+   float gap=abs(fract(segment)-.5);
+   float tip=abs(dy_)-mix(.006,.004,arch);
+   float depth_=(herdEye.w<0.?.099:.107)-h_.z;
+   float chips=fract(sin(floor(segment)*73.2+about.w*7.)*219.7);
+   enamel=throat*(1.-smoothstep(.008,.012,tip+gap*gap*.014+.005*step(.72,chips)))*
+     (1.-smoothstep(.31,.50,gap))*(1.-smoothstep(.002,.009,depth_+ax_*.24));
+   base=mix(base,vec3(.044,.005,.006),throat);
+   base=mix(base,vec3(.43,.36,.237)*(.63+.35*chips),enamel);
+   rough=mix(rough,.34,throat);
+  }
+ }
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));w*=1.-stain;base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.2?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);vis*=clamp(shade_*1.02,0.,1.);
@@ -200,6 +271,7 @@ void main(){
  }
  float inside=mix(skyOn(roofed,N)*1.1+.02*roofed.x,1.,open),low=mix(.46,1.,smoothstep(.0,.95,sewn.y))*clamp(shade_*1.02,0.,1.)*mix(.55,1.,cav); // legs stand among grass and other legs
  vec3 R=reflect(v,N),soft=(base*amb*low*form_+(bleed_+rim_)*low+mix(ambient()*.35,mix(horizon(R),ambient()*1.2,.5),smoothstep(-.3,.3,R.y))*(.035+.30*pow(1.-nv,5.)*(1.-rough))*(1.-rough*.6)*sheen_*low+(cloth?base*ambient()*pow(1.-nv,3.)*.65*low:vec3(0.)))*inside;
+ if(throat>.0)soft+=ambient()*inside*base*(.16+.37*enamel)*throat;
  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);if(human_)e/=1.+.55*max(e.r,max(e.g,e.b));soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),mix(90.,7.,rough))*mix(.05,.34,gored)*(1.-rough)*sheen_*cav);}
  if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),24.)*.07*(1.-rough)*sheen_);}
  const vec3 Y=vec3(.2126,.7152,.0722);
@@ -216,7 +288,18 @@ void main(){
   // No independent glow or new distance marker.
   float cloudy=human_?smoothstep(.22,.75,fract(about.w*7.2+step(0.,sewn.x)*.43)):0.;
   float veil_=cloudy*face_*(1.-smoothstep(2.,7.,dist))*(1.-smoothstep(.004,.010,length(q*vec2(1.,1.7))));
-  soft=mix(soft,ambient()*vec3(.18,.21,.20)*inside*low,veil_*.53);
+  soft=mix(soft,ambient()*vec3(.18,.175,.142)*inside*low,veil_*.32);
+  if(human_&&dist<4.&&r<.016){
+   // A broken iris ring and one catchlight in the upper cornea. The
+   // reflected sky disappears below ground and when the face turns away.
+   float iris_=1.-smoothstep(.0045,.0066,r);
+   float milky=1.-smoothstep(.0019,.0032,r);
+   vec2 spot=q-vec2(sign(sewn.x)*.0016,.0019);
+   float catch_=1.-smoothstep(.00045,.00145,length(spot));
+   float mask=face_*(1.-smoothstep(1.7,4.,dist))*inside;
+   soft*=1.-.65*iris_*milky*mask;
+   soft+=ambient()*mask*(mix(vec3(.020,.016,.009),vec3(.027,.023,.016),cloudy)*iris_*(1.-milky)+vec3(.34,.36,.38)*catch_);
+  }
   own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-cloudy)*(human_?.18:1.)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
  }
  if(drawn>.5&&!ally){ // brows, eyes, nostrils and mouth are what is darker than the skin round it
@@ -224,7 +307,8 @@ void main(){
   float t=smoothstep(-.02,.045,nl+.05)*mix(1.,smoothstep(.22,.48,vis),1.-.85*clouds);vec3 b=flatPaint(herdIs.x>.5?base*vec3(1.25,1.08,.80)+vec3(.010,.007,.004):base*(cloth?1.7:1.55)+(cloth?.012:0.));
   vec3 fill=ambient()*mix(vec3(.84,.85,1.10),vec3(1.22,1.17,1.08),t)*inside*mix(.80,1.,smoothstep(.0,.5,sewn.y));soft=b*fill;direct=b*dir*t*.92*step(.001,vis);
   soft+=b*ambient()*.75*smoothstep(.34,.26,nv)*smoothstep(-.1,.4,N.y)*inside;
-  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e/(1.+.4*max(e.r,max(e.g,e.b)))*b*smoothstep(.02,.10,dot(N,l2));}
+  if(throat>.0)soft+=ambient()*inside*base*(.15+.29*enamel)*throat;
+ if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e/(1.+.4*max(e.r,max(e.g,e.b)))*b*smoothstep(.02,.10,dot(N,l2));}
   if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);soft+=e*b*smoothstep(.02,.10,dot(N,l2));}
   soft*=1.-.88*mark;direct*=1.-.88*mark;
  }

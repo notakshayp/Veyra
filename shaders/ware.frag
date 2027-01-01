@@ -50,9 +50,9 @@ uniform sampler2D skinA,skinN;
 // Rotor blades as a camera sees them: each one smeared along the arc it swept
 // while the shutter was open. Drawn see-through, after everything solid.
 void blades(){
- bool tail=kind_>5.5;vec2 p=tail?sewn.zy:sewn.xz;float r=length(p),n=tail?3.:5.,sweep=tail?1.5:.50,step_=6.2831853/n,w=(tail?.13:.30)/r;
+ bool tail=kind_>5.5;vec2 p=tail?sewn.zy:sewn.xz;float r=max(.001,length(p)),n=tail?3.:5.,sweep=tail?1.05:.32,step_=6.2831853/n,w=(tail?.13:.30)/r;
  float d=mod(atan(p.y,p.x),step_),cover=0.;for(float k=0.;k<2.;k++){float e=d-k*step_;cover+=max(0.,min(e+w,sweep)-max(e-w,0.))/sweep;}
- cover=min(cover*1.25,.94)*smoothstep(tail?.24:.85,tail?.36:1.05,r);
+ cover=min(cover*1.60,.94)*smoothstep(tail?.24:.85,tail?.36:1.05,r);
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 N=normalize(nrm);if(dot(N,v)>0.)N=-N;vec3 L=lightVec(),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
  vec3 base=mix(vec3(.050,.053,.055),vec3(.26,.19,.07),tail?0.:smoothstep(8.25,8.3,r));
  vec3 lit=base*(ambient()*mix(.55,1.1,.5+.5*N.y)+dir*(.25+.75*sat(dot(N,L)))*landShadow(world)*.8)+ambient()*.060+dir*pow(sat(dot(N,normalize(L-v))),24.)*.10;
@@ -66,13 +66,17 @@ void hind(){
  vec2 xy=b.xy*2.-1.;if(dot(T,T)>1e-16&&dot(B,B)>1e-16){T=normalize(T-N*dot(T,N));B=normalize(B-N*dot(B,N));N=normalize(N*sqrt(max(1.-dot(xy,xy),.03))+T*xy.x+B*xy.y);}
  vec3 base=pow(a.rgb,vec3(2.2));float grey_=dot(base,vec3(.2126,.7152,.0722)),loud=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
  // Years of salt and sun: the bright colours have gone and what is left is dull.
- base=mix(base,grey_*vec3(1.02,1.02,.93),mix(.45,.90,smoothstep(.015,.10,loud)));base=mix(base,vec3(.085,.088,.074),.28)*vec3(.80,.83,.68);float soot=smoothstep(.45,.85,lump(sewn*vec3(1.1,2.3,.55))*.7+lump(sewn*7.)*.3);base*=mix(1.,.66,soot);
- float metal=a.a*.8,rough=clamp(b.z+.16,.30,1.),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
+ base=mix(base,grey_*vec3(1.02,1.02,.93),mix(.25,.68,smoothstep(.015,.14,loud)));base=mix(base,vec3(.065,.067,.052),.095)*vec3(.94,.94,.82);float soot=smoothstep(.45,.85,lump(sewn*vec3(1.1,2.3,.55))*.7+lump(sewn*7.)*.3);base*=mix(1.,.66,soot);
+ // Keep the glazing glossy while sun-bleached paint scatters the same sky.
+ float pane=(1.-smoothstep(-3.,-1.8,sewn.z))*smoothstep(.54,.93,sewn.y)*(1.-smoothstep(.035,.15,grey_));
+ float metal=a.a*.8,rough=mix(clamp(b.z+.055+.12*soot,.25,1.),.21,pane),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyShade(world):0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
  vec3 f0=mix(vec3(.04),base,metal),F=f0+(1.-f0)*pow(1.-sat(dot(V,H)),5.);vec3 direct=(base*(1.-metal)*nl+q*q/(d*d)*F/max(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k),.03)*nl)*dir*vis;
  float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.235,.225,.175),amb=mix(under_,ambient()*1.05,up_),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 soft=(base*(1.-metal)*amb+mirror_*Fr*(1.-.55*rough))*occ,own=vec3(0.);
+ soft+=mirror_*pane*(.013+.047*smoothstep(-.055,.082,R.y))*vec3(.64,.87,1.);
+ soft+=base*ambient()*.20*up_*occ;
  if(torchAt.w>.003){vec3 l,t=torchOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),mix(90.,9.,rough))*.3*(1.-rough));}
  if(abs(flashAt.w)>.001&&(flashAt.w>0.||flashAt.w<-100.)&&flashAt.w>-700.){vec3 l,t=flashOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),40.)*.12);} // never by its own red lamp
  if(flashAt.w<=-700.){float k=-flashAt.w-700.;soft+=base*vec3(1.,.95,.74)*sat(k*.05)*(.15+.11*rotorWash.w)*(.12+.88*sat(.5-.5*N.y))*occ;if(kind_<4.5){vec3 w=sewn-vec3(0.,.02,-4.9);own+=vec3(40.,37.,31.)*exp(-dot(w,w)*55.)*sat(k*.05);}} // its landing light, thrown back up by the ground

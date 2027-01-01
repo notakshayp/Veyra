@@ -1,7 +1,7 @@
 // The dead. Every one's bones lie in a row of `herd`, and where they were a
 // frame ago in a separate compact row of `herdWas`, so one drawing can hold hundreds.
-layout(location=0)in vec3 at;layout(location=1)in vec4 normalIn;layout(location=2)in vec4 tangentIn;layout(location=3)in vec2 uvIn;layout(location=4)in vec4 boneIn;layout(location=5)in vec4 share;layout(location=6)in vec2 row;
-uniform sampler2D herd,herdWas;uniform vec4 stood,stoodWas,herdIs;
+layout(location=0)in vec3 at;layout(location=1)in vec4 normalIn;layout(location=2)in vec4 tangentIn;layout(location=3)in vec2 uvIn;layout(location=4)in vec4 boneIn;layout(location=5)in vec4 share;layout(location=6)in vec2 row;layout(location=7)in vec4 muscle;
+uniform sampler2D herd,herdWas;uniform vec4 stood,stoodWas,herdIs,herdEye;
 out vec3 world,nrm,tng,gone,cast_,sewn,fit;out vec2 uv;out float flip_,row_,shade_,raw_;
 // Bones are blended as turns with their shifts, not as matrices, so an elbow
 // or a twisted wrist keeps its thickness instead of pinching like a tube.
@@ -20,6 +20,17 @@ vec3 warp(int y_,vec3 p){
  float q=mix(e.x,e.y,.30),bump=bell((p.y-q)/.13)*(1.-arm);z+=c.y*bump*smoothstep(-.02,.10,p.z);ax*=1.+c.y*1.5*bump;
  float t=smoothstep(e.x,mix(e.x,e.y,.7),p.y),side=mix(mix(b.y,b.x,t),b.z,k),x=min(ax,e.w)*side+max(0.,ax-e.w)*mix(side,a.w,arm);
  return vec3(sg*x,min(y,e.x)*a.x+(clamp(y,e.x,e.y)-e.x)*a.y+(clamp(y,e.y,e.z)-e.y)*a.z+max(0.,y-e.z)*b.z,z*mix(mix(b.w,c.x,leg),b.z,k)*(1.-arm)+z*arm);}
+// Hinge at the ear, retract a single side of the lip and lower the brow.
+// Use the same displacement for velocity history so the mouth stays sharp.
+vec3 expressionMove(vec3 p,vec3 drive,float headY){
+ float angle=drive.x*muscle.x,halfSq=.5*angle*angle;
+ vec2 h=vec2(p.y-headY-.056,p.z-herdEye.w-.019);
+ vec2 delta=vec2(-angle*h.y,angle*h.x)-halfSq*h;
+ float curl=muscle.y*drive.y,press=muscle.z*drive.z,hollow=muscle.w*drive.z;
+ float side_=sign(p.x);
+ delta+=vec2(curl*(.006+.002*side_)-.005*press,.002*press-.004*hollow-.002*curl);
+ return vec3(side_*(.003*curl-.0035*hollow-.001*press),delta);
+}
 void main(){
  int y=int(row.x+.5);vec4 about=texelFetch(herd,ivec2(47,y),0);fit=warp(y,at);
  {vec4 w=texelFetch(herd,ivec2(64,y),0);if(dot(abs(w),vec4(1.))>1e-4){vec4 e=texelFetch(herd,ivec2(52,y),0);float ax=abs(at.x),arm=smoothstep(e.w-.02,e.w+.09,ax)*step(e.x+.1,at.y),up_=(at.y-e.x)/max(e.y-e.x,.1);
@@ -30,7 +41,15 @@ void main(){
  // Where rounds have torn a hole the flesh is really gone: the skin sinks in.
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<10.)break;w.w-=10.;vec3 o=whole_-w.xyz;o.z*=.42;float l=dot(o,o)/(w.w*w.w);if(l<1.)fit-=normalIn.xyz*(min(.62*w.w,.078)*(1.-l)*(1.-l*.35));}
  vec3 v=fit*about.x;fit=whole_;
- bool off_=false;vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);for(int k=0;k<3;k++){vec4 c=texelFetch(herd,ivec2(56+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%32,e=(code/32)%32,p=code/1024;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(herd,ivec2(by*2,y),0);d=texelFetch(herd,ivec2(by*2+1,y),0);v=stump*about.x;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normalIn.xyz);tng=turned(r,tangentIn.xyz);
- if(pass<.5&&row.y>=0.){int oldRow=int(row.y+.5);vec4 r2,d2;carryWas(oldRow,r2,d2);if(off_){r2=texelFetch(herdWas,ivec2(by*2,oldRow),0);d2=texelFetch(herdWas,ivec2(by*2+1,oldRow),0);}o=moved(r2,d2,v);}
+ vec3 oldV=v,normal_=normalIn.xyz;
+ if(herdIs.y<.5&&herdIs.w>.5&&dot(muscle,vec4(1.))>.0){
+  float headY=texelFetch(herd,ivec2(52,y),0).z;
+  vec3 act=texelFetch(herd,ivec2(65,y),0).yzw;
+  v+=expressionMove(at,act,headY)*about.x;
+  normal_.yz+=vec2(-normal_.z,normal_.y)*act.x*muscle.x;
+  if(pass<.5&&row.y>=0.)oldV+=expressionMove(at,texelFetch(herdWas,ivec2(65,int(row.y+.5)),0).yzw,headY)*about.x;
+ }
+ bool off_=false;vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);for(int k=0;k<3;k++){vec4 c=texelFetch(herd,ivec2(56+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%32,e=(code/32)%32,p=code/1024;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(herd,ivec2(by*2,y),0);d=texelFetch(herd,ivec2(by*2+1,y),0);v=stump*about.x;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normal_);tng=turned(r,tangentIn.xyz);
+ if(pass<.5&&row.y>=0.){int oldRow=int(row.y+.5);vec4 r2,d2;carryWas(oldRow,r2,d2);if(off_){r2=texelFetch(herdWas,ivec2(by*2,oldRow),0);d2=texelFetch(herdWas,ivec2(by*2+1,oldRow),0);}o=moved(r2,d2,off_?v:oldV);}
  world=p+stood.xyz;gone=pass<.5&&row.y>=0.?p-o+(stood.xyz-stoodWas.xyz):vec3(0.);cast_=world-gone*stood.w;sewn=at;uv=uvIn;flip_=tangentIn.w;row_=row.x;shade_=normalIn.w;gl_Position=herdIs.x>.5&&(about.y>.5||off_)?vec4(2.,2.,2.,1.):project(world);gl_ClipDistance[0]=pass>.5&&pass<1.5?world.y-level+.02:1.;
 }

@@ -66,7 +66,11 @@ void main(){
   }
   if(abs(px_)>.385||py_<-.015||py_>1.015)discard;
   vec4 A=textureGrad(crownA,q,lodx,lody);
-  if(A.r<.5)discard;
+  // Preserve thin needles and the main stem when a distant crown is
+  // smaller than the filtered cutout. Fade the bias before the mesh handoff.
+  float distant_=smoothstep(96.,245.,distance(world,eye));
+  float stem_=1.-smoothstep(.009,.061,abs(px_));
+  if(A.r<.5-distant_*(.088+.14*stem_))discard;
   vec4 B=textureGrad(crownB,q,lodx,lody);d=(B.r-.5)*.78;y=clamp(py_,0.,1.);
   // The found point, in the world: along the plate, and out of it.
   float out_=(d*co+px_*so)*card.w,side_=(px_*co-d*so)*card.w;

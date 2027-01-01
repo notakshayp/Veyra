@@ -9,6 +9,9 @@ clang++ -O2 -std=c++17 -fobjc-arc -Wno-deprecated-declarations -Wno-macro-redefi
   shot.mm build/veyra.a -framework Cocoa -framework AudioToolbox -framework Metal \
   -framework QuartzCore -framework ImageIO -framework IOKit -o build/checks-runner
 mkdir -p build/checks
+echo "Running RADIO"
+RADIO=1 MIXTEST=1 build/checks-runner build/checks --selftest --size 480x300 >build/checks/RADIO.log 2>&1 || { cat build/checks/RADIO.log; exit 1; }
+tail -1 build/checks/RADIO.log
 for suite in HUNT RAID MANY FALLS MAN ARMS POWERS SOUNDS; do
   echo "Running $suite"
   env SIMULATE=1 "$suite"=1 build/checks-runner build/checks --selftest --size 480x300 >"build/checks/$suite.log" 2>&1 || {

@@ -3,6 +3,7 @@
 uniform sampler2D exposureTex,resolvedTex;
 uniform vec3 prevFront,prevSide,prevUp;
 uniform float shutter,compensation;uniform vec4 rake[3];
+uniform vec4 archive;
 uniform vec4 dream; // x: the island is showing something, y: out of breath, z: running, w: seconds
 uniform vec4 body;  // the camera on the chest. x: roll, y z: how far it has shifted, w: worn at all
 uniform vec4 bent;    // xyz: the curve of the lens from the middle outwards, w: soft edges
@@ -95,6 +96,15 @@ void main(){
   float cr=cos(body.x),sr=sin(body.x);vec2 q=mat2(cr,sr,-sr,cr)*plane+body.yz;float d2=4.*dot(q,q)/(1.+aspect*aspect);
   q.x+=ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.);
   q*=1.-lensIs.w;p=.5+q*(bent.x+bent.y*d2+bent.z*d2*d2)/vec2(aspect,1.);p=clamp(p,.0015,.9985);
+ }
+ if(archive.x>.001){
+  float scan=floor(archive.w*24.),band=floor(uv.y*132.);
+  float line=(rnd(vec2(band,scan))-.5)*.0014;
+  float roll_=smoothstep(.936,1.,fract(uv.y+.29*archive.w));
+  float slip=(rnd(vec2(scan,17.))-.5)*.010*roll_;
+  if(!chest)p-=ray*.082*(1.-r2)*archive.x;
+  p.x+=archive.x*archive.z*archive.y*(line+slip);
+  p=clamp(p,.001,.999);
  }
  vec4 rain_=vec4(0.),gore_=vec4(0.);vec2 on_=ray*vec2(aspect,1.);
  if(glass.y>.01){rain_=beads(on_,glass.y,5.,1.,glass.w);p=clamp(p-rain_.xy*rain_.z*vec2(.050/aspect,.050),.0015,.9985);}
@@ -278,9 +288,8 @@ void main(){
   c+=vec3(-.012,.010,.022)*shadows+vec3(.022,.007,-.020)*highlights;
   c+=.085*(l-.42)*(1.-shadows*.55);c*=frame;
  }else{
-  // Natural. A touch less chroma than ACES gives, cool shadows, warm
-  // highlights, as daylight photographs record them.
-  c=mix(gray,c,.92);
+  // Keep daylight chroma in the midtones, ease it off at the shoulder.
+  c=mix(gray,c,1.-.07*highlights);
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
  if(chest){ // a good sensor and an honest developer: deep blacks, clean whites, colour as it was
@@ -326,5 +335,14 @@ void main(){
   c=mix(c,seen,dream.x);
  }
  if(dream.y>.01)c*=1.-.45*dream.y*smoothstep(.30,.85,length(ray*vec2(1.2,1.1)));
+ if(archive.x>.001){
+  float tick_=floor(archive.w*24.),lum=dot(c,vec3(.25,.67,.08));
+  vec2 cell=floor(gl_FragCoord.xy*.72);
+  float grain_=rnd(cell+vec2(tick_*9.,tick_*53.))-.5;
+  float scan_=rnd(vec2(cell.y,tick_))-.5;
+  float mono=(lum-.40)*1.14+.395;
+  mono=mono*(1.-.52*r2*r2)+.012+archive.y*(grain_*.14+scan_*.045);
+  c=mix(c,vec3(mono),archive.x);
+ }
  color=vec4(clamp(c,0.,1.),1.);
 }

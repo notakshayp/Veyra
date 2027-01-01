@@ -1,0 +1,25 @@
+namespace veyra
+
+// Signed upper-body drive. The wrist crosses the target when the
+// simulation tests the strike at .34 s. Return to the run before .88.
+fn ramp_attack(a: f32, b: f32, t: f32) -> f32 {
+    if t <= a { return 0.0 }
+    if t >= b { return 1.0 }
+    let u = (t - a) / (b - a)
+    u * u * (3.0 - 2.0 * u)
+}
+
+@export("veyra_attack")
+pub fn attack_drive(t: f32) -> f32 {
+    let recoil = ramp_attack(0.0, 0.14, t) - ramp_attack(0.14, 0.26, t)
+    let strike = ramp_attack(0.15, 0.34, t) - ramp_attack(0.39, 0.82, t)
+    strike - 0.55 * recoil
+}
+
+test "attack loads then extends at the damage frame and releases" {
+    assert attack_drive(0.0) == 0.0
+    assert attack_drive(0.14) < -0.5
+    assert attack_drive(0.34) == 1.0
+    assert attack_drive(0.55) < attack_drive(0.39)
+    assert attack_drive(0.88) == 0.0
+}
