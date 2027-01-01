@@ -111,7 +111,7 @@ static void begin(U sessionSeed=0){
  V3 p=lab?fromLab(standIn(gifts::local)):atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();setSky();
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;
  if(!homeGround){for(int i=0;i<6;i++)horde::onGround(fromLab({armed::any(-1.5f,1.5f),.4f,armed::any(-4.2f,-.8f)}),armed::any(.14f,.38f));if(!quick)wakeUp();else beamUp=1;for(int k=Lab1;k<=Lab7&&!quick;k++)say(k);if(quick)said[Lab7]=true;}}
-static void leave(){
+static void leave(){rotorWash[3]=0;
  if(!on)return;cam::blood=cam::wet=cam::fuzz=cam::freeX=cam::freeY=0;memset(horde::rakeNow,0,sizeof horde::rakeNow);gifts::init(0,false);gifts::clearFlares();clearDead();armed::storm={};tide=Breakwater();armed::charge=0;easeTop=1;wake_=Wake();ease=mx(ease,.68f);on=false;armed::pickup=armed::exertion=0;armed::reloadRate=1;armed::mastery=0;armed::inscribed=0;clearPosts();route=CrossingState();hand=Hand();still=0;lampOn=oldLamp;unease::danger=0;armed::stained=armed::belief=armed::runePower=0;foley::mission=false;horde::holdPlayer=nullptr;horde::knocked=nullptr;staredByGuest=nullptr;dread=0;director=Director();phase=Off;cine=false;horde::clear();horde::on=false;horde::fade=0;horde::pools.clear();horde::speak=nullptr;horde::bite=nullptr;dens.clear();hush();for(auto&t:thing)t.here=false;armed::glowW=0;armed::layered_=false;armed::struck=nullptr;armed::strike_=nullptr;armed::stains=nullptr;armed::sparks=nullptr;armed::bits.clear();armed::marks.clear();horde::hurtNow[0]=horde::hurtNow[1]=horde::hurtNow[2]=0;horde::hurt=horde::sting=0;if(armed::on)armed::bring(false);armed::gunHidden_=armed::curtain=false;armed::grabT=-1;armed::checks=0;for(bool&h:armed::have)h=true;
  before.volume=player.volume;before.sensitivity=player.sensitivity;before.grade=player.grade;before.quality=player.quality;startBelow=before.fixed&2;before.fixed&=1;player=before;savedWalk=&player;resetMotion();}
 static void again(){if(!on)return;leave();quick=true;begin();quick=false;} // the same island, the same beach
@@ -179,7 +179,7 @@ static void tick(float dt,bool replica=false){
  {bool shown_=said[Lab6]&&(saying!=Lab6||left_<3.2f)&&!waking();if(homeGround||phase==Crossing||phase==Heart||clock_>40)shown_=true;if(shown_&&beamUp<=0){foley::send(foley::Whump,.5f,.6f);}beamUp=mn(1,beamUp+(shown_?dt/2.6f:0));}
  if(!cine)shipTick(dt);
  armed::firePlace=gifts::emberAt;armed::fireW=gifts::emberLight;armed::fireCold=gifts::emberCold;
- armed::sparks=sparks;armed::glowW=0;if(flight_.here&&(phase==Heart||cine)){armed::glowPlace=flight_.p+V3{0,-.4f,0};armed::glowW=fmodf(elapsed,1.1f)<.55f?3.4f:.7f;}
+ armed::sparks=sparks;armed::glowW=0;if(flight_.here&&(phase==Heart||cine)){armed::glowPlace=flight_.p+V3{0,-.4f,0};armed::glowW=fmodf(elapsed,1.1f)<.55f?3.4f:.7f;float dark_=sm(.10f,-.06f,sinf((player.hour-6)*PI/12));if(dark_>.05f){armed::glowPlace=flight_.p+shipQ(flight_).turn({0,-.6f,-7.5f});armed::glowW=700+(cine?mix(30,11,sm(2.5f,5,clock_)):30)*dark_;}}
  else if(beamUp>.1f&&!cine&&size(me()-pad)<70){armed::glowPlace=pad+V3{0,.9f,0};armed::glowW=beamUp*(6.2f+1.3f*sinf(elapsed*9.1f)*sinf(elapsed*5.3f));} // the burner under the smoke
  if(!cine&&phase!=Boat)player.hour=mn(mx(19.2f,nightfall),player.hour+dt*.0017f);
  if(phase==Boat||phase==Quiet_||phase==Dead){foley::radioLoss=0;radio(dt);}

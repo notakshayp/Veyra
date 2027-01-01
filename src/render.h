@@ -189,7 +189,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace raid{static void draw(int);static void dishes();static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -477,6 +477,7 @@ auto&p=player;
  if(!strstr(trial::off,"falls"))
 #endif
  {falls::spray();life::draw();falls::haze();}
+ raid::dishes();
 
  if(p.rain>.013f&&surf::view[3]<.5f){
   glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);

@@ -47,25 +47,41 @@ void bunker(){
  color.rgb=shade(c,n,world,open_*mix(1.,.55+.45*pile_,velvet),landShadow(world)*smoothstep(.20,.42,open_),gloss,.38*velvet,.16*velvet);color.a=sunShare;
 }
 uniform sampler2D skinA,skinN;
+// Rotor blades as a camera sees them: each one smeared along the arc it swept
+// while the shutter was open. Drawn see-through, after everything solid.
+void blades(){
+ bool tail=kind_>5.5;vec2 p=tail?sewn.zy:sewn.xz;float r=length(p),n=tail?3.:5.,sweep=tail?1.5:.50,step_=6.2831853/n,w=(tail?.13:.30)/r;
+ float d=mod(atan(p.y,p.x),step_),cover=0.;for(float k=0.;k<2.;k++){float e=d-k*step_;cover+=max(0.,min(e+w,sweep)-max(e-w,0.))/sweep;}
+ cover=min(cover*1.25,.94)*smoothstep(tail?.24:.85,tail?.36:1.05,r);
+ vec3 v=world-eye;float dist=length(v);v/=dist;vec3 N=normalize(nrm);if(dot(N,v)>0.)N=-N;vec3 L=lightVec(),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 base=mix(vec3(.050,.053,.055),vec3(.26,.19,.07),tail?0.:smoothstep(8.25,8.3,r));
+ vec3 lit=base*(ambient()*mix(.55,1.1,.5+.5*N.y)+dir*(.25+.75*sat(dot(N,L)))*landShadow(world)*.8)+ambient()*.060+dir*pow(sat(dot(N,normalize(L-v))),24.)*.10;
+ color=vec4(air(lit,v,dist,world.y),cover);
+}
 // The helicopter: paint, oil and bare metal as its maker laid them down, in the
 // light of the island.
 void hind(){
  vec2 uv=stuff_;vec4 a=texture(skinA,uv),b=texture(skinN,uv);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,N=normalize(nrm),dp=dFdx(world),dq=dFdy(world);vec2 du=dFdx(uv),dv=dFdy(uv);
  if(dot(N,V)<0.)N=-N;vec3 T=dp*dv.y-dq*du.y,B=dp*dv.x-dq*du.x;float s=du.x*dv.y-dv.x*du.y;T*=sign(s);B*=sign(s); // B runs up the picture
  vec2 xy=b.xy*2.-1.;if(dot(T,T)>1e-16&&dot(B,B)>1e-16){T=normalize(T-N*dot(T,N));B=normalize(B-N*dot(B,N));N=normalize(N*sqrt(max(1.-dot(xy,xy),.03))+T*xy.x+B*xy.y);}
- vec3 base=pow(a.rgb,vec3(2.2));float metal=a.a,rough=clamp(b.z,.16,1.),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
+ vec3 base=pow(a.rgb,vec3(2.2));float grey_=dot(base,vec3(.2126,.7152,.0722)),loud=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
+ // Years of salt and sun: the bright colours have gone and what is left is dull.
+ base=mix(base,grey_*vec3(1.02,1.02,.93),mix(.45,.90,smoothstep(.015,.10,loud)));base=mix(base,vec3(.085,.088,.074),.28);float soot=smoothstep(.45,.85,lump(sewn*vec3(1.1,2.3,.55))*.7+lump(sewn*7.)*.3);base*=mix(1.,.66,soot);
+ float metal=a.a*.8,rough=clamp(b.z+.16,.30,1.),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyShade(world):0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
  vec3 f0=mix(vec3(.04),base,metal),F=f0+(1.-f0)*pow(1.-sat(dot(V,H)),5.);vec3 direct=(base*(1.-metal)*nl+q*q/(d*d)*F/max(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k),.03)*nl)*dir*vis;
- float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.135,.125,.085),amb=mix(under_,ambient()*1.05,up_),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+ float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.235,.225,.175),amb=mix(under_,ambient()*1.05,up_),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 soft=(base*(1.-metal)*amb+mirror_*Fr*(1.-.55*rough))*occ,own=vec3(0.);
  if(torchAt.w>.003){vec3 l,t=torchOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),mix(90.,9.,rough))*.3*(1.-rough));}
- if(abs(flashAt.w)>.001){vec3 l,t=flashOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),40.)*.12);}
+ if(abs(flashAt.w)>.001&&(flashAt.w>0.||flashAt.w<-100.)&&flashAt.w>-700.){vec3 l,t=flashOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),40.)*.12);} // never by its own red lamp
+ if(flashAt.w<=-700.){float k=-flashAt.w-700.;soft+=base*vec3(1.,.95,.74)*sat(k*.05)*(.15+.11*rotorWash.w)*(.12+.88*sat(.5-.5*N.y))*occ;if(kind_<4.5){vec3 w=sewn-vec3(0.,.02,-4.9);own+=vec3(40.,37.,31.)*exp(-dot(w,w)*55.)*sat(k*.05);}} // its landing light, thrown back up by the ground
  // Its lights: red under the belly and on the fin, beating; green and red at the wing tips.
- if(kind_<4.5){vec3 w=sewn;float beat=step(.55,fract(time*.95));own+=vec3(9.,.35,.20)*beat*(exp(-dot(w-vec3(0.,-.33,.3),w-vec3(0.,-.33,.3))*420.)+exp(-dot(w-vec3(0.,3.36,11.3),w-vec3(0.,3.36,11.3))*260.));own+=(w.x>0.?vec3(.3,6.,1.4):vec3(6.,.3,.2))*exp(-dot(vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0),vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0))*240.);}
+ if(kind_<4.5){vec3 w=sewn;float beat=step(.55,fract(time*.95));own+=vec3(9.,.35,.20)*beat*(exp(-dot(w-vec3(0.,-.33,.3),w-vec3(0.,-.33,.3))*420.)+exp(-dot(w-vec3(0.,3.36,11.3),w-vec3(0.,3.36,11.3))*260.));own+=(w.x>0.?vec3(.3,6.,1.4):vec3(6.,.3,.2))*exp(-dot(vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0),vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0))*1500.);}
  const vec3 Y=vec3(.2126,.7152,.0722);color=vec4(air(min(direct+soft+own,vec3(40.)),v,dist,world.y),sat(dot(direct,Y)/max(dot(direct+soft,Y),1e-4)));
 }
 void main(){
+ if(kind_>4.5&&kind_<6.5&&shade_<.5){later=uvec4(0u);blades();return;}
  if(pass>1.5){color=vec4(0.);return;}vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  if(kind_<.5){bunker();return;}if(kind_>3.5&&kind_<6.5){hind();return;}
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,face=normalize(cross(dFdx(world),dFdy(world)));if(dot(face,V)<0.)face=-face;
@@ -87,7 +103,7 @@ void main(){
  vec3 fill=ambient()*(.35+.39*sat(N.y+.25))*mix(1.,1.,open)*room+.015*room;
  vec3 light=dir*vis*sat(nl),R=reflect(v,N);float nv=sat(dot(N,V)),fres=.04+.96*pow(1.-nv,5.);
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);fill+=e*.55*sat(dot(l,N))+e*gloss*.5*pow(sat(dot(N,normalize(l+V))),60.);}
- if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);fill+=e*sat(dot(l,N));}
+ if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);if(ship&&flashAt.w<=-700.)e*=.22;fill+=e*sat(dot(l,N));}
  vec3 shine=gloss>0.?(mix(vec3(.05,.055,.04),mix(horizon(R),ambient()*1.2,smoothstep(0.,.5,R.y)),smoothstep(-.1,.1,R.y))*fres*gloss*room+dir*vis*pow(sat(dot(N,normalize(L+V))),90.)*gloss*1.1):vec3(0.);
  float ember=1.-smoothstep(.018,.060,abs(weather-.64+.18*(fine-.5)));if(!ship)own+=vec3(1.,.36,.038)*glow_*ember*step(.41,shade_);
  color=vec4(air(paint*(fill+light)+shine+own,v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));

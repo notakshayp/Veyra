@@ -15,7 +15,8 @@ Voices: "Zombies Sound Pack" by artisticdude
 The helicopter: "Hind Attack Helicopter" by Ashley Aslett
 (https://sketchfab.com/3d-models/hind-attack-helicopter-bb65bdfde2c54007a52dfbe1d91d930d),
 CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: its parts were joined
-into a hull and two rotors, and its pictures were made smaller and packed again.
+into a hull and two rotors, its blades were replaced by a blur, its colours are dulled
+as it is drawn, and its pictures were made smaller and packed again.
 
 Changed for Veyra: the people were given one skeleton and lighter versions for the
 distance, their pictures were packed together, their clothes are dyed anew as they

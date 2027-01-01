@@ -131,7 +131,7 @@ vec3 torchOn(vec3 p,out vec3 l){
 // One flash of burning powder: position and strength. It reaches a few metres
 // and is gone in two frames, so it never lights the hillside.
 uniform vec4 flashAt;
-vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(w>=300.){float k=floor(w*.01)-3.;vec3 c=k<.5?vec3(.24,1.,.32):k<1.5?vec3(.26,.54,1.):k<2.5?vec3(1.,.62,.16):vec3(.80,.32,1.);return c*(w-100.*(k+3.))*1.05*sq(max(0.,1.-d2/16000.))/(d2*.022+7.);}
+vec3 flashOn(vec3 p,out vec3 l){l=flashAt.xyz-p;float d2=dot(l,l),w=abs(flashAt.w);l/=sqrt(max(d2,1e-6));if(w>=300.){float k=floor(w*.01)-3.;vec3 c=k<.5?vec3(.24,1.,.32):k<1.5?vec3(.26,.54,1.):k<2.5?vec3(1.,.62,.16):k<3.5?vec3(.80,.32,1.):vec3(1.,.93,.80);return c*(w-100.*(k+3.))*1.05*sq(max(0.,1.-d2/16000.))/(d2*.022+7.);}
  if(flashAt.w<0.)return w>200.?vec3(.60,.74,1.)*(w-200.)*sq(max(0.,1.-d2/150.))/(d2+.45):w>100.?vec3(1.,.58,.24)*(w-100.)*sq(max(0.,1.-d2/60.))/(d2+.30):vec3(1.,.030,.060)*w*sq(max(0.,1.-d2/900.))/(d2+9.);return vec3(1.,.74,.42)*w*sq(max(0.,1.-d2/260.))/(d2+.35);}
 // Rooms put up on the island: a box with its own turn. Sky light fades inside
 // and comes back towards the openings. x of roomN is how many there are.
@@ -404,13 +404,16 @@ vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float
 // How far the wind carries the tip of something `stiff` metres tall at q.
 // Gusts cross the land in long fronts. A meadow shows each one coming.
 float front_(vec2 q,float t){float a=dot(q,vec2(.86,.51));return smoothstep(.05,1.,sin(a*.071-t*(.42+.75*wind)+1.7*sin(q.x*.019-q.y*.031+t*.05)))*(.6+.4*sin(a*.023-t*.17));}
+// What a rotor presses down: x and z of it, how wide, how hard.
+uniform vec4 rotorWash;
 vec2 breezeAt(vec2 q,float stiff,float t){
  float phase=q.x*.37+q.y*.14,wave=phase-t*(.86+1.26*wind);
  float gust=.63+.23*sin(wave+1.36*sin(.19*q.y+t*.24))+.14*sin(.84*q.x-.32*q.y-t*3.21)+1.15*front_(q,t);
  float lean=(.40+wind*.50)*gust*wind*stiff;
  // Inside a gust everything also shivers.
  float shiver=(.05+.10*front_(q,t))*wind*stiff;
- return vec2(lean+.45*shiver*sin(t*5.3+q.x*1.7+q.y*2.3),.31*lean+shiver*sin(t*2.71+wave));
+ vec2 push=vec2(0.);if(rotorWash.w>.002){vec2 o=q-rotorWash.xy;float l=length(o)+.05,k=rotorWash.w*(1.-smoothstep(rotorWash.z*.35,rotorWash.z,l))*smoothstep(0.,3.,l);push=o/l*stiff*k*(.95+.30*sin(l*1.15-t*15.+q.x*.21)+.16*sin(q.x*1.9-q.y*2.3+t*21.));}
+ return push+vec2(lean+.45*shiver*sin(t*5.3+q.x*1.7+q.y*2.3),.31*lean+shiver*sin(t*2.71+wave));
 }
 vec2 breeze(vec2 q,float stiff){return breezeAt(q,stiff,time);}
 #ifdef PIXELS

@@ -86,21 +86,26 @@ static void beacon_(std::vector<float>& fx){
   float f=(i+climb*m*.18f)/m;f-=fl(f);float y=f*(.30f+.70f*f),high=y*tall,gap=tall*(.30f+1.40f*f)/m,ends=sm(0,.012f,f)*(1-sm(.62f,1,f)); // closer together near the ground
   U seed_=hash1(U(i)*7919u+5u);float a=(seed_&1023)*TAU/1024,curl=(.10f+.022f*high)*(.5f+.5f*((seed_>>10&255)/255.f));
   V3 p=foot+V3{player.wind*(.05f*high+.00042f*high*high)+curl*sinf(a+elapsed*.35f),high,player.wind*.03f*high+curl*cosf(a-elapsed*.29f)}+V3{cosf(a),0,sinf(a)}*(washed*f*13); // thrown outward along the ground
-  float r=(1+1.5f*washed)*mx(mx(.34f+.030f*high,least*(1+.9f*y)),gap*1.15f),glow_=mix(1.f,.16f,sm(0,.55f,y))*flick;
-  V3 k=lerp(V3{1.15f,.020f,.012f}*(.30f+1.25f*glow_),V3{1.35f,.030f,.020f},sun_);
+  float r=(1+3.4f*washed)*mx(mx(.34f+.030f*high,least*(1+.9f*y)),gap*1.15f),glow_=mix(1.f,.16f,sm(0,.55f,y))*flick;
+  V3 k=lerp(V3{1.15f,.020f,.012f}*(.30f+1.25f*glow_),V3{.74f,.040f,.034f},sun_);
   auto thick=[&](float size_,float at_,float turn){if(at_>.004f)c.put({p.x,p.y,p.z,size_,0,0,0,0,k.x,k.y,k.z,at_,turn,0,.10f+.16f*y,own});};
-  float solid=ends*mix(1,.17f,washed)*mix(.80f,1.2f,sun_)*mix(.62f,1,sm(3,22,d));for(int n=0;n<(sun_>.4f?d>420?6:3:2);n++)thick(r*(1+.12f*n),mn(1,solid*(1-.07f*n)),a+n*2.1f+elapsed*.06f*(seed_&1?1:-1));}
+  float solid=ends*mix(1,.07f,washed*(2-washed))*mix(.80f,1.2f,sun_)*mix(.62f,1,sm(3,22,d));for(int n=0;n<(sun_>.4f?d>420?6:3:2);n++)thick(r*(1+.12f*n),mn(1,solid*(1-.07f*n)),a+n*2.1f+elapsed*.06f*(seed_&1?1:-1));}
  if(d<130&&washed<.3f){static float puff=0;if((puff-=opticalDT)<0){puff=.07f;auto& b=armed::bit(0,foot+V3{armed::any(-.2f,.2f),.1f,armed::any(-.2f,.2f)},{player.wind*1.6f+armed::any(-.3f,.3f),armed::any(1.6f,3.f),armed::any(-.3f,.3f)},armed::any(2.5f,4.5f),armed::any(.15f,.35f));b.grow=armed::any(.6f,1.1f);b.drag=.5f;b.fall=-.12f;b.r=.62f;b.g=.07f;b.b=.05f;b.a=.42f;b.spin=armed::any(-.6f,.6f);}}}
 // ---- The helicopter --------------------------------------------------------------------------
 struct Flight{V3 p;float yaw=0,nose=0,bank=0,sway=0,side=0,drop=0;bool here=false;};
 static Flight flight_;static float rotor=0;static V3 comesFrom(){U s=hash1(U(pad.x*8)*31u+U(pad.z*8));float a=(s&1023)*TAU/1024;return{cosf(a),0,sinf(a)};}
 static V3 goesTo(){V3 o{pad.x,0,pad.z};return size(o)>300?unit(o):V3{1,0,0};}
 static Flight flightAt(float left,bool leaving,float t){ // left: seconds until it is here
- Flight f;V3 above_=pad+V3{0,hover,0};float bob=.16f*sinf(elapsed*1.3f);f.sway=.035f*sinf(elapsed*1.1f);f.side=.03f*sinf(elapsed*.83f+1);
- if(!leaving){if(left>arriveIn)return f;f.here=true;float s=clamp(1-left/arriveIn),k=1-(1-s)*(1-s)*(1-s);V3 from=pad+comesFrom()*1250+V3{0,190,0};f.p=lerp(from,above_,k);f.p.y+=26*sinf(PI*k)+bob*k;V3 d=comesFrom()*-1.f;f.yaw=atan2(d.x,-d.z);float fast=(1-s)*(1-s);f.nose=-.20f*fast+.16f*sm(.45f,.8f,s)*(1-sm(.88f,1,s));f.drop=sm(4.5f,.3f,left);f.sway+=.10f*fast;return f;}
+ Flight f;V3 above_=pad+V3{0,hover,0};float bob=.13f*sinf(elapsed*1.3f)+.07f*sinf(elapsed*2.9f+1);V3 drift{.24f*sinf(elapsed*.71f)+.08f*sinf(elapsed*1.9f),0,.22f*sinf(elapsed*.53f+2)+.07f*sinf(elapsed*1.7f)};const float idleNose=.045f+.014f*sinf(elapsed*.9f),idleBank=.022f*sinf(elapsed*.71f+1.2f)+.008f*sinf(elapsed*2.3f);f.sway=.035f*sinf(elapsed*1.1f);f.side=.03f*sinf(elapsed*.83f+1);
+ if(!leaving){if(left>arriveIn)return f;f.here=true;float s=clamp(1-left/arriveIn),k=1-(1-s)*(1-s)*(1-s);V3 from=pad+comesFrom()*1250+V3{0,190,0};f.p=lerp(from,above_,k);
+  // It comes round in a long curve, leans into it, rears back to lose its speed and then lets itself down.
+  V3 d=comesFrom()*-1.f,over{-d.z,0,d.x};auto wide=[](float k){return 900*k*(1-k)*(1-k);};auto aim=[](float s){float u=mn(1,mx(0,1-s)),k=1-u*u*u;return atan2f(900*(1-k)*(1-3*k),1250);};float settle=sm(.97f,1,k);
+  f.p=f.p+over*wide(k)+drift*settle;f.p.y+=26*sinf(PI*k)+bob*k+7*(1-sm(.80f,.985f,s));f.p.y=mx(f.p.y,ground(f.p.x,f.p.z)+hover*.8f+20*sm(.02f,.3f,1-k));
+  f.yaw=atan2(d.x,-d.z)+aim(s);float fast=(1-s)*(1-s);f.bank=clamp((aim(s-.02f)-aim(s+.02f))*3.2f,-.42f,.42f)+idleBank*settle;
+  f.nose=-.17f*fast*(1-sm(.35f,.6f,s))+.27f*sm(.42f,.70f,s)*(1-sm(.80f,.95f,s))-.05f*sinf(PI*clamp((s-.90f)/.08f))+idleNose*sm(.85f,1,s);f.drop=sm(4.5f,.3f,left);f.sway+=.10f*fast;return f;}
  f.here=true;f.drop=1;V3 in=comesFrom()*-1.f,go=goesTo();float a=atan2(in.x,-in.z),b=atan2(go.x,-go.z),turn=sm(1.5f,6.5f,t),run=mx(0,t-3.2f);
- f.yaw=a+armed::man::round_(b-a)*turn;f.p=above_+V3{0,bob+mn(95,1.9f*mx(0,t-1.1f)*mx(0,t-1.1f)*.55f+2*mx(0,t-9)),0}+go*(1.45f*run*run*(run<12?1:0)+(run>=12?1.45f*144+34.8f*(run-12):0));f.p.y=mx(f.p.y,mx(ground(f.p.x,f.p.z),waterAt(f.p.x,f.p.z))+ladderLong+7);
- f.nose=-.19f*sm(3.2f,6,t);f.bank=.16f*sinf(PI*clamp((t-1.5f)/5));f.sway+=.34f*sm(3.4f,7.5f,t)+.07f*sinf(t*1.7f);f.side+=.16f*sinf(t*1.15f)*sm(1,4,t);return f;}
+ f.yaw=a+armed::man::round_(b-a)*turn;const float still=1-sm(3,7,t);f.p=above_+drift*still+V3{0,bob+mn(95,1.9f*mx(0,t-1.1f)*mx(0,t-1.1f)*.55f+2*mx(0,t-9)),0}+go*(1.45f*run*run*(run<12?1:0)+(run>=12?1.45f*144+34.8f*(run-12):0));f.p.y=mx(f.p.y,mx(ground(f.p.x,f.p.z),waterAt(f.p.x,f.p.z))+ladderLong+7);
+ f.nose=-.25f*sm(3.0f,5.6f,t)*(1-.45f*sm(8,13,t))+idleNose*still;f.bank=-(armed::man::round_(b-a)>0?1.f:-1.f)*mn(.24f,.16f+.05f*absf(armed::man::round_(b-a)))*sinf(PI*clamp((t-1.3f)/5.4f))+idleBank*still+.02f*sinf(t*1.3f)*(1-still);f.sway+=.34f*sm(3.4f,7.5f,t)+.07f*sinf(t*1.7f);f.side+=.16f*sinf(t*1.15f)*sm(1,4,t);return f;}
 static Q shipQ(const Flight& f){return facing(f.yaw)*armed::spin({1,0,0},f.nose)*armed::spin({0,0,1},f.bank);}
 static V3 winch(const Flight& f){return f.p+shipQ(f).turn({-1.24f,1.62f,-2.0f});} // -z is ahead, as for everybody
 static Q ladderQ(const Flight& f){return facing(f.yaw)*armed::spin({1,0,0},-f.sway)*armed::spin({0,0,1},f.side);}
@@ -112,9 +117,9 @@ static bool loadShip(){ // hull, rotor, tail rotor; then the ladder, which is ou
  l.n=int(ti.size())-l.first;dirty=true;
  static bool painted=false;if(!painted&&good&&ware::ready&&ware::prog){painted=true;if(!armed::man::packed(shipFolder+"/hind_a.pic",shipSkin[0],armed::unitA)||!armed::man::packed(shipFolder+"/hind_n.pic",shipSkin[1],armed::unitN))shipSkin[0]=0;}return good;}
 static void shipTick(float dt){
- bool leaving=phase==Breaking;flight_=phase==Heart||leaving?flightAt(route.limit,leaving,clock_):Flight();auto& f=flight_;for(int k:{HullT,RotorT,TailT,LadderT})thing[k].here=f.here;{float w=f.here?1-sm(14,44,size(f.p-pad)):0;washed+=(w-washed)*mn(1,dt*1.6f);}if(!f.here)return;
- rotor+=dt*31;Q q=shipQ(f);auto set=[&](int k,V3 p,Q r){thing[k].p=p;thing[k].q=r;};
- set(HullT,f.p,q);set(RotorT,f.p+q.turn({-.005f,3.40f,.08f}),q*armed::spin({0,1,0},rotor));set(TailT,f.p+q.turn({-.50f,2.92f,10.62f}),q*armed::spin({1,0,0},rotor*4.1f));
+ bool leaving=phase==Breaking;flight_=phase==Heart||leaving?flightAt(route.limit,leaving,clock_):Flight();auto& f=flight_;for(int k:{HullT,RotorT,TailT,LadderT})thing[k].here=f.here;{float w=f.here?1-sm(14,44,size(f.p-pad)):0;washed+=(w-washed)*mn(1,dt*(w>washed?1.6f:.10f));}{float w=f.here?1-sm(7,24,f.p.y-mx(ground(f.p.x,f.p.z),waterAt(f.p.x,f.p.z))):0;rotorWash[0]=f.p.x;rotorWash[1]=f.p.z;rotorWash[2]=27;rotorWash[3]=w*1.25f;}if(!f.here)return;
+ rotor=fmodf(rotor+dt*27,TAU*5);Q q=shipQ(f);auto set=[&](int k,V3 p,Q r){thing[k].p=p;thing[k].q=r;};
+ set(HullT,f.p,q);set(RotorT,f.p+q.turn({-.005f,3.40f,.08f}),q*armed::spin({0,1,0},rotor));set(TailT,f.p+q.turn({-.50f,2.92f,10.62f}),q*armed::spin({1,0,0},rotor*4.2f));
  set(LadderT,winch(f),ladderQ(f));thing[LadderT].grow=mx(.03f,f.drop);if(f.drop<=.01f)thing[LadderT].here=false;
  static float beat=0;if((beat-=dt)<=0){beat=.96f;V3 d=f.p-armed::eyeAt();float l=size(d),c=cosf(player.yaw),s=sinf(player.yaw);foley::send(foley::Chop,mn(.95f,26/(14+l*.55f)),1,7*(c*d.x+s*d.z)/mx(1,l),7*(s*d.x-c*d.z)/mx(1,l),foley::Ambience,6,mn(2.f,l/343));}
  float low=f.p.y-ground(f.p.x,f.p.z),by=1-sm(8,34,size(f.p-me()));if(low<26){player.wind=mx(player.wind,.95f*by);
@@ -127,7 +132,7 @@ static void hangOn(){
 static void depart(int who){aboard=who;phase=Breaking;unease::danger=0;cine=true;clock_=0;hush();armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);if(armed::on)armed::bring(false);loose.on=false;viewRoll=0;say(Out1);}
 static void film(float dt){
  clock_+=dt;float t=clock_;horde::hurt=horde::sting=0;cam::blood=mx(0,cam::blood-dt);cam::fuzz=mn(cam::fuzz,.04f);horde::health=100;shipTick(dt);hangOn();auto& f=flight_;V3 go=goesTo(),side_{-go.z,0,go.x};V3 hands=winch(f)+ladderQ(f).turn({0,-(ladderLong-3.6f),0});V3 from,at;float soft_=lowShake?.3f:1.f;static V3 stay;
- if(t<4.8f){from=pad+side_*5.4f-go*2.6f+V3{0,1.5f+.25f*t,0};at=lerp(hands,f.p,.18f);}                     // from the grass, looking up at them
+ if(t<4.8f){from=pad-side_*(15.5f-.35f*t)+go*7.5f+V3{0,1.6f+.22f*t,0};at=lerp(hands,f.p+V3{0,1,0},.52f);}   // from the grass, the whole of it above them
  else if(t<12.2f){float k=(t-4.8f)/7.4f;from=hands+side_*mix(-6.4f,-15.5f,sm(0,1,k))+go*mix(7.5f,5.f,k)+V3{0,mix(-.6f,1.6f,k),0};at=lerp(hands+V3{0,.9f,0},f.p+V3{0,.6f,0},mix(.34f,.56f,k));stay=f.p+go*55+side_*34+V3{0,12,0};} // beside the ladder, over the island
  else{from=stay;at=lerp(hands,f.p,.5f);}                                                                     // and away
  from.y=mx(from.y,mx(ground(from.x,from.z),waterAt(from.x,from.z))+1.3f);V3 d=unit(at-from);float yaw_=atan2(d.x,-d.z),pitch_=asinf(clamp(d.y,-.99f,.99f)),q=.006f*soft_*(1-sm(20,120,size(at-from)));

@@ -5,6 +5,7 @@
 // Texture units: 16 depth, 17 resolved frame, 18 raw lighting, 19 occlusion.
 static int ow,oh; // size of the resolved picture
 namespace falls{extern U rillProgram;}namespace life{extern U prog;}namespace horde{static U program_();}namespace ware{static U program_();}namespace armed{namespace man{static U program_();}}
+static float rotorWash[4]={}; // a helicopter's wind on the ground: x, z, reach, strength
 namespace light{
  constexpr int cascades=3;
  static const float radius[cascades]={24,92,430},range[cascades]={110,230,900};
@@ -56,7 +57,7 @@ namespace light{
   glUniform4f(glGetUniformLocation(id,"jitter"),world?jx:0,world?jy:0,frame&63,cascade);
   glUniform4fv(glGetUniformLocation(id,"sunBox"),cascades,box[0]);
   glUniform3fv(glGetUniformLocation(id,"shadowSun"),1,sunDir);
-  glUniform1i(glGetUniformLocation(id,"depthTex"),16);
+  glUniform1i(glGetUniformLocation(id,"depthTex"),16);glUniform4fv(glGetUniformLocation(id,"rotorWash"),1,rotorWash);
   float ly=lampYaw,lp=lampPitch+lampBob-.061f,le=cos(lp);
   glUniform4f(glGetUniformLocation(id,"torchAt"),player.x+.05f*sin(player.yaw)+.07f*cos(player.yaw),eyeHeight+.17f,player.z-.05f*cos(player.yaw)+.07f*sin(player.yaw),lampGlow*lampDay());
   glUniform4f(glGetUniformLocation(id,"torchCast"),lampGlow>.003f?1:0,0,0,0);
