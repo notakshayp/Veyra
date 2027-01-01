@@ -27,23 +27,17 @@ static void drawSight(){
  }
 }
 #include "cards.h"
-// Which way you face, along the top: the quarters of the sky, the way out in red
-// and everybody else in the colour of their flares.
-constexpr float stripY=30;
+// A compass tape, small and plain, as on an old instrument. A red line on it is
+// where the smoke stands. No arrows, no numbers, nobody else.
+constexpr float stripY=24;
 static bool stripShown(){return raid::raidLives()&&!raid::waking()&&!raid::loose.on&&!raid::visionOpen();}
 static void drawStrip(){
- if(!stripShown())return;const float cx=ux*.5f,half=mn(300,ux*.22f),span=70*PI/180,y=stripY;Type t=sans(.5f,.4f);t.halo=6;
- auto edge=[&](float x){return 1-sm(.72f,1,absf(x-cx)/half);};auto at=[&](float way){return cx+armed::man::round_(way-player.yaw)/span*half;};
- static const char*const quarter[]={"N","NE","E","SE","S","SW","W","NW"};
- for(int k=0;k<24;k++){float way=k*TAU/24;if(absf(armed::man::round_(way-player.yaw))>span)continue;float x=at(way),a=edge(x);if(a<.03f)continue;
-  if(k%3==0){bool main_=k%6==0;t.around={0,0,0,.84f*a};type(x,y+(main_?6:5),quarter[k/3],main_?19:14,fade(main_?cream:soft,a),t);}
-  else{char n[6];snprintf(n,sizeof n,"%d",k*15);t.around={0,0,0,.7f*a};rule(x,y-6,x,y-1,1.3f,fade(cream,.60f*a));type(x,y+10,n,10.5f,fade(soft,.85f*a),t);}}
- rule(cx,y-15,cx,y-9,2.2f,cream); // straight ahead
- auto mark=[&](armed::V3 p,Color ink,float size_,bool far_){armed::V3 d=p-raid::me();float off=armed::man::round_(atan2(d.x,-d.z)-player.yaw);bool out=absf(off)>span*.94f;float x=cx+clamp(off/span,-.94f,.94f)*half,yy=y+22;
-  if(out){float s=off>0?1:-1;rule(x-4*s,yy-5,x+3*s,yy,2.4f,ink);rule(x+3*s,yy,x-4*s,yy+5,2.4f,ink);}else disc(x,yy,size_,ink,{0,0,0,.55f},1.2f);
-  if(far_){char n[16];snprintf(n,sizeof n,"%d m",int(len(d.x,d.z)));t.around={0,0,0,.84f};type(x,yy+18,n,13,ink,t);}};
- for(int i=0;i<4;i++){auto&b=gifts::party[i];if(i==gifts::local||!b.active||b.hp<=0)continue;auto k=gifts::flareInk(i);mark(b.at,{k.x,k.y,k.z,1},3.6f,false);}
- if(raid::beamUp>.02f)mark(raid::pad,{1,.25f,.17f,1},5.2f,true);
+ if(!stripShown())return;const float cx=ux*.5f,half=mn(118,ux*.12f),span=62*PI/180,y=stripY;Type t=sans(.5f,.3f);t.halo=4;
+ auto tick=[&](float way,float tall,float wide,Color ink){float off=armed::man::round_(way-player.yaw);if(absf(off)>=span)return;float bend=sinf(off/span*PI*.5f),x=cx+bend*half,a=1-sm(.60f,1,absf(off)/span);if(a<=.02f)return;rule(x+.9f,y+.7f,x+.9f,y+tall+.7f,wide+.3f,{0,0,0,.62f*ink.a*a});rule(x,y,x,y+tall,wide,fade(ink,a));};
+ for(int k=0;k<72;k++)tick(k*TAU/72,k%6==0?6:k%2==0?4:2.5f,1,{.97f,.96f,.92f,k%6==0?1.f:.72f});
+ static const char*const quarter[]={"N","E","S","W"};for(int k=0;k<4;k++){float off=armed::man::round_(k*PI/2-player.yaw);if(absf(off)>=span)continue;float a=1-sm(.60f,1,absf(off)/span);t.around={0,0,0,.9f*a};type(cx+sinf(off/span*PI*.5f)*half,y+18,quarter[k],11,fade(cream,.9f*a),t);}
+ if(raid::beamUp>.02f){armed::V3 d=raid::pad-raid::me();tick(atan2(d.x,-d.z),9,1.8f,{.95f,.20f,.13f,1});}
+ rule(cx,y-6,cx,y-.5f,2.9f,{0,0,0,.36f});rule(cx,y-5.4f,cx,y-1,1.3f,cream);
 }
 static void drawCombat(){
  veilA=1;shiftX=shiftY=0;drawSight();
@@ -58,7 +52,7 @@ static void drawCombat(){
  if(!strcmp(trial::off,"runes")){for(int o=0;o<gifts::Count+gifts::Fusions;o++){int c=o%11,r=o/11;drawMark(o,1,o>=gifts::Count?4:int(gifts::cards[o].gate),ux*(.055f+.089f*c),uy*(.075f+.163f*r),uy*.088f,1,1,0);}return;}
 #endif
  auto&r=raid::route;auto&D=raid::director;
- drawStrip();const float top=stripShown()?96:50;
+ drawStrip();const float top=stripShown()?66:50;
  const float cx=ux*.5f;
  auto cue=[&](float y,const char*msg,float left=1,bool warm=false){
   float a=sm(0,.45f,left);Type t=sans(.5f,.6f);
@@ -102,6 +96,6 @@ static void drawCombat(){
  }
  if(raid::beamUp>0&&(raid::phase==raid::Camp||r.guideTime>0)){
   snprintf(msg,sizeof msg,"Get to the red smoke");
-  cue(top,msg,raid::phase==raid::Camp?1:r.guideTime);
+  cue(top,msg,raid::phase==raid::Camp?mx(0,18-raid::clock_):r.guideTime);
  }
 }

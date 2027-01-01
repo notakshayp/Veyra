@@ -5,7 +5,7 @@
 // moss and roots at the edge of the dark, dripstone and pale fungi beyond it.
 namespace hollows {
 struct Nook{float x,y,z,s,a,b,w,r;int mesh;};
-static std::vector<Nook> nooks[2];
+static std::vector<Nook> nooks[2],placed; // placed: set down one by one, round something built
 // Same order as the lists in cover.h.
 enum{NBlade=0,NFern=3,NDome=4,NSprig=6,NStick=8,NLog=9,NRock=11,NFernA=4,NFernB=5,NBilberry=6,NHeather=7};
 struct Extra{std::vector<Vert> v;std::vector<U> ix;};

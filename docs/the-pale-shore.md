@@ -12,7 +12,7 @@ The camera moves because the body under it does: breath, each boot coming down, 
 
 ### The crossing
 
-Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. The red smoke can be seen from anywhere in the open, and the strip along the top of the screen always shows which way it is and how far. Friends are on it too, in their own colours. You can go straight to it or fight at the three landmarks along the way.
+Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. The red smoke can be seen from anywhere in the open. A small compass tape at the top of the screen has a red line on it where the smoke stands. You can go straight to it or fight at the three landmarks along the way.
 
 **X** brings out the flare pistol. Click sends a flare where you point, in your own colour; **X** again puts it away. You have three. A flare lights the ground, shows your friends where you are, and is heard by everything near it.
 

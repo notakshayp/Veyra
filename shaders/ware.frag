@@ -1,44 +1,75 @@
 // Things people made and left here, and the one that comes to fetch them.
-in vec3 world,nrm,gone,cast_,sewn;in float glow_,shade_,kind_;out vec4 color;
+in vec3 world,nrm,gone,cast_,sewn;in float glow_,shade_,kind_;in vec2 stuff_;out vec4 color;
+#undef pic
+#define pic(m,uv) texture(soils,vec3(uv,m),-.8)
+// An old poured wall, in the same photographed grain, light and moss as the
+// rock of the island. stuff_: how open to the sky it is, and 1 for the door.
+void bunker(){
+ vec3 n=normalize(nrm),V=normalize(world-eye);if(dot(n,V)>0.)n=-n;vec3 at_=world-sewn,p=sewn+vec3(fract(at_.x*.0137)*31.,0.,fract(at_.z*.0171)*31.),w=pow(abs(n),vec3(5.));w/=dot(w,vec3(1.));float dist=length(world-eye),fine=1.-smoothstep(12.,46.,dist),open_=stuff_.x,y=sewn.y;
+ vec2 qx=p.zy,qy=p.xz,qz=p.xy;
+ #define TRI(m,k) (pic(m,qx*k+.13).rgb*w.x+pic(m,qy*k+.37).rgb*w.y+pic(m,qz*k+.71).rgb*w.z)
+ #define TRG(k,o) (texture(grain,qx*k+o)*w.x+texture(grain,qy*k+o*1.7)*w.y+texture(grain,qz*k+o*2.3)*w.z)
+ vec3 tex=TRI(stoneMap,.62),big=TRI(stoneMap,.19);float body=sqrt(max(dot(tex*tex,vec3(.3,.59,.11))*dot(big*big,vec3(.3,.59,.11)),1e-4))/.135;
+ vec2 bx=pic(stoneN,qx*.62+.13).xy-.5,by=pic(stoneN,qy*.62+.37).xy-.5,bz=pic(stoneN,qz*.62+.71).xy-.5;vec3 bump=vec3(0.,bx.y,bx.x)*w.x+vec3(by.x,0.,by.y)*w.y+vec3(bz.x,bz.y,0.)*w.z;
+ vec4 g1=TRG(.21,.17),g2=TRG(1.31,.43),g3=TRG(4.7,.29);float wall=smoothstep(.80,.45,abs(n.y)),along=w.x>w.z?p.z+1.3:p.x;
+ float run=texture(grain,vec2(along*.47+.05*g1.g,y*.035+.3)).r,run2=texture(grain,vec2(along*1.3+.7,y*.060)).g,woods=textureLod(biomes,st(world.xz),0.).g,damp=max(wet,.45*smoothstep(.9,.0,y)+.25*woods);
+ vec3 c;float gloss=.012,velvet=0.;
+ if(stuff_.y<.5){
+  c=mix(vec3(.172,.165,.148),vec3(.232,.222,.196),smoothstep(.42,.70,g1.r))*(.50+.56*body)*(.88+.24*g2.g);c=mix(c,c*tex*2.1,.22);
+  // The planks it was poured between, as no more than a change of grain.
+  float plank=(y+.02*(g1.g-.5))/.19,board=texture(grain,vec2(floor(plank)*.37+.1,along*.05)).g,lip=abs(fract(plank)-.5);c*=mix(1.,.90+.22*board,wall);
+  float seam=smoothstep(.455,.495,lip)*wall*smoothstep(.34,.62,g2.r+.25*board)*fine;c*=1.-.34*seam;bump.y+=seam*.30*sign(fract(plank)-.5);
+  // Small holes left by air, and hair cracks only where the grain is already open.
+  float pit=smoothstep(.70,.80,g3.b*.6+g2.b*.42)*fine;c*=1.-.50*pit;
+  float vein=abs(g1.b+.30*g2.r-.66),crack=(1.-smoothstep(.0,.010+.008*g3.g,vein))*smoothstep(.55,.72,g1.g+.2*g2.g)*fine;c*=1.-.62*crack;
+  // Rain has run off the top for longer than anyone remembers: soot, then lime.
+  float high=smoothstep(.2,2.5,y),black_=smoothstep(.50,.74,run*.75+run2*.30+.16*high)*wall,lime=smoothstep(.62,.80,run2*.8+.35*(1.-run))*wall*smoothstep(.3,1.6,y);
+  c=mix(c,c*vec3(.34,.35,.33),black_*.80);c=mix(c,vec3(.30,.285,.245)*(.6+.5*body),lime*.28*(1.-black_));
+  n=normalize(n+bump*1.35*fine+(g3.xyz-vec3(.6,.4,.5))*.16*fine);
+ }else{ // plate: the last of a grey-green coat, and the brown that is taking it
+  float face_=TRG(.55,.61).r*.62+g2.r*.25+.22*run2+.10*smoothstep(1.3,.0,y),gone_=smoothstep(.50,.64,face_),flake=smoothstep(.49,.53,face_)*(1.-smoothstep(.53,.60,face_));
+  vec3 coat=vec3(.088,.100,.084)*(.72+.45*g1.g+.25*g2.b),brown=mix(vec3(.052,.027,.016),vec3(.170,.074,.031),smoothstep(.30,.72,g2.g*.6+g3.r*.45));brown=mix(brown,vec3(.215,.118,.050),smoothstep(.66,.84,g3.g*.5+g1.b*.55)*.6);
+  c=mix(coat,brown,gone_);c*=1.-.35*flake;c*=1.-.45*smoothstep(.60,.82,run*.8+.25*run2)*.7;gloss=mix(.050,.010,gone_);
+  float hand=smoothstep(.70,.80,texture(grain,p.xy*vec2(1.1,.8)+.4).r*.72+.34*g2.b)*smoothstep(1.62,1.25,y)*smoothstep(.55,.95,y);c=mix(c,vec3(.030,.0042,.0032),hand*.75);
+  n=normalize(n+bump*.35*fine+(g3.xyz-vec3(.6,.4,.5))*mix(.06,.34,gone_)*fine);
+ }
+ // Moss as on every stone here: cushions on what faces up, a film where it stays damp, and up from the soil.
+ vec4 m=texture(grain,world.xz*.83+world.y*vec2(.31,.23)),m2=texture(grain,vec2(world.z,-world.x)*2.9+world.y*.4),m3=texture(grain,world.xz*9.1+world.y*vec2(3.1,-2.3));float cushion=m.g*.62+m2.g*.38,pile_=smoothstep(.24,.56,cushion*.55+m3.g*.30+m3.b*.18);
+ vec3 mossC=mix(vec3(.026,.036,.009),vec3(.098,.112,.026),smoothstep(.18,.62,cushion)*(.55+.75*(m2.b*.6+m.b*.4)))*(.42+.95*pile_);
+ float steel=stuff_.y<.5?1.:.35,mossy=smoothstep(.50,.82,n.y*.66+g1.r*.80+.40*(cushion-.4)+.34*smoothstep(2.15,2.62,y)+.20*woods-.42)*steel;
+ mossy=max(mossy,smoothstep(.66,.86,g1.g*.55+run*.45+.38*smoothstep(1.55,2.6,y)+.30*smoothstep(.75,.0,y)-.06)*wall*steel);
+ float film=smoothstep(.44,.72,run*.7+.35*g1.r+.25*damp-.04)*wall*steel*(1.-mossy);c=mix(c,vec3(.050,.066,.026)*(.5+.6*body),film*.42);
+ float soil=smoothstep(.40,.0,y-.16*g1.g)*.75;c=mix(c,vec3(.058,.045,.030)*(.6+.7*g2.r),soil*(1.-mossy));
+ c=mix(c,mossC,mossy);velvet=mossy;n=normalize(n+vec3(m3.r-.6,0.,m3.b-.5)*1.7*mossy*fine);
+ float lichen=smoothstep(.58,.74,g1.r+.24*(g2.g-.4))*wall*(1.-mossy)*(stuff_.y<.5?1.:0.);c=mix(c,vec3(.245,.245,.195)*(.7+.5*g3.g),lichen*.30);
+ c*=1.-.34*damp*(1.-velvet);float most_=max(c.r,max(c.g,c.b));c*=min(1.,.27/max(most_,1e-3));
+ shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=5;
+ color.rgb=shade(c,n,world,open_*mix(1.,.55+.45*pile_,velvet),landShadow(world)*smoothstep(.20,.42,open_),gloss,.38*velvet,.16*velvet);color.a=sunShare;
+}
 void main(){
  if(pass>1.5){color=vec4(0.);return;}vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
+ if(kind_<.5){bunker();return;}
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,face=normalize(cross(dFdx(world),dFdy(world)));if(dot(face,V)<0.)face=-face;
- bool ship=kind_>3.5,lab=kind_<.5;vec3 N=ship?normalize(nrm):face;if(dot(N,V)<0.)N=ship?normalize(N-V*dot(N,V)*1.02):-N;
+ bool ship=kind_>3.5;vec3 N=ship?normalize(nrm):face;if(dot(N,V)<0.)N=ship?normalize(N-V*dot(N,V)*1.02):-N;
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=3;
  vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.5?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);
  float weather=lump(sewn*3.1)*.68+lump(sewn*14.3)*.32,fine=lump(sewn*vec3(66.,196.,24.));
  vec3 wood=mix(vec3(.047,.023,.014),vec3(.19,.103,.053),fine*.65+weather*.35),fabric=mix(vec3(.22,.042,.012),vec3(.46,.165,.032),weather),stone=mix(vec3(.053,.064,.07),vec3(.25,.25,.24),weather*weather+.13*fine);
  vec3 paint=shade_<.25?wood:shade_<.45?vec3(.033,.041,.038):shade_<.63?fabric:shade_<.82?stone:vec3(.55,.48,.32);vec3 own=vec3(0.);float gloss=0.;
  const float room=1.;
- if(ship||lab){
+ if(ship){
   paint=shade_<.25?wood:shade_<.45?vec3(.030,.034,.036):shade_<.63?vec3(.50,.085,.018):shade_<.82?vec3(.20,.205,.205):vec3(.56,.55,.50);
-  float grime=smoothstep(.48,.80,weather+.14*(fine-.5));paint*=mix(1.,.62,grime*(lab?1.:.55));gloss=ship?.5:.12;
-  if(lab&&shade_>0.){ // poured between planks a lifetime ago, and left alone since
-   float plank=sewn.y/.24,seam=1.-smoothstep(.0,.055,abs(fract(plank)-.5)-.445),board=rnd(vec2(floor(plank),floor(dot(sewn.xz,vec2(.31,.27)))));bool wall_=abs(N.y)<.5;
-   paint=mix(vec3(.185,.178,.158),vec3(.115,.112,.102),smoothstep(.30,.72,weather));if(wall_)paint*=(.86+.24*board)*(1.-.35*(1.-seam));
-   float run=lump(vec3(sewn.x*7.,sewn.y*.55,sewn.z*7.)),thin=lump(vec3(sewn.x*23.,sewn.y*1.3,sewn.z*23.)),top_=smoothstep(.4,2.75,sewn.y);
-   paint*=1.-.62*smoothstep(.46,.70,run*.68+thin*.32)*(wall_?mix(.45,1.,top_):.5);                                   // black where rain runs
-   float crack=abs(lump(sewn*vec3(1.7,1.1,1.7)+3.)+.35*lump(sewn*vec3(6.,4.,6.))-.68);paint*=1.-.75*(1.-smoothstep(.0,.014,crack));
-   float damp_=.55*smoothstep(1.3,.0,sewn.y)+.62*smoothstep(1.9,2.75,sewn.y)+(wall_?0.:.55)+.30*(1.-smoothstep(.0,.05,crack)),spot=lump(sewn*2.3+11.)*.55+lump(sewn*7.9)*.30+fine*.15,moss=smoothstep(.62,.80,spot*.78+damp_*.52);
-   vec3 green=mix(vec3(.026,.043,.008),vec3(.105,.120,.020),lump(sewn*31.)*.6+.4*fine);paint=mix(paint,green*(.75+.5*lump(sewn*90.)),moss);
-   float lichen=smoothstep(.735,.765,lump(sewn*5.3+40.)*.7+.3*lump(sewn*19.))*(1.-moss);paint=mix(paint,vec3(.34,.33,.22),.55*lichen);gloss=.05*(1.-moss);}
+  float grime=smoothstep(.48,.80,weather+.14*(fine-.5));paint*=mix(1.,.62,grime*.55);gloss=.5;
  }else paint*=.63+.48*weather+.14*fine;
  if(shade_<0.){
   paint=vec3(.006,.008,.010);gloss=.9;
-  if(shade_<-.86){ // leaves and grass, each a little its own colour
-   float own_=rnd(floor(sewn.xz*17.)+floor(sewn.y*13.)),dry=smoothstep(.72,.95,rnd(floor(sewn.zx*9.)+7.));paint=mix(mix(vec3(.022,.046,.008),vec3(.075,.108,.018),own_),vec3(.16,.125,.045),dry*.7);gloss=.06;}
-  else if(shade_<-.70){ // plate steel, rusted through its last coat of paint
-   float r1=lump(sewn*vec3(3.,2.2,3.))*.6+lump(sewn*vec3(13.,9.,13.))*.4,streak=lump(vec3(sewn.x*26.,sewn.y*1.1,2.)),rusty=smoothstep(.34,.60,r1*.7+streak*.32+.12*smoothstep(1.2,.0,sewn.y));
-   paint=mix(vec3(.060,.072,.062),mix(vec3(.040,.017,.009),vec3(.150,.058,.022),lump(sewn*41.)*.7+.3*fine),rusty);gloss=mix(.22,.04,rusty);
-   float hand=smoothstep(.755,.79,lump(sewn*vec3(6.,4.,6.)+4.)*.75+.25*lump(sewn*vec3(31.,9.,31.)))*smoothstep(1.75,1.1,sewn.y)*smoothstep(.5,.9,sewn.y);paint=mix(paint,vec3(.046,.0032,.0026),hand*.9);}
-  else if(shade_<-.55){float line=.6+.4*sin(sewn.y*520.),text=step(.55,rnd(floor(sewn.yz*vec2(46.,60.))))*step(.4,fract(sewn.y*23.));own=vec3(.10,.62,.52)*(.10+.55*text)*line;} // a screen nobody has switched off
-  else if(shade_<-.30)own=vec3(3.2,.10,.06)*(.25+.75*step(.5,fract(time*.9)))*(ship?2.2:1.);
+  if(shade_<-.30)own=vec3(3.2,.10,.06)*(.25+.75*step(.5,fract(time*.9)))*2.2;
  }
  vec3 fill=ambient()*(.35+.39*sat(N.y+.25))*mix(1.,1.,open)*room+.015*room;
  vec3 light=dir*vis*sat(nl),R=reflect(v,N);float nv=sat(dot(N,V)),fres=.04+.96*pow(1.-nv,5.);
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);fill+=e*.55*sat(dot(l,N))+e*gloss*.5*pow(sat(dot(N,normalize(l+V))),60.);}
  if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);fill+=e*sat(dot(l,N));}
  vec3 shine=gloss>0.?(mix(vec3(.05,.055,.04),mix(horizon(R),ambient()*1.2,smoothstep(0.,.5,R.y)),smoothstep(-.1,.1,R.y))*fres*gloss*room+dir*vis*pow(sat(dot(N,normalize(L+V))),90.)*gloss*1.1):vec3(0.);
- float ember=1.-smoothstep(.018,.060,abs(weather-.64+.18*(fine-.5)));if(!ship&&!lab)own+=vec3(1.,.36,.038)*glow_*ember*step(.41,shade_);
+ float ember=1.-smoothstep(.018,.060,abs(weather-.64+.18*(fine-.5)));if(!ship)own+=vec3(1.,.36,.038)*glow_*ember*step(.41,shade_);
  color=vec4(air(paint*(fill+light)+shine+own,v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));
 }

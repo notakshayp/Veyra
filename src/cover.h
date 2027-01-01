@@ -743,6 +743,10 @@ static void gather(float aspect,bool everything=false){
    if(mesh==Rock){float size=n.s/mx(1,D);mesh=Rock+3*int(hash1(U(int(n.x*64))*31u+U(int(n.z*64)))%rockShapes)+(size>.045f&&n.s>.10f?0:size>.010f?1:2);}
    show(mesh,v);}
  }
+ for(auto&n:hollows::placed){float D=len(n.x-p.x,n.z-p.z);if(D>n.r*stretch[level()]+slack)continue;int mesh=n.mesh;
+  if(mesh==Blade&&D>4.5f+slack)mesh=D>13+slack?BladeLow:BladeMid;if(mesh==Fern&&D>14)mesh=FernFar;if(mesh==Dome&&D>12)mesh=DomeFar;
+  if(mesh==Rock){float size=n.s/mx(1,D);mesh=Rock+3*int(hash1(U(int(n.x*64))*31u+U(int(n.z*64)))%rockShapes)+(size>.045f&&n.s>.10f?0:size>.010f?1:2);}
+  show(mesh,{n.x,n.y,n.z,n.s,n.a,n.b,n.w,n.r*stretch[level()]});}
  for(int k=0;k<Layers;k++){
   // Chips of a boulder may lie a few metres outside its own tile.
   Layer& l=layers[k];float spill=k==Stones?5.f:0,R=rangeOf(l)+slack+spill;bool solid=k==Stones||k==Shrubs;
