@@ -330,7 +330,10 @@ static void think(Zed&z,float dt){
     float reach=len(den.x-z.p.x,den.z-z.p.z);
     if(reach<185)den.hear(m.heard,2.35f*(1-reach/185));
    }
-   if(director.beat!=Relief)pack(int(mn(director.scaled(14,5),mx(0,director.cap-horde::alive))),m.heard,185,true);
+   if(director.beat!=Relief){
+    int extras=director.soloNormal()?int(clamp(director.arrivalGoal()-hunting,0,5)):director.scaled(14,5);
+    if(extras)pack(int(mn(extras,mx(0,director.cap-horde::alive))),m.heard,185,true);
+   }
   }break;
  }}
 // ---- What makes the quiet worse -----------------------------------------------
@@ -394,7 +397,7 @@ static void people_(float dt,const V3*alarm=nullptr){
   }
  }
  int room=int(mn(D.cap-hunting,D.cap+28-horde::alive));
- if(D.armed&&D.pack<=0&&(alarm||trail.left>0)&&room>0){
+ if(D.armed&&D.pack<=0&&!D.betweenPacks()&&(alarm||trail.left>0)&&room>0){
   // The island warms to you. Early pushes are small enough to clear and later
   // ones are not. Each has an end, so killing it buys room to move.
   float warm=alarm?1.f:mix(.28f,1.f,mx(sm(40,780,D.time),sm(40,520,horde::killed/float(D.soldiers))));

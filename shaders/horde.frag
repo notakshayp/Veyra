@@ -1,9 +1,21 @@
 // Dead skin, torn cloth, matted hair and blood, in the light of the island.
 in vec3 world,nrm,tng,gone,cast_,sewn,fit;in vec2 uv;in float flip_,row_,shade_,raw_;out vec4 color;
 uniform sampler2D skinA,skinN,herd;uniform vec4 herdEye,herdIs; // w: 1 for whole, real people. Otherwise x: 1 for hair, which has holes; y: 1 far away, where wounds and slopes no longer show; z: which of the seven
+// The grain atlas stores independent random samples in alpha. Interpolate
+// two adjacent, offset slices in bind space. The GPU supplies XY bilinear
+// filtering, so an eight-corner cubic field costs two texture reads.
+float tissue(vec3 p){
+ vec3 cell=floor(p),f=p-cell;
+ f=f*f*(3.-2.*f);
+ vec2 stride_=vec2(37.,139.);
+ vec2 q=cell.xy+stride_*cell.z+f.xy+.5;
+ return mix(textureLod(grain,q/512.,0.).a,textureLod(grain,(q+stride_)/512.,0.).a,f.z);
+}
 void main(){
  // Hands, loose fragments and collapsing bodies can sweep behind the muzzle.
  if(pass<.5 && dot(world-eye,world-eye)<.0081)discard;
+ // Only hair casts an alpha-tested silhouette.
+ if(pass>1.5&&herdIs.x<.5){color=vec4(0.);return;}
  vec4 a4=texture(skinA,uv);vec3 crisp_=a4.rgb;if(drawn>.5&&herdIs.x<.5)a4=vec4(texture(skinA,uv,3.2).rgb,a4.a);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
@@ -21,8 +33,8 @@ void main(){
   float h2=about.y*5.;vec3 low_=h2<1.?vec3(.44,.56,.86):h2<2.?vec3(.86,.74,.54):h2<3.?vec3(.40,.40,.42):h2<4.?vec3(.58,.60,.44):vec3(.62,.48,.38);
   float lc=l*mix(.55,1.,fract(w*7.3))*mix(1.,.62,smoothstep(.10,.45,l))+.010;base=mix(base,lc*mix(low_,top_,part),mix(step(.42,fract(w*3.7)),step(.34,w),part)*.86);rough=max(rough,.78);
   // Torn where they have been through wire and thorn: skin and blood show, the edge is dark.
-  if(herdIs.y<.5){float bend_=lump(sewn*vec3(6.,5.,6.)+about.w*31.)*2.6,tr=lump(vec3(sewn.x*9.+bend_,sewn.y*27.+bend_*1.7,sewn.z*9.)+about.w*53.)*.58+lump(sewn*vec3(47.,83.,47.)+about.z*17.)*.24+lump(sewn*vec3(4.,3.,4.)+about.w*11.)*.26,cut_=.835-.05*about.z,open_=smoothstep(cut_,cut_+.012,tr),edge=smoothstep(cut_-.030,cut_,tr)*(1.-open_);
-   base=mix(base,base*.35,edge);if(open_>.5){vec4 tone=texelFetch(herd,ivec2(54,y),0);base=mix(vec3(.105,.074,.060),vec3(.052,.006,.005),smoothstep(.34,.56,lump(sewn*vec3(61.,44.,61.))));rough=.46;cloth=false;}}
+  if(herdIs.y<.5){float bend_=tissue(sewn*vec3(6.,5.,6.)+about.w*31.)*2.6,tr=tissue(vec3(sewn.x*9.+bend_,sewn.y*27.+bend_*1.7,sewn.z*9.)+about.w*53.)*.58+tissue(sewn*vec3(47.,83.,47.)+about.z*17.)*.24+tissue(sewn*vec3(4.,3.,4.)+about.w*11.)*.26,cut_=.835-.05*about.z,open_=smoothstep(cut_,cut_+.012,tr),edge=smoothstep(cut_-.030,cut_,tr)*(1.-open_);
+   base=mix(base,base*.35,edge);if(open_>.5){vec4 tone=texelFetch(herd,ivec2(54,y),0);base=mix(vec3(.105,.074,.060),vec3(.052,.006,.005),smoothstep(.34,.56,tissue(sewn*vec3(61.,44.,61.))));rough=.46;cloth=false;}}
  }
  else if(cloth){
   // The two clothing islands have independent dyes. Keep folds and old stains.
@@ -56,21 +68,21 @@ void main(){
   rough=mix(rough,.91,.69*(1.-red));
  }
  else if(herdIs.x<.5){
-  if(!human_&&herdIs.z<2.5&&over>.085){float capped=(1.-smoothstep(.030,.075,l))*smoothstep(.085,.115,over+.018*lump(sewn*40.));float shorn=lump(sewn*vec3(410.,390.,410.)),thin_=person.y>.5?smoothstep(.42,.60,lump(sewn*vec3(9.,7.,9.)+about.w*31.)+.25):0.;vec3 scalp=vec3(.265,.185,.150)*mix(.62,1.05,shorn),dark=mix(vec3(.030,.024,.020),vec3(.13,.115,.10),step(.72,person.z))*mix(.6,1.5,shorn);base=mix(base,mix(dark,scalp,person.y>.5?mix(.55,.92,thin_):.12),capped);l=dot(base,vec3(.2126,.7152,.0722));}
+  if(!human_&&herdIs.z<2.5&&over>.085){float capped=(1.-smoothstep(.030,.075,l))*smoothstep(.085,.115,over+.018*tissue(sewn*40.));float shorn=tissue(sewn*vec3(410.,390.,410.)),thin_=person.y>.5?smoothstep(.42,.60,tissue(sewn*vec3(9.,7.,9.)+about.w*31.)+.25):0.;vec3 scalp=vec3(.265,.185,.150)*mix(.62,1.05,shorn),dark=mix(vec3(.030,.024,.020),vec3(.13,.115,.10),step(.72,person.z))*mix(.6,1.5,shorn);base=mix(base,mix(dark,scalp,person.y>.5?mix(.55,.92,thin_):.12),capped);l=dot(base,vec3(.2126,.7152,.0722));}
   vec4 tone=texelFetch(herd,ivec2(54,y),0),mess=texelFetch(herd,ivec2(55,y),0);float red=clamp((base.r-1.7*max(base.g,base.b))*12.,0.,1.);if(human_){float l0=dot(base,vec3(.3,.59,.11));base*=mix(.90,1.04,fract(about.w*5.3));base=mix(base,dot(base,vec3(.3,.59,.11))*vec3(1.,.99,.94),.14); // their own skin, whatever colour that is
-   float livid=lump(sewn*vec3(9.,7.,9.)+about.w*23.)*.6+lump(sewn*vec3(27.,19.,27.)+about.x*13.)*.4;base*=mix(vec3(1.),vec3(.84,.78,.82),smoothstep(.50,.76,livid)*.7);}else base=mix(base,mix(l*vec3(1.1,.98,.92),base,.46)*tone.rgb,mess.w*(1.-red*.78));if(human_)tone.a=0.;
-  if(herdIs.y<.5){float n=lump(sewn*8.+about.w*61.)*.65+lump(sewn*23.+about.x*37.)*.35,gone_=smoothstep(.74-.26*tone.a,.84-.26*tone.a,n)*step(.01,tone.a);base=mix(base,mix(vec3(.030,.020,.014),vec3(.075,.018,.012),smoothstep(.45,.7,lump(sewn*51.))),gone_*.57);rough=mix(rough,.42,gone_); // where it has begun to rot
-  float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z,dripping=lump(vec3(sewn.x*70.,sewn.y*9.,3.+about.w*20.)),mouth=smoothstep(.10,.02,hy)*smoothstep(-.16,-.02,hy)*smoothstep(.0,.05,sewn.z)*smoothstep(.10,.04,abs(sewn.x))*smoothstep(.62,.40,dripping),hands=smoothstep(.52,.74,abs(sewn.x)+.16*(n-.5));float bl=sat(max(human_?0.:mouth*mess.x,hands*mess.y*smoothstep(.34,.52,n)));base=mix(base,vec3(.060,.0045,.0035),bl*.76);rough=mix(rough,.40,bl);}}
- else{float h=human_?.1:texelFetch(herd,ivec2(47,y),0).z;vec3 tint=human_?vec3(1.):h<.30?vec3(.85,.80,.78):h<.56?vec3(1.9,1.25,.82):h<.72?vec3(2.7,1.65,.92):h<.82?vec3(4.6,3.5,2.0):h<.90?vec3(3.2,1.35,.62):vec3(4.0,3.9,3.8);float strand=lump(vec3(sewn.x*240.,sewn.y*26.,sewn.z*240.));vec3 hue_=fract(about.w*9.7)<.45?vec3(1.):fract(about.w*9.7)<.62?vec3(1.25,.86,.60):fract(about.w*9.7)<.78?vec3(.52,.48,.46):fract(about.w*9.7)<.90?vec3(1.50,1.16,.78):vec3(1.35,1.33,1.30);if(human_&&hue_.r!=1.)base=mix(base,l*hue_+.004,.72);base=human_?base*mix(.35,.95,strand):min(vec3(.34),(l*tint+vec3(.006,.005,.0045)*tint)*mix(.45,1.7,strand));rough=mix(.42,.80,strand);}
+   float livid=tissue(sewn*vec3(9.,7.,9.)+about.w*23.)*.6+tissue(sewn*vec3(27.,19.,27.)+about.x*13.)*.4;base*=mix(vec3(1.),vec3(.84,.78,.82),smoothstep(.50,.76,livid)*.7);}else base=mix(base,mix(l*vec3(1.1,.98,.92),base,.46)*tone.rgb,mess.w*(1.-red*.78));if(human_)tone.a=0.;
+  if(herdIs.y<.5){float n=tissue(sewn*8.+about.w*61.)*.65+tissue(sewn*23.+about.x*37.)*.35,gone_=smoothstep(.74-.26*tone.a,.84-.26*tone.a,n)*step(.01,tone.a);base=mix(base,mix(vec3(.030,.020,.014),vec3(.075,.018,.012),smoothstep(.45,.7,tissue(sewn*51.))),gone_*.57);rough=mix(rough,.42,gone_); // where it has begun to rot
+  float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z,dripping=tissue(vec3(sewn.x*70.,sewn.y*9.,3.+about.w*20.)),mouth=smoothstep(.10,.02,hy)*smoothstep(-.16,-.02,hy)*smoothstep(.0,.05,sewn.z)*smoothstep(.10,.04,abs(sewn.x))*smoothstep(.62,.40,dripping),hands=smoothstep(.52,.74,abs(sewn.x)+.16*(n-.5));float bl=sat(max(human_?0.:mouth*mess.x,hands*mess.y*smoothstep(.34,.52,n)));base=mix(base,vec3(.060,.0045,.0035),bl*.76);rough=mix(rough,.40,bl);}}
+ else{float h=human_?.1:texelFetch(herd,ivec2(47,y),0).z;vec3 tint=human_?vec3(1.):h<.30?vec3(.85,.80,.78):h<.56?vec3(1.9,1.25,.82):h<.72?vec3(2.7,1.65,.92):h<.82?vec3(4.6,3.5,2.0):h<.90?vec3(3.2,1.35,.62):vec3(4.0,3.9,3.8);float strand=tissue(vec3(sewn.x*240.,sewn.y*26.,sewn.z*240.));vec3 hue_=fract(about.w*9.7)<.45?vec3(1.):fract(about.w*9.7)<.62?vec3(1.25,.86,.60):fract(about.w*9.7)<.78?vec3(.52,.48,.46):fract(about.w*9.7)<.90?vec3(1.50,1.16,.78):vec3(1.35,1.33,1.30);if(human_&&hue_.r!=1.)base=mix(base,l*hue_+.004,.72);base=human_?base*mix(.35,.95,strand):min(vec3(.34),(l*tint+vec3(.006,.005,.0045)*tint)*mix(.45,1.7,strand));rough=mix(.42,.80,strand);}
  if(human_&&herdIs.x<.5){
   float hy=sewn.y-texelFetch(herd,ivec2(52,y),0).z;vec4 mess=texelFetch(herd,ivec2(55,y),0);
   if(sewn.z>.0&&hy>-.05){vec2 e_=vec2(abs(sewn.x)-herdEye.x,hy-herdEye.y);base*=1.-.26*exp(-dot(e_*vec2(38.,50.),e_*vec2(38.,50.)));base*=1.-.08*exp(-sq((abs(sewn.x)-.047)/.016)-sq((hy-.045)/.030));} // sunk eyes and cheeks
   // From the mouth down the chin and the chest, soaking wider as it goes.
-  float down=hy+.02,wide_=.020+.42*max(0.,-down),run=lump(vec3(sewn.x*64.,sewn.y*7.,2.+about.w*20.))*.55+lump(sewn*vec3(29.,17.,29.)+about.w*7.)*.45;
+  float down=hy+.02,wide_=.020+.42*max(0.,-down),run=tissue(vec3(sewn.x*64.,sewn.y*7.,2.+about.w*20.))*.55+tissue(sewn*vec3(29.,17.,29.)+about.w*7.)*.45;
   float soak_=smoothstep(.0,.05,sewn.z)*smoothstep(.055,.0,down)*smoothstep(-.52,-.02,down)*smoothstep(wide_,wide_*.35,abs(sewn.x)+.10*(run-.5))*smoothstep(.36,.56,run+.10*mess.x);
   base=mix(base,mix(vec3(.078,.0060,.0045),vec3(.032,.0035,.003),run),soak_*sat(mess.x*1.15-.10)*.86);if(soak_>.5)rough=.5;
  }
- base*=mix(.45,1.,shade_);if(herdIs.y<.5){float dirt=smoothstep(.42,.75,lump(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*(human_&&cloth?.35+.65*about.z:about.z));}
+ base*=mix(.45,1.,shade_);if(herdIs.y<.5){float dirt=smoothstep(.42,.75,tissue(sewn*vec3(6.,4.,6.)+about.w*40.))*(.35+.55*smoothstep(1.1,.1,sewn.y));base=mix(base,vec3(.050,.038,.026)*(.6+l*2.),dirt*(human_&&cloth?.35+.65*about.z:about.z));}
  if(herdIs.y<.5&&dot(world-eye,world-eye)<25.){
   float nearSkin=1.-smoothstep(1.5,5.,length(world-eye));
   vec2 poresUV=vec2(sewn.x+sewn.z*.61,sewn.y-sewn.z*.47);
@@ -86,8 +98,12 @@ void main(){
  // Where rounds went in.
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;
   if(w.w>10.){d.z*=.42; // the round is stopped a little under the skin. A hole: skin, a pale edge, wet muscle in strands, ribs across it, and the dark inside
-   float R_=w.w-10.,big_=smoothstep(.062,.105,R_),n1_=lump(sewn*vec3(52.,44.,52.)+float(i)*9.),n2_=lump(sewn*vec3(171.,63.,171.));
-   float q_=length(d)/R_+.34*(n1_-.5)+.12*(n2_-.5),low_=length(vec3(d.x,max(0.,d.y),d.z))/R_+max(0.,-d.y)/R_*.30+.55*(lump(sewn*vec3(58.,8.,58.)+float(i))-.5);
+   // Bound the entire drip before sampling the three noise fields.
+   // The vertical falloff is weaker below the wound than above it.
+   float R_=w.w-10.;
+   if(dot(d.xz,d.xz)>3.35*R_*R_||d.y>1.83*R_||d.y< -6.1*R_)continue;
+   float big_=smoothstep(.062,.105,R_),n1_=tissue(sewn*vec3(52.,44.,52.)+float(i)*9.),n2_=tissue(sewn*vec3(171.,63.,171.));
+   float q_=length(d)/R_+.34*(n1_-.5)+.12*(n2_-.5),low_=length(vec3(d.x,max(0.,d.y),d.z))/R_+max(0.,-d.y)/R_*.30+.55*(tissue(sewn*vec3(58.,8.,58.)+float(i))-.5);
    float open_=1.-smoothstep(.60,.70,q_),edge_=smoothstep(.56,.66,q_)*(1.-smoothstep(.70,.82,q_)),deep_=1.-smoothstep(.16,.44,q_),wet_=1.-smoothstep(.95,1.55,min(q_,low_));
    base=mix(base,vec3(.048,.0036,.003),wet_*.90);
    vec3 meat=mix(vec3(.115,.0065,.0055),vec3(.330,.036,.028),smoothstep(.32,.70,n2_));meat=mix(meat,vec3(.400,.235,.120),.50*smoothstep(.62,.78,n1_));
@@ -96,13 +112,16 @@ void main(){
    base=mix(base,in_c,open_);base=mix(base,vec3(.300,.070,.050)*(.4+n2_),edge_*.85);hole_=max(hole_,max(open_,edge_));
    N=normalize(N+(d/max(length(d),.001))*(edge_*.55-open_*.30)+(tng*(n2_-.5)+cross(N,tng)*(n1_-.5))*open_*.6);
    stain=max(stain,max(wet_*.8,open_));rough=mix(rough,.26+.3*n2_,max(open_,wet_*.6));continue;}
-  float r=length(d)/w.w+.45*(lump(sewn*46.+float(i)*7.)-.5),run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.28+.7*(lump(sewn*vec3(60.,9.,60.))-.5);
-   float in_=1.-smoothstep(.28,.42,r),wet_=1.-smoothstep(.75,1.25,min(r,run));base=mix(base,vec3(.046,.0035,.003),wet_*.88);float fibers=lump(fit*vec3(193.,94.,153.));
+  if(dot(d.xz,d.xz)>2.57*w.w*w.w||d.y>1.61*w.w||d.y< -5.72*w.w)continue;
+  float r=length(d)/w.w+.45*(tissue(sewn*46.+float(i)*7.)-.5),run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.28+.7*(tissue(sewn*vec3(60.,9.,60.))-.5);
+   float in_=1.-smoothstep(.28,.42,r),wet_=1.-smoothstep(.75,1.25,min(r,run));base=mix(base,vec3(.046,.0035,.003),wet_*.88);float fibers=tissue(fit*vec3(193.,94.,153.));
    float torn=1.-smoothstep(.36,.50,r+.32*(fibers-.5)),lip=torn*(1.-in_);
    base=mix(base,vec3(.125,.010,.007)*(.32+fibers),torn);
    base=mix(base,vec3(.007,.0006,.0004),in_*.96);
    N=normalize(N+(d/max(length(d),.001))*(lip*.48-in_*.37));stain=max(stain,wet_);rough=mix(rough,.57+.22*fibers,wet_);}
- if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(59+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w,run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.22,spot=lump(fit*vec3(88.,70.,88.)+float(i)*13.),drip=lump(fit*vec3(74.,7.,74.)+float(i)*3.);
+ if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(59+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w,run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.22;
+   if(min(r,run)>=1.9)continue;
+   float spot=tissue(fit*vec3(88.,70.,88.)+float(i)*13.),drip=tissue(fit*vec3(74.,7.,74.)+float(i)*3.);
    float a=sat(smoothstep(.30,.42,spot-.42*r+.24)+smoothstep(.52,.62,drip-.30*run+.16)*step(run,1.6)*step(d.y,.02))*(1.-smoothstep(1.2,1.9,min(r,run)));base=mix(base,vec3(.062,.0042,.0036),a*.93);stain=max(stain,a);rough=mix(rough,.73,a);} // what came from others
  // Every round that went in has run down the cloth and spread: first round the
  // holes, then the whole front of it, black where it is thick and red at the edge.
@@ -111,22 +130,22 @@ void main(){
   for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float side_=length(d.xz*vec2(1.,.66));
    body_=min(body_,length(vec3(side_,max(0.,d.y)*1.5,max(0.,-d.y)*.72)));
    run=max(run,smoothstep(.030+.13*soak,.01,side_)*step(d.y,.03)*smoothstep(-.14-1.05*soak,-.02-.50*soak,d.y));} // what runs down from each
-  float big=lump(fit*vec3(8.,6.,8.)+about.w*9.),mid_=lump(fit*vec3(27.,15.,27.)+about.z*5.),fine_=lump(fit*vec3(96.,31.,96.)),streak=lump(vec3(fit.x*58.,fit.y*3.4,fit.z*58.)+about.w*13.);
+  float big=tissue(fit*vec3(8.,6.,8.)+about.w*9.),mid_=tissue(fit*vec3(27.,15.,27.)+about.z*5.),fine_=tissue(fit*vec3(96.,31.,96.)),streak=tissue(vec3(fit.x*58.,fit.y*3.4,fit.z*58.)+about.w*13.);
   float reach=.045+.36*soak,edge=body_+.22*(big-.5)+.11*(mid_-.5)+.035*(fine_-.5);
-  float a=smoothstep(reach,reach*.80,edge),drip=run*smoothstep(.50,.60,streak*.72+mid_*.34),fleck=smoothstep(.70-.10*soak,.735-.10*soak,lump(fit*vec3(61.,52.,61.)+about.w*3.))*smoothstep(reach*2.6,reach,body_);
+  float a=smoothstep(reach,reach*.80,edge),drip=run*smoothstep(.50,.60,streak*.72+mid_*.34),fleck=smoothstep(.70-.10*soak,.735-.10*soak,tissue(fit*vec3(61.,52.,61.)+about.w*3.))*smoothstep(reach*2.6,reach,body_);
   float all_=max(a,max(drip,fleck)),thick=sat(smoothstep(reach,0.,edge)*1.25+.45*(mid_-.5)+.30*drip);
   vec3 red=mix(vec3(.098,.0052,.0042),vec3(.020,.0013,.0011),thick);
   base=mix(base,red*(.72+.56*fine_),all_*(cloth?.965:.86));stain=max(stain,all_);rough=mix(rough,mix(.52,.24,thick),all_);}
- if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(lump(fit*68.)-.5));
+ if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,tissue(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(tissue(fit*68.)-.5));
   base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.58,.74,bone),m);}
  // What the body is going through, read from the last column of its row.
  vec4 st=texelFetch(herd,ivec2(63,y),0);bool gone2=st.w>3.5,ally=st.w>1.5&&!gone2;float eaten=sat(st.w-(gone2?4.:ally?2.:0.));vec3 own=vec3(0.);
  if(max(max(st.x,st.y),max(st.z,eaten))>.01){
-  float a1=lump(sewn*vec3(11.,9.,11.)+about.w*17.),b1=lump(sewn*vec3(47.,41.,47.)),c1=herdIs.y<.5?lump(sewn*vec3(150.,133.,150.)):.5;
+  float a1=tissue(sewn*vec3(11.,9.,11.)+about.w*17.),b1=tissue(sewn*vec3(47.,41.,47.)),c1=herdIs.y<.5?tissue(sewn*vec3(150.,133.,150.)):.5;
   // Heat leaves cloth black in patches, with the weave still showing.
   float ch=smoothstep(.95-1.15*st.y,1.12-.75*st.y,a1*.62+b1*.38+.22);base=mix(base,vec3(.012,.0105,.0095)+base*.10*c1,ch*.93);rough=mix(rough,.95,ch);
   // Poison runs down from where it caught, wet and nearly black.
-  float run=lump(vec3(sewn.x*58.,sewn.y*6.5,sewn.z*58.)+about.w*9.),ve=smoothstep(.80-.42*st.z,.92-.38*st.z,run*.7+a1*.42)*st.z;base=mix(base,vec3(.030,.043,.008),ve*.9);rough=mix(rough,.24,ve);
+  float run=tissue(vec3(sewn.x*58.,sewn.y*6.5,sewn.z*58.)+about.w*9.),ve=smoothstep(.80-.42*st.z,.92-.38*st.z,run*.7+a1*.42)*st.z;base=mix(base,vec3(.030,.043,.008),ve*.9);rough=mix(rough,.24,ve);
   // Acid takes the finish off in small pits.
   float pit=smoothstep(.60,.70,b1*.55+c1*.52)*eaten;base=mix(mix(base,vec3(dot(base,vec3(.33)))*1.15+vec3(.022,.021,.012),.5*eaten),base*.22,pit);rough=mix(rough,.97,.7*eaten);
   // Frost starts in folds and seams and closes over the rest.
@@ -162,26 +181,26 @@ void main(){
    base*=mix(vec3(1.),pallor*mix(vec3(1.),vec3(.54,.36,.56),bruise),1.-stain);
   }
  }
- if(ally&&herdIs.x<.5){float m=smoothstep(.055,.030,abs(length(vec2(sewn.x-.165,sewn.y-(texelFetch(herd,ivec2(52,y),0).y-.045)))-.045)+.018*lump(sewn*70.));base=mix(base,vec3(.44,.43,.39),m*.9);rough=mix(rough,.9,m);} // a pale mark on the shoulder of the raised
+ if(ally&&herdIs.x<.5){float m=smoothstep(.055,.030,abs(length(vec2(sewn.x-.165,sewn.y-(texelFetch(herd,ivec2(52,y),0).y-.045)))-.045)+.018*tissue(sewn*70.));base=mix(base,vec3(.44,.43,.39),m*.9);rough=mix(rough,.9,m);} // a pale mark on the shoulder of the raised
  // ---- The same world as the ground they stand on. Nothing here is brighter or
  // cleaner than stone and grass; folds hold shadow; cloth drinks light; only
  // blood, spit and broken skin are wet, and those catch the lamp.
  float cav=1.,sheen_=1.,gored=stain;
  {float l_=dot(base,vec3(.2126,.7152,.0722)),far_=length(world-eye),near_=herdIs.y<.5?1.-smoothstep(3.,13.,far_):0.,redder=sat((base.r-2.4*max(base.g,base.b)-.004)*60.);gored=max(gored,redder*step(l_,.10));
   vec2 nx=n4.xy*2.-1.;cav=mix(1.,smoothstep(.70,.985,sqrt(max(0.,1.-dot(nx,nx)))),herdIs.y<.5?.62:0.)*mix(.55,1.,shade_);
-  float mud=smoothstep(1.02,.02,sewn.y+.34*(lump(sewn*vec3(9.,6.,9.)+about.w*13.)-.5)),damp=smoothstep(.40,.72,lump(sewn*vec3(4.3,3.1,4.3)+about.x*29.));
+  float mud=smoothstep(1.02,.02,sewn.y+.34*(tissue(sewn*vec3(9.,6.,9.)+about.w*13.)-.5)),damp=smoothstep(.40,.72,tissue(sewn*vec3(4.3,3.1,4.3)+about.x*29.));
   if(herdIs.x>.5){base=mix(vec3(l_),base,.72)*.86;rough=max(rough,.58);sheen_=.55;}
   else if(cloth){
    base=mix(mix(vec3(l_)*vec3(1.05,1.,.93),base,.62)*1.50+vec3(.006,.0056,.005),base,gored);
    vec2 th=sewn.xy*1250.;float fade=near_*(1.-smoothstep(.30,1.1,max(fwidth(th.x),fwidth(th.y)))),weave=sin(th.x+1.6*sin(th.y*.5))*sin(th.y);
-   base*=1.+.34*fade*weave;base*=.80+.42*lump(sewn*vec3(31.,17.,31.))*(.5+.5*near_);                // threads, and washed out unevenly
-   base=mix(base,vec3(.060,.047,.032)*(.55+.9*lump(sewn*63.)),.74*mud*(1.-gored));base*=1.-.38*damp*(1.-mud); // earth from the knees down, sweat and rain above
+   base*=1.+.34*fade*weave;base*=.80+.42*tissue(sewn*vec3(31.,17.,31.))*(.5+.5*near_);                // threads, and washed out unevenly
+   base=mix(base,vec3(.060,.047,.032)*(.55+.9*tissue(sewn*63.)),.74*mud*(1.-gored));base*=1.-.38*damp*(1.-mud); // earth from the knees down, sweat and rain above
    rough=mix(max(rough,.86),.24,gored);sheen_=mix(.16,1.,gored);
   }else{
-   float vein=1.-smoothstep(.0,.075,abs(lump(sewn*vec3(23.,14.,23.)+about.w*7.)+.35*lump(sewn*61.)-.68)),blot=lump(sewn*vec3(13.,11.,13.)+about.w*19.);
+   float vein=1.-smoothstep(.0,.075,abs(tissue(sewn*vec3(23.,14.,23.)+about.w*7.)+.35*tissue(sewn*61.)-.68)),blot=tissue(sewn*vec3(13.,11.,13.)+about.w*19.);
    float ill=human_?.30:1.;vec3 dead=mix(vec3(l_)*vec3(1.02,.99,.93),base,mix(1.,.55,ill));dead=mix(dead,dead*vec3(.74,.70,.82),.55*ill*smoothstep(.45,.75,blot));dead=mix(dead,dead*vec3(.62,.62,.74),.42*ill*vein*near_);
    base=mix(dead*(human_?1.:1.12),base,gored);base=mix(base,vec3(.055,.044,.031),.55*mud*smoothstep(.55,.05,sewn.y));
-   float oil=smoothstep(.50,.74,lump(sewn*vec3(37.,29.,37.)+about.z*11.));rough=mix(mix(.78,human_?.53:.50,max(oil,human_?.45:0.)*near_),.20,gored);sheen_=mix(human_?.77:.62,1.25,gored);
+   float oil=smoothstep(.50,.74,tissue(sewn*vec3(37.,29.,37.)+about.z*11.));rough=mix(mix(.78,human_?.53:.50,max(oil,human_?.45:0.)*near_),.20,gored);sheen_=mix(human_?.77:.62,1.25,gored);
   }
   base*=mix(mix(.62,1.,cav),1.,hole_);
  }
@@ -293,7 +312,12 @@ void main(){
  if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);if(human_)e/=1.+.55*max(e.r,max(e.g,e.b));soft+=e*(base*sat(dot(N,l2))+pow(sat(dot(N,normalize(l2+V))),mix(90.,7.,rough))*mix(.05,.34,gored)*(1.-rough)*sheen_*cav);}
  if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);float scatter=cloth?.025:.16;
   float bounce=sat((dot(N,l2)+scatter)/(1.+scatter));
-  soft+=e*(base*bounce+pow(sat(dot(N,normalize(l2+V))),mix(52.,9.,rough))*.056*(1.-rough)*sheen_)*mix(.46,1.,cav);}
+  // A firing pulse catches wet lips, enamel and exposed fluid. Cloth
+  // scatters it through the fibres instead of flashing like varnish.
+  float film_=max(tearFilm,max(enamel*.65,gored));
+  float glint_=mix(cloth?.023:.052,.18,film_);
+  float glossy_=pow(sat(dot(N,normalize(l2+V))),mix(68.,9.,rough));
+  soft+=e*(base*bounce+glossy_*glint_*(1.-rough)*sheen_)*mix(.46,1.,cav);}
  const vec3 Y=vec3(.2126,.7152,.0722);
  // Two small dull irises, well back under the brow. They answer the light there
  // is: an ember at noon, the first thing you find in the dark. Nothing glows

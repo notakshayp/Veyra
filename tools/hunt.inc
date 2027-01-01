@@ -1,5 +1,8 @@
 // Executed in the actual camera world, including terrain, bodies and movement.
 using namespace raid;
+if(getenv("SOLO_RUN")){
+#include "solo.inc"
+}
 if(getenv("RUN_ROUTE")){
 #include "run-route.inc"
 }
@@ -78,7 +81,10 @@ base(1);quick=true;begin();quick=false;hush();armed::take(0);
  struckBy(6,source);float firstHit=b.hp;struckBy(6,source);
  expect(firstHit<100&&b.hp==firstHit&&director.struckRest>.2f&&b.regen<2.6f,
         "simultaneous claws deal one hit on solo Normal");
- for(int i=0;i<15;i++)raid::tick(1.f/60);
+ for(int i=0;i<28;i++)raid::tick(1.f/60);
+ struckBy(6,source);
+ expect(b.hp==firstHit,"solo recovery still holds just before 480 ms");
+ for(int i=0;i<2;i++)raid::tick(1.f/60);
  struckBy(6,source);
  expect(b.hp<firstHit,"another strike can land after the recovery window");
  director.soldiers=2;float before=b.hp;struckBy(6,source);struckBy(6,source);
@@ -111,6 +117,23 @@ base(1);quick=true;begin();quick=false;hush();armed::take(0);
  expect(!m.direct&&m.commit==0&&size(m.goal-m.heard)<.01f,"silent movement leaves only a last known position");
  rules::now=mode;
  horde::clear();dens.clear();director.armed=true;director.start(Surge,45);lampOn=true;
+ {
+  auto& test=zed[0];auto old=test;
+  bool guns=armed::on;armed::on=true;
+  V3 eye=armed::eyeAt(),axis{0,0,-1};
+  auto probe=[&](){return horde::closeBody(eye,axis);};
+  test.s=horde::Chase;test.p=eye-axis;
+  for(auto& j:test.b)j.p=test.p;
+  expect(probe()==0,"an attacker behind the camera never moves your rifle");
+  test.p=eye+axis*.5f;test.b[horde::Chest].p=test.p;
+  expect(probe()>.95f,"a close chest shortens the hold");
+  test.b[horde::Chest].p=test.p+V3{1,0,0};
+  expect(probe()==0,"clear aim beside a passing runner");
+  test.b[horde::LHand].p=test.p;
+  expect(probe()>.95f,"a hand reaching across the muzzle counts");
+  test.s=horde::Lying;expect(probe()==0,"a fallen body releases the hold");
+  test=old;armed::on=guns;
+ }
  auto*b=spawn(player.x+6,player.z);b->p.y=feet;
  for(int i=0;i<80;i++){ambience(.5f,800);people_(.5f);}
  expect(!hunting&&director.arrivals==saved.arrivals&&b->mind.wake==0,"lamp and surge cannot create an alert");

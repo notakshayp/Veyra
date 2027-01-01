@@ -1,5 +1,6 @@
 // Metal, polymer, cloth and leather at arm's length, under the same sun, sky,
 // cave light, headlamp and muzzle flash as everything else on the island.
+uniform vec4 contactView;
 uniform float canopyNear; // trees close by take most of the open sky
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
 uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 ownInk;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
@@ -17,6 +18,19 @@ vec3 lobe(vec3 N,vec3 V,vec3 L,vec3 f0,vec3 a,float rough,float metal){
  vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),vh=sat(dot(V,H)),r2=rough*rough,q=r2*r2,d=nh*nh*(q-1.)+1.,D=q/(3.14159*d*d),k=(rough+1.);k=k*k*.125;
  float G=nl*nv/((nl*(1.-k)+k)*(nv*(1.-k)+k));vec3 F=f0+(1.-f0)*pow(1.-vh,5.);return (a*(1.-metal)*(1.-F)+3.14159*D*G*F/max(4.*nl*nv,.02))*nl;}
 void main(){
+ // Solid casters need depth alone. No cutouts on this rig.
+ if(armLens.z>.5){color=vec4(0.);return;}
+ // Arms have their own projection and MSAA target. Both depths are
+ // forward distances in metres. Leave a small bias for TAA jitter.
+ float contactShade=1.;
+ if(contactView.z>.002&&held.z<-.12){
+  float raw=textureLod(depthTex,gl_FragCoord.xy*contactView.xy,0.).r;
+  float gap=.150001/max(1.000015-(2.*raw-1.),1e-7)+held.z;
+  // Transparent black reveals the nearer scene. Farther weapon
+  // samples are hidden too, so we can retain early depth rejection.
+  if(gap<-.035){color=vec4(0.);return;}
+  contactShade=1.-.23*(1.-smoothstep(-.035,.12,gap));
+ }
  vec3 base,N=normalize(nrm);float rough,metal,packed_=1.,blood=0.;
  if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
@@ -138,5 +152,5 @@ void main(){
   c*=1.-.9*smoothstep(.24,.14,nv);
  }
  if(uv.x>9.5&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
- color=vec4(min(c,vec3(40.)),1.);
+ color=vec4(min(c*contactShade,vec3(40.)),1.);
 }

@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.50.0
+## Playing 0.51.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
@@ -38,7 +38,7 @@ Terrain, sound, your squad's health and frame times affect how many actually arr
 
 When the squad has done enough, everything stops. The world swims and three marks burn in the air. Look to one with the mouse and click, or press **1**, **2** or **3**. Everyone sees their own three at the same moment, and nothing moves again until all of you have taken one. In a squad, a mark is taken for anyone who has not chosen after 45 seconds.
 
-Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. The first vision comes after about ten kills' worth, and each one after it costs the same, up to twelve in a run.
+Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. In solo play, the first vision costs six kills’ worth of progress. The next eleven cost sixteen each. At least thirty seconds of play separate choices. Extra progress carries over.
 
 The colour tells you how rare a mark is: white, green, blue, violet, and red for two powers joined into one. Taking a mark again makes it stronger and rarer. Rare colours turn up more often the deeper you are into a run.
 

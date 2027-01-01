@@ -129,7 +129,13 @@ static void shipTick(float dt){
 static V3 stoodAt;
 static void gather(){ // the whole horde, close enough to matter and far enough to have to run
  int want=player.quality==0?90:player.quality==1?120:150;auto place=[](float& x,float& z){for(int k=0;k<24;k++){float a=armed::any(0,TAU),r=armed::any(15,47);x=stoodAt.x+r*cosf(a);z=stoodAt.z+r*sinf(a);if(free_(x,z))return true;}return false;};
- auto hunt=[](horde::Zed& z){z.mind.mood=horde::Hunt;z.mind.wake=2;z.mind.sees=true;z.mind.since=0;z.mind.prone=0;z.mind.sleeper=false;};
+ // The rotor is the last sound on the ground. New arrivals otherwise
+ // chase an unset point, and existing interceptors keep their old cut.
+ auto hunt=[](horde::Zed& z){
+  auto& m=z.mind;
+  m.heard=m.goal=stoodAt;m.commit=0;m.course={};m.steady=0;
+  m.mood=horde::Hunt;m.wake=2;m.sees=true;m.since=0;m.prone=0;m.sleeper=false;
+ };
  for(auto& z:zed)if(lives(z)&&z.mind.on&&z.mind.friendId<0){float d=len(z.p.x-stoodAt.x,z.p.z-stoodAt.z);if(d>150)continue;float x,z_;if(d<15&&place(x,z_)){z.p={x,horde::floorOf(x,z_,1e6f),z_};z.v={};z.grab=0;z.s=horde::Chase;z.yaw=atan2f(stoodAt.x-x,z_-stoodAt.z);}hunt(z);}
  for(int k=0;k<220&&horde::alive<want;k++){float x,z_;if(!place(x,z_))continue;if(auto* b=spawn(x,z_)){b->yaw=atan2f(stoodAt.x-x,z_-stoodAt.z);hunt(*b);}}}
 static void depart(int who){

@@ -7,11 +7,18 @@ struct Director {
  int soldiers=1;
  // A lone player needs a break between packs to reload and move.
  bool soloNormal()const{return soldiers==1&&!gifts::client&&rules::now.hard==rules::Normal;}
- int arrivalGoal()const{return soloNormal()?int(.78f*goal):goal;}
- int packSize()const{return soloNormal()?(beat==Surge||hall?10:7):
+ // Keep a rifle reload viable. Dormant dens still wake independently.
+ // The live cap is a reinforcement target, never a cull of existing hunters.
+ int arrivalGoal()const{return soloNormal()?int(mn(hall?24:26,(hall?.40f:.46f)*goal)):goal;}
+ int packSize()const{return soloNormal()?(hall||beat==Surge?4:3):
                          (beat==Surge||hall?scaled(14,8):scaled(9,5));}
- float packInterval()const{return soloNormal()?(hall?.44f:beat==Surge?.47f:.75f):
+ float packInterval()const{return soloNormal()?(hall?2.45f:beat==Surge?2.f:2.35f):
                                (hall?.34f:beat==Surge?.36f:.62f);}
+ // The winch timer keeps running through the gaps. Anyone on the
+ // field keeps pursuing. No lull during the last push or the lift.
+ bool betweenPacks()const{
+  return soloNormal()&&hall&&stand>14&&fmodf(stand,18.f)<4.f;
+ }
  float struckRest=0;
  int scaled(int solo,int perFriend)const{return solo+perFriend*(soldiers-1);}
  int ceiling(int quality)const{

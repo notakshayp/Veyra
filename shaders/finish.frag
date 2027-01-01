@@ -49,7 +49,13 @@ vec4 armNear(vec2 p){
  float soft=mix(smoothstep(.22,.0,p.y),smoothstep(.20,.46,length(q)),armMove.z)*.0026*min(1.5,armMove.w);vec2 v=armMove.xy;if(soft<.0004&&dot(v,v)<1e-7)return textureLod(armTex,p,0.);
  float j_=rnd(gl_FragCoord.xy+fract(time*7.3)*61.);vec4 sum=vec4(0.);for(int i=0;i<8;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/8.);sum+=textureLod(armTex,p+vec2(cos(a)/aspect,sin(a))*soft*r+v*((float(i)+j_)/8.-.5),0.);}return sum*.125;
 }
-float soak(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);}
+// The alpha lattice in grain is white noise. Keep the quintic curve
+// and use hardware interpolation between the four neighbouring cells.
+float soak(vec2 p){
+ vec2 i=floor(p),f=p-i;
+ f=f*f*f*(f*(f*6.-15.)+10.);
+ return textureLod(grain,(i+f+.5)/512.,0.).a;
+}
 // Drops standing on the glass, far too near to be sharp. Each cell of a few loose
 // grids holds one or none, and the fuller the glass the more of them are there,
 // so drying takes them away one at a time and never moves the rest.
@@ -140,7 +146,21 @@ void main(){
  {float soft=max(dream.x*.95,dream.y*(.35+.65*smoothstep(.05,.45,dot(ray,ray)*2.2)));
   if(soft>.01){ // two pictures that do not quite meet, and focus lost towards the edge
    float t=dream.w,R=mix(.0035,.017,dream.x)*soft;vec3 sum=c;float n=1.;
-   for(int i=0;i<12;i++){float a=float(i)*2.39996,r=sqrt(float(i)+.6)/3.5;sum+=scene(p+vec2(cos(a),sin(a)*aspect)*R*r);n++;}
+   // Same twelve spiral taps. Angle and radius are independent of the pixel.
+   vec2 disk=vec2(R,R*aspect);
+   sum+=scene(p+disk*vec2(0.221313334,0.000000000));
+   sum+=scene(p+disk*vec2(-0.266486655,0.244125188));
+   sum+=scene(p+disk*vec2(0.040274106,-0.458936700));
+   sum+=scene(p+disk*vec2(0.329841760,0.430211534));
+   sum+=scene(p+disk*vec2(-0.603422847,-0.106728966));
+   sum+=scene(p+disk*vec2(0.570476842,-0.362903610));
+   sum+=scene(p+disk*vec2(-0.190539274,0.708851392));
+   sum+=scene(p+disk*vec2(-0.363053797,-0.698999359));
+   sum+=scene(p+disk*vec2(0.787044789,0.287404447));
+   sum+=scene(p+disk*vec2(-0.818270169,0.337797869));
+   sum+=scene(p+disk*vec2(0.394242098,-0.842543347));
+   sum+=scene(p+disk*vec2(0.291268447,0.928494193));
+   n+=12.;
    vec2 twin=vec2(.011*sin(t*.63)+.006,.007*cos(t*.51))*dream.x+vec2(.0045*sin(t*4.1),0.)*dream.y;
    c=mix(c,sum/n,soft);c=mix(c,scene(p+twin),.38*soft);
   }}
@@ -317,16 +337,23 @@ void main(){
  // Blood in the eyes. The whole view goes red with the blow. What lands on the
  // lens gathers at the rim on the side it came from: wet, dark where it is
  // thick, far too close to be sharp, and it slides and thins as it goes.
+ if(max(rake[0].z,max(rake[1].z,rake[2].z))>.002){
+ vec2 edgeDistance=abs(ray)*2.;
+ float border=1.10*(pow(max(edgeDistance.x,edgeDistance.y*.94),1.6)-.97);
  for(int i=0;i<3;i++){vec4 r=rake[i];if(r.z<=.002)continue;
   float seed=floor(r.w),deep=fract(r.w),age=1.-r.z,sx=r.x>.5?1.:-1.;if(deep<.01)deep=1.;vec2 a_=uv*vec2(aspect,1.)+vec2(0.,.045*age);
+  // Each noise field lies in [0,1]. Even their combined maximum
+  // (+.68) cannot make film visible below -.30. Skip untouched tiles.
+  float pool=border+.30*(sx*ray.x-.12)+.12*deep-.30*age-.10*float(i);
+  if(pool<-.981)continue;
   float keep=smoothstep(0.,.8,r.z);vec2 w=a_+.16*vec2(soak(a_*2.3+seed*3.1),soak(a_*2.3+seed*3.1+17.))-.08;
   float big=soak(w*3.1+seed),mid=soak(w*7.3+seed*1.7),bead=soak(w*17.+seed*2.3);
-  vec2 e=abs(ray)*2.;float rim=pow(max(e.x,e.y*.94),1.6),from_=.5+sx*ray.x;
-  float pool=1.10*(rim-.97)+.72*(big-.50)+.44*(mid-.5)+.20*(bead-.5)+.30*(from_-.62)+.12*deep-.30*age-.10*float(i);
+  pool+=.72*(big-.50)+.44*(mid-.5)+.20*(bead-.5);
   float film=smoothstep(-.30,.12,pool)*keep,body=smoothstep(.0,.13,pool)*keep,thick=smoothstep(.05,.45,pool);
   c=mix(c,c*vec3(.86,.36,.32),film*.42);
   vec3 gore=mix(vec3(.225,.011,.008),vec3(.050,.0025,.0025),thick)+vec3(.10,.045,.04)*smoothstep(.0,.05,pool)*(1.-smoothstep(.05,.14,pool))*.6;
   c=mix(c,gore,body*mix(.45,.86,thick));
+ }
  }
  {float blow=0.;for(int i=0;i<3;i++)blow=max(blow,smoothstep(.86,1.,rake[i].z)*(.6+.4*fract(rake[i].w)));c=mix(c,vec3(dot(c,vec3(.36,.52,.12)))*vec3(1.05,.13,.10)+vec3(.05,0.,0.),blow*.36);}
  if(dream.x>.001){ // colour drains, and what is left gathers as red at the rim

@@ -243,7 +243,7 @@ static void contact(int i,bool head,float force,const Contact& c){
  if(lives(z)&&c.bone==horde::RUp)z.flinch.hit({-2.5f,-8,4});
  bool counts=first&&volley.beat;                          // a fan of pellets is one hit on one body
  if(w==armed::flame&&!b.has(Inferno))fireOn(z,w,1.9f,13,c.at,c.bone);
- if(b.has(Inferno)&&first){if(now_-s.when[owner]>2.5f)s.hits=0;s.hits+=counts;fireOn(z,w,b.val(Inferno),b.rank(Inferno)>2&&s.hits<4?20.f:b.alt(Inferno),c.at,c.bone);}
+ if(b.has(Inferno)&&first){if(now_-s.when[owner]>2.5f)s.hits=0;s.hits+=counts;fireOn(z,w,b.val(Inferno),b.rank(Inferno)>2&&s.hits<4?34.f:b.alt(Inferno),c.at,c.bone);}
  if(b.has(Venom)&&counts)poison(z,w,b.alt(Venom),int(b.val(Venom)));
  if(b.has(Corrosion)&&counts){s.stacks=int(mn(b.val(Corrosion),s.stacks+1));s.acid=5;z.eaten=true;touched(z,0,w,true);emit(Etch,c.at,{},Corrosion);}
  if(b.has(Frostbite)&&counts&&s.frozen<=0){
@@ -301,7 +301,7 @@ static void run(Later& e){
   contact(e.body,false,e.harm,{e.at,e.dir*-1,e.bone});b.gun=g;volley=keep;break;}
  case Echo:wound(z,e.harm,e.gun,e.at);if(hostile(z))z.flinch.hit({-1.6f,0,0});break;
  case Bounce:{
-  wound(z,e.harm,e.gun,e.at);if(hostile(z)&&b.has(Inferno))fireOn(z,e.gun,b.val(Inferno),20,core(z),horde::Chest);
+  wound(z,e.harm,e.gun,e.at);if(hostile(z)&&b.has(Inferno))fireOn(z,e.gun,b.val(Inferno),34,core(z),horde::Chest);
   if(b.fused(ChainReaction)&&ready(b,.35f))conduct(z,b.alt(Thunder),e.gun,3,0);
   if(e.left>0)bounce(z,e.harm*.6f,e.gun,e.reach,e.left);break;}
  case Hop:z.flinch.hit({armed::any(-4,4),armed::any(-4,4),armed::any(-4,4)});wound(z,e.harm,e.gun,e.at);conduct(z,e.harm*.92f,e.gun,e.left,int(e.reach));break;
@@ -369,7 +369,7 @@ static void maintain(int id,float dt){
  for(auto t:{&b.grace,&b.regen,&b.chain,&b.haste,&b.harvest,&b.ghost,&b.phase,&b.slow,&b.retort,&b.well,&b.guardian,&b.trail,&b.thorns,&b.judgement,&b.twin,&b.echo,&b.raise,&b.sacrifice,&b.time,&b.payoff,&b.field,&b.calledFor})*t=mx(0,*t-dt);
  if(b.shield<=0)b.barrier=mx(0,b.barrier-dt);
  if(b.chain<=0)b.streak=0;
- b.mend=mn(14,b.mend+dt*3.2f);
+ b.mend=mn(24,b.mend+dt*5.f);
  // Recover at a walk. Kill-based healing still works at full speed.
  if(!b.regen)heal(b,dt*(!b.sprinting||rules::now.hard==rules::Story?9.f:rules::now.hard==rules::Normal?3.f:0.f));
  if(b.hp>48)b.low=false;

@@ -4,6 +4,24 @@
 #include "draw.h"
 namespace horde{
 enum Phase{Off,Coming,Wave_,Lull,Fallen};static Phase phase=Off;static int wave=0,left_=0,sent=0,shotsAt=0;static float clock_=0,health=100,sinceHurt=9,hurt=0,sting=0,gasp=0,fade=0,drip=0;static ::State before;static V3 hurtFrom;
+// Probe last tick's posed bodies along the weapon corridor. A pursuer
+// behind the shoulder must never move the rifle or give away its position.
+static float closeBody(V3 eye,V3 axis){
+ if(!on||!armed::on)return 0;
+ float weight=0;
+ for(auto& z:zed){
+  if(z.s<Chase||z.s>Falling||sq(z.p.x-eye.x)+sq(z.p.z-eye.z)>9.f)continue;
+  for(int bone:{int(Head),int(Chest),int(LHand),int(RHand)}){
+   V3 d=z.b[bone].p-eye;float depth=dot(d,axis);
+   if(depth<.07f||depth>1.85f)continue;
+   float radius=bone==Chest?.72f:bone==Head?.53f:.41f;
+   float lateral=dot(d,d)-depth*depth;
+   float cover=1-sm(.18f*radius*radius,radius*radius,lateral);
+   weight=mx(weight,cover*(1-sm(.48f,1.85f,depth)));
+  }
+ }
+ return weight;
+}
 static float zone(){return mn(1,.25f+.09f*wave);}
 static int wanted_(){int most_=player.quality==0?120:player.quality==1?210:280;return mn(most_,30+20*wave);}
 static void clear(){clothes=Wardrobe();response=Response();lastHit=9;for(auto&z:zed)z=Zed();for(auto&f:fall)f=Fall();alive=0;}

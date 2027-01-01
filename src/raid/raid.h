@@ -46,7 +46,10 @@ static void die(){
  memset(keys,0,sizeof keys);walkMode=0;hush();said[Dead1]=false;
 }
 static void harm(float much,V3 from){using namespace horde;if(!on||cine||phase==Dead||photo)return;int id=gifts::nearestPlayer(from);if(id<0)return;if(id==gifts::local)struckFrom=from;
- gifts::hurt(id,much*rules::bite()*(1+mn(.44f,director.time/1500.f)));
+ // Solo already faces more heavies over time. Keep the late damage
+ // ramp from turning one missed reload into a two-hit finish.
+ float escalation=mn(director.soloNormal()?.16f:.44f,director.time/1500.f);
+ gifts::hurt(id,much*rules::bite()*(1+escalation));
  if(!gifts::living())die();
  if(id!=gifts::local)return;
  route.belief=mx(.08f,route.belief-much*.008f);horde::health=gifts::self().hp;sinceHurt=0;hurt=mn(1,hurt+.45f);sting=1;foley::send(foley::Thud,.5f,.8f);
@@ -68,8 +71,12 @@ static void struckBy(float much,V3 from){
  auto& self=gifts::self();float before=self.hp+self.shield;
  harm(much*1.45f,from);
  if(director.soloNormal()&&self.hp+self.shield<before){
-  director.struckRest=.21f;
-  self.regen=mn(self.regen,2.55f);
+  director.struckRest=.48f;
+  // Defer reinforcements when cornered. This never despawns a threat
+  // and the final push still runs on schedule.
+  if(self.hp<45&&(!director.hall||director.stand>14))
+   director.pack=mx(director.pack,4.f);
+  self.regen=mn(self.regen,2.25f);
  }
 }
 static void bleeds(V3,V3,float){}

@@ -34,66 +34,66 @@ struct Card {
  bool crew=false;   // means nothing without a friend, so solo never sees it
 };
 static constexpr Card cards[]={
- {"Frenzy",Starter,Free,0,{"Fire 6% faster","Fire 12% faster","Fire 18% faster"},{.06f,.12f,.18f},{}},
- {"Executioner",Starter,Free,0,{"Shots hit 7% harder","Shots hit 14% harder","Shots hit 21% harder"},{.07f,.14f,.21f},{}},
- {"Hollow Point",Starter,Free,0,{"Heavies take 12% more","Heavies take 25% more","Heavies take 40% more"},{.12f,.25f,.40f},{}},
- {"Piercing",Branch,Path,0,{"Shots pass one more body","Shots keep more force","Shots pass two more bodies"},{1,1,2},{.62f,.80f,.86f}},
+ {"Frenzy",Starter,Free,0,{"Fire 14% faster","Fire 28% faster","Fire 42% faster"},{0.14f,0.28f,0.42f},{}},
+ {"Executioner",Starter,Free,0,{"Shots hit 18% harder","Shots hit 36% harder","Shots hit 54% harder"},{0.18f,0.36f,0.54f},{}},
+ {"Hollow Point",Starter,Free,0,{"Heavies take 25% more","Heavies take 50% more","Heavies take 75% more"},{0.25f,0.50f,0.75f},{}},
+ {"Piercing",Branch,Path,0,{"Shots pass one more body","Shots keep more force","Shots pass two more bodies"},{1,1,2},{.8f,.91f,.97f}},
  {"Ricochet",Branch,Path,0,{"Hits rebound to one foe","Rebounds reach 11 m","A second, weaker rebound"},{7,11,11},{1,1,2}},
  {"Double Tap",Branch,Path,0,{"Every 8th shot echoes","Every 6th shot echoes","Every 4th shot echoes"},{8,6,4},{}},
 
- {"Inferno",Starter,Elemental,0,{"Hits set cloth alight","Burn lasts longer","Steady fire burns hotter"},{2.2f,3.8f,3.8f},{20,20,34}},
+ {"Inferno",Starter,Elemental,0,{"Hits set cloth alight","Burn lasts longer","Steady fire burns hotter"},{3,4.5f,4.5f},{34,34,56}},
  {"Venom",Starter,Elemental,0,{"Hits poison","Poison jumps once","Poison jumps twice"},{0,1,2},{4,4,4.5f}},
- {"Thunder",Starter,Elemental,0,{"Jump to one","Jump to two","Jump to three"},{1,2,3},{26,28,30}},
- {"Frostbite",Starter,Elemental,0,{"Hits chill and slow","Four hits freeze","Three hits freeze"},{0,4,3},{1.6f,1.6f,1.9f}},
+ {"Thunder",Starter,Elemental,0,{"Jump to one","Jump to two","Jump to three"},{1,2,3},{50,60,70}},
+ {"Frostbite",Starter,Elemental,0,{"Hits chill and slow","Four hits freeze","Three hits freeze"},{0,4,3},{2.25f,2.25f,2.7f}},
  {"Corrosion",Starter,Free,0,{"Hits soften, 2 stacks","Hits soften, 4 stacks","Hits soften, 6 stacks"},{2,4,6},{.07f,.07f,.07f}},
- {"Volatile",Branch,Free,0,{"Every 6th kill bursts","Every 5th kill bursts","Every 4th kill bursts"},{6,5,4},{52,60,68}},
+ {"Volatile",Branch,Free,0,{"Every 6th kill bursts","Every 5th kill bursts","Every 4th kill bursts"},{6,5,4},{90,115,145}},
 
- {"Breakwater",Starter,Response,0,{"Empty: shove 4 m","Shove reaches 6 m","Shove reaches 9 m"},{4,6,9},{16,28,40}},
- {"Hellgate",Branch,Response,0,{"Empty: two hot fissures","Fissures form an arc","The arc burns longer"},{2,5,7},{2.2f,2.4f,4.2f}},
- {"Static",Starter,Response,0,{"Empty: jolt within 3.5 m","The jolt holds longer","The jolt reaches 7 m"},{3.5f,4.5f,7},{.5f,1.3f,1.5f}},
- {"Blood Moon",Starter,Response,0,{"Empty: heal 1 per kill","Empty: heal 2 per kill","Empty: heal 3 per kill"},{1,2,3},{8,16,24}},
+ {"Breakwater",Starter,Response,0,{"Empty: shove 4 m","Shove reaches 6 m","Shove reaches 9 m"},{4,6,9},{38,58,82}},
+ {"Hellgate",Branch,Response,0,{"Empty: two hot fissures","Fissures form an arc","The arc burns longer"},{2,5,7},{3.4f,3.8f,5.5f}},
+ {"Static",Starter,Response,0,{"Empty: jolt within 3.5 m","The jolt holds longer","The jolt reaches 7 m"},{3.5f,4.5f,7},{.95f,1.7f,2.2f}},
+ {"Blood Moon",Starter,Response,0,{"Empty: heal 2 per kill","Empty: heal 4 per kill","Empty: heal 6 per kill"},{2,4,6},{16,28,40}},
  {"Ghost",Branch,Response,0,{"Empty: unseen for 1 s","Empty: unseen for 2 s","Empty: unseen for 3 s"},{1,2,3},{}},
- {"Aftershock",Branch,Response,0,{"Empty: next 2 hit harder","Empty: next 3 hit harder","Empty: next 5 hit harder"},{2,3,5},{.55f,.6f,.65f}},
+ {"Aftershock",Branch,Response,0,{"Empty: next 2 hit harder","Empty: next 3 hit harder","Empty: next 5 hit harder"},{2,3,5},{1,1.1f,1.25f}},
 
- {"Thorns",Starter,Armor,0,{"Close foes get hurt","Reaches further","Staggers them too"},{1.9f,2.7f,2.9f},{0,0,.35f}},
- {"Iron Skin",Starter,Armor,0,{"Take 6% less","Take 12% less","Take 18% less"},{.06f,.12f,.18f},{}},
- {"Vampire",Starter,Free,0,{"Kills restore 1 health","Kills restore 2 health","Kills restore 3 health"},{1,2,3},{}},
- {"Second Wind",Advanced,Free,of(Defense),{"Once: survive with 25 health","Once: survive with 40 health","Once: survive with 55 health"},{25,40,55},{}},
- {"Sanctuary",Branch,Free,0,{"A shield of 14 returns","A shield of 21 returns","A shield of 28 returns"},{14,21,28},{18,17,16}},
- {"Retaliation",Starter,Armor,0,{"Hurt: stagger them","Hurt: wound them too","Reaches wider"},{3,3,4.8f},{0,34,40}},
+ {"Thorns",Starter,Armor,0,{"Close foes get hurt","Reaches further","Staggers them too"},{2.4f,3.2f,3.6f},{0,0,.55f}},
+ {"Iron Skin",Starter,Armor,0,{"Take 12% less","Take 24% less","Take 36% less"},{0.12f,0.24f,0.36f},{}},
+ {"Vampire",Starter,Free,0,{"Kills restore 3 health","Kills restore 5 health","Kills restore 8 health"},{3,5,8},{}},
+ {"Second Wind",Advanced,Free,of(Defense),{"Once: survive with 45 health","Once: survive with 65 health","Once: survive with 85 health"},{45,65,85},{}},
+ {"Sanctuary",Branch,Free,0,{"A shield of 24 returns","A shield of 32 returns","A shield of 40 returns"},{24,32,40},{14,12,10}},
+ {"Retaliation",Starter,Armor,0,{"Hurt: stagger them","Hurt: wound them too","Reaches wider"},{3,3,4.8f},{0,65,90}},
 
- {"Haste",Starter,Free,0,{"Move 5% faster","Move 10% faster","Move 15% faster"},{.05f,.10f,.15f},{}},
- {"Featherweight",Starter,Free,0,{"Leap 8% higher","Leap 16% higher","Leap 24% higher"},{.08f,.16f,.24f},{}},
- {"Momentum",Starter,Free,0,{"Sprint: next shot +15%","Sprint: next shot +30%","Sprint: next shot +45%"},{.15f,.30f,.45f},{}},
- {"Trailblazer",Branch,Specialty,0,{"Sprint leaves embers","A longer trail","Hotter footprints"},{1.0f,1.9f,1.9f},{16,16,30}},
- {"Thunderstep",Branch,Specialty,0,{"Hard landings stagger","Landings wound","Landings reach 6 m"},{3.4f,4.2f,6},{0,40,52}},
+ {"Haste",Starter,Free,0,{"Move 8% faster","Move 16% faster","Move 24% faster"},{0.08f,0.16f,0.24f},{}},
+ {"Featherweight",Starter,Free,0,{"Leap 12% higher","Leap 24% higher","Leap 36% higher"},{0.12f,0.24f,0.36f},{}},
+ {"Momentum",Starter,Free,0,{"Sprint: next shot +30%","Sprint: next shot +60%","Sprint: next shot +90%"},{0.30f,0.60f,0.90f},{}},
+ {"Trailblazer",Branch,Specialty,0,{"Sprint leaves embers","A longer trail","Hotter footprints"},{1.5f,2.5f,2.5f},{32,32,55}},
+ {"Thunderstep",Branch,Specialty,0,{"Hard landings stagger","Landings wound","Landings reach 6 m"},{3.4f,4.2f,6},{0,75,110}},
  {"Phantom",Branch,Specialty,0,{"Headshot: slip away 1 s","Headshot: slip away 1.7 s","Headshot: slip away 2.4 s"},{1,1.7f,2.4f},{}},
 
- {"Bloodlust",Starter,Free,0,{"Streaks fire 8% faster","Streaks fire 14% faster","Streaks fire 20% faster"},{.08f,.14f,.20f},{}},
+ {"Bloodlust",Starter,Free,0,{"Streaks fire 12% faster","Streaks fire 24% faster","Streaks fire 36% faster"},{0.12f,0.24f,0.36f},{}},
  {"Reaper",Branch,Free,0,{"Cull the weak: 14 kills","Cull the weak: 12 kills","Cull the weak: 10 kills"},{14,12,10},{.35f,.40f,.45f}},
- {"Deadeye",Branch,Free,0,{"5 headshots: one bursts","4 headshots: one bursts","3 headshots: one bursts"},{5,4,3},{80,90,100}},
- {"Harvest",Starter,Free,0,{"3 kills: reload 12% faster","3 kills: reload 22% faster","3 kills: reload 32% faster"},{.12f,.22f,.32f},{}},
- {"Rampage",Starter,Free,0,{"Streaks hit up to 8% harder","Streaks hit up to 16% harder","Streaks hit up to 24% harder"},{.08f,.16f,.24f},{}},
- {"Overkill",Branch,Free,0,{"Carry 20% of excess","Carry 35% of excess","Carry 50% of excess"},{.20f,.35f,.50f},{40,60,80}},
+ {"Deadeye",Branch,Free,0,{"5 headshots: one bursts","4 headshots: one bursts","3 headshots: one bursts"},{5,4,3},{135,165,200}},
+ {"Harvest",Starter,Free,0,{"3 kills: reload 20% faster","3 kills: reload 40% faster","3 kills: reload 60% faster"},{0.20f,0.40f,0.60f},{}},
+ {"Rampage",Starter,Free,0,{"Streaks hit up to 15% harder","Streaks hit up to 30% harder","Streaks hit up to 45% harder"},{0.15f,0.30f,0.45f},{}},
+ {"Overkill",Branch,Free,0,{"Carry 35% of excess","Carry 55% of excess","Carry 80% of excess"},{.35f,.55f,.80f},{65,95,130}},
 
  {"Gravity Well",Advanced,Power,of(Element),{"A hit pulls foes in","The pull lasts longer","The pull reaches 7 m"},{4,4.5f,7},{1.4f,2.3f,2.5f}},
- {"Meteor",Advanced,Power,of(Move)|of(Streak),{"6-kill streak: a strike","The strike lands wider","Embers linger after it"},{3.2f,4.8f,4.8f},{120,140,150}},
- {"Judgement",Advanced,Power,of(Gun)|of(Element),{"Lightning picks the worst","It strikes harder","It strikes sooner"},{110,170,180},{13,12,8}},
+ {"Meteor",Advanced,Power,of(Move)|of(Streak),{"6-kill streak: a strike","The strike lands wider","Embers linger after it"},{3.2f,4.8f,4.8f},{190,235,275}},
+ {"Judgement",Advanced,Power,of(Gun)|of(Element),{"Lightning picks the worst","It strikes harder","It strikes sooner"},{180,260,300},{10,9,6}},
  {"Necromancy",Advanced,Power,of(Element)|of(Defense),{"One rises for 6 s","One rises for 9 s","One rises for 12 s"},{6,9,12},{}},
- {"Spectral Twin",Advanced,Power,of(Gun),{"A twin fires for 3 s","The twin stays 5 s","The twin hits harder"},{3,5,5},{.28f,.28f,.42f}},
+ {"Spectral Twin",Advanced,Power,of(Gun),{"A twin fires for 3 s","The twin stays 5 s","The twin hits harder"},{3,5,5},{.5f,.5f,.75f}},
  {"Time Fracture",Advanced,Power,of(Defense)|of(Move),{"Low health: slow them 2 s","Low health: slow them 3.5 s","Low health: slow them 5 s"},{2,3.5f,5},{}},
 
- {"Brotherhood",Starter,Free,0,{"Hit 5% harder together","Hit 10% harder together","Hit 15% harder together"},{.05f,.10f,.15f},{}},
- {"Field Medic",Starter,Free,0,{"Kills heal friends 1","Kills heal friends 2","Kills heal friends 3"},{1,2,3},{}},
- {"Guardian",Branch,Free,0,{"Shield the weakest, 16","Shield the weakest, 26","Shield the weakest, 36"},{16,26,36},{15,14.5f,14}},
+ {"Brotherhood",Starter,Free,0,{"Hit 10% harder together","Hit 20% harder together","Hit 30% harder together"},{0.10f,0.20f,0.30f},{}},
+ {"Field Medic",Starter,Free,0,{"Kills heal friends 2","Kills heal friends 4","Kills heal friends 6"},{2,4,6},{}},
+ {"Guardian",Branch,Free,0,{"Shield the weakest, 24","Shield the weakest, 32","Shield the weakest, 40"},{24,32,40},{12,11,10}},
  {"War Cry",Branch,Free,0,{"Streak: squad fires fast 2 s","Streak: squad fires fast 3 s","Streak: squad fires fast 4 s"},{2,3,4},{.16f,.16f,.16f}},
  {"Sacrifice",Branch,Free,0,{"Low health: squad heals 10","Low health: squad heals 17","Low health: squad heals 24"},{10,17,24},{},true},
- {"Last Stand",Advanced,Free,of(Support)|of(Defense),{"Last one up: +10%","Last one up: +20%","Last one up: +30%"},{.10f,.20f,.30f},{.12f,.18f,.24f}},
+ {"Last Stand",Advanced,Free,of(Support)|of(Defense),{"Last one up: +16%","Last one up: +32%","Last one up: +48%"},{0.16f,0.32f,0.48f},{.12f,.18f,.24f}},
  // Felt with the very next shot
- {"Steady Hand",Starter,Free,0,{"Guns kick 30% less","Guns kick 50% less","Guns kick 70% less"},{.30f,.50f,.70f},{}},
- {"Quick Hands",Starter,Free,0,{"Reload 20% faster","Reload 35% faster","Reload 50% faster"},{.20f,.35f,.50f},{}},
+ {"Steady Hand",Starter,Free,0,{"Guns kick 40% less","Guns kick 60% less","Guns kick 80% less"},{.4f,.6f,.8f},{}},
+ {"Quick Hands",Starter,Free,0,{"Reload 30% faster","Reload 60% faster","Reload 90% faster"},{0.30f,0.60f,0.90f},{}},
  {"Headhunter",Branch,Free,0,{"Headshot kill: half a mag","Headshot kill: a full mag","Any headshot: a full mag"},{.5f,1,1},{0,0,1}},
- {"Stopping Power",Starter,Free,0,{"Shots knock them back","Shots stop them running","Shots throw them back"},{1.3f,2.2f,3.4f},{.16f,.30f,.42f}}
+ {"Stopping Power",Starter,Free,0,{"Shots knock them back","Shots stop them running","Shots throw them back"},{1.8f,3,4.2f},{.26f,.42f,.55f}}
 };
 static_assert(sizeof cards/sizeof *cards==Count&&Count==52);
 enum Fusion {Supernova,ChainReaction,Shatter,PlagueCore,SolarFlare,BloodGod,
@@ -119,15 +119,15 @@ using armed::V3;
 
 // ---- Limits, in one place --------------------------------------------------------
 constexpr int maxPicks=12,maxCards=5,fusionPick=6,branchPick=2,advancedPick=4;
-constexpr float pickGap=55;            // active seconds between one choice and the next hand
-constexpr float rateCap=.45f,harmCap=.60f,situationCap=2.2f;
+constexpr float pickGap=30;            // active seconds between one choice and the next hand
+constexpr float rateCap=.70f,harmCap=1.f,situationCap=2.75f;
 constexpr int unitKill=4,unitAssist=2,unitPost=40;  // progress counts quarters
 // Ground gained towards the cave with nothing hunting the squad is worth a kill
 // every so many metres. Each metre counts once in a run.
 constexpr float quietStep=13,quietReach=40;
-// The squad earns together and evenly: the first vision after ten kills between
-// them, and one more for every twenty-two after that. More hands, more to do.
-static constexpr int threshold[maxPicks]={10,32,54,76,98,120,142,164,186,208,230,252};
+// The squad earns together and evenly: the first vision after six kills between
+// them, and one more for every sixteen after that. More hands, more to do.
+static constexpr int threshold[maxPicks]={6,22,38,54,70,86,102,118,134,150,166,182};
 static float crowdShare=1; // how much each of these is worth for a squad of this size
 // How rare a mark is: how deep it lies, and how far it has already been taken.
 enum Tier{Common,Uncommon,Rare,Dread,Fused,Tiers};
@@ -207,7 +207,7 @@ struct Build:Deck{
  float hp=100,shield=0,regen=0,down=0,grace=0,chain=0,haste=0,harvest=0,
        ghost=0,phase=0,charge=0,slow=0,retort=0,well=0,barrier=0,guardian=0,
        trail=0,thorns=0,judgement=0,twin=0,echo=0,raise=0,sacrifice=0,time=0,
-       high=0,payoff=0,boost=1,situation=1,fire=1,excess=0,rest=0,mend=14,field=0,calledFor=0,brace=0;
+       high=0,payoff=0,boost=1,situation=1,fire=1,excess=0,rest=0,mend=24,field=0,calledFor=0,brace=0;
  bool second=false,active=false,sprinting=false,air=false,wasAir=false,
       primed=false,wasStep=false,low=false,stand=false,alone=true;
  V3 at,lastStep;

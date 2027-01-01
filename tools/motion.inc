@@ -68,7 +68,11 @@
 {
  auto save=rules::now;rules::now.hard=rules::Normal;
  Director d;d.goal=100;d.start(Surge,55);
- expect(d.arrivalGoal()==78&&d.packSize()==10&&d.packInterval()>.46f,"solo Normal spaces out reinforcement packs");
+ expect(d.arrivalGoal()==26&&d.packSize()==4&&d.packInterval()>=2.f,"solo Normal spaces out reinforcement packs");
+ d.hall=true;d.stand=37;
+ expect(d.betweenPacks()&&d.arrivalGoal()==24,"solo extraction has reload windows");
+ d.stand=1;expect(!d.betweenPacks(),"last push continues until the rope");
+ d.hall=false;
  d.soldiers=2;
  expect(d.arrivalGoal()==100&&d.packSize()==22&&d.packInterval()==.36f,"squad surge keeps its original pressure");
  d.soldiers=1;rules::now.hard=rules::Nightmare;

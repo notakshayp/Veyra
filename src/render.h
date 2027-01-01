@@ -382,12 +382,22 @@ auto&p=player;
   // A startup spike can take Fine below Balanced for a whole minute.
   // Reserve emergency scaling for missed deadlines or thermal pressure.
   bool fineMission=easeTop<1&&p.quality==2;
+  bool balancedM1=baseM1&&easeTop<1&&p.quality==1;
+  // An in-flight Metal buffer can span two display ticks even when
+  // presentation is on time. Require missed deadlines for deep cuts.
   bool emergency=thermal>=2||(shown>=12&&late>.13f*shown);
   bool saturated=shown>=18&&ownMs>21.f*shown;
   float least=fineMission?(emergency?.58f:saturated?.65f:.70f):
     easeTop<1&&p.quality==0?.56f:worn()?.66f:easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;
+  if(balancedM1&&!emergency)least=mx(least,.74f);
   if(ease>easeTop)ease=easeTop;
-  if(span>.40f&&shown>9&&(late>.5f*shown||ownMs/shown>16.35f)&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
+  bool overloaded=late>.5f*shown||ownMs>16.35f*shown;
+  if(balancedM1&&!emergency&&late<.04f*shown)overloaded=false;
+  if(span>.40f&&shown>9&&overloaded&&ownMs>14.2f*shown&&ease>least+.001f){
+   ease=mx(least,ease-(balancedM1&&!emergency?.065f:.10f));
+   if(calm<20)patience=mn(60,patience*1.5f);
+   calm=0;span=late=ownMs=0;shown=0;
+  }
   if(span>2){
 #ifdef __APPLE__
    auto h=health::now();thermal=h.state;if(h.clock){frameWork=h.gpuBusy*h.gpuMHz*span/shown;
@@ -403,6 +413,7 @@ auto&p=player;
     // when frame counters are unavailable, especially after a thermal drop.
     bool spare=ownMs>0&&ownMs/shown<14.6f&&thermal<2;
     float wait=fineMission&&spare?(ease<.70f?3.f:8.f):patience;
+    if(balancedM1&&spare&&share<.02f)wait=ease<.74f?3.f:7.f;
     if(calm>wait){ease=mn(easeTop,ease+.035f);calm=0;}
    }
    span=late=ownMs=0;shown=0;}

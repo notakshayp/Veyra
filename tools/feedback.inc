@@ -72,7 +72,7 @@
    for(int n=0;n<90;n++)check.gain(gifts::unitKill);
    check.progressOffer(.1f,true);
    int earned=0;for(int t:gifts::threshold)earned+=90>=t;
-   say_(check.pending==1&&earned==4,"90 kills on any weapons bring four visions, one at a time");
+   say_(check.pending==1&&earned==6,"90 kills on any weapons bring six visions, one at a time");
    auto ticket=check.serial;
    say_(check.choose(ticket,2)&&!check.choose(ticket,0)&&check.level==1,"duplicate choice ignored");
    check.progressOffer(gifts::pickGap-1,true);say_(!check.pending,"there is always play between two visions");

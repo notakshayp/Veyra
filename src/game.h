@@ -706,7 +706,9 @@ void tick(float dt){
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
   if(raidAsked&&!islandAsked&&!worldBusy&&seed==paleKey)raid::begin();
   giveBack();
-  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&!raid::loose.on&&!raid::waking()&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*armed::tread_()*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
+  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&!raid::loose.on&&!raid::waking()&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*armed::tread_()*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){
+   armed::crowding=horde::closeBody(armed::eyeAt(),armed::unit(armed::aimed()));
+   armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
 #ifdef VEYRA_SQUAD
   if(!squad::inMission)
 #endif

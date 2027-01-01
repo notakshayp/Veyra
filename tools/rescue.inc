@@ -30,7 +30,7 @@
  for(int i=0;i<60*40&&beamUp<1;i++)::tick(1/60.f);say_(beamUp>=1,"the red light goes up");
  raid::leave();raid::quick=true;raid::begin(77);raid::quick=false;player.x=pad.x+12;player.z=pad.z;startBelow=false;resetMotion();phase=Crossing;run(.3f);say_(phase==raid::Heart&&absf(route.limit-holdFor)<1,"under the light the wait begins");
  int peak=0,seen_=0;float first_=-1;for(int j=0;j<60*(int(holdFor)+2);j++){if(route.limit<1&&player.x<pad.x+40){player.x=pad.x+55;resetMotion();}gifts::self().hp=horde::health=100;gifts::self().grace=1; /* he stands there unarmed: this is about the helicopter */if(director.grab>0)raid::use();::tick(1.f/60);peak=std::max(peak,hunting);if(flight_.here&&first_<0)first_=route.limit;seen_|=flight_.here&&size(flight_.p-pad)<hover+2;}
- sprintf(t,"held on, at most %d after you, first seen %.0f s before it came",peak,first_);say_(peak>=60&&route.limit==0&&seen_&&phase==raid::Heart,t);say_(!cine,"it waits for you to come back to the smoke");
+ sprintf(t,"held on, at most %d after you, first seen %.0f s before it came",peak,first_);say_(peak>=(director.soloNormal()?24:60)&&route.limit==0&&seen_&&phase==raid::Heart,t);say_(!cine,"it waits for you to come back to the smoke");
  player.x=pad.x+1.5f;player.z=pad.z;resetMotion();gifts::self().hp=horde::health=100;for(int i=0;i<60*3&&!cine;i++){gifts::self().hp=horde::health=100;gifts::self().grace=1;::tick(1/60.f);}say_(cine&&aboard==1&&phase==Breaking,"and takes you when you do");
  V3 here_=me();int ring=0;for(auto& z:horde::zed)ring+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<75;sprintf(t,"with %d of them closing in",ring);say_(ring>=80,t);
  bool put_=true,over=true,drawn_=true,taut=false;
