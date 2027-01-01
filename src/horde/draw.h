@@ -4,7 +4,7 @@
 #include "gore.h"
 #include "expression.h"
 namespace horde{
-constexpr int wideT=66,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
+constexpr int wideT=67,unitHerd=65,unitWas=66;static U prog,va_,vb_,ib_,rowV,herdT[2],own[peopleN][2];static float rowsNow[most*wideT*4];static V3 anchor,anchorWas;static bool shown_=false;
 struct Batch{int first,n;};static Batch batch[4][peopleN][4];struct Rows{float now,previous;};
 static_assert(sizeof(Rows)==8,"packed instance rows");
 static std::vector<Rows> order;
@@ -47,7 +47,8 @@ static int stageRows(){
   float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;if(rowFor[i].previous<0)stands_[i]=0;if(rowFor[i].previous<0||((i+turn_)&3)==0){float want=0;if(d>16&&!inRock(z.p.x,z.p.z)){want=clamp(seenGround(z.p.x,z.p.z)-ground(z.p.x,z.p.z),-6.f,6.f)*sm(16,26,d);}stands_[i]=rowFor[i].previous<0?want:mix(stands_[i],want,.6f);}const V3 onLand{0,stands_[i],0};for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p+onLand-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
   {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];w[4]=goreLevel?z.soaking*(goreLevel==1?.5f:1.f):0;// Match facial motion in the current and previous skinning rows.
    float fade=sm(5.2f,2.6f,d);
-   w[5]=z.jaw*fade;w[6]=z.snarl*fade;w[7]=z.scowl*fade;}
+   w[5]=z.jaw*fade;w[6]=z.snarl*fade;w[7]=z.scowl*fade;
+   w[8]=z.squint*fade;w[9]=z.curl*fade;w[10]=z.flare*fade;w[11]=z.clench*fade;}
   {float*w=o+63*4;bool ally=z.mind.friendId>=0;w[0]=z.frost;w[1]=z.char_;w[2]=z.venom;w[3]=z.acid+(ally?2:z.s==Piece||lost(z,Head)?4:z.s>=Falling?4:0);}
   float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(hash1(t^0x137bu)&65535)/65536.f;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
   {float*w=x+20;w[1]=z.skin.bald;w[2]=z.skin.hair;w[3]=z.skin.wear;const Shape&s=z.sh;const float v[28]={s.legs,s.trunk,s.neck,s.arms,s.shoulders,s.hips,s.head,s.deep,s.limb,s.belly,s.f[0],s.f[1],s.f[2],s.f[3],s.f[4],s.f[5],s.hipY,s.neckY,s.headY,s.shX,s.shY,s.shZ,s.thX,s.f[6],z.skin.tone[0],z.skin.tone[1],z.skin.tone[2],z.skin.rot};memcpy(x+24,v,sizeof v);w=x+52;w[0]=goreLevel?mx(z.skin.mouth,.25f+.40f*x[3])*(goreLevel==1?.40f:1.f):0;w[1]=goreLevel?z.skin.hands:0;w[2]=z.skin.weave;w[3]=z.skin.dye;

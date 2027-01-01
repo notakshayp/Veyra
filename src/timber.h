@@ -189,7 +189,10 @@ static void plant(){
   else if(birch_)f=b<.26f?6:b<.58f?16:5;
   else if(pine_&&g.s>5.2f)f=b<.42f?4:b<.80f?14:15;
   else f=g.s<6.1f?3:b<.24f?0:b<.44f?1:b<.60f?2:b<.82f?12:13;
-  site[i]={g.x,g.y,g.z,g.s,turn,g.b,g.w,float(f),1,1,k,b};
+  // A sun-exposed stand ages together. Keep the same identity on
+  // meshes, reflections and impostors, without per-fragment noise.
+  float age=clamp(.55f*g.b+.34f*patch+.26f*edge-.21f*tarn+.09f*sm(95,260,g.y));
+  site[i]={g.x,g.y,g.z,g.s,turn,age,g.w,float(f),1,1,k,b};
  }
  litNext=1<<30;sunlight::island=~0u;
 }

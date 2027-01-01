@@ -37,11 +37,23 @@ static V3 sculpt(V3 r,Profile a,V3 eye){
  float socket=mound(y-eye.y,.027f)*mound(ax-eye.x,.035f);
  float nose=mound(ax,.024f)*mound(y-eye.y+.035f,.047f)*sm(.092f,.118f,z);
  float temple=mound(y-eye.y-.03f,.068f)*ear;
+ // The exposed side of the face carries the stronger arch. Hollow the
+ // temples behind it, vary the brow plane and pull in the alar crease.
+ float bias=a.twist*.25f*side;
+ float plane=mound(ax-.061f,.027f)*mound(y-eye.y-.014f,.047f);
+ float wing=mound(ax-.015f,.015f)*mound(y-eye.y+.046f,.019f)*sm(.08f,.109f,z);
+ float fold=mound(ax-.022f+.34f*(y-eye.y+.054f),.013f)*mound(y-eye.y+.059f,.027f)*sm(.072f,.108f,z);
+ float ramus=mound(y-.012f,.046f)*mound(ax-.055f,.031f)*mound(z-.043f,.056f);
  float skew=a.twist*lower;
  V3 delta={x*(a.jaw*.85f*lower+a.temple*temple)+.001f*(side*(.49f*a.cheek*arch-.47f*a.hollow*hollow)+skew+1.2f*nose*a.twist*.5f),
   .001f*(-a.drop*chin-.32f*a.brow*brow+.53f*skew*side),
   .001f*(a.chin*chin+a.bridge*nose+a.brow*brow-a.socket*socket+
          .60f*a.cheek*arch-a.hollow*hollow*(.64f+.044f*a.twist*side))};
+ delta.x+=.001f*side*((a.jaw*29.f-1.f)*ramus-(.53f*a.hollow+1.3f*bias)*plane+
+                        (.8f-.25f*a.bridge)*wing+1.8f*bias*arch);
+ delta.y+=.001f*(2.8f*bias*arch-(1.8f*bias+.28f*a.brow)*brow-.42f*a.bridge*nose);
+ delta.z+=.001f*((1.65f+1.25f*bias)*wing-(1.7f+.7f*bias)*fold+2.2f*bias*brow-
+                 (1.9f+.18f*a.hollow)*plane+1.7f*bias*hollow);
  return r+delta*face;
 }
 static void sculptCast(){

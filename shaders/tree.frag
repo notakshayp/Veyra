@@ -21,9 +21,13 @@ vec3 foliage(int m,float g){
  return c;
 }
 // Each tree has its own cast. Some birches have turned for autumn.
-vec3 tinge(vec3 c,float t,float seed){
+vec3 tinge(vec3 c,float t,float height_){
  float leafy=sat((c.g-max(c.r,c.b))*26.);
- c*=mix(vec3(1.),mix(vec3(.80,.86,.96),vec3(1.22,1.14,.92),t),leafy);
+ float fresh=smoothstep(.56,.99,height_)*(1.-.55*t);
+ float old=smoothstep(.65,.96,t)*(1.-smoothstep(.22,.76,height_));
+ vec3 cast=mix(vec3(.75,.90,1.07),vec3(1.36,1.13,.80),t);
+ c*=mix(vec3(1.),cast+fresh*vec3(.22,.31,.045),leafy);
+ c=mix(c,vec3(.112,.066,.030)*(.54+6.*c.g),old*leafy*.79);
  // Keep fresh birch growth distinct without neon crowns under grey sky.
  float green_=max(0.,c.g-max(c.r,c.b));
  c+=vec3(.07,-.11,.20)*green_;
@@ -131,7 +135,12 @@ void main(){
   float moss=sat(shadeSide*.55+damp*.75-.45+.55*(.55-h1))*(m==1?.45:m==3?.6:1.);
   col=mix(col,vec3(.052,.070,.018)*(.55+.9*b.r),moss*.85);
   occ*=.55+.45*smoothstep(.05,.55,h1);
-  gloss=m==2?.03:.012;
+  // Break up the repeating bark strip with the tree's age and the
+  // side of the trunk. Damp furrows stay dark under pale raised lichen.
+  float dampWood=damp*shadeSide*(1.-attr.z*.65);
+  float lichen=smoothstep(.63,.86,.49*h1+.33*b.r+.43*dampWood+.17*attr.z);
+  col=mix(col*(1.-.31*dampWood),vec3(.15,.16,.094)*(.66+.61*h1),lichen*.68);
+  gloss=mix((m==2?.03:.012)+.043*dampWood,.009,lichen);
  }
 #endif
  if(bake>0){
@@ -141,7 +150,7 @@ void main(){
   color=vec4(dot(n,vec3(D.z,0.,-D.x))*.5+.5,n.y*.5+.5,occ,1.);return;
  }
  if(pass>.5&&world.y<level)discard;
- col=tinge(col,attr.z,card.y);
+ col=tinge(col,attr.z,y);
  // Far crowns keep the shade between their boughs, which a few pixels average away.
  {float away=distance(world,eye);col*=mix(1.,.60,smoothstep(140.,900.,away));
   // Needles right before the eye part instead of covering the view.
@@ -151,7 +160,12 @@ void main(){
  occ*=1.-.38*shut;
  float open=stand.x*mix(.70,1.,sat(occ*1.3))*(lod==0?1.:1.-.25*shut)*self;
  // Light also filters between the needles from every side of the crown.
- if(m>=4||lod==2)occ*=lod==2?1.38:1.55;
+ if(m>=4||lod==2){
+  occ*=lod==2?1.38:1.55;
+  // Avoid crushed blacks where the baked branch occlusion and the
+  // shadow map both account for an exposed crown.
+  occ+=.10*(1.-shut)*smoothstep(.08,.58,y)*(1.-sat(occ));
+ }
  float film=0.;
  if(wet>.01){col*=1.-.32*wet;gloss+=.10*wet*smoothstep(.0,.8,n.y);film=wet*.035*smoothstep(.1,.9,n.y)*occ;}
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));

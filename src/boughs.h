@@ -324,6 +324,12 @@ static void spruce(int id,Habit a){
   // Whole sectors thin out where a neighbour or a storm took the light.
   int sector=int(fract(az/TAU)*6);if(cellHash(sector,int(h*8),a.key)<a.gap){if(g.rnd()<.55f)continue;L*=.5f;}
   float rise=mix(-.20f,.86f,pow(h,1.5f))+.26f*(g.rnd()-.5f),sag=-a.droop*low*(.7f+.6f*g.rnd()),tip=.34f*low+.08f*g.rnd(),swing=.34f*(g.rnd()-.5f);
+  // Whorls have a sheltered side and an exposed side. Change the
+  // sweep, not the count of sprays. Both meshes follow the same limb.
+  float exposure=(float)cos(az+.9f*id+3.1f*h);
+  rise+=.18f*exposure*low;
+  sag-=.25f*low*cellHash(sector,int(h*5),a.key+77);
+  swing+=.21f*exposure;
   V3 root=g.stem(h),out=ring(az),side={-out.z,0,out.x};
   auto at=[&](float f){return root+out*(L*(f-.06f*f*f))+side*(L*swing*f*f)+V3{0,L*(rise*f+sag*f*f+tip*f*f*f),0};};
   float ph=g.rnd(),shade=.86f+.18f*g.rnd();
@@ -375,13 +381,19 @@ static void pine(int id,U key,float low=.47f,float bx=.075f,float bz=-.045f,floa
   float t=(b+.2f+.6f*g.rnd())/boughs,h=low+span*t,az=2.39996f*b+.9f*(g.rnd()-.5f),L=wide*(id==15?.55f+.75f*(.5f+.5f*(float)cos(az)):1)*pineReach(mn(.97f,usual(h)+.05f))*(.66f+.46f*g.rnd());
   if(b<8&&g.rnd()<.35f)continue;
   V3 root=g.stem(h),out=ring(az),side={-out.z,0,out.x};float rise=mix(.12f,.95f,t)+.3f*(g.rnd()-.5f),kink=.5f*(g.rnd()-.5f);
+  // Keep a broken crown below the top of the relief atlas. Leave
+  // room for the sprays above each leader instead of clipping the tips.
+  float top=.903f+.052f*cellHash(b,id,key+1);
+  rise=mn(rise,.14f+(top-h)/mx(L,.01f));
+  kink+=.24f*(float)cos(az+.73f*id);
   auto at=[&](float f){return root+out*(L*f)+side*(L*(kink*f*f+.05f*(float)sin(9*f+b)))+V3{0,L*(rise*f-.18f*f*f+.03f*(float)sin(11*f+2*b)),0};};
   float ph=g.rnd();V3 p[5];for(int j=0;j<5;j++)p[j]=at(j*.25f);g.limb(*g.full,p,5,.026f*L+.0011f,.0011f,ph,.3f,4,.72f);
   V3 q[3]={at(0),at(.5f),at(.95f)};g.limb(*g.mid,q,3,.026f*L+.0011f,.001f,ph,.3f,3,.72f);
   int clumps=4+int(L/.055f);
   for(int k=0;k<clumps;k++){
    float f=k==0?1.f:.42f+.56f*g.rnd(),s=k%2?1.f:-1.f;V3 a=at(f),d=unit(out*(.5f*g.rnd()+.2f)+side*(s*(k?.8f*g.rnd()+.2f:.1f))+V3{0,.35f+.45f*g.rnd(),0});
-   float l=k?.030f+.035f*g.rnd():.012f;V3 e=a+d*l;if(k){V3 w[2]={a,e};g.limb(*g.full,w,2,.0012f,.0007f,ph,.6f,3,.7f);}
+   float l=k?.030f+.035f*g.rnd():.012f;
+   V3 e=a+d*mn(l,mx(.002f,(.951f-a.y)/mx(.10f,d.y)));if(k){V3 w[2]={a,e};g.limb(*g.full,w,2,.0012f,.0007f,ph,.6f,3,.7f);}
    for(int c=0;c<4;c++){float A=TAU*g.rnd();V3 o=unit(d*.65f+ring(A,.25f+.7f*g.rnd())*.75f);float z=.052f+.022f*g.rnd();
     g.spray(*g.full,e-o*(.18f*z),o,z,z*1.02f,1.5f*(g.rnd()-.5f),.06f,3,ph+.17f*c,1,.86f+.16f*g.rnd(),5,2);}
    for(int c=0;c<2;c++){float A=az+c*1.57f+g.rnd()*.5f,z=.088f+.024f*g.rnd();V3 s0=ring(A,.25f*(g.rnd()-.5f));V3 cc[2]={e+V3{0,-.42f*z,0},e+V3{0,.52f*z,0}},ss[2]={s0,s0};float w[2]={z*1.1f,z*1.1f};

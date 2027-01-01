@@ -452,6 +452,11 @@ inline float needed(Falloff f,float d){return f.peak/(1+mx(0,d*d-sq(f.flat))/f.s
 // of them. Filled once a tile, then asked for every plant.
 struct Bed{struct Lie{float x,z,r;};Lie at[96];int n;void look(float x0,float z0,float size,float least);bool taken(float x,float z,float room=0)const{for(int i=0;i<n;i++)if(sq(at[i].x-x)+sq(at[i].z-z)<sq(at[i].r+room))return true;return false;}};
 static thread_local Bed bed; // one for each hand that sows
+// Share a moisture field across fine blades, distant grass and ferns.
+// Fresh pockets stay green while exposed slopes cure to straw.
+static float meadowAge(float x,float z,float lift,float marsh,float shade){
+ return .40f+.47f*n(x,z,17,745)+.19f*n(z,x,3,731)+.15f*sm(90,260,lift)-.21f*marsh-.17f*shade;
+}
 static void sowBlades(Layer& l,Tile& t,Instance* out,float dist){
  Falloff f{21.f*thick[level()],8.5f,66};float area=l.size*l.size;int want=mn(l.cap*1.f,needed(f,dist)*area+1);if(t.tried<want)bed.look(t.x*l.size,t.z*l.size,l.size,.24f);
  for(;t.tried<want&&t.count<l.cap;t.tried++){
@@ -469,7 +474,7 @@ static void sowBlades(Layer& l,Tile& t,Instance* out,float dist){
   int form=marsh>q?4:shade>.28f+.4f*q?3:patch>.80f?2:patch>.42f?1:0;
   const float heights[]={.15f,.255f,.45f,.21f,.56f};
   float height=heights[form]*(.62f+.72f*tall)*(.82f+.42f*clamp(patch))*(.45f+.55f*s.sward);
-  float age=clamp(.36f+.44f*n(x,z,17,745)+.17f*n(z,x,3,731)+.13f*sm(90,260,lift)+.26f*(ripe-.5f)+(form==0?-.08f:form==2?.14f:form==3?-.16f:form==4?-.1f:0));
+  float age=clamp(meadowAge(x,z,lift,marsh,shade)+.18f*(ripe-.5f)+(form==0?-.08f:form==2?.14f:form==3?-.16f:form==4?-.1f:0));
   out[t.count++]={x,lift,z,height,r.next()*TAU,age,form+.999f*id,mn(draw,l.range*stretch[level()]*(.86f+.14f*id))};
  }
 }
@@ -483,7 +488,7 @@ static void sowTufts(Layer& l,Tile& t,Instance* out,float dist){
   float patch=.55f+.34f*n(x,z,13.f,44)+.30f*n(x,z,2.9f,88)+.26f*(q-.5f);
   float cover=clamp(.86f+.36f*n(z,x,4.1f,577))*s.sward*(1-.72f*s.woods);
   float rank=(t.tried+t.jitter)/area,draw=reach(f,rank,cover);if(draw<16)continue;
-  float marsh=s.fresh?sm(18,2,h):0,age=clamp(.36f+.44f*n(x,z,17,745)+.17f*n(z,x,3,731)+.13f*sm(90,260,lift)+.2f*(r.next()-.5f)+(patch>.8f?.12f:0));
+  float marsh=s.fresh?sm(18,2,h):0,age=clamp(meadowAge(x,z,lift,marsh,s.woods*.60f)+.18f*(r.next()-.5f)+(patch>.8f?.12f:0));
   int cell=marsh>q?TuftSedge:age>.62f?TuftDry:q<.5f?TuftA:TuftB;
   float height=(marsh>q?.66f:patch>.8f?.56f:patch>.42f?.40f:.29f)*(.72f+.56f*tall)*(.5f+.5f*s.sward);
   out[t.count++]={x,lift,z,height,r.next()*PI,age,cell+.999f*id,mn(draw,l.range*stretch[level()]*(.80f+.2f*id))};
@@ -535,7 +540,11 @@ static void sowHerbs(Layer& l,Tile& t,Instance* out,float){
   float bog=(1-s.woods)*sm(.30f,.62f,n(z,x,33,1501)+.3f*n(x,z,5,1502))*sm(.16f,.05f,s.slope)*(1-ling);
   auto put=[&](int mesh,int cell,float size,float range){out[t.count++]={x,lift,z,size,a,tone*.998f+mesh,cell+id,mn(l.range,range*(.8f+.3f*big))*k};};
   if(st.gap>.5f&&q>1-.055f*sm(.12f,.42f,n(x,z,13,1221)))put(Sprig,Orchid,.50f+.32f*big,92); // tall pink spikes, the first to find a clearing
-  else if(q<.51f*fern)put(Fern,tone<.6f?FernA:FernB,.46f+.56f*big,74);
+  else if(q<.51f*fern){
+   int variety=tone<.6f?FernA:FernB;
+   tone=clamp(.31f*tone+.86f*meadowAge(x,z,lift,seep_,s.woods));
+   put(Fern,variety,(.46f+.56f*big)*(1.10f-.26f*tone),74);
+  }
   else if(q<.51f*fern+.62f*berry)put(Dome,Bilberry,.18f+.17f*big,40);
   else if(q<.51f*fern+.62f*berry+.92f*ling)put(Dome,Heather,.22f+.32f*sq(big),70);
   else if(q>1-.20f*bog)put(Sprig,Cotton,.30f+.12f*big,92);

@@ -195,7 +195,13 @@ void main(){
    vec2 th=sewn.xy*1250.;float fade=near_*(1.-smoothstep(.30,1.1,max(fwidth(th.x),fwidth(th.y)))),weave=sin(th.x+1.6*sin(th.y*.5))*sin(th.y);
    base*=1.+.34*fade*weave;base*=.80+.42*tissue(sewn*vec3(31.,17.,31.))*(.5+.5*near_);                // threads, and washed out unevenly
    base=mix(base,vec3(.060,.047,.032)*(.55+.9*tissue(sewn*63.)),.74*mud*(1.-gored));base*=1.-.38*damp*(1.-mud); // earth from the knees down, sweat and rain above
-   rough=mix(max(rough,.86),.24,gored);sheen_=mix(.16,1.,gored);
+   // Weathered fibre catches sky at raised folds. Saturated patches
+   // turn darker and smoother, while the worn nap stays matte.
+   float nap=fract(about.y*5.37+herdIs.z*.39);
+   float raised=smoothstep(.60,.98,shade_)*(1.-damp)*(1.-mud)*near_;
+   base+=vec3(.018,.016,.012)*raised*nap*(1.-gored);
+   rough=mix(mix(.72,.96,nap)-.19*damp*(1.-mud),.24,gored);
+   sheen_=mix(.11+.14*(1.-nap)+.17*damp,1.,gored);
   }else{
    float vein=1.-smoothstep(.0,.075,abs(tissue(sewn*vec3(23.,14.,23.)+about.w*7.)+.35*tissue(sewn*61.)-.68)),blot=tissue(sewn*vec3(13.,11.,13.)+about.w*19.);
    float ill=human_?.30:1.;vec3 dead=mix(vec3(l_)*vec3(1.02,.99,.93),base,mix(1.,.55,ill));dead=mix(dead,dead*vec3(.74,.70,.82),.55*ill*smoothstep(.45,.75,blot));dead=mix(dead,dead*vec3(.62,.62,.74),.42*ill*vein*near_);
@@ -230,6 +236,20 @@ void main(){
   vec3 ivory=vec3(1.12,1.08,.89)*dot(base,vec3(.30,.59,.11));
   base=mix(base,ivory,pallid*front_*damage);
   base*=1.+front_*damage*(.35*ridge-.36*cheek-.24*recess-.32*web*(cheek+recess)+.30*(breakup.b-.46));
+  // Furrows fan out from the nostrils. Vary pallor, capillary colour
+  // and surface oil together, using the two existing detail samples.
+  float gaunt=fract(about.z*5.77+.23*herdIs.z);
+  float foldX=ax_-.021+.34*(socket.y+.054)+.003*(breakup.g-.5);
+  float foldMask=(1.-smoothstep(.008,.031,abs(socket.y+.059)))*damage*front_;
+  float crease=1.-smoothstep(.0006,.0046,abs(foldX));
+  float browBand=(1.-smoothstep(.013,.049,abs(socket.y-.043)))*(1.-smoothstep(.030,.069,ax_));
+  float line=socket.y+(.045+.098*gaunt)*ax_+.004*(cracks.g-.5)+.006*(about.z-.5);
+  float stress=smoothstep(.28,.68,breakup.r+.18*gaunt)*(.42+.58*gaunt);
+  float furrow=stress*browBand*(1.-smoothstep(.0005,.0026,min(abs(line-.044),abs(line-.051-.004*gaunt))))*front_*damage;
+  float wear_=front_*damage*(1.-recess)*smoothstep(.30,.68,cracks.r+.21*breakup.g);
+  base*=mix(vec3(1.),mix(vec3(.79,.86,.95),vec3(1.09,1.02,.83),gaunt),wear_);
+  base*=1.-(.31+.18*gaunt)*foldMask*crease-(.13+.14*gaunt)*furrow;
+  rough=mix(rough,mix(.36,.77,breakup.b),wear_*.72);
   // Dry clots and fresher streaks down the chin respect the gore setting.
   float mess=texelFetch(herd,ivec2(55,y),0).x;
   vec2 drain=vec2(h_.x+.0035*(cracks.r-.5),h_.y*.16);
@@ -276,7 +296,7 @@ void main(){
   if(uv.x>.498&&uv.x<.61&&uv.y>.32&&uv.y<.50&&ax_<.036&&abs(dy_)<.026&&h_.z>.064){
    throat=damage*(1.-smoothstep(2.2,5.,dist));
    float arch=dy_>0.?1.:0.;
-   float segment=h_.x*mix(161.,139.,arch)+.38*arch;
+   float segment=h_.x*(mix(161.,139.,arch)+ax_*440.)+.38*arch+.13*about.z+dy_*8.*asym;
    float gap=abs(fract(segment)-.5);
    float tip=abs(dy_)-mix(.006,.004,arch);
    float depth_=(herdEye.w<0.?.099:.107)-h_.z;
@@ -284,7 +304,10 @@ void main(){
    enamel=throat*(1.-smoothstep(.008,.012,tip+gap*gap*.014+.005*step(.72,chips)))*
      (1.-smoothstep(.31,.50,gap))*(1.-smoothstep(.002,.009,depth_+ax_*.24));
    base=mix(base,vec3(.044,.005,.006),throat);
-   base=mix(base,vec3(.43,.36,.237)*(.63+.35*chips),enamel);
+   float root=smoothstep(.004,.013,abs(dy_)+.003*cracks.r);
+   float aged=sat(root*.76+.36*breakup.g+.46*step(.76,chips));
+   vec3 tooth=mix(vec3(.31,.264,.185),vec3(.073,.045,.020),aged);
+   base=mix(base,tooth*(.61+.34*chips),enamel);
    rough=mix(rough,.34,throat);
   }
  }
@@ -331,7 +354,14 @@ void main(){
   // A partially clouded cornea catches skylight at conversational range.
   // No independent glow or new distance marker.
   float cloudy=human_?smoothstep(.22,.75,fract(about.w*7.2+step(0.,sewn.x)*.43)):0.;
-  float veil_=cloudy*face_*(1.-smoothstep(2.,7.,dist))*(1.-smoothstep(.004,.010,length(q*vec2(1.,1.7))));
+  // Only show the corneal reflection between the actual moving lids.
+  float aperture=1.;
+  if(human_&&dist<5.&&r<.019){
+   vec2 strain=texelFetch(herd,ivec2(66,y),0).yz;
+   float close_=strain.x*min(1.,1.+sign(sewn.x)*strain.y*.29);
+   aperture=1.-smoothstep(.0045,.0075,abs(q.y+.0016*close_)+.0058*close_+.30*abs(q.x));
+  }
+  float veil_=aperture*cloudy*face_*(1.-smoothstep(2.,7.,dist))*(1.-smoothstep(.004,.010,length(q*vec2(1.,1.7))));
   soft=mix(soft,ambient()*vec3(.18,.175,.142)*inside*low,veil_*.46);
   if(human_&&dist<4.&&r<.016){
    // A broken iris ring and one catchlight in the upper cornea. The
@@ -340,11 +370,11 @@ void main(){
    float milky=1.-smoothstep(.0019,.0032,r);
    vec2 spot=q-vec2(sign(sewn.x)*.0016,.0019);
    float catch_=1.-smoothstep(.00045,.00145,length(spot));
-   float mask=face_*(1.-smoothstep(1.7,4.,dist))*inside;
+   float mask=aperture*face_*(1.-smoothstep(1.7,4.,dist))*inside;
    soft*=1.-.65*iris_*milky*mask;
    soft+=ambient()*mask*(mix(vec3(.020,.016,.009),vec3(.051,.050,.041),cloudy)*iris_*(1.-milky)+vec3(.34,.36,.38)*catch_);
   }
-  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-cloudy)*(human_?.18:1.)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
+  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*aperture*face_*mood*(1.-cloudy)*(human_?.18:1.)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
  }
  if(drawn>.5&&!ally){ // brows, eyes, nostrils and mouth are what is darker than the skin round it
   float hi=dot(crisp_,vec3(.33)),lo=dot(texture(skinA,uv,3.2).rgb,vec3(.33)),mark=smoothstep(.90,.70,hi/max(lo,.02))*(1.-smoothstep(9.,26.,dist))*(herdIs.x>.5?.35:cloth?.55:1.);

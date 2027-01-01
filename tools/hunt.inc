@@ -9,6 +9,19 @@ if(getenv("RUN_ROUTE")){
 int bad=0;
 auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FAIL",what);};
 {
+ if(getenv("SIMULATE")){
+  // Generate the same branch layouts used in the distant crown atlas.
+  timber::pine(4,33391);timber::pine(14,60413,.27f,.02f,.018f,.80f,38);
+  timber::pine(15,14779,.40f,.17f,-.06f,1.32f,30);
+  float top=0;bool complete=true;
+  for(int form:{4,14,15})for(auto mesh:{timber::nearMesh+form,timber::midMesh+form}){
+   complete&=mesh->count>0&&mesh->count<16000&&mesh->indices<47990;
+   for(int i=0;i<mesh->count;i++)top=mx(top,mesh->v[i].y);
+   mesh->count=mesh->indices=0;
+  }
+  printf("Pine crown maximum height %.4f\n",top);
+  expect(complete&&top<=1.02f,"near and middle Scots pines fit the vertical span of the distant atlas");
+ }
  const auto savedQuality=player.quality;
  const char* path=savePath;savePath=nullptr;
  player.quality=1;cycle(RowDetail,1);cycle(RowDetail,1);
@@ -209,6 +222,32 @@ horde::clear();dens.clear();
  expect(stable&&goal[Interceptor].z<goal[Flanker].z-1.f&&size(goal[Rusher]-me())<.1f&&size(goal[Drifter]-me())>.5f,
    "five stable temperaments with distinct direct, leading, wide and wandering targets");
  if(human){
+  bool connected=true,rigid=true;int nearTris=0,otherTris=0,globes=0;
+  for(int i=0;i<castN;i++){
+   const auto& p=people[i];
+   for(auto& l:p.lod){
+    connected&=l.ns%3==0&&l.nh%3==0;
+    for(int k=l.first;k<l.first+l.ns+l.nh;k++)
+     connected&=idx[k]>=unsigned(l.base)&&idx[k]<unsigned(l.base+l.nv);
+    (&l==p.lod?nearTris:otherTris)+=(l.ns+l.nh)/3;
+   }
+   auto& l=p.lod[0];
+   for(int k=l.base;k<l.base+l.nv;k++){
+    const auto& v=vtx[k];
+    if(v.u>.58f&&v.u<.74f&&v.v>.37f&&v.v<.52f&&absf(v.y-p.J[Head].y-p.eye.y)<.021f){
+     auto w=weightsFor(v,p);rigid&=!(w.jaw||w.lip||w.brow||w.cheek);globes++;
+    }
+   }
+  }
+  printf("Cast %d, close triangles %d, remaining levels %d, eye vertices %d\n",castN,nearTris,otherTris,globes);
+  expect(connected&&nearTris>0,"body and hair indices stay within each LOD after refining skulls");
+  expect(rigid&&globes>castN,"eyelid muscles leave the corneal surface rigid");
+  Zed calm{};calm.s=Chase;calm.away=1;calm.age=.92f;calm.tint=23;
+  Zed wounded=calm,mirror=calm,distant=calm;
+  wounded.kick.power=1;wounded.kick.age=.03f;mirror.tint|=256;distant.away=12;
+  for(auto z:{&calm,&wounded,&mirror,&distant})expression(*z,1.f/60);
+  expect(wounded.squint>calm.squint+.4f&&wounded.clench>calm.clench+.5f&&
+    mirror.curl*calm.curl<0&&distant.squint==0&&distant.curl==0,"impact squeeze, asymmetric curl and far expression cutoff");
   float leastJacobian=1e6f,mostOffset=0;int n=0;bool geometry=true;
   for(int i=0;i<castN;i++){
    const auto& p=people[i];auto a=profile(i);

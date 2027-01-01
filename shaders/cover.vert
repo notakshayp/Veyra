@@ -72,6 +72,9 @@ void main(){
   float H=inst.w*(.42+.80*r.z+(stalk?.42:0.))*mix(.35,1.,own);
   float arch=stalk?.10+.12*q.w:(tussock?.62:wood?.72:reed?.30:.46)*(.35+1.1*q.w);
   bool broken=!stalk&&q.z>.90;
+  // Older blades bow out from the tuft and fold over their tips.
+  float ageBend=data.y*data.y;
+  if(!stalk){arch*=.90+.52*ageBend;broken=q.z>.96-.19*ageBend;}
   float tb=.42+.3*r.w;
   vec2 bend=breeze(spot,wood?.45:reed?.8:1.);
   // Flexible outer blades flutter independently at their tips. The root
@@ -142,6 +145,11 @@ void main(){
   uv=vec2(fract(tex.x),tex.y);if(mod(floor(tex.x),2.)>.5)uv.x=1.-uv.x;
   float v=fract(data.y);
   tint=vec4(mix(vec3(.80,.86,.80),vec3(1.16,1.06,.96),v)*(.82+.36*fract(id*13.1)),1.);
+  if(mesh==3){
+   float age_=smoothstep(.29,.86,v+.24*h+.28*(fract(id*23.3+floor(tex.x)*.61)-.5));
+   tint.rgb*=mix(vec3(.76,.94,1.05),vec3(1.52,.79,.54),age_);
+   p.y-=s*h*h*(.11*age_+.075*fract(id*19.7));
+  }
   // Half the heather is past flowering, half never flowered this year.
   if(kind==7)tint.rgb*=mix(vec3(.70,1.02,.62),vec3(1.02,.98,.92),smoothstep(.35,.75,fract(id*5.7)));
   attr=vec4(v,occ,h,dist);

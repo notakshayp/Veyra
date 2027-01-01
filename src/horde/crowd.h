@@ -55,7 +55,7 @@ struct ActionPose{
  armed::motion::Take take=armed::motion::Jog; // Jog selects the normal gait blend
  float phase=0,duration=.36f,cool=0;bool flip=false;
 };
-struct Zed{ActionPose action;ImpactKick kick;bool leftKnee=false;float jaw=0,snarl=0,scowl=0;BuildType body=Regular;unsigned gen=0;float full=100,missed=0,char_=0,frost=0,venom=0,acid=0,cold=0;float veil=-1; /* when a shot to the head ended it */ bool chilled=false,sick=false,eaten=false; /* what stands on the skin */ Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,room=1,bump=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
+struct Zed{ActionPose action;ImpactKick kick;bool leftKnee=false;float jaw=0,snarl=0,scowl=0,squint=0,curl=0,flare=0,clench=0;BuildType body=Regular;unsigned gen=0;float full=100,missed=0,char_=0,frost=0,venom=0,acid=0,cold=0;float veil=-1; /* when a shot to the head ended it */ bool chilled=false,sick=false,eaten=false; /* what stands on the skin */ Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,room=1,bump=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
  Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},torn=0,soak=0,soaking=0,pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 // The tint is a persistent seed shared by host and guest. No per-frame
 // dice rolls and no extra protocol field for the body language.
@@ -529,10 +529,23 @@ static void expression(Zed&z,float dt){
  float alert=m.mood==Hunt||!m.on?1.f:.27f;
  float jaw=.018f+.048f*seed+.019f*sinf(z.age*(2.8f+seed)+seed*28.f);
  float effort=mx(howl,open),attack=mx(effort,clamp(z.stun*3));
+ // A short compression on impact, then the mouth catches up. Use local
+ // time and tint so nearby runners never share one expression cycle.
+ float side=(z.tint&256)?1.f:-1.f;
+ float hit=clamp(z.kick.power*2.f)*sm(.19f,.045f,z.kick.age);
+ float cycle=z.age*(.20f+.13f*seed)+float((z.tint>>10)&255)/256.f;
+ float tick=(cycle-fl(cycle))/(.20f+.13f*seed);
+ float twitch=sm(.0f,.058f,tick)*sm(.208f,.066f,tick);
+ float draw=z.s==Swipe?sm(.0f,.09f,z.t)*sm(.32f,.12f,z.t):0;
+ float tense=clamp(alert*(.5f+.5f*sinf(z.age*(4.3f+seed)+seed*39.f)));
  float k=z.fresh?1.f:1-expf(-dt*26.f);
  float close=sm(6.6f,2.4f,z.away);
- z.jaw=mix(z.jaw,(jaw*alert+.175f*attack)*close,k);
- z.snarl=mix(z.snarl,(.20f*alert+.78f*attack)*close,k);
+ z.squint=mix(z.squint,clamp(.11f+.18f*tense+.59f*draw+.71f*twitch+.89f*hit-.17f*howl)*close,k);
+ z.curl=mix(z.curl,side*(.18f+.38f*tense+.41f*attack)*close,k);
+ z.flare=mix(z.flare,clamp(.24f*tense+.82f*effort+.5f*draw)*close,k);
+ z.clench=mix(z.clench,clamp(.20f*tense+.81f*draw+.92f*hit)*close,k);
+ z.jaw=mix(z.jaw,((jaw+.026f*tense)*alert+(.183f+.035f*seed)*attack)*(1.f-.54f*hit)*close,k);
+ z.snarl=mix(z.snarl,(.17f*alert+.22f*tense+.61f*attack)*close,k);
  z.scowl=mix(z.scowl,(.41f+seed*.29f+.28f*effort)*close,k);
 }
 #include "performance.h"
