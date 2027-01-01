@@ -9,6 +9,8 @@ static Loose loose;static bool wasAlive[4]={};
 static bool bodyGone(int i){return armed::man::corpses[i&3].here;}
 static void clearDead(){loose=Loose();viewRoll=0;meGone=false;for(auto& c:armed::man::corpses)c=armed::man::Corpse();for(bool& a:wasAlive)a=false;}
 static Q viewQ(float yaw,float pitch){return armed::spin({0,1,0},-yaw)*armed::spin({1,0,0},pitch);} // -z is ahead
+// The glass has some width, and looks wide: it must clear everything close round it.
+static float restsAt(V3 p){float f=armed::man::under(p.x,p.z,p.y);for(int k=0;k<8;k++){float a=k*TAU/8;for(float r:{.22f,.45f}){float g=armed::man::under(p.x+r*cosf(a),p.z+r*sinf(a),p.y+.3f);f=mx(f,g-r*.25f);}}return f+.36f;}
 static void breakLoose(V3 push){
  auto& c=loose;c=Loose();c.on=true;c.body=me();meGone=true;meLay=c.body;c.p=armed::eyeAt();c.q=viewQ(player.yaw,player.pitch);float soft_=lowMotion||lowShake?.45f:1.f;
  V3 side_={cosf(player.yaw),0,sinf(player.yaw)};c.v=push*armed::any(1.7f,2.7f)+side_*armed::any(-1.3f,1.3f)+V3{0,armed::any(1.5f,2.5f),0}+V3{vx,0,vz}*.4f;
@@ -19,7 +21,7 @@ static void rollLoose(float dt){
  int n=1+int(dt*240);float h=dt/n;
  for(int i=0;i<n&&!c.still;i++){
   c.v.y-=9.8f*h;c.p=c.p+c.v*h;float s=size(c.w);if(s>.01f)c.q=armed::spin(c.w,s*h)*c.q;
-  float floor_=armed::man::under(c.p.x,c.p.z,c.p.y)+.085f;if(waterAt(c.p.x,c.p.z)>floor_&&!inRock(c.p.x,c.p.z)){c.v=c.v*expf(-h*3);}
+  float floor_=restsAt(c.p);if(waterAt(c.p.x,c.p.z)>floor_&&!inRock(c.p.x,c.p.z)){c.v=c.v*expf(-h*3);}
   if(nearTrunk(c.p.x,c.p.z,.08f)&&c.p.y<floor_+5){c.v.x*=-.4f;c.v.z*=-.4f;c.p=c.p+V3{c.v.x,0,c.v.z}*(h*2);}
   if(c.p.y<floor_){
    c.p.y=floor_;float e=.15f;V3 nn=unit(V3{ground(c.p.x-e,c.p.z)-ground(c.p.x+e,c.p.z),2*e,ground(c.p.x,c.p.z-e)-ground(c.p.x,c.p.z+e)});if(inRock(c.p.x,c.p.z))nn={0,1,0};
@@ -34,7 +36,7 @@ static void rollLoose(float dt){
     else if(r<.80f){yaw_=to+armed::any(-.18f,.18f);pitch_=armed::any(.02f,.12f);roll_=armed::any(.9f,1.5f);} // on its side, along the grass to him
     else{yaw_=to+armed::any(-.5f,.5f);pitch_=armed::any(.22f,.42f);roll_=armed::any(2.4f,3.0f);}             // nearly upside down
     if(armed::any(0,1)<.5f)roll_=-roll_;c.to=viewQ(yaw_,pitch_)*armed::spin({0,0,1},roll_);}}}
- if(c.still){c.rest+=dt;c.q=armed::slerp(c.q,c.to,1-expf(-dt*(c.rest<1.2f?4.5f:9)));float f=armed::man::under(c.p.x,c.p.z,c.p.y)+.115f;c.p.y+=(f-c.p.y)*mn(1,dt*6);}
+ if(c.still){c.rest+=dt;c.q=armed::slerp(c.q,c.to,1-expf(-dt*(c.rest<1.2f?4.5f:9)));float f=restsAt(c.p);c.p.y=mx(f,c.p.y+(f-c.p.y)*mn(1,dt*6));}
 }
 static void showFrom(V3 p,Q q){ // the whole picture is taken from here
  V3 f=q.turn({0,0,-1}),s=q.turn({1,0,0}),u=q.turn({0,1,0});auto& v=player;

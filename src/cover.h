@@ -423,7 +423,7 @@ static Site look(float x,float z){
  if(s.y>170){int i=clamp(x*.25f+1024.5f,0,2047),j=clamp(z*.25f+1024.5f,0,2047);auto g=geology::geo+4*(i+j*N);alpine*=(1-.85f*g[1]/255.f)*(1-g[0]/255.f*.9f);}
  s.sward=sm(s.fresh?-.18f:2.1f,s.fresh?.61f:5.1f,s.h)*sm(.83f,.26f,s.slope)*mx(sm(315,165,s.y),alpine)*road;
  s.shoreline=s.fresh?0:sm(.2f,.7f,s.h)*sm(5.2f,2.6f,s.h);
- if(hollows::clear(x,z))s.sward=s.woods=s.shoreline=0;
+ if(hollows::clear(x,z)||onSlab(x,z,-.02f))s.sward=s.woods=s.shoreline=0;
  s.open=(1-s.woods)*s.sward;
  return s;
 }
@@ -611,7 +611,7 @@ static void sowLitter(Layer& l,Tile& t,Instance* out,float){
  byReach(out,t.count);
 }
 static void rock(Tile& t,Layer& l,Instance* out,float x,float z,float size,RNG& r){
- if(t.count>=l.cap||hollows::clear(x,z))return;
+ if(t.count>=l.cap||hollows::clear(x,z)||onSlab(x,z,.05f))return;
  float k=stretch[level()],lift=ground(x,z),turn=r.next()*TAU,tone=r.next(),squat=r.next();
  // A stone lies in the ground, not on a point of it. Sink it until its lower
  // side is covered, and let the hill bury the upper one.

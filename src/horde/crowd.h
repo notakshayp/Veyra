@@ -48,7 +48,7 @@ static float strikeScale(BuildType type){
 static float maxHealth(BuildType type){
  return type==Brute?245.f:type==Tall?140.f:type==Stout?165.f:100.f;
 }
-struct Zed{BuildType body=Regular;unsigned gen=0;float full=100,missed=0,char_=0,frost=0,venom=0,acid=0,cold=0;bool chilled=false,sick=false,eaten=false; /* what stands on the skin */ Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,room=1,bump=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
+struct Zed{BuildType body=Regular;unsigned gen=0;float full=100,missed=0,char_=0,frost=0,venom=0,acid=0,cold=0;float veil=-1; /* when a shot to the head ended it */ bool chilled=false,sick=false,eaten=false; /* what stands on the skin */ Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,room=1,bump=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
  Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},torn=0,soak=0,soaking=0,pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 constexpr int most=460;static float took[3];static Zed zed[most];static int alive=0,killed=0;
 // A remote soldier can be the nearest audible target on a hosted island.
@@ -65,7 +65,7 @@ static void survey(){
   Hump h{v[i].x,v[i].z,v[i].y,v[i].s*.98f,v[i].s*(.62f+.5f*v[i].w)*.92f};int k=(int)humps.size();humps.push_back(h);int a0=fl((h.x-h.r-humpX)/humpCell)+16,a1=fl((h.x+h.r-humpX)/humpCell)+16,b0=fl((h.z-h.r-humpZ)/humpCell)+16,b1=fl((h.z+h.r-humpZ)/humpCell)+16;for(int b=mx(0,b0);b<=mn(31,b1);b++)for(int a=mx(0,a0);a<=mn(31,a1);a++)humpAt[b*32+a].push_back(k);}}}
 static float floorOf(float x,float z,float y){ // the ground or the stone on it
  if(inRock(x,z)){auto s=hollows::stand(x,z,y+.4f);if(s.under||(!s.wall&&s.floor<relief(x,z)-2))return s.floor;} // under the hill, or over a hole in it
- float g=ground(x,z);if(solidTop&&sq(x-player.x)+sq(z-player.z)<8){float t=solidTop(x,z);return mx(g,t);}
+ float g=ground(x,z);if(onSlab(x,z))g=mx(g,slab_.top);if(solidTop&&sq(x-player.x)+sq(z-player.z)<8){float t=solidTop(x,z);return mx(g,t);}
  int a=fl((x-humpX)/humpCell)+16,b=fl((z-humpZ)/humpCell)+16;if(a>=0&&b>=0&&a<32&&b<32)for(int k:humpAt[b*32+a]){auto&h=humps[k];float q=(sq(x-h.x)+sq(z-h.z))/sq(h.r);if(q<1)g=mx(g,h.y+h.h*__builtin_sqrtf(1-q));}return g;}
 static float tread(float x,float z,float y){return mx(floorOf(x,z,y),waterAt(x,z)-1.30f);} // they keep their heads above water, just
 // ---- The way to the player ------------------------------------------------------------
@@ -333,7 +333,8 @@ static void crowd(float dt){
   float g=tread(X,Z,z.p.y),up=g-z.p.y;
   if(up>(z.swim>.3f?4.2f:2.6f)&&z.s!=Climb){X=was.x;Z=was.z;g=tread(X,Z,z.p.y);z.stuck+=dt;}
   else if(up>.62f&&z.crawl<=0){z.s=z.s==Swipe?Swipe:Climb;z.p.y+=mn(up,2.5f*dt);X=mix(was.x,X,.25f);Z=mix(was.z,Z,.25f);z.lift=0;}
-  else{if(z.s==Climb)z.s=Chase;if(up>-.32f&&z.lift<=0){z.p.y+=up*(1-exp(-dt*16));z.lift=0;}else{z.lift-=9.8f*dt;z.p.y+=z.lift*dt;if(z.p.y<=g){z.p.y=g;if(z.lift<-7)z.stuck=0;z.lift=0;}}}
+  else{if(z.s==Climb)z.s=Chase;float gone=len(X-was.x,Z-was.z);if(up>-mx(.32f,gone*2.6f+.12f)&&z.lift<=0){z.p.y+=up*(1-exp(-dt*(up<0?40:16)));z.p.y=mn(z.p.y,g+.09f);z.lift=0;} // down a steep hill the feet follow the hill
+  else{z.lift-=9.8f*dt;z.p.y+=z.lift*dt;if(z.p.y<=g){z.p.y=g;if(z.lift<-7)z.stuck=0;z.lift=0;}}}
   {float x=X-target.x,y=Z-target.z,q=len(x,y),keep=.98f;if(q<keep&&absf(rise)<1.7f){q=mx(q,.02f);X=target.x+x/q*keep;Z=target.z+y/q*keep;}} // nobody stands inside you
   z.p.x=X;z.p.z=Z;started[list[a]]=was;if(!z.mind.on){float gone=len(X-was.x,Z-was.z)/mx(dt,1e-4f);z.going+=(gone-z.going)*(1-exp(-dt*9));}
   float previous=z.yaw;

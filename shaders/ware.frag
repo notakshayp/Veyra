@@ -9,13 +9,13 @@ void bunker(){
  vec2 qx=p.zy,qy=p.xz,qz=p.xy;
  #define TRI(m,k) (pic(m,qx*k+.13).rgb*w.x+pic(m,qy*k+.37).rgb*w.y+pic(m,qz*k+.71).rgb*w.z)
  #define TRG(k,o) (texture(grain,qx*k+o)*w.x+texture(grain,qy*k+o*1.7)*w.y+texture(grain,qz*k+o*2.3)*w.z)
- vec3 tex=TRI(stoneMap,.62),big=TRI(stoneMap,.19);float body=sqrt(max(dot(tex*tex,vec3(.3,.59,.11))*dot(big*big,vec3(.3,.59,.11)),1e-4))/.135;
+ vec3 tex=TRI(stoneMap,.62),big=TRI(stoneMap,.19);if(w.y>.2){vec2 q2=mat2(.799,.602,-.602,.799)*qy,q3=mat2(.342,-.940,.940,.342)*qy;float a_=smoothstep(.34,.52,texture(grain,qy*.083+.21).r*.7+.3*texture(grain,qy*.31).g),b_=smoothstep(.36,.50,texture(grain,qy*.061+.63).g*.7+.3*texture(grain,qy*.27+.4).r);tex=mix(tex,mix(mix(tex,pic(stoneMap,q2*.47+.2).rgb,a_),pic(stoneMap,q3*.81+.55).rgb,b_*.7),w.y);big=mix(big,mix(big,pic(stoneMap,q2*.117+.4).rgb,b_),w.y);}float body=sqrt(max(dot(tex*tex,vec3(.3,.59,.11))*dot(big*big,vec3(.3,.59,.11)),1e-4))/.135;
  vec2 bx=pic(stoneN,qx*.62+.13).xy-.5,by=pic(stoneN,qy*.62+.37).xy-.5,bz=pic(stoneN,qz*.62+.71).xy-.5;vec3 bump=vec3(0.,bx.y,bx.x)*w.x+vec3(by.x,0.,by.y)*w.y+vec3(bz.x,bz.y,0.)*w.z;
  vec4 g1=TRG(.21,.17),g2=TRG(1.31,.43),g3=TRG(4.7,.29);float wall=smoothstep(.80,.45,abs(n.y)),along=w.x>w.z?p.z+1.3:p.x;
- float run=texture(grain,vec2(along*.47+.05*g1.g,y*.035+.3)).r,run2=texture(grain,vec2(along*1.3+.7,y*.060)).g,woods=textureLod(biomes,st(world.xz),0.).g,damp=max(wet,.45*smoothstep(.9,.0,y)+.25*woods);
+ float run=texture(grain,vec2(along*.47+.05*g1.g,y*.035+.3)).r,run2=texture(grain,vec2(along*1.3+.7,y*.060)).g,woods=textureLod(biomes,st(world.xz),0.).g,damp=max(wet,.30*smoothstep(.20,-.1,y)+.25*woods);
  vec3 c;float gloss=.012,velvet=0.;
  if(stuff_.y<.5){
-  c=mix(vec3(.172,.165,.148),vec3(.232,.222,.196),smoothstep(.42,.70,g1.r))*(.50+.56*body)*(.88+.24*g2.g);c=mix(c,c*tex*2.1,.22);
+  c=mix(vec3(.148,.142,.126),vec3(.205,.196,.172),smoothstep(.42,.70,g1.r))*(.50+.56*body)*(.88+.24*g2.g);c=mix(c,c*tex*2.1,.22);
   // The planks it was poured between, as no more than a change of grain.
   float plank=(y+.02*(g1.g-.5))/.19,board=texture(grain,vec2(floor(plank)*.37+.1,along*.05)).g,lip=abs(fract(plank)-.5);c*=mix(1.,.90+.22*board,wall);
   float seam=smoothstep(.455,.495,lip)*wall*smoothstep(.34,.62,g2.r+.25*board)*fine;c*=1.-.34*seam;bump.y+=seam*.30*sign(fract(plank)-.5);
@@ -36,10 +36,10 @@ void bunker(){
  // Moss as on every stone here: cushions on what faces up, a film where it stays damp, and up from the soil.
  vec4 m=texture(grain,world.xz*.83+world.y*vec2(.31,.23)),m2=texture(grain,vec2(world.z,-world.x)*2.9+world.y*.4),m3=texture(grain,world.xz*9.1+world.y*vec2(3.1,-2.3));float cushion=m.g*.62+m2.g*.38,pile_=smoothstep(.24,.56,cushion*.55+m3.g*.30+m3.b*.18);
  vec3 mossC=mix(vec3(.026,.036,.009),vec3(.098,.112,.026),smoothstep(.18,.62,cushion)*(.55+.75*(m2.b*.6+m.b*.4)))*(.42+.95*pile_);
- float steel=stuff_.y<.5?1.:.35,mossy=smoothstep(.50,.82,n.y*.66+g1.r*.80+.40*(cushion-.4)+.34*smoothstep(2.15,2.62,y)+.20*woods-.42)*steel;
- mossy=max(mossy,smoothstep(.66,.86,g1.g*.55+run*.45+.38*smoothstep(1.55,2.6,y)+.30*smoothstep(.75,.0,y)-.06)*wall*steel);
+ float steel=stuff_.y<.5?1.:.35,mossy=smoothstep(.50,.82,n.y*.66+g1.r*.80+.40*(cushion-.4)+.20*woods-.56+.20*(g2.r-.5))*steel;
+ mossy=max(mossy,smoothstep(.66,.86,g1.g*.55+run*.45+.30*smoothstep(.30,.0,y)-.06)*wall*steel);
  float film=smoothstep(.44,.72,run*.7+.35*g1.r+.25*damp-.04)*wall*steel*(1.-mossy);c=mix(c,vec3(.050,.066,.026)*(.5+.6*body),film*.42);
- float soil=smoothstep(.40,.0,y-.16*g1.g)*.75;c=mix(c,vec3(.058,.045,.030)*(.6+.7*g2.r),soil*(1.-mossy));
+ float soil=smoothstep(.16,-.04,y-.10*g1.g)*.75+.34*smoothstep(.52,.74,g2.g*.6+g1.b*.5)*(1.-wall);c=mix(c,vec3(.058,.045,.030)*(.6+.7*g2.r),soil*(1.-mossy));
  c=mix(c,mossC,mossy);velvet=mossy;n=normalize(n+vec3(m3.r-.6,0.,m3.b-.5)*1.7*mossy*fine);
  float lichen=smoothstep(.58,.74,g1.r+.24*(g2.g-.4))*wall*(1.-mossy)*(stuff_.y<.5?1.:0.);c=mix(c,vec3(.245,.245,.195)*(.7+.5*g3.g),lichen*.30);
  c*=1.-.34*damp*(1.-velvet);float most_=max(c.r,max(c.g,c.b));c*=min(1.,.27/max(most_,1e-3));

@@ -1,8 +1,8 @@
 #pragma once
-// How it starts and how it ends: a bunker door that has shut behind you, with the
-// laboratory somewhere under it, a red light a long way off, and a helicopter.
+// How it starts and how it ends: a hatch in a slab that has shut behind you, with
+// the laboratory somewhere under it, a red light a long way off, and a helicopter.
 namespace raid{
-constexpr float doorHalf=.99f,doorTall=2.07f,frontHalf=2.25f,frontTall=2.61f,backLong=7.2f,reveal=.62f;
+constexpr float slabHalf=2.05f,slabLong=2.65f,slabTop=.27f;
 constexpr float holdFor=165,arriveIn=32,hover=9.2f,above=7.2f; // seconds, and metres
 static float labFloor=0;
 static float beamUp=0;static int aboard=0;static float boarding=0;
@@ -12,52 +12,47 @@ struct Shaper{ // boxes and sheets into the shared prop mesh, in the frame of q
  V3 o;Q q;void face(V3 a,V3 b,V3 c,V3 d,int shade){V3 n=unit(armed::cross(b-a,c-a));unsigned k=unsigned(tv.size());V3 m=q.turn(n);for(V3 p:{a,b,c,d}){V3 w=o+q.turn(p);Vert v{};v.x=w.x;v.y=w.y;v.z=w.z;v.n[0]=m.x*127;v.n[1]=m.y*127;v.n[2]=m.z*127;v.n[3]=(signed char)shade;tv.push_back(v);}for(unsigned i:{0,1,2,0,2,3})ti.push_back(k+i);}
  void box(V3 c,V3 h,int shade,float turn=0){V3 p[8];float cs=cosf(turn),sn=sinf(turn);for(int i=0;i<8;i++){float x=i&1?h.x:-h.x,y=i&2?h.y:-h.y,z=i&4?h.z:-h.z;p[i]=c+V3{x*cs+z*sn,y,-x*sn+z*cs};}
   face(p[0],p[2],p[3],p[1],shade);face(p[4],p[5],p[7],p[6],shade);face(p[0],p[4],p[6],p[2],shade);face(p[1],p[3],p[7],p[5],shade);face(p[2],p[6],p[7],p[3],shade);face(p[0],p[1],p[5],p[4],shade);}};
-static void buildLab(){ // one poured block dug into the bank, older than anybody here; only its face shows
- labFloor=camp.y+.04f;Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};const Q turn=facing(campYaw);const float W=frontHalf,H=frontTall,D=doorHalf,T=doorTall,B=backLong,R=reveal;
+static void buildLab(){ // one poured slab lying in the grass, older than anybody here, with a hatch in it that is shut
+ float mean=0;for(float x:{-1.f,0.f,1.f})for(float z:{-1.f,0.f,1.f}){V3 w=camp+facing(campYaw).turn({x*slabHalf,0,z*slabLong});mean+=ground(w.x,w.z)/9;}
+ labFloor=mean;Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};const Q turn=facing(campYaw);const float W=slabHalf,L=slabLong,H=slabTop;
+ slab_={true,camp.x,camp.z,cosf(campYaw),sinf(campYaw),W-.05f,L-.05f,labFloor+H};
  RNG r{hash1(U(camp.x*8)*31u+U(camp.z*8))|1u};r.next();auto in=[&](float a,float b){return a+(b-a)*r.next();};const U kind_=r.v;
  auto n3=[&](V3 p,float s){return ::noise(p.x/s+p.y*.37f/s+17,p.z/s+p.y*.91f/s+5,kind_)+.0f;};
  auto land=[&](V3 p){V3 w=camp+turn.turn({p.x,0,p.z});return ground(w.x,w.z)-labFloor;};
  // Edges have gone round, and here and there a piece has gone altogether.
- auto worn_=[&](V3 p){float q=n3(p,.55f),big=n3(p*1.f+V3{9,3,1},1.3f);return .022f+.055f*q+.20f*sm(.66f,.90f,big);};
+ auto worn_=[&](V3 p){float q=n3(p,.55f),big=n3(p*1.f+V3{9,3,1},1.1f);return .020f+.045f*q+.17f*sm(.62f,.90f,big);};
  auto shape=[&](V3 p){
-  p=p+V3{.018f*(n3(p,1.1f)-.5f),.014f*(n3(p+V3{4,0,0},.9f)-.5f),.020f*(n3(p+V3{0,7,0},.8f)-.5f)};float e=worn_(p);
-  V3 q{clamp(p.x,-W+e,W-e),mn(p.y,H-e),mx(p.z,e)};V3 d=p-q;float l=size(d);if(l>1e-4f&&p.z<B-1)p=q+d*(e/mx(l,e));
-  // Round the mouth of the doorway as well.
-  float ox=absf(p.x)-D,oy=p.y-T,m=worn_(p+V3{0,0,5})*.8f;if(p.z<R+.05f&&p.y<T+m&&ox<m){float side=mx(ox,oy),in_=p.z;if(side>=-.01f&&in_<m){float s=mx(0,m-side)*.5f*(1-in_/m);p.z+=s;}if(side<.02f&&in_<m){float s=(m-in_)*.45f;if(ox>oy)p.x+=(p.x<0?-1:1)*s;else p.y+=s;}}
-  return p;};
+  p=p+V3{.030f*(n3(p,.9f)-.5f),.022f*(n3(p+V3{4,0,0},1.3f)-.5f),.030f*(n3(p+V3{0,7,0},.8f)-.5f)};float e=worn_(p);
+  V3 q{clamp(p.x,-W+e,W-e),mn(p.y,H-e),clamp(p.z,-L+e,L-e)};V3 d=p-q;float l=size(d);if(l>1e-4f)p=q+d*(e/mx(l,e));return p;};
  auto vert=[&](V3 p,V3 n,float open_,float stuff){V3 w=turn.turn(p),m=turn.turn(n);Vert v{};v.x=w.x;v.y=w.y;v.z=w.z;v.n[0]=m.x*127;v.n[1]=m.y*127;v.n[2]=m.z*127;v.n[3]=90;v.u=clamp(open_);v.v=stuff;tv.push_back(v);return unsigned(tv.size()-1);};
  // A sheet of small squares from o along a and b. Normals come from the shape itself.
  auto sheet=[&](V3 o,V3 a,V3 b,float cell,auto keep,auto dark,float stuff,bool bent){int nu=mx(1,int(size(a)/cell+.5f)),nv=mx(1,int(size(b)/cell+.5f));std::vector<V3> g((nu+1)*(nv+1));std::vector<unsigned> id(g.size(),~0u);V3 flat=unit(armed::cross(a,b));
   for(int j=0;j<=nv;j++)for(int i=0;i<=nu;i++){V3 p=o+a*(float(i)/nu)+b*(float(j)/nv);g[i+j*(nu+1)]=bent?shape(p):p;}
   auto get=[&](int i,int j){unsigned& k=id[i+j*(nu+1)];if(k!=~0u)return k;auto G=[&](int x,int y){return g[std::min(std::max(x,0),nu)+std::min(std::max(y,0),nv)*(nu+1)];};V3 n=armed::cross(G(i+1,j)-G(i-1,j),G(i,j+1)-G(i,j-1));n=size(n)>1e-7f?unit(n):flat;V3 p=g[i+j*(nu+1)];return k=vert(p,n,dark(p),stuff);};
   for(int j=0;j<nv;j++)for(int i=0;i<nu;i++){V3 c=o+a*((i+.5f)/nu)+b*((j+.5f)/nv);if(!keep(c))continue;unsigned p=get(i,j),q=get(i+1,j),s=get(i,j+1),u=get(i+1,j+1);for(unsigned k:{p,q,s,q,u,s})ti.push_back(k);}};
- auto all=[](V3){return true;};const float fine=player.quality==0?.15f:.09f;
- auto foot=[&](V3 p){return .30f+.70f*sm(-.02f,.55f,p.y-land(p));};
- auto deep=[&](V3 p){return mix(.55f,1,foot(p))*mix(1.f,.52f,sm(0,R,p.z))*mix(.62f,1,sm(T,T-.8f,p.y));};
- sheet({W,-1.1f,0},{-2*W,0,0},{0,H+1.1f,0},fine,[&](V3 c){return !(absf(c.x)<D&&c.y<T);},foot,0,true);           // the face
- sheet({W,H,0},{-2*W,0,0},{0,0,B},.16f,all,[&](V3 p){return .45f+.55f*sm(-.1f,.35f,p.y-land(p));},0,true);           // the roof, until the bank covers it
- for(float a:{-1.f,1.f}){V3 o=a<0?V3{-W,-1.1f,0}:V3{W,-1.1f,B};sheet(o,{0,0,a<0?B:-B},{0,H+1.1f,0},.16f,[&](V3 c){return c.y>land(c)-.5f;},foot,0,true);}
- for(float a:{-1.f,1.f}){V3 o=a<0?V3{-D,-.5f,R}:V3{D,-.5f,0};sheet(o,{0,0,a<0?-R:R},{0,T+.5f,0},.09f,all,deep,0,true);}sheet({-D,T,R},{0,0,-R},{2*D,0,0},.09f,all,[&](V3 p){return .34f*mix(1,.6f,sm(0,R,p.z));},0,true);
- sheet({D,.0f,-.10f},{-2*D,0,0},{0,0,R+.10f},.10f,all,[&](V3 p){return mix(.75f,.28f,sm(0,R,p.z));},0,false); // the sill
- // The door: two leaves of thick plate on heavy hinges, welded up once and long since rusted fast.
- auto plate=[&](V3 c,V3 h,float stuff){V3 X{h.x,0,0},Y{0,h.y,0},Z{0,0,h.z};auto d_=[&](V3 p){return deep({p.x,p.y,R*.8f})*mix(.72f,1,sm(D,D-.25f,absf(p.x)));};
-  sheet(c+X-Y-Z,X*-2.f,Y*2.f,.25f,all,d_,stuff,false);sheet(c-X+Y+Z,Z*-2.f,X*2.f,.3f,all,[&](V3 p){return d_(p)*.9f;},stuff,false);sheet(c-X-Y-Z,X*2.f,Z*2.f,.3f,all,[&](V3 p){return d_(p)*.5f;},stuff,false);sheet(c-X-Y+Z,Z*-2.f,Y*2.f,.3f,all,[&](V3 p){return d_(p)*.7f;},stuff,false);sheet(c+X-Y-Z,Z*2.f,Y*2.f,.3f,all,[&](V3 p){return d_(p)*.7f;},stuff,false);};
- plate({0,T*.5f,R+.16f},{D+.05f,T*.5f+.05f,.02f},1); // nothing shows between the leaves but more of the same
- const float z=R-.02f;for(float a:{-1.f,1.f}){plate({a*(D*.5f+.004f),T*.5f+.012f,z+.05f},{D*.5f-.014f,T*.5f-.012f,.05f},1);
-  for(float y:{.14f,T-.12f})plate({a*D*.5f,y,z-.018f},{D*.5f-.05f,.052f,.020f},1);plate({a*(D-.085f),T*.5f,z-.018f},{.042f,T*.5f-.18f,.020f},1);plate({a*.060f,T*.5f,z-.018f},{.036f,T*.5f-.18f,.020f},1);
-  for(float y:{.46f,T-.46f}){plate({a*(D-.30f),y,z-.035f},{.24f,.045f,.018f},1);plate({a*(D-.035f),y,z-.050f},{.034f,.095f,.036f},1);}}
- plate({0,1.06f,z-.060f},{.46f,.040f,.018f},1);for(float a:{-1.f,1.f})plate({a*.40f,1.06f,z-.040f},{.038f,.085f,.030f},1);
+ auto all=[](V3){return true;};const float fine=player.quality==0?.14f:.085f;
+ auto foot=[&](V3 p){return .34f+.66f*sm(-.05f,.20f,p.y-land(p));};
+ sheet({W,H,-L},{-2*W,0,0},{0,0,2*L},fine,all,foot,0,true);
+ sheet({W,-.7f,-L},{-2*W,0,0},{0,H+.7f,0},fine,all,foot,0,true);sheet({-W,-.7f,L},{2*W,0,0},{0,H+.7f,0},fine,all,foot,0,true);
+ sheet({-W,-.7f,-L},{0,0,2*L},{0,H+.7f,0},fine,all,foot,0,true);sheet({W,-.7f,L},{0,0,-2*L},{0,H+.7f,0},fine,all,foot,0,true);
+ // The hatch: a steel frame let into the slab and two leaves of thick plate, rusted fast.
+ auto plate=[&](V3 c,V3 h,float stuff){V3 X{h.x,0,0},Y{0,h.y,0},Z{0,0,h.z};auto up_=[&](V3){return .96f;};auto side_=[&](V3 p){return mix(.35f,.8f,sm(H-.01f,H+.05f,p.y));};
+  sheet(c+X+Y-Z,X*-2.f,Z*2.f,.12f,all,up_,stuff,false);sheet(c+X-Y-Z,X*-2.f,Y*2.f,.3f,all,side_,stuff,false);sheet(c-X-Y+Z,X*2.f,Y*2.f,.3f,all,side_,stuff,false);sheet(c-X-Y-Z,Z*2.f,Y*2.f,.3f,all,side_,stuff,false);sheet(c+X-Y+Z,Z*-2.f,Y*2.f,.3f,all,side_,stuff,false);};
+ const float hw=.80f,hl=.98f,y=H+.012f;const V3 o{.12f,0,-.35f};
+ for(float a:{-1.f,1.f}){plate(o+V3{a*(hw+.055f),y,0},{.055f,.030f,hl+.11f},1);plate(o+V3{0,y,a*(hl+.055f)},{hw,.030f,.055f},1);
+  plate(o+V3{a*(hw*.5f+.002f),y-.004f,0},{hw*.5f-.008f,.022f,hl-.010f},1);                                            // a leaf
+  for(float z:{-.62f,.62f}){plate(o+V3{a*(hw-.13f),y+.030f,z},{.13f,.013f,.045f},1);plate(o+V3{a*(hw+.012f),y+.036f,z},{.026f,.026f,.075f},1);} // its hinges
+  plate(o+V3{a*.15f,y+.048f,.12f},{.014f,.010f,.11f},1);for(float z:{.02f,.22f})plate(o+V3{a*.15f,y+.030f,z},{.014f,.014f,.012f},1);}          // and its handle
+ plate(o+V3{0,y+.034f,-.40f},{.34f,.016f,.040f},1);for(float a:{-1.f,1.f})plate(o+V3{a*.27f,y+.040f,-.40f},{.030f,.026f,.065f},1); // the bar across both
  t.n=int(ti.size())-t.first;dirty=true;
  // What the island has done with it since: the same plants and stones as everywhere else.
  auto& grown=hollows::placed;grown.clear();auto grow=[&](V3 p,int mesh,float s,float b,float w,float range,float sink){V3 q=camp+turn.turn({p.x,0,p.z});grown.push_back({q.x,labFloor+p.y-sink,q.z,s,in(0,TAU),b,w,range,mesh});};
- auto onTop=[&](V3 p){return mx(H-.01f,land(p));};
- for(int i=0;i<520;i++){V3 p{in(-W+.04f,W-.04f),0,in(0,1)<.5f?in(.03f,.5f):in(.03f,4.f)};p.y=onTop(p);if(land(p)>H+.15f||n3(p,.7f)<.36f)continue;float tone=in(0,1);grow(p,hollows::NBlade,in(.13f,.34f),clamp(.35f+.4f*(tone-.5f)),(tone<.45f?2:1)+in(0,.999f),46,.015f);}
- for(int i=0;i<15;i++){V3 p{in(-W+.1f,W-.1f),0,in(.10f,2.6f)};p.y=onTop(p);float tone=in(0,1);if(i%3==0)grow(p,hollows::NFern,in(.28f,.52f),tone*.998f+hollows::NFern,(tone<.5f?hollows::NFernA:hollows::NFernB)+in(0,.999f),60,.03f);else grow(p,hollows::NDome,in(.16f,.34f),tone*.998f+hollows::NDome,(tone<.45f?hollows::NBilberry:hollows::NHeather)+in(0,.999f),70,.03f);}
- for(int i=0;i<64;i++){float a=i&1?1.f:-1.f,q=in(0,1);V3 p=i%4<2?V3{a*(W+in(-.25f,.9f)),0,in(-.75f,2.4f)}:V3{a*in(D+.05f,W+.3f),0,-in(.06f,.65f)};p.y=land(p);float tone=in(0,1);
-  if(i%5<2)grow(p,hollows::NFern,in(.34f,.80f),tone*.998f+hollows::NFern,(tone<.5f?hollows::NFernA:hollows::NFernB)+in(0,.999f),74,.03f);else if(i%5==2)grow(p,hollows::NDome,in(.20f,.40f),tone*.998f+hollows::NDome,(tone<.5f?hollows::NBilberry:hollows::NHeather)+in(0,.999f),70,.03f);else grow(p,hollows::NRock,.06f+.30f*q*q*q,tone*.998f+hollows::NRock,.6f+.38f*in(0,1),80,.05f+.05f*q);}
- for(int i=0;i<9;i++){V3 p{in(-D,D),0,in(-.35f,R-.1f)};p.y=p.z>-.1f?.0f:land(p);grow(p,hollows::NRock,in(.02f,.07f),in(0,1)*.998f+hollows::NRock,.6f+.38f*in(0,1),30,.01f);}
- auto post=[&](float x,float z_,float r_){V3 p=camp+turn.turn({x,0,z_});registerTrunk(p.x,p.z,r_);};
- for(float x=-W;x<=W+.01f;x+=.32f)post(x,absf(x)<D?R+.05f:.20f,.30f);for(float a:{-1.f,1.f}){post(a*(D+.14f),.45f,.26f);for(float z_=.5f;z_<4.6f;z_+=.42f)post(a*(W-.22f),z_,.30f);}
+ auto hatch=[&](V3 p,float m){return absf(p.x-o.x)<hw+.13f+m&&absf(p.z-o.z)<hl+.13f+m;};
+ // Grass has the edges and every low place where soil has gathered; ferns and heather lean in over the sides.
+ for(int i=0;i<1500;i++){V3 p{in(-W+.03f,W-.03f),H-.012f,in(-L+.03f,L-.03f)};if(hatch(p,.02f))continue;float edge=mn(W-absf(p.x),L-absf(p.z)),low_=n3(p,.62f)*.65f+n3(p+V3{3,0,8},.23f)*.35f;if(low_<mix(.40f,.60f,sm(.05f,.75f,edge)))continue;float tone=in(0,1);grow(p,hollows::NBlade,in(.09f,.27f)*mix(1.25f,.8f,sm(0,.6f,edge)),clamp(.35f+.4f*(tone-.5f)),(tone<.45f?2:1)+in(0,.999f),46,.015f);}
+ for(int i=0;i<150;i++){float q=in(0,1);bool long_=in(0,1)<L/(L+W);float a=i&1?1.f:-1.f;V3 p=long_?V3{a*(W+in(-.10f,.75f)),0,in(-L-.3f,L+.3f)}:V3{in(-W-.3f,W+.3f),0,a*(L+in(-.10f,.75f))};if(p.z<-L-.1f&&absf(p.x)<1.6f&&i%3)continue;
+  bool over=absf(p.x)<W-.02f&&absf(p.z)<L-.02f;p.y=over?H-.01f:land(p);if(n3(p,1.5f)<.44f)continue;float tone=in(0,1);
+  if(i%5<2)grow(p,hollows::NFern,in(.30f,.72f),tone*.998f+hollows::NFern,(tone<.5f?hollows::NFernA:hollows::NFernB)+in(0,.999f),74,.03f);else if(i%5<4)grow(p,hollows::NDome,in(.18f,.42f),tone*.998f+hollows::NDome,(tone<.45f?hollows::NBilberry:hollows::NHeather)+in(0,.999f),70,.03f);else grow(p,hollows::NRock,.05f+.26f*q*q*q,tone*.998f+hollows::NRock,.6f+.38f*in(0,1),80,.05f+.05f*q);}
  lab=true;}
 // ---- Waking up -----------------------------------------------------------------------
 struct Wake{float t=-1;V3 stand,lie;float yaw=0,out=0;};static Wake wake_;constexpr float wakeFor=7.4f;
@@ -69,7 +64,7 @@ static void wakeTick(float dt){
  float lids=mx(sm(.9f,1.5f,t)*(1-sm(1.7f,2.0f,t)),sm(2.2f,2.9f,t));black=mx(0,1-lids);horde::fade=black;
  float sit=sm(2.8f,4.0f,t),up_=sm(5.1f,7.0f,t),soft_=lowMotion?.5f:1.f;
  V3 p=lerp(w.lie,lerp(w.lie,w.stand,.4f)+V3{0,.55f,0},sit);p=lerp(p,w.stand+V3{0,1.66f,0},up_);p.y+=.03f*sinf(t*5)*(1-up_);
- Q lie=viewQ(w.yaw+PI-.5f,1.12f)*armed::spin({0,0,1},.55f*soft_),mid=viewQ(w.yaw+PI-.12f,.10f)*armed::spin({0,0,1},-.20f*soft_),on_=viewQ(w.out,-.02f); // the sky, the door that is shut, and the way out
+ Q lie=viewQ(w.yaw+PI-.5f,1.12f)*armed::spin({0,0,1},.55f*soft_),mid=viewQ(w.yaw+PI-.12f,-.16f)*armed::spin({0,0,1},-.20f*soft_),on_=viewQ(w.out,-.02f); // the sky, the hatch that is shut, and the way out
  lie=lie*armed::spin({1,.4f,0},.05f*sinf(t*1.9f));showFrom(p,armed::slerp(armed::slerp(lie,mid,sit),on_,up_));vx=vz=0;gifts::self().at=w.stand;
  if(t>=wakeFor){w.t=-1;viewRoll=0;black=0;player.x=w.stand.x;player.z=w.stand.z;player.yaw=w.out;player.pitch=-.02f;resetMotion();armed::bring(true);armed::man::placed=false;}}
 static float washed=0; // how much of the smoke the rotor is beating flat

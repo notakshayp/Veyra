@@ -256,7 +256,7 @@ static void traverse(float X,float Z,float dx,float dz){
 }
 // What the boots rest on: the highest thing under the soles they can step to.
 static float footing(float x,float z){
- float g=inRock(x,z)?standing(x,z).floor:ground(x,z);if(!solidTop)return g;if(g>feet+stepUp+.02f&&inRock(x,z))g=mn(g,feet);
+ float g=inRock(x,z)?standing(x,z).floor:ground(x,z);if(onSlab(x,z,.12f))g=mx(g,slab_.top);if(!solidTop)return g;if(g>feet+stepUp+.02f&&inRock(x,z))g=mn(g,feet);
  for(int k=0;k<5;k++){float r=k?.17f:0,t=standsAt(x+r*cos(k*PI/2),z+r*sin(k*PI/2));if(t<=feet+stepUp+.02f)g=mx(g,t);}
  return g;
 }

@@ -218,7 +218,9 @@ inline float fine(float x,float z){
  float u=x*4,v=z*4;int i=fl(u),j=fl(v);u-=i;v-=j;
  auto pix=[](int a,int b){return tile[4*((a&511)+(b&511)*T)+2];};
  return mix(mix(pix(i,j),pix(i+1,j),u),mix(pix(i,j+1),pix(i+1,j+1),u),v)/255.f-.5f;}
-inline float crag(float x,float z,float h);
+inline float crag(float x,float z,float h,float blocks_=1);
+struct Slab_{bool on=false;float x=0,z=0,c=1,s=0,W=0,L=0,top=0;};static Slab_ slab_; // the roof of the bunker, lying in the grass
+static bool onSlab(float x,float z,float more=0){if(!slab_.on)return false;float X=x-slab_.x,Z=z-slab_.z;return absf(X*slab_.c+Z*slab_.s)<slab_.W+more&&absf(-X*slab_.s+Z*slab_.c)<slab_.L+more;}
 inline float ground(float x,float z){float h=relief(x,z);return h+.18f*fine(x,z)+.052f*fine(x*3,z*3)+crag(x,z,h);}
 inline float slopeAt(float x,float z){return len(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))*.5f;}
 #include "geology.h"
@@ -254,12 +256,12 @@ inline float blockRelief(float x,float z,float size){
  float up=fr(id*53.58f)-.5f,lx=fr(id*23.27f)-.5f,lz=fr(id*21.66f)-.5f;
  return size*(.30f*up-.42f*(lx*tx+lz*tz)-.13f*sm(.10f,0,b-a));
 }
-inline float crag(float x,float z,float h){
+inline float crag(float x,float z,float h,float blocks_){
  float u=clamp(x*.25f+1024,0,2047.999f),v=clamp(z*.25f+1024,0,2047.999f);
  int i=(int)u,j=(int)v;auto g=geology::geo+4*(i+j*N);
  float all=mix(mix(g[0],g[4],u-i),mix(g[4*N],g[4*N+4],u-i),v-j)/255.f;
  if(all<=0)return 0;
- float broken=sm(.06f,.40f,all)*(.35f+.65f*sm(-.16f,.14f,fine(x*.031f+5,z*.031f)))*blockRelief(x,z,1.9f);
+ float broken=sm(.06f,.40f,all)*(.35f+.65f*sm(-.16f,.14f,fine(x*.031f+5,z*.031f)))*blockRelief(x,z,1.9f)*blocks_;
  float k=mx(0,(all-.45f)/.55f);if(k<=0)return broken;
  float a=fine(x*.11f,z*.11f),b=fine(z*.23f+71,x*.23f),c=fine(x*.61f,z*.61f+37);
  float s=geology::bedding(x,h,z)/7.3f+.85f*a+.22f*b,f=s-fl(s);

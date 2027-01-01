@@ -22,7 +22,7 @@ static void clearPosts(){
    auto&t=trunks[trunkCount--];trunkHead[trunkCell(fl(t.x/8),fl(t.z/8))]=t.next;
   }
  }
- firstPost=lastPost=-1;lab=false;hollows::placed.clear();
+ firstPost=lastPost=-1;lab=false;slab_.on=false;hollows::placed.clear();
 }
 static void landmark(int k,V3 center){
  Thing&t=thing[Post0+k];t={true,center,Q(),0,int(ti.size()),0,{}};

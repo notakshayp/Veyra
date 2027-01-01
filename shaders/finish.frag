@@ -68,7 +68,8 @@ vec4 beads(vec2 a,float much,float seed,float slide,float t){
 }
 uniform float comic; // a drawn look, for trying out
 uniform vec4 faces[20];uniform int facesN; // xy: where, z: half its height, w: how far off
-// A face is given back as a few coarse blocks that move with the head. Whatever
+// The face of one killed by a shot to the head comes back as a few coarse blocks
+// that move with it. Whatever
 // stands in front of it is left alone.
 float veiled(vec2 p,out vec3 hidden){
  hidden=vec3(0.);float much=0.,mine=1e9,pz=-1.;

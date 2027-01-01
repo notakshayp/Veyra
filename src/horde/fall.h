@@ -12,7 +12,7 @@ constexpr int falls_=26;static Fall fall[falls_];
 static V3 headTop(const Zed&z){return z.b[Head].p+z.b[Head].q.turn({0,.10f*z.tall,.025f*z.tall});}
 static bool lost(const Zed&z,int b){for(int k=0;k<z.cuts;k++)if(b>=z.cut[k].from&&b<z.cut[k].to)return true;return z.s==Piece&&(b<z.keepA||b>=z.keepB);}
 static void drop(int k,V3 at_,V3 dir,float shove,bool headHit=false){
- Zed&z=zed[k];if(z.s==Falling||z.s>=Lying||z.s==Gone)return;int f=-1;for(int i=0;i<falls_;i++)if(!fall[i].on){f=i;break;}if(f<0){float old=-1;for(int i=0;i<falls_;i++)if(fall[i].t>old){old=fall[i].t;f=i;}zed[fall[f].who].s=Lying;zed[fall[f].who].fall=-1;}
+ Zed&z=zed[k];if(z.s==Falling||z.s>=Lying||z.s==Gone)return;if(headHit&&z.veil<0)z.veil=elapsed;int f=-1;for(int i=0;i<falls_;i++)if(!fall[i].on){f=i;break;}if(f<0){float old=-1;for(int i=0;i<falls_;i++)if(fall[i].t>old){old=fall[i].t;f=i;}zed[fall[f].who].s=Lying;zed[fall[f].who].fall=-1;}
  Fall&F=fall[f];F=Fall();F.on=true;F.who=k;z.s=Falling;z.fall=f;z.rest=0;killed++;auto&P=z;float s=z.tall;F.org=z.p;memcpy(F.from,z.b,sizeof z.b);
  // Start in the solver's quarter-frame units. Inheriting a whole frame
  // of velocity here used to launch the corpse at four times its speed.
@@ -174,7 +174,7 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
   }
   if(gifts::running&&!gifts::client)gifts::party[gifts::owner].recordDamage(prior,z.hp);
   response.hit(z.hp<=0,q.head);
-  if(z.hp<=0){if(q.head)heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}
+  if(z.hp<=0){if(q.head)z.veil=elapsed,heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}
   if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);
   if(gifts::impact)gifts::impact(q.who,q.head,prior-z.hp,{q.at,q.n,q.bone});
   left*=gifts::running&&gifts::party[gifts::owner].has(gifts::Piercing)?gifts::party[gifts::owner].alt(gifts::Piercing):.62f;}

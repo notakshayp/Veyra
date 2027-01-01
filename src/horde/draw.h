@@ -11,7 +11,10 @@ static Rows rowFor[most];
 static int lastRow[most]; // one-based so zero means no history
 static int trianglesDrawn=0; // four lists: the view, the mirror, the near shadow and the far one
 static void load(const std::string&dir){
- if(ready||!armed::loaded||!read(dir))return;for(int k=0;k<castN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
+ if(ready||!armed::loaded||!read(dir))return;
+ // Some far bodies were thinned until only scraps were left of them. Those keep the next better one.
+ if(human)for(int w=0;w<castN;w++){auto& l=people[w].lod;if(l[2].ns<450*3)l[2]=l[1];if(l[3].ns<260*3)l[3]=l[2].ns<1300*3?l[2]:l[3];}
+ for(int k=0;k<castN;k++)if(!armed::man::packed(dir+"/z"+std::to_string(k)+"_a.pic",own[k][0],armed::unitA)||!armed::man::packed(dir+"/z"+std::to_string(k)+"_n.pic",own[k][1],armed::unitN))return;
  prog=program(horde_vert,horde_frag);glGenVertexArrays(1,&va_);glBindVertexArray(va_);glGenBuffers(1,&vb_);glBindBuffer(GL_ARRAY_BUFFER,vb_);glBufferData(GL_ARRAY_BUFFER,vtx.size()*sizeof(Vert),vtx.data(),GL_STATIC_DRAW);glGenBuffers(1,&ib_);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ib_);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*4,idx.data(),GL_STATIC_DRAW);armed::man::layout_();
  glGenBuffers(1,&rowV);glBindBuffer(GL_ARRAY_BUFFER,rowV);glBufferData(GL_ARRAY_BUFFER,4,nullptr,GL_STREAM_DRAW);glEnableVertexAttribArray(6);glVertexAttribPointer(6,2,GL_FLOAT,0,sizeof(Rows),(void*)0);glVertexAttribDivisor(6,1);
  glGenTextures(2,herdT);for(int i=0;i<2;i++){glActiveTexture(GL_TEXTURE0+unitHerd+i);glBindTexture(GL_TEXTURE_2D,herdT[i]);for(int v:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER})glTexParameteri(GL_TEXTURE_2D,v,GL_NEAREST);for(int v:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T})glTexParameteri(GL_TEXTURE_2D,v,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,wideT,most,0,GL_RGBA,GL_FLOAT,rowsNow);}
@@ -20,14 +23,23 @@ static void pair_(float*o,Q q,V3 t){o[0]=.5f*(t.x*q.w+t.y*q.z-t.z*q.y);o[1]=.5f*
 // Keep last frame's texture on the GPU. Compact the live slots independently
 // each frame, passing both row numbers to the shader. A negative old row
 // means this slot has just spawned and must never read a previous occupant.
+// Far off the land is drawn with fewer points and without its loose blocks, so
+// it lies lower or higher than where they really run. They are drawn on what is seen.
+static float seenHeight(float x,float z,float d){float h=relief(x,z),near_=sm(430,210,d);return near_>0?h+.18f*fine(x,z)+.052f*fine(x*3,z*3)+near_*crag(x,z,h,sm(88,40,d)):h;}
+static float seenGround(float x,float z){
+ float ex=player.x,ez=player.z,far_=mx(absf(x-ex),absf(z-ez)),s=.25f;for(int l=0;l<rings-1&&far_>ringWide[l]*s*.9f;l++)s*=2;
+ float d=len(x-ex,z-ez),u=x/s,v=z/s;int i=fl(u),j=fl(v);u-=i;v-=j;auto h=[&](int a,int b){return seenHeight((i+a)*s,(j+b)*s,d);};
+ float b=h(1,0),c=h(0,1);if(u+v<1)return h(0,0)*(1-u-v)+b*u+c*v;return h(1,1)*(u+v-1)+b*(1-v)+c*(1-u);}
+static float stands_[most]={};
 static int stageRows(){
+ static int turn_=0;++turn_;
  anchorWas=anchor;auto&p=player;
  anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
  for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone||(z.s==Piece&&goreLevel<2)){lastRow[i]=0;continue;}V3 c=(z.s==Piece?z.b[z.keepA].p:(z.b[Hips].p+z.b[Head].p)*.5f)-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m]={d,i,seen};
   rowFor[i]={float(m),z.fresh?-1.f:float(lastRow[i]-1)};
   lastRow[i]=m+1;z.fresh=false;
-  float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
+  float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;if(rowFor[i].previous<0)stands_[i]=0;if(rowFor[i].previous<0||((i+turn_)&3)==0){float want=0;if(d>16&&!inRock(z.p.x,z.p.z)){want=clamp(seenGround(z.p.x,z.p.z)-ground(z.p.x,z.p.z),-6.f,6.f)*sm(16,26,d);}stands_[i]=rowFor[i].previous<0?want:mix(stands_[i],want,.6f);}const V3 onLand{0,stands_[i],0};for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p+onLand-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
   {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];w[4]=goreLevel?z.soaking*(goreLevel==1?.5f:1.f):0;w[5]=w[6]=w[7]=0;}
   {float*w=o+63*4;bool ally=z.mind.friendId>=0;w[0]=z.frost;w[1]=z.char_;w[2]=z.venom;w[3]=z.acid+(ally?2:z.s==Piece||lost(z,Head)?4:z.s>=Falling?4:0);}
   float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
@@ -36,7 +48,7 @@ static int stageRows(){
    for(int c=0;c<4;c++){w=x+68+c*4;bool h=goreLevel&&c<z.stains;w[0]=h?z.stain[c].at.x:0;w[1]=h?z.stain[c].at.y:0;w[2]=h?z.stain[c].at.z:0;w[3]=h?z.stain[c].r:0;}}
  }
  std::sort(pick,pick+m,[](const Pick&x,const Pick&y){return x.d<y.d;});
- static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=.568f/lensNow();trianglesDrawn=0;
+ static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=lensNow()>.568f?.568f/lensNow():lensNow()/.568f;trianglesDrawn=0;
  // Keep close faces sharp. Reduce the cost of distant silhouettes, reflections
  // and shadows before losing attackers, especially as the GPU warms up.
  bool busy=!photoHold&&m>18;
@@ -70,15 +82,14 @@ static void draw(int list){
   glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=2||list?1:0,w,human);glUniform4f(glGetUniformLocation(prog,"herdEye"),people[w].eye.x,people[w].eye.y,people[w].eye.z,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=2||list?1:0,w,human);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
  if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
 static U program_(){return ready?prog:~0u;}
-// Their faces are kept from the picture, as in any footage that is given out.
-// The nearest heads, as the lens sees them: middle, half height, distance.
+// One shot to the head, and the face is gone from the picture: a few blocks jump
+// over it, a little too large at first, and stay on it for as long as it lies there.
 constexpr int facesMost=20;float faces[facesMost*4];int facesN=0;
 void findFaces(){
  facesN=0;if(!on||!foley::mission.load()||!shown_)return;auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),t=lensNow(),asp=width/float(height);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f};rolled(&sd.x,&up_.x);V3 eye{p.x,eyeHeight,p.z};
  struct Seen{float d,x,y,r;};static Seen seen[most];int n=0;
- for(auto&z:zed){if(z.s==Gone||z.s==Piece||z.mind.friendId>=0||lost(z,Head))continue;V3 c=z.b[Head].at({0,.045f*z.tall,.050f*z.tall})-eye;float d=dot(c,fr);if(d<.25f||d>42)continue;
-  float turned=dot(z.b[Head].q.turn({0,0,1}),unit(c))*-1,show=sm(-.62f,-.20f,turned);if(show<=0)continue; // the back of a head says nothing
-  float r=.168f*z.tall*mix(.6f,1.f,show)/(d*t),x=dot(c,sd)/(d*t*asp),y=dot(c,up_)/(d*t);if(absf(x)>1.2f||absf(y)>1.3f||r*height<5)continue;seen[n++]={d,x,y,r};}
+ for(int i=0;i<most;i++){auto&z=zed[i];if(z.s==Gone||z.veil<0||(z.s==Piece&&lost(z,Head)))continue;V3 at_=lost(z,Head)?z.b[Neck].at({0,.09f*z.tall,.01f}):z.b[Head].at({0,.045f*z.tall,.040f*z.tall});at_.y+=stands_[i];V3 c=at_-eye;float d=dot(c,fr);if(d<.25f||d>60)continue;
+  float age=elapsed-z.veil,jump=age<.06f?1.5f*age/.06f:1+.5f*expf(-(age-.06f)*13),r=.235f*z.tall*jump/(d*t),x=dot(c,sd)/(d*t*asp),y=dot(c,up_)/(d*t);if(absf(x)>1.2f||absf(y)>1.3f||r*height<4)continue;seen[n++]={d,x,y,r};}
  int k=n<facesMost?n:facesMost;std::partial_sort(seen,seen+k,seen+n,[](const Seen&x,const Seen&y){return x.d<y.d;});
  for(int i=0;i<k;i++){float*w=faces+i*4;w[0]=seen[i].x*.5f+.5f;w[1]=seen[i].y*.5f+.5f;w[2]=seen[i].r*.5f;w[3]=seen[i].d;}facesN=k;}
 }
