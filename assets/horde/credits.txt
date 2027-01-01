@@ -12,6 +12,11 @@ NSF EIA-0196217, in the BVH form made by Bruce Hahne.
 Voices: "Zombies Sound Pack" by artisticdude
 (https://opengameart.org/content/zombies-sound-pack), CC0.
 
-Changed for Veyra: all of them were given one skeleton and lighter versions for the
+The helicopter: "Hind Attack Helicopter" by Ashley Aslett
+(https://sketchfab.com/3d-models/hind-attack-helicopter-bb65bdfde2c54007a52dfbe1d91d930d),
+CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: its parts were joined
+into a hull and two rotors, and its pictures were made smaller and packed again.
+
+Changed for Veyra: the people were given one skeleton and lighter versions for the
 distance, their pictures were packed together, their clothes are dyed anew as they
 appear, and the voices were trimmed and evened out.

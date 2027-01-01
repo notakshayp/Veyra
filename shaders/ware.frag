@@ -46,9 +46,28 @@ void bunker(){
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=5;
  color.rgb=shade(c,n,world,open_*mix(1.,.55+.45*pile_,velvet),landShadow(world)*smoothstep(.20,.42,open_),gloss,.38*velvet,.16*velvet);color.a=sunShare;
 }
+uniform sampler2D skinA,skinN;
+// The helicopter: paint, oil and bare metal as its maker laid them down, in the
+// light of the island.
+void hind(){
+ vec2 uv=stuff_;vec4 a=texture(skinA,uv),b=texture(skinN,uv);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,N=normalize(nrm),dp=dFdx(world),dq=dFdy(world);vec2 du=dFdx(uv),dv=dFdy(uv);
+ if(dot(N,V)<0.)N=-N;vec3 T=dp*dv.y-dq*du.y,B=dp*dv.x-dq*du.x;float s=du.x*dv.y-dv.x*du.y;T*=sign(s);B*=sign(s); // B runs up the picture
+ vec2 xy=b.xy*2.-1.;if(dot(T,T)>1e-16&&dot(B,B)>1e-16){T=normalize(T-N*dot(T,N));B=normalize(B-N*dot(B,N));N=normalize(N*sqrt(max(1.-dot(xy,xy),.03))+T*xy.x+B*xy.y);}
+ vec3 base=pow(a.rgb,vec3(2.2));float metal=a.a,rough=clamp(b.z,.16,1.),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
+ vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
+ float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyShade(world):0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
+ vec3 f0=mix(vec3(.04),base,metal),F=f0+(1.-f0)*pow(1.-sat(dot(V,H)),5.);vec3 direct=(base*(1.-metal)*nl+q*q/(d*d)*F/max(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k),.03)*nl)*dir*vis;
+ float up_=.5+.5*N.y;vec3 under_=(dir*max(L.y,0.)*.45+ambient())*vec3(.135,.125,.085),amb=mix(under_,ambient()*1.05,up_),R=reflect(v,N);float e=.06+.8*rough;vec3 mirror_=mix(under_,mix(horizon(R),ambient()*1.15,smoothstep(0.,.55,R.y)),smoothstep(-e,e,R.y)),Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+ vec3 soft=(base*(1.-metal)*amb+mirror_*Fr*(1.-.55*rough))*occ,own=vec3(0.);
+ if(torchAt.w>.003){vec3 l,t=torchOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),mix(90.,9.,rough))*.3*(1.-rough));}
+ if(abs(flashAt.w)>.001){vec3 l,t=flashOn(world,l);soft+=t*(base*sat(dot(N,l))+pow(sat(dot(N,normalize(l+V))),40.)*.12);}
+ // Its lights: red under the belly and on the fin, beating; green and red at the wing tips.
+ if(kind_<4.5){vec3 w=sewn;float beat=step(.55,fract(time*.95));own+=vec3(9.,.35,.20)*beat*(exp(-dot(w-vec3(0.,-.33,.3),w-vec3(0.,-.33,.3))*420.)+exp(-dot(w-vec3(0.,3.36,11.3),w-vec3(0.,3.36,11.3))*260.));own+=(w.x>0.?vec3(.3,6.,1.4):vec3(6.,.3,.2))*exp(-dot(vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0),vec3(abs(w.x)-3.40,w.y-.55,w.z-1.0))*240.);}
+ const vec3 Y=vec3(.2126,.7152,.0722);color=vec4(air(min(direct+soft+own,vec3(40.)),v,dist,world.y),sat(dot(direct,Y)/max(dot(direct+soft,Y),1e-4)));
+}
 void main(){
  if(pass>1.5){color=vec4(0.);return;}vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
- if(kind_<.5){bunker();return;}
+ if(kind_<.5){bunker();return;}if(kind_>3.5&&kind_<6.5){hind();return;}
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,face=normalize(cross(dFdx(world),dFdy(world)));if(dot(face,V)<0.)face=-face;
  bool ship=kind_>3.5;vec3 N=ship?normalize(nrm):face;if(dot(N,V)<0.)N=ship?normalize(N-V*dot(N,V)*1.02):-N;
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=3;

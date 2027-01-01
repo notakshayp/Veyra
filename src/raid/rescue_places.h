@@ -20,7 +20,7 @@ static void choosePlaces(RNG& r){ // anywhere at all, and a good way from there
  auto in=[&](float a,float b){return a+(b-a)*r.next();};bool found=false;float face_=0;
  for(int k=0;k<60&&!found;k++){
   V3 a{};bool ok=false;for(int t=0;t<9000&&!ok;t++){a={in(-3300,3300),0,in(-3300,3300)};ok=hillside(a.x,a.z,t<3000?1.f:1.5f,face_);}if(!ok)continue;
-  for(int t=0;t<900&&!found;t++){float q=in(0,TAU),d=in(950,1500);V3 b{a.x+d*cosf(q),0,a.z+d*sinf(q)};if(!openGround(b.x,b.z,t<600?.11f:.18f,9,280))continue;
+  for(int t=0;t<900&&!found;t++){float q=in(0,TAU),d=in(950,1500);V3 b{a.x+d*cosf(q),0,a.z+d*sinf(q)};if(!openGround(b.x,b.z,t<600?.11f:.18f,13,280))continue;
    float steep=0,wet=0;int n=0;for(float f=.04f;f<1;f+=.035f){float x=mix(a.x,b.x,f),z=mix(a.z,b.z,f);steep+=slopeAt(x,z)>.75f;wet+=waterAt(x,z)>ground(x,z)+.9f;++n;}if(steep>n*.18f||wet>n*.22f)continue;
    camp={a.x,ground(a.x,a.z),a.z};pad={b.x,ground(b.x,b.z),b.z};campYaw=face_;found=true;}}
  if(!found){camp={landingPlace.x,ground(landingPlace.x,landingPlace.z),landingPlace.z};pad={standsAt[1].x,ground(standsAt[1].x,standsAt[1].z),standsAt[1].z};campYaw=landingPlace.yaw;}
