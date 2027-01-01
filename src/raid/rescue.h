@@ -1,67 +1,56 @@
 #pragma once
-// How it starts and how it ends: a field laboratory somewhere on the island, a
-// red light a long way off, and a helicopter with a ladder.
+// How it starts and how it ends: a bunker door that has shut behind you, with the
+// laboratory somewhere under it, a red light a long way off, and a helicopter
+// with a ladder.
 namespace raid{
-constexpr float labX=3.1f,labZ=4.2f,labH=2.75f,doorAt=.75f,doorHalf=.72f,rampLong=2.3f;
+constexpr float doorHalf=1.15f,doorTall=2.35f,frontHalf=2.7f,frontTall=3.15f,backLong=8.5f;
 constexpr float holdFor=165,arriveIn=32,hover=10.2f,ladderLong=9.3f; // seconds, and metres
 static float labFloor=0;
 static float beamUp=0;static int aboard=0;static float boarding=0;
-static V3 inLab(float x,float z){float c=cosf(campYaw),s=sinf(campYaw),X=x-camp.x,Z=z-camp.z;return{X*c+Z*s,0,-X*s+Z*c};}
-static V3 fromLab(V3 a){V3 p=camp+facing(campYaw).turn({a.x,0,a.z});p.y=labFloor+a.y;return p;}
-static float labTop(float x,float z){ // its floor, and the ramp up to the door
- if(!lab)return -1e9f;V3 q=inLab(x,z);if(absf(q.x)<labX+.1f&&absf(q.z)<labZ+.1f)return labFloor;
- if(absf(q.x-doorAt)<doorHalf+.15f&&q.z<-labZ&&q.z>-labZ-rampLong)return mix(labFloor,ground(x,z),(-labZ-q.z)/rampLong);return -1e9f;}
+static V3 inLab(float x,float z){float c=cosf(campYaw),s=sinf(campYaw),X=x-camp.x,Z=z-camp.z;return{X*c+Z*s,0,-X*s+Z*c};} // the door looks along -z
+static V3 fromLab(V3 a){V3 p=camp+facing(campYaw).turn({a.x,0,a.z});p.y=ground(p.x,p.z)+a.y;return p;}
 struct Shaper{ // boxes and sheets into the shared prop mesh, in the frame of q
  V3 o;Q q;void face(V3 a,V3 b,V3 c,V3 d,int shade){V3 n=unit(armed::cross(b-a,c-a));unsigned k=unsigned(tv.size());V3 m=q.turn(n);for(V3 p:{a,b,c,d}){V3 w=o+q.turn(p);Vert v{};v.x=w.x;v.y=w.y;v.z=w.z;v.n[0]=m.x*127;v.n[1]=m.y*127;v.n[2]=m.z*127;v.n[3]=(signed char)shade;tv.push_back(v);}for(unsigned i:{0,1,2,0,2,3})ti.push_back(k+i);}
  void box(V3 c,V3 h,int shade,float turn=0){V3 p[8];float cs=cosf(turn),sn=sinf(turn);for(int i=0;i<8;i++){float x=i&1?h.x:-h.x,y=i&2?h.y:-h.y,z=i&4?h.z:-h.z;p[i]=c+V3{x*cs+z*sn,y,-x*sn+z*cs};}
   face(p[0],p[2],p[3],p[1],shade);face(p[4],p[5],p[7],p[6],shade);face(p[0],p[4],p[6],p[2],shade);face(p[1],p[3],p[7],p[5],shade);face(p[2],p[6],p[7],p[3],shade);face(p[0],p[1],p[5],p[4],shade);}};
-static void buildLab(){
- enum{wood=19,iron=43,orange=69,grey=94,white=120,screen=-80,tube=-100,red=-60};
- float top=-1e9f;for(float x=-labX;x<=labX+.01f;x+=.62f)for(float z=-labZ;z<=labZ+.01f;z+=.60f){V3 p=camp+facing(campYaw).turn({x,0,z});top=mx(top,ground(p.x,p.z));}labFloor=top+.36f;
- Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};Shaper s{{},facing(campYaw)};
- const float X=labX,Z=labZ,H=labH,w=.07f;
- s.box({0,-.06f,0},{X,.06f,Z},grey);s.box({0,-.95f,0},{X-.15f,.85f,Z-.15f},iron);
- s.face({doorAt-doorHalf,0,-Z},{doorAt-doorHalf,-1.1f,-Z-rampLong-1.5f},{doorAt+doorHalf,-1.1f,-Z-rampLong-1.5f},{doorAt+doorHalf,0,-Z},iron);
- // Walls of white panels over a grey skirting; two windows a side, the far pair broken.
- auto wall=[&](V3 a,V3 b,bool holes){V3 d=b-a;float L=size(d);int n=int(L/1.05f+.5f);for(int i=0;i<n;i++){V3 m=a+d*((i+.5f)/n);bool across=absf(d.x)>absf(d.z);V3 h=across?V3{L/n*.5f-.012f,0,w}:V3{w,0,L/n*.5f-.012f};bool hole=holes&&(i==1||i==n-2);
-   s.box(m+V3{0,.45f,0},h+V3{0,.45f,0},grey);if(hole){s.box(m+V3{0,1.02f,0},h+V3{0,.12f,0},white);s.box(m+V3{0,H-.33f,0},h+V3{0,.33f,0},white);}else s.box(m+V3{0,.90f+(H-.90f)*.5f,0},h+V3{0,(H-.90f)*.5f,0},white);
-   V3 e=a+d*(float(i)/n);s.box(e+V3{0,H*.5f,0},{.045f,H*.5f,.045f},iron);}};
- wall({-X,0,-Z},{-X,0,Z},true);wall({X,0,-Z},{X,0,Z},true);wall({-X,0,Z},{X,0,Z},false);wall({-X,0,-Z},{doorAt-doorHalf,0,-Z},false);wall({doorAt+doorHalf,0,-Z},{X,0,-Z},false);
- s.box({doorAt,H-.28f,-Z},{doorHalf,.28f,w},white);s.box({doorAt,H-.50f,-Z-.02f},{doorHalf+.06f,.05f,.10f},orange);for(float d:{-1.f,1.f})s.box({doorAt+d*(doorHalf+.03f),1.1f,-Z},{.05f,1.12f,.11f},iron);
- s.box({doorAt+1.25f,1.05f,-Z-.55f},{.62f,1.03f,.035f},orange,.95f); // the door, hanging open
- s.box({0,H+.05f,0},{X+.25f,.07f,Z+.25f},iron);s.box({0,H+.14f,0},{X+.05f,.04f,Z+.05f},white);for(float z:{-2.6f,0.f,2.6f})s.box({0,H-.09f,z},{X,.07f,.05f},iron);s.box({-X-.03f,1.9f,0},{.03f,.12f,Z},orange);s.box({X+.03f,1.9f,0},{.03f,.12f,Z},orange);
- s.box({-.9f,H-.20f,-1.3f},{.05f,.025f,.62f},tube);s.box({-.9f,H-.16f,-1.3f},{.10f,.02f,.70f},iron);s.box({.9f,H-.55f,1.35f},{.05f,.025f,.62f},iron,.5f);s.box({doorAt,H-.72f,-Z+.12f},{.09f,.06f,.05f},red);
- // Benches with what was on them.
- s.box({-X+.45f,.90f,-.6f},{.38f,.03f,2.6f},iron);for(float z:{-3.1f,-.6f,1.9f})s.box({-X+.45f,.44f,z},{.34f,.44f,.03f},grey);
- for(int i=0;i<3;i++){float z=-2.4f+1.55f*i;s.box({-X+.28f,1.22f,z},{.03f,.20f,.31f},iron,i==1?.25f:0);if(i!=1)s.box({-X+.318f,1.22f,z},{.004f,.17f,.28f},screen);s.box({-X+.28f,.97f,z},{.06f,.05f,.08f},iron);s.box({-X+.60f,.945f,z},{.09f,.012f,.22f},grey,.1f*i);}
- for(int i=0;i<9;i++)s.box({-X+.35f+.05f*(i%4),.985f,1.0f+.11f*i},{.018f,.055f,.018f},i%3?white:orange);
- s.box({X-.35f,.95f,-2.1f},{.28f,.95f,.55f},grey);s.box({X-.35f,.95f,-.85f},{.28f,.95f,.55f},white);s.box({X-.60f,1.0f,-.40f},{.03f,.88f,.50f},white,.7f);
- s.box({1.55f,.10f,-.55f},{.24f,.10f,.24f},iron,.6f);s.box({1.30f,.30f,-.55f},{.03f,.26f,.24f},orange,.6f); // a chair, gone over
- // The cot, and the stand beside it.
- s.box({X-.62f,.52f,2.55f},{.42f,.06f,1.0f},white);s.box({X-.62f,.62f,3.35f},{.34f,.06f,.18f},grey);for(float a:{-1.f,1.f})for(float b:{-1.f,1.f})s.box({X-.62f+a*.38f,.24f,2.55f+b*.92f},{.02f,.24f,.02f},iron);s.box({X-1.28f,.95f,3.5f},{.014f,.95f,.014f},grey);s.box({X-1.28f,1.78f,3.5f},{.06f,.11f,.02f},white);
- for(int i=0;i<16;i++){float a=i*2.4f,r=.5f+.16f*i;s.box({clamp(.2f+r*cosf(a),-1.9f,2.0f),.006f,clamp(-.4f+r*sinf(a),-3.8f,3.8f)},{.10f,.003f,.14f},i%4?white:grey,a);} // paper
+static void buildLab(){ // only its door shows
+ enum{iron=43,orange=69,grey=94,white=120,screen=-80,red=-60};float low=1e9f;for(float x=-frontHalf;x<=frontHalf+.01f;x+=.9f){V3 p=fromLab({x,0,-.3f});low=mn(low,p.y);}labFloor=mn(camp.y,low+.25f);
+ Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};Shaper s{{},facing(campYaw)};const float W=frontHalf,H=frontTall,D=doorHalf,T=doorTall;
+ // The front: two thick cheeks, a lintel, and wing walls stepping down into the slope.
+ for(float a:{-1.f,1.f}){s.box({a*(D+(W-D)*.5f),H*.5f-.9f,.35f},{(W-D)*.5f,H*.5f+.9f,.45f},grey);
+  for(int i=0;i<4;i++)s.box({a*(W+.42f+.80f*i),(H-.62f*(i+1))*.5f-.9f,.55f+.34f*i},{.43f,(H-.62f*(i+1))*.5f+.9f,.24f},grey,a*-.40f);
+  s.box({a*(D+.09f),T*.5f,.02f},{.10f,T*.5f,.16f},iron);}
+ s.box({0,(H+T)*.5f,.35f},{D+.02f,(H-T)*.5f,.45f},grey);s.box({0,H+.10f,.25f},{W+.16f,.13f,.66f},grey);s.box({0,T+.07f,.02f},{D+.19f,.08f,.16f},iron);
+ // The roof goes back under the turf.
+ auto slab=[&](float x0,float x1,int shade){s.face({x0,H,.5f},{x0,-1.2f,backLong},{x1,-1.2f,backLong},{x1,H,.5f},shade);};slab(-W,W,grey);
+ for(float a:{-1.f,1.f})s.face({a*W,H,.5f},{a*W,-1.6f,.5f},{a*W,-1.6f,backLong},{a*W,-1.2f,backLong},grey);
+ // Two leaves of steel, shut: ribs, rivets, the wheel, and the bar across.
+ for(float a:{-1.f,1.f}){s.box({a*D*.5f,T*.5f,.34f},{D*.5f-.012f,T*.5f,.07f},iron);for(float y:{.22f,.90f,1.58f,2.16f})s.box({a*D*.5f,y,.25f},{D*.5f-.07f,.055f,.035f},iron);for(float x:{.14f,.98f})s.box({a*x,T*.5f,.255f},{.05f,T*.5f-.05f,.03f},iron);
+  for(int i=0;i<7;i++)for(float x:{.14f,.98f})s.box({a*x,.14f+.345f*i,.218f},{.018f,.018f,.012f},grey);}
+ for(int i=0;i<8;i++){float q=i*TAU/8;V3 c{.36f+.21f*cosf(q),1.22f+.21f*sinf(q),.15f};s.box(c,{.055f,.055f,.022f},orange,0);}s.box({.36f,1.22f,.17f},{.20f,.018f,.018f},orange);s.box({.36f,1.22f,.17f},{.018f,.20f,.018f},orange);s.box({.36f,1.22f,.20f},{.05f,.05f,.06f},iron);
+ s.box({-.02f,1.22f,.205f},{D*.93f,.065f,.030f},iron);
+ // Warning stripes over it, the lamp, a dead keypad, a plate with a number, a vent.
+ for(int i=0;i<9;i++)s.box({-1.04f+.26f*i,T+.30f,-.112f},{.13f,.085f,.006f},i%2?iron:orange);s.box({0,T+.54f,-.16f},{.14f,.075f,.06f},iron);s.box({0,T+.54f,-.225f},{.10f,.05f,.02f},red);
+ s.box({D+.52f,1.32f,-.13f},{.12f,.19f,.03f},iron);s.box({D+.52f,1.38f,-.162f},{.085f,.075f,.004f},screen);s.box({D+.52f,.55f,-.11f},{.022f,.60f,.018f},iron);s.box({-D-.66f,1.72f,-.112f},{.42f,.20f,.008f},white);s.box({-D-.66f,1.72f,-.122f},{.34f,.025f,.004f},orange);s.box({-D-.66f,1.80f,-.122f},{.24f,.018f,.004f},iron);s.box({-D-.66f,1.64f,-.122f},{.30f,.018f,.004f},iron);
+ s.box({1.5f,H+.45f,2.3f},{.17f,.75f,.17f},iron);s.box({1.5f,H+1.22f,2.3f},{.27f,.06f,.27f},iron);
+ // The apron in front, cracked and a little sunk.
+ for(int i=0;i<3;i++)for(int k=0;k<2;k++){V3 p=fromLab({-1.75f+1.75f*i,0,-1.0f-1.72f*k});s.box({-1.75f+1.75f*i,p.y-labFloor-.34f,-1.0f-1.72f*k},{.86f,.40f,.845f},grey,.010f*(i-k));}
  t.n=int(ti.size())-t.first;dirty=true;
  auto post=[&](float x,float z,float r){V3 p=camp+facing(campYaw).turn({x,0,z});registerTrunk(p.x,p.z,r);};
- for(float z=-Z;z<=Z+.01f;z+=.30f){post(-X,z,.15f);post(X,z,.15f);}for(float x=-X;x<=X+.01f;x+=.30f){post(x,Z,.15f);if(absf(x-doorAt)>doorHalf+.06f)post(x,-Z,.15f);}
- for(float z=-3.1f;z<1.95f;z+=.45f)post(-X+.45f,z,.26f);for(float z:{-2.4f,-1.9f,-1.1f,-.6f})post(X-.35f,z,.26f);for(float z=1.7f;z<3.5f;z+=.4f)post(X-.62f,z,.30f);
- lab=true;solid::also=labTop;}
-// Daylight goes no further in than the door and the windows.
-static float roomMid[12]={},roomHalf[12]={},roomCount=0;
-static void roomsOff(){roomCount=0;}
-static void roomUniforms(U id){glUniform1f(glGetUniformLocation(id,"roomN"),roomCount);if(roomCount>0){glUniform4fv(glGetUniformLocation(id,"roomMid[0]"),3,roomMid);glUniform4fv(glGetUniformLocation(id,"roomHalf[0]"),3,roomHalf);}}
-static void rooms_(){roomCount=lab&&len(player.x-camp.x,player.z-camp.z)<60;if(!roomCount)return;V3 c=fromLab({0,labH*.5f,0});roomMid[0]=c.x;roomMid[1]=c.y;roomMid[2]=c.z;roomMid[3]=-campYaw;roomHalf[0]=labX;roomHalf[1]=labH*.5f+.04f;roomHalf[2]=labZ;roomHalf[3]=.13f;}
+ for(float x=-W;x<=W+.01f;x+=.36f)post(x,-.02f,.34f);for(float a:{-1.f,1.f}){for(float z=.6f;z<5.4f;z+=.5f)post(a*(W-.1f),z,.28f);for(int i=0;i<4;i++)post(a*(W+.42f+.80f*i),.55f+.34f*i,.40f);}
+ lab=true;}
 // ---- Waking up -----------------------------------------------------------------------
-struct Wake{float t=-1;V3 stand,lie;float yaw=0;};static Wake wake_;constexpr float wakeFor=6.4f;
+struct Wake{float t=-1;V3 stand,lie;float yaw=0;};static Wake wake_;constexpr float wakeFor=7.4f;
 static bool waking(){return wake_.t>=0;}
-static V3 standIn(int slot){static const V3 at[]={{.55f,0,1.9f},{-.75f,0,2.9f},{-.55f,0,.75f},{1.0f,0,.35f}};return at[slot&3];}
-static void wakeUp(){int s=gifts::local;V3 a=standIn(s);wake_={0,fromLab(a),fromLab(a+V3{.1f,.20f,.55f}),campYaw};if(armed::on)armed::bring(false);black=1;foley::send(foley::BreatheHard,.5f,.85f,0,.1f,foley::Dead,4,1.1f);foley::send(foley::Ping,.20f,.5f,0,.4f,foley::Ambience,3,.2f);}
+static V3 standIn(int slot){static const V3 at[]={{.25f,0,-4.3f},{-1.25f,0,-4.9f},{1.7f,0,-5.0f},{.1f,0,-6.2f}};return at[slot&3];} // on the grass before the door
+static void wakeUp(){int s=gifts::local;V3 a=standIn(s);wake_={0,fromLab(a),fromLab(a+V3{.1f,.24f,.55f}),campYaw};if(armed::on)armed::bring(false);black=1;foley::send(foley::Boom,.55f,.55f,0,2.5f,foley::Ambience,4,.15f);foley::send(foley::BreatheHard,.5f,.85f,0,.1f,foley::Dead,4,1.1f);foley::send(foley::Ping,.20f,.5f,0,.4f,foley::Ambience,3,.2f);}
 static void wakeTick(float dt){
  auto& w=wake_;if(w.t<0)return;w.t+=dt;float t=w.t;
  // The lids come up twice before they stay; then he turns over and gets to his feet.
  float lids=mx(sm(.9f,1.5f,t)*(1-sm(1.7f,2.0f,t)),sm(2.2f,2.9f,t));black=mx(0,1-lids);horde::fade=black;
- float sit=sm(2.9f,4.3f,t),up_=sm(4.3f,5.9f,t),soft_=lowMotion?.5f:1.f;
+ float sit=sm(2.8f,4.0f,t),up_=sm(5.1f,7.0f,t),soft_=lowMotion?.5f:1.f;
  V3 p=lerp(w.lie,lerp(w.lie,w.stand,.4f)+V3{0,.55f,0},sit);p=lerp(p,w.stand+V3{0,1.66f,0},up_);p.y+=.03f*sinf(t*5)*(1-up_);
- Q lie=viewQ(w.yaw+.5f,1.18f)*armed::spin({0,0,1},.55f*soft_),mid=viewQ(w.yaw-.45f,-.35f)*armed::spin({0,0,1},-.28f*soft_),on_=viewQ(w.yaw,-.02f);
+ Q lie=viewQ(w.yaw+PI-.5f,1.12f)*armed::spin({0,0,1},.55f*soft_),mid=viewQ(w.yaw+PI-.12f,.10f)*armed::spin({0,0,1},-.20f*soft_),on_=viewQ(w.yaw,-.02f); // the sky, the door that is shut, and the way out
  lie=lie*armed::spin({1,.4f,0},.05f*sinf(t*1.9f));showFrom(p,armed::slerp(armed::slerp(lie,mid,sit),on_,up_));vx=vz=0;gifts::self().at=w.stand;
  if(t>=wakeFor){w.t=-1;viewRoll=0;black=0;player.x=w.stand.x;player.z=w.stand.z;player.yaw=w.yaw;player.pitch=-.02f;resetMotion();armed::bring(true);armed::man::placed=false;}}
 // ---- The light over the place ------------------------------------------------------------

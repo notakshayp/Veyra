@@ -25,7 +25,8 @@ if(selftest&&!simulate&&getenv("SQUAD_BOARD")){
 // Two independent game processes. No GPU, input device, speaker or mic.
 if(simulate&&getenv("SQUAD_TEST")){
  const char* path=getenv("SQUAD_TEST");bool server=getenv("SQUAD_HOST");
- auto check=[](bool good,const char* reason){if(!good){fprintf(stderr,"FAIL %s\n",reason);exit(2);}printf("PASS %s\n",reason);};
+ const char* ending=getenv("SQUAD_END");if(ending)raid::nearPad=true;
+ auto check=[](bool good,const char* reason){if(good&&!reason)return;if(!good){if(!reason)reason="somebody dead got up";fprintf(stderr,"FAIL %s\n",reason);exit(2);}printf("PASS %s\n",reason);};
  setbuf(stdout,nullptr);
  auto initial=player;
  if(server){
@@ -140,7 +141,7 @@ if(simulate&&getenv("SQUAD_TEST")){
  armed::V3 origin{};float movedBy=0;int age=0,other=server?1:0;auto start=squad::seconds();
  long energy=0;int target=-1;U firstRun=0;
  float wave[960];for(int j=0;j<960;j++)wave[j]=.21f*sinf(j*.1f);
- while(squad::seconds()-start<30){
+ while(squad::seconds()-start<(ending?75:30)){
   if(forward&&server&&squad::link.request()){
    check(!squad::link.peers[1].live,"no guest admitted without approval");
    keyEvent('Y',true);keyEvent('Y',false);
@@ -240,6 +241,21 @@ if(simulate&&getenv("SQUAD_TEST")){
     if(!server)check(squad::fxTop>0,"guest received host VFX");
     printf("remote travel %.2f metres\n",movedBy);check(moved,"remote movement");check(paired,"they were shown at the same moment");verified=true;
    }
+   if(ending&&verified){ // the flare pistol in a friend's hands, a death that lasts, and the ladder
+    static int since=0;++since;static bool sawPistol=false,sawFlare=false,sawDown=false,watched=false,rode=false,done=false;bool death=!strcmp(ending,"death");
+    horde::clear();for(auto& d:raid::dens)d.n=0;keys['C']=false;armed::wantFire=armed::wantAim=false;raid::director.grab=0;gifts::self().pending=0;
+    if(!server){if(since==5){armed::wantAim=false;keyEvent('X',true);keyEvent('X',false);}if(since==60){player.pitch=.5f;player.yaw=1.1f;armed::trigger(true);}if(since==63)armed::trigger(false);}
+    else{sawPistol|=armed::man::squadmates[1].actor.sig.held&&armed::man::squadmates[1].actor.ink==1;for(auto& f:gifts::lit)if(f.age<5&&f.who==1){armed::V3 d=armed::unit(f.to-f.from);sawFlare|=armed::dot(d,armed::V3{sinf(1.1f)*cosf(.5f),sinf(.5f),-cosf(1.1f)*cosf(.5f)})>.97f;}}
+    if(death&&server&&since==130){gifts::party[1].grace=0;gifts::hurt(1,900);}
+    if(death&&since>150){sawDown|=gifts::party[1].hp<=0&&armed::man::corpses[1].here;if(!server)watched|=raid::watching();if(since<560&&since>160)check(gifts::party[1].hp<=0,nullptr);}
+    int go=death?600:190;if(server&&since==go){raid::phase=raid::Crossing;armed::V3 p=raid::pad;player.x=p.x+1;player.z=p.z;resetMotion();}
+    if(!server&&!death&&since>=go&&since<go+4){armed::V3 p=raid::pad;player.x=p.x-1;player.z=p.z+1;resetMotion();}
+    if(server&&since>go&&raid::phase==raid::Heart)raid::route.limit=mn(raid::route.limit,2.5f);
+    if(raid::cine&&!rode){rode=true;printf("aboard %d\n",raid::aboard);check(raid::aboard==(death?1:3),death?"the living leave, the dead stay":"both are on the ladder");}
+    if(rode&&!done){int n=0;for(auto& h:armed::man::riders)n+=h.here;if(raid::clock_>2){done=true;check(n==(death?1:2),"and can be seen hanging from it");}}
+    if(raid::phase==raid::Quiet_||since>1900){check(rode&&done,"the ending plays for both");if(server){check(sawPistol,"a friend's flare pistol is seen, in their colour");check(sawFlare,"and the flare goes where they pointed it");}if(death){check(sawDown,"the dead lie where they fell and are not got up");if(!server)check(watched,"and watch the one who is left");}
+     if(raid::phase==raid::Quiet_){fflush(stdout);usleep(server?1500000:200000);squad::leave();return 0;}}
+   }else
    if(interrupt&&verified&&!server&&!paused){
     paused=true;auto seat=squad::link.slot;auto run=squad::mission;
     usleep(5000000);
@@ -255,8 +271,8 @@ if(simulate&&getenv("SQUAD_TEST")){
     check(!gifts::linkGrace[1]&&squad::link.peers[1].live&&gifts::party[1].hp>=priorHp&&
           gifts::party[1].level==1,"same slot and upgrade after resuming, grace removed");
    }
-   if(!server&&verified)keys['C']=true;
-   if(server&&verified&&squad::players[1].latest.quiet)squad::beginHost(seed);
+   if(!server&&verified&&!ending)keys['C']=true;
+   if(server&&verified&&!ending&&squad::players[1].latest.quiet)squad::beginHost(seed);
   }
   usleep(19500);
  }

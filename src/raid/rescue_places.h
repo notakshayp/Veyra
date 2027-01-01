@@ -1,4 +1,4 @@
-// Included inside raid.h, before the mission begins: where the lab is put, and
+// Included inside raid.h, before the mission begins: where the bunker stands, and
 // where the light goes up.
 // ---- Where -------------------------------------------------------------------------
 static bool openGround(float x,float z,float flat,float wide,float high=300){
@@ -7,7 +7,7 @@ static bool openGround(float x,float z,float flat,float wide,float high=300){
 static void choosePlaces(RNG& r){ // anywhere at all, and a good way from there
  auto in=[&](float a,float b){return a+(b-a)*r.next();};bool found=false;
  for(int k=0;k<60&&!found;k++){
-  V3 a{};bool ok=false;for(int t=0;t<4000&&!ok;t++){a={in(-3300,3300),0,in(-3300,3300)};ok=openGround(a.x,a.z,t<2500?.10f:.16f,6.2f,240);}if(!ok)continue;
+  V3 a{};bool ok=false;for(int t=0;t<4000&&!ok;t++){a={in(-3300,3300),0,in(-3300,3300)};ok=openGround(a.x,a.z,t<2500?.14f:.22f,7.5f,240);}if(!ok)continue;
   for(int t=0;t<900&&!found;t++){float q=in(0,TAU),d=in(950,1500);V3 b{a.x+d*cosf(q),0,a.z+d*sinf(q)};if(!openGround(b.x,b.z,t<600?.11f:.18f,9,280))continue;
    float steep=0,wet=0;int n=0;for(float f=.04f;f<1;f+=.035f){float x=mix(a.x,b.x,f),z=mix(a.z,b.z,f);steep+=slopeAt(x,z)>.75f;wet+=waterAt(x,z)>ground(x,z)+.9f;++n;}if(steep>n*.18f||wet>n*.22f)continue;
    camp={a.x,ground(a.x,a.z),a.z};pad={b.x,ground(b.x,b.z),b.z};found=true;}}

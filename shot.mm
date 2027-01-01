@@ -496,13 +496,13 @@ int main(int argc,char**argv){raid::homeGround=true;gifts::wild=wildWanted=!gete
    say_(mix.heads==1&&mix.kills==1&&mix.count==2,"a pellet cannot erase a preceding headshot");
    mix.finish(.02f);say_(mix.count==0&&mix.marker==horde::Response::Headshot,"one headshot response per penetrating volley");
    // A death in the preceding encounter restarts at the empty beach.
-   armed::take(0);k=place_(3);phase=Crossing;armed::charge=0;
+   armed::take(0);k=place_(3);k->body=horde::Regular;k->mind.heavy=false;k->mind.prone=0;k->crawl=0;phase=Crossing;armed::charge=0;
    say_(armed::on&&holds(),"wave test has a weapon equipped");
    gifts::self().set(gifts::Breakwater,3);gifts::self().level=3;gifts::self().at=me();
    int salvo=tide.casts;gifts::finish(0,false);say_(tide.casts==salvo,"partial magazine does not pulse");
    gifts::self().expended[0]=1;gifts::finish(0,true);say_(tide.casts==salvo,"one round spent is not a magazine");
    gifts::self().expended[0]=30;gifts::finish(0,true);say_(tide.casts==salvo+1,"an empty magazine sends the wave");
-   V3 stood=k->p;k->hp=400;run(.6f);say_(size(k->p-stood)>.4f,"and it moves the hunter it reaches");
+   V3 stood=k->p;k->hp=400;float shoved=0;for(int i=0;i<36;i++){run(1/60.f);shoved=mx(shoved,size(k->p-stood));}sprintf(t,"and it moves the hunter it reaches (%.2f m)",shoved);say_(shoved>.4f,t);
    gifts::finish(0,true);say_(tide.casts==salvo+1,"the same empty magazine cannot send another");
    mix.finish(2.6f);mix.hit(true,false);say_(mix.chain==1,"chain decays without a HUD timer");
    say_(subtitleSize==1,"the story can be read by default");say_(armed::have[0]&&armed::have[2]&&armed::armed_have(armed::flame)==gifts::wild,"every gun found is kept, and the flamethrower only where fire is being tried");

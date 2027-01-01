@@ -189,7 +189,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace raid{static void roomUniforms(U);static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -231,7 +231,7 @@ void use(U id){
  glUniform3fv(glGetUniformLocation(id,"seenFront"),1,seen_);glUniform3fv(glGetUniformLocation(id,"seenSide"),1,seen_+3);glUniform3fv(glGetUniformLocation(id,"seenUp"),1,seen_+6);glUniform1f(glGetUniformLocation(id,"seenLens"),seen_[9]);
  glUniform3f(glGetUniformLocation(id,"sun"),c,.7846f*s,.62f*s);
  glUniform4f(glGetUniformLocation(id,"viewp"),(float)width/height,passId==1&&dive?1.25f:lensNow()*(passId==1?1.14f:1.f),elapsed,passId);
- vault::uniforms(id);falls::uniforms(id);glUniform4f(glGetUniformLocation(id,"tarnAt"),LX,LZ,LRX,LRZ);armedUniforms(id);raid::roomUniforms(id);
+ vault::uniforms(id);falls::uniforms(id);glUniform4f(glGetUniformLocation(id,"tarnAt"),LX,LZ,LRX,LRZ);armedUniforms(id);
  glUniform4f(glGetUniformLocation(id,"weather"),p.cloud,p.rain,p.wet,p.mist);
  glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,worn()?10.f:float(p.grade));
  glUniform4f(glGetUniformLocation(id,"other"),p.hour,1.f/rw,1.f/rh,id==sea?mirrorHeight:eyeHeight);

@@ -1,5 +1,6 @@
 #pragma once
 namespace raid {
+static bool nearPad=false; // and the light beside the start, for the same reason
 static bool homeGround=false; // start where the walks used to, and awake: for tests that need ground they know
 struct Stop{V3 pos;bool present=false,won=false;int reward=-1;float stood[4]{};};
 struct CrossingState{
@@ -21,7 +22,7 @@ static void clearPosts(){
    auto&t=trunks[trunkCount--];trunkHead[trunkCell(fl(t.x/8),fl(t.z/8))]=t.next;
   }
  }
- firstPost=lastPost=-1;lab=false;solid::also=nullptr;
+ firstPost=lastPost=-1;lab=false;
 }
 static void landmark(int k,V3 center){
  Thing&t=thing[Post0+k];t={true,center,Q(),0,int(ti.size()),0,{}};

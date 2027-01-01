@@ -6,9 +6,9 @@ struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X 
 enum Say{Lab1,Lab2,Lab3,Lab4,Lab5,Lab6,Lab7,Way1,NoGun,Go1,Go2,Seen,Blind,Shot1,Tall,Caller1,Hurt1,Crawl1,Blood1,Hold1,Hold2,Hold3,Hold4,Hold5,Hold6,Out1,Out2,Out3,Out4,Dead1,Reactions,
  Ask1=Reactions+60,Ans1,Ask2,Ask3,Ans3,Ask3b,Ask4,Ask5,Ask6,Ans6,Ask6b,Ans6b,Ask7,Ans7,Ask7b,Ans7b,Ask8,Ans8,Ask9,Ask9b,linesN};
 static const Line lines[linesN]={
- {"lab1",'Y',"Rao? I just woke up. I'm in the lab. There's nobody left."},
- {"lab2",'R',"Four? Thank God. We lost all of you at once."},
- {"lab3",'Y',"We got here too late. It's out. The whole island is infected."},
+ {"lab1",'Y',"Rao? I just woke up, outside the lab. The bunker's sealed itself behind me."},
+ {"lab2",'R',"Four? Thank God. We lost all of you at once. Who else got out?"},
+ {"lab3",'Y',"Nobody. We were too late. It's out. The whole island is infected."},
  {"lab4",'F',"That's bad, mate. That's really bad."},
  {"lab5",'Y',"We need an extraction. Now."},
  {"lab6",'R',"I'm sending a helicopter. It can't land near you, so I'm putting a red light over the pickup point."},
