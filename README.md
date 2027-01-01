@@ -5,7 +5,7 @@
 
 ![Low sun over the headland, through the body camera](docs/sun.jpg)
 
-You land on a green headland at dusk with every gun you will need. Nine people went into the cave. Ninety came out. A commander on a failing radio points you at the red storm over the cave. Get there, and break what is inside.
+You wake on the grass outside a bunker. The lab is under it, and its door has sealed behind you. You were too late: the whole island is infected. A red light goes up a long way off. Get under it, hold on until the helicopter comes, and take the ladder. Where you wake and where the light stands are different every time. Nobody gets a second life.
 
 ![The infected closing in](docs/fight.jpg)
 
@@ -27,7 +27,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.44.1
+## Play · 0.45.0
 
 | Key | |
 | --- | --- |
@@ -40,7 +40,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | N | body camera or clear view |
 | L, H, O | headlight, frame rate, photo mode |
 | Hold Tab in co-op | kills, damage and ping |
-| X | fire a flare |
+| X | bring out the flare pistol, or put it away. Click fires it where you point |
 | Esc | menu |
 
 **Settings, Advanced camera** has four looks and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
