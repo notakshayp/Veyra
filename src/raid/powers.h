@@ -354,7 +354,7 @@ static void hurt(int id,float damage_){
 }
 static void stealth(float dt){
  static float wait=0;if((wait-=dt)>0||raid::phase!=raid::Crossing)return;wait=.25f;
- Build* lead=nullptr;float best=1e9f;for(auto& b:party)if(b.active&&b.hp>0){float d=len(b.at.x-raid::beacon.x,b.at.z-raid::beacon.z);if(d<best)best=d,lead=&b;}if(!lead)return;
+ Build* lead=nullptr;float best=1e9f;for(auto& b:party)if(b.active&&b.hp>0){float d=len(b.at.x-raid::pad.x,b.at.z-raid::pad.z);if(d<best)best=d,lead=&b;}if(!lead)return;
  bool unheard=true;for(auto& z:horde::zed)if(raid::lives(z)&&z.mind.friendId<0&&z.mind.mood>=horde::Hunt&&len(z.p.x-lead->at.x,z.p.z-lead->at.z)<quietReach){unheard=false;break;}
  if(int won=ground_.won(best,unheard))earn(won);
 }

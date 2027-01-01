@@ -76,17 +76,17 @@ struct World {
  Progress builds[4];float storm;
  U map,runId,mask;
  Soldier team[4];Result results[4];
- int phase,killed,heads,stand,reward[3],won[3],seams,mastery;
+ int phase,killed,heads,stand,reward[3],won[3],aboard,mastery;
  rules::Set set;Byte down[4]; // tenths of a second until each is up again
- float hp,belief,held,limit,health[3],hour,rain,wind,cloud,mist,cool;
- V3 camp,ruby;
+ float hp,belief,held,limit,hour,rain,wind,cloud,mist,cool;
+ V3 camp,pad;
  bool valid()const{
   if(!set.valid()||map!=paleKey||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
-     stand< -1||stand>2||seams<0||seams>3||mastery<0||mastery>7||
-     !within(hp,101)||!within(belief,1.1f)||!within(held,1000)||!within(limit,100)||
+     stand< -1||stand>2||aboard<0||aboard>15||mastery<0||mastery>7||
+     !within(hp,101)||!within(belief,1.1f)||!within(held,1000)||!within(limit,1000)||
      !within(hour,25)||!within(rain,2)||!within(wind,2)||!within(cloud,2)||!within(mist,2)||
-     !within(cool,30)||!point(camp)||!point(ruby)||killed<0||heads<0)return false;
-  for(int i=0;i<3;i++)if(reward[i]< -1||reward[i]>5||!within(health[i],2000))return false;
+     !within(cool,30)||!point(camp)||!point(pad)||killed<0||heads<0)return false;
+  for(int i=0;i<3;i++)if(reward[i]< -1||reward[i]>5)return false;
   for(int i=0;i<4;i++)if((mask&(1u<<i))&&(!team[i].valid()||!builds[i].valid()||!within(storm,1e7)))return false;
   return true;
  }
@@ -325,10 +325,10 @@ static World snapshot(){
  w.storm=gifts::stormTime;
  w.phase=raid::phase;w.hp=horde::health;w.killed=horde::killed;w.heads=horde::heads;
  auto& r=raid::route;w.belief=r.belief;w.held=r.held;w.stand=r.stand;w.limit=r.limit;
- for(int i=0;i<3;i++){w.reward[i]=r.posts[i].reward;w.won[i]=r.posts[i].won;w.health[i]=raid::seamHp[i];}
- w.seams=raid::seamsLeft;w.mastery=armed::mastery|int(gifts::wild)<<2;w.cool=raid::tide.cool; // mastery also carries whether fire and lightning are being tried
+ for(int i=0;i<3;i++){w.reward[i]=r.posts[i].reward;w.won[i]=r.posts[i].won;}
+ w.aboard=raid::aboard;w.mastery=armed::mastery|int(gifts::wild)<<2;w.cool=raid::tide.cool; // mastery also carries whether fire and lightning are being tried
  w.hour=player.hour;w.rain=player.rain;w.wind=player.wind;w.cloud=player.cloud;w.mist=player.mist;
- w.camp=raid::camp;w.ruby=raid::ruby;return w;
+ w.camp=raid::camp;w.pad=raid::pad;return w;
 }
 static Byte normalized(float a){return Byte(clamp(a)*255+.5f);}
 static void sendCrowd(){
@@ -372,6 +372,7 @@ static void crowdUpdate(const Message& m,int n){
   if(!raid::lives(z))continue;
   if(!fresh&&(b.damage+1<normalized(z.hp/255)||b.mood==horde::Falling)){
    bool head=b.flags&16;auto at=z.b[head?horde::Head:horde::Chest].p;auto dir=armed::unit(at-armed::eyeAt());
+   if(horde::goreLevel)horde::wound(z,head?horde::Head:horde::Chest,at+V3{armed::any(-.10f,.10f),armed::any(-.12f,.10f),0}-dir*.10f,.05f);
    horde::spray(at,dir,head?1.5f:1,b.id);horde::voice(b.mood==horde::Falling?2:5,z,.8f);
    if(b.mood==horde::Falling){int before=horde::killed;horde::drop(b.id,at,dir,head?3.4f:2,head);horde::killed=before;continue;}
   }
@@ -438,10 +439,10 @@ static void enter(){
  raid::askFlare=guest()?[](V3 d){input.flares=gifts::flareCount(input.flares,d);}:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
  for(bool& h:armed::have)h=true;
- armed::next_=0;armed::bring(true);armed::notifyShot=fire;
+ armed::next_=0;if(raid::waking())raid::wakeUp();else armed::bring(true);armed::notifyShot=fire;
  if(guest()){
-  auto spawn=raid::atCamp({link.slot==1?-1.35f:link.slot==2?1.35f:0.f,0,link.slot==3?3.f:1.35f});
-  player.x=spawn.x;player.z=spawn.z;resetMotion();
+  auto spawn=raid::lab?raid::fromLab(raid::standIn(link.slot)):raid::atCamp({link.slot==1?-1.35f:link.slot==2?1.35f:0.f,0,link.slot==3?3.f:1.35f});
+  if(!raid::waking()){player.x=spawn.x;player.z=spawn.z;resetMotion();}
   armed::struck=nullptr;armed::strike_=nullptr;horde::bite=nullptr;
  }
  input.runId=mission;input.soldier=mine();lastScene=seconds();
@@ -492,7 +493,7 @@ static void apply(const World& w,uint64_t seq){
   rules::now=w.set;launch(w.map,w.runId);return;
  }
  if(!inMission||island!=w.map)return;
- if(armed::size(w.camp-raid::camp)>.1f||armed::size(w.ruby-raid::ruby)>.1f){
+ if(armed::size(w.camp-raid::camp)>.1f||armed::size(w.pad-raid::pad)>.1f){
   fatal="Island mismatch. Use the same game build.";return;
  }
  roster=w.mask;
@@ -521,25 +522,22 @@ static void apply(const World& w,uint64_t seq){
  {float d=w.storm-gifts::stormTime;gifts::stormTime+=absf(d)>.35f?d:d*.12f;} // drift towards the host's clock, never jump
  horde::health=mine_.hp;horde::killed=w.killed;horde::heads=w.heads;
  auto& r=raid::route;r.belief=armed::belief=w.belief;r.held=w.held;r.limit=w.limit;r.stand=w.stand;
- raid::seamsLeft=w.seams;raid::tide.cool=w.cool;
+ raid::aboard=w.aboard;raid::tide.cool=w.cool;
  gifts::wild=w.mastery>>2&1;if(armed::mastery!=(w.mastery&3)){r.rankTime=3.4f;armed::mastery=w.mastery&3;}
  for(int j=0;j<3;j++){
   auto& post=r.posts[j];post.won=w.won[j]!=0;
   post.reward=w.reward[j];
   raid::thing[raid::Post0+j].glow=post.reward>=0?0:post.won?1.2f:.18f;
-  if(raid::seamHp[j]>w.health[j])raid::chips(raid::ruby+raid::seams[j],{0,-1,0},w.health[j]<=0?20:3);
-  raid::seamHp[j]=w.health[j];
  }
  raid::updateReload();raid::director.armed=true;raid::director.hall=raid::underground();
  player.hour=w.hour;player.rain=w.rain;player.wind=w.wind;player.cloud=w.cloud;player.mist=w.mist;
- if(raid::phase!=w.phase&&!(raid::phase==raid::Quiet_&&w.phase==raid::Breaking)){
+ if(raid::phase!=w.phase&&!raid::cine&&!(raid::phase==raid::Quiet_&&w.phase==raid::Breaking)){ // the ending runs by itself once it has begun
   raid::phase=raid::Phase(w.phase);raid::clock_=0;raid::hush();
-  if(w.phase==raid::Crossing)raid::say(raid::Go1);
-  if(w.phase==raid::Heart)raid::say(raid::Heart1);
-  if(w.phase==raid::Breaking||w.phase==raid::Dead){
-   raid::cine=w.phase==raid::Breaking;armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);
+  if(w.phase==raid::Heart)for(int k:{raid::Hold1,raid::Hold2,raid::Hold3})raid::say(k);
+  if(w.phase==raid::Breaking){raid::depart(w.aboard);return;}
+  if(w.phase==raid::Dead){
+   armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);
   }
-  if(w.phase==raid::Quiet_&&raid::cine)raid::film(18);
  }
 }
 static bool simple();static void hearLobby(int,Type,const Message&,int);static void pollLobby();static void tellLobby();static void toLobby();static bool lookBack(const char*);static void pollReturn();static void stopReturn();

@@ -617,6 +617,7 @@ void keyEvent(int k,bool down){
  if(raid::on&&k=='C')return;
  if(raid::on&&gifts::down())return;
  if(raid::on&&raid::handKey(k))return;
+ if(raid::on&&raid::waking())return;
  if(raid::on&&k=='X'){raid::flareKey();return;}
  if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
@@ -637,7 +638,7 @@ void keyEvent(int k,bool down){
  if(k=='R'){saveGame();announce("Place saved");}
 }
 void look(float dx,float dy){
- if(menu||showMap||photoHold||islandAsked||raid::loose.on)return;
+ if(menu||showMap||photoHold||islandAsked||raid::loose.on||raid::waking()||raid::cine)return;
  if(raid::on&&raid::visionOpen()){raid::visionLook(dx);return;}
  float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f*aimSpeed,armed::aim)*horde::cling();if(invertLook)dy=-dy;
  float turn_=dx*player.sensitivity*slow,tip_=-dy*player.sensitivity*slow;if(!photo)armed::turnHands(turn_,tip_);
@@ -684,7 +685,7 @@ void tick(float dt){
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
   if(raidAsked&&!islandAsked&&!worldBusy&&seed==paleKey)raid::begin();
   giveBack();
-  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&!raid::loose.on&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*armed::tread_()*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
+  leapBoost=__builtin_sqrtf(gifts::lift());marching=armed::on;const float live_=raid::on?raid::flowing():1;if(!raid::cine&&!raid::loose.on&&!raid::waking()&&raid::phase!=raid::Boat&&live_>.05f)updateWalk((raid::phase==raid::Dead?dt*.05f:dt)*live_,(raid::on&&keys['C']&&!keys[16]?.49f:1.f)*(armed::on?gifts::speed()*(raid::director.grab>0?.32f:1.f)*armed::tread_()*(armed::act==armed::Reloading?.92f:1.f):1.f)*(raid::on?raid::legs():1.f));if(live_>.05f){armed::tick(dt*live_);armed::man::step(dt*live_);armed::fly(dt*live_);}
 #ifdef VEYRA_SQUAD
   if(!squad::inMission)
 #endif

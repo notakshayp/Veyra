@@ -4,7 +4,7 @@ using namespace raid;namespace g=gifts;int bad=0,checks=0;
 auto say=[&](bool ok,const char* f,auto... v){checks++;bad+=!ok;if(!ok||getenv("LOUD")){char t[260];snprintf(t,sizeof t,f,v...);printf("%s %s\n",ok?"PASS":"FAIL",t);}};
 base(1);quick=true;raid::begin(4242);quick=false;raid::hush();phase=Crossing;
 for(int w=0;w<armed::gunsN;w++)armed::have[w]=true;armed::take(0);armed::bring(true);
-auto& b=g::self();V3 home=atCamp({0,0,6});player.x=home.x;player.z=home.z;player.yaw=atan2(ruby.x-home.x,home.z-ruby.z);player.pitch=0;resetMotion();horde::survey();
+auto& b=g::self();V3 home=atCamp({0,0,6});player.x=home.x;player.z=home.z;player.yaw=atan2(pad.x-home.x,home.z-pad.z);player.pitch=0;resetMotion();horde::survey();
 // Fresh state, keeping the seed of the world but nothing of the last case.
 auto fresh=[&](std::initializer_list<std::pair<int,int>> own={},int fused_=-1){g::init(991,true);horde::clear();for(auto& d:dens)d.n=0;hunting=1;for(auto& o:own)b.set(o.first,o.second);if(fused_>=0)b.fusion=fused_;b.level=b.spent();b.at=me();horde::pools.clear();armed::now=0;b.barrier=b.guardian=b.judgement=99;};
 auto place=[&](float d,float side_=0,float hp=5000,int type=horde::Regular){float s=sinf(player.yaw),c=cosf(player.yaw);V3 p{player.x+s*d+c*side_,0,player.z-c*d+s*side_};auto* z=raid::spawn(p.x,p.z);z->who=0;z->tint=4242;while(horde::buildType(z->tint)!=type)++z->tint;z->body=horde::BuildType(type);z->lean=z->tilt=z->crook=0;{auto keep=horde::dice;horde::dice.v=hash1(z->tint);horde::vary(*z);horde::dice=keep;}z->phase=0;z->mind.heavy=type==horde::Brute||type==horde::Stout;z->p.y=horde::floorOf(p.x,p.z,feet+2);z->hp=z->full=hp;z->mind.mood=horde::Hunt;z->mind.heard=me();z->yaw=atan2(player.x-p.x,p.z-player.z);horde::pose(*z,0);z->fresh=false;return z;};

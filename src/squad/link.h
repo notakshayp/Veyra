@@ -82,7 +82,7 @@ inline Address interfaceAddress(bool ipv6){
 constexpr uint16_t tailPort=47831,forwardPort=47832;
 // Every kind of code carries the same generation. It goes up whenever a packet
 // changes shape, so that two builds that would misread each other never meet.
-constexpr char inviteAge='8';
+constexpr char inviteAge='9';
 struct Invite {
  Address target;
  Ticket pass{};

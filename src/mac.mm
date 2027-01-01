@@ -457,7 +457,7 @@ static CAMetalDisplayLink* glassLink;
 #ifndef FIGHT_TEST
  raid::prepareSpeech(dataFolder);
 #else
- raid::loadStudio([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"]);
+ raid::shipFolder=[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"].fileSystemRepresentation;raid::loadStudio([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"]);
 #endif
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);

@@ -2,18 +2,18 @@
 // What is said on the radio. Each line has a name; a recording with that name
 // takes precedence over bundled radio takes (see rakt/README.md, "Your own voices").
 namespace raid{
-struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X the ruby
-enum Say{Boat1,Boat2,Boat3,Boat4,Boat5,Camp1,Camp2,Camp3,NoGun,Go1,Go2,Seen,Blind,Shot1,Tall,Caller1,Hurt1,Crawl1,Blood1,Near1,Mouth1,Mouth2,Heart1,Lure1,Lure2,After1,After2,After3,After4,Dead1,Reactions,
+struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X nobody we know
+enum Say{Lab1,Lab2,Lab3,Lab4,Lab5,Lab6,Lab7,Way1,NoGun,Go1,Go2,Seen,Blind,Shot1,Tall,Caller1,Hurt1,Crawl1,Blood1,Hold1,Hold2,Hold3,Hold4,Hold5,Hold6,Out1,Out2,Out3,Out4,Dead1,Reactions,
  Ask1=Reactions+60,Ans1,Ask2,Ask3,Ans3,Ask3b,Ask4,Ask5,Ask6,Ans6,Ask6b,Ans6b,Ask7,Ans7,Ask7b,Ans7b,Ask8,Ans8,Ask9,Ask9b,linesN};
 static const Line lines[linesN]={
- {"boat1",'R',"Four? It's Rao. I know you can't talk back. Stay with me anyway, yeah?"},
- {"boat2",'R',"Nine went in. Ninety came out. I should've stopped there. I sent thirty more."},
- {"boat3",'R',"And now I'm sending you."},
- {"boat4",'F',"Two hundred metres. Oh no, Rao. My boots are staying dry."},
- {"boat5",'R',"Just the toes, Finch."},
- {"camp1",'R',"That's all of it, there on the sand. Take what you want. The marks on the steel are older than either of us. Don't ask where we found them."},
- {"camp2",'R',"See those marks? Watch 'em when you reload. Empty mag goes in. Comes out full."},
- {"camp3",'R',"The first team ran out, by the way. They started counting."},
+ {"lab1",'Y',"Rao? I just woke up. I'm in the lab. There's nobody left."},
+ {"lab2",'R',"Four? Thank God. We lost all of you at once."},
+ {"lab3",'Y',"We got here too late. It's out. The whole island is infected."},
+ {"lab4",'F',"That's bad, mate. That's really bad."},
+ {"lab5",'Y',"We need an extraction. Now."},
+ {"lab6",'R',"I'm sending a helicopter. It can't land near you, so I'm putting a red light over the pickup point."},
+ {"lab7",'R',"Get under that light, Four. Don't stop for anyone."},
+ {"way1",'Y',"I see the light. That's a long way."},
  {"nogun",'R',"Four. The guns. You are not walking in there with your hands empty."},
  {"go1",'R',"See the red light? That's all the map you get. Everything we fly over that island comes back blank."},
  {"go2",'R',"Walk. Don't run unless you mean it. They hear running."},
@@ -25,16 +25,16 @@ static const Line lines[linesN]={
  {"hurt1",'R',"Four! Hey, hey. Breathe. I'm here."},
  {"crawl1",'R',"Legs don't stop them. I should have said."},
  {"blood1",'R',"I can see your trail from here. The whole ground's gone dark behind you."},
- {"near1",'R',"You're close. The needle on my desk is lying down flat."},
- {"mouth1",'R',"I'm going to lose you in there, so listen. It isn't a stone. It's a door somebody left open."},
- {"mouth2",'R',"Break it, and"},
- {"heart1",'X',"Four. Put the gun down. We are bringing you home."},
- {"lure1",'X',"You are so tired, Four."},
- {"lure2",'X',"We only wanted faces."},
- {"after1",'R',"Four? Finch, look at the water. Look at the water."},
- {"after2",'F',"Rao? They're... they're gone. All of them."},
- {"after3",'R',"Four, if you're standing, walk to the beach. Any beach. We'll come to you."},
- {"after4",'F',"Tell you what, Four. I'll get my boots wet this time."},
+ {"hold1",'Y',"I'm under the light. Where are you?"},
+ {"hold2",'F',"On my way. Just under three minutes. Stay there and stay alive."},
+ {"hold3",'R',"They can hear you from all over. Keep your back covered."},
+ {"hold4",'F',"One minute out. I can see your light."},
+ {"hold5",'F',"I'm right over you! Ladder's coming down!"},
+ {"hold6",'Y',"Get to the ladder! Go, go!"},
+ {"out1",'Y',"We're on! Pull up, pull up!"},
+ {"out2",'F',"Got you. Hold tight, and don't look down."},
+ {"out3",'R',"Nobody else ever came back from there. Nobody."},
+ {"out4",'Y',"Just take us home."},
  {"dead1",'R',"Find me a Five."},
  {"m4",'R',"Short bursts. Let the barrel settle."},
  {"pistol",'F',"The little one? Okay, I owe you ten."},
@@ -121,7 +121,7 @@ static const Line lines[linesN]={
 // One short exchange at a time, each waiting for its moment and for quiet. A
 // fight cuts it off, and it picks up at the line that was lost.
 struct Exchange{int line[5];};
-static const Exchange tale[]={{{Ask1,Go1,Camp2,-1}},{{Ask2,Go2,-1}},{{Ask3,Boat2,Boat3,-1}},{{Ask4,Seen,-1}},{{Ask5,Tall,-1}},{{Ask6,Ans6,Ask6b,Ans6b,-1}},{{Ask7,Ans7,Ask7b,Ans7b,-1}},{{Ask8,Ans8,-1}},{{Ask9,Mouth1,Ask9b,Mouth2,-1}}};
+static const Exchange tale[]={{{Way1,Go2,-1}},{{Ask4,Seen,-1}},{{Ask5,Tall,-1}}};
 constexpr int tales=sizeof tale/sizeof tale[0];
 static bool voiced(int k); // nobody but the soldier is ever only read: an exchange waits until its answers are recorded
 struct Telling{unsigned due=0,told=0;int now=-1,at=0;float calm=0,rest=0;bool spoken=false;};
@@ -151,7 +151,7 @@ static void radio(float dt,bool busy=false){
   if(saying>=0&&lines[saying].who!='X'){saying=-1;left_=0;foley::radioEpoch.fetch_add(1);}
   int keep=0;for(int i=0;i<queued;i++)if(lines[queue_[i]].who=='X')queue_[keep++]=queue_[i];queued=keep;
  }
- if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;if(subtitleSize<0&&lengthOf&&lengthOf(saying)<=0){saying=-1;return;}left_=reading(saying)+.05f;foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:.80f);}}
+ if(saying>=0){left_-=dt;if(left_<=0){saying=-1;gap=.17f;}return;}gap-=dt;if(queued&&gap<=0){saying=queue_[0];for(int i=1;i<queued;i++)queue_[i-1]=queue_[i];queued--;if(subtitleSize<0&&lengthOf&&lengthOf(saying)<=0){saying=-1;return;}left_=reading(saying)+.05f;if(lines[saying].who!='Y'&&lengthOf&&lengthOf(saying)<=0)foley::send(foley::KeyDown,.45f);foley::send(foley::Spoken+saying,lines[saying].who=='X'?.95f:.80f);}}
 static bool talking(){return saying>=0||queued;}
 static bool voiced(int k){if(!lengthOf)return true;for(int i=0;i<5&&tale[k].line[i]>=0;i++){int id=tale[k].line[i];if(lines[id].who!='Y'&&lengthOf(id)<=0)return false;}return true;}
 static void tell(int k){telling.due|=1u<<k;} // its moment has come

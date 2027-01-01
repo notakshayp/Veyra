@@ -13,13 +13,13 @@ for(auto&t:foley::pursuit)verify(t);
 for(auto&group:foley::cast)for(auto&t:group)verify(t);
 for(auto&t:foley::studio)if(!t.empty()){verify(t);++fx;}
 printf("%d voiced lines, %d effect mappings, 8 x 8 creature takes plus 8 pursuit efforts\n",voices,fx);
-if(voices!=59||fx!=40)fail("incomplete sound bank");
+if(voices!=43||fx!=40)fail("incomplete sound bank");
 auto file=fopen((outDir+"/radio.pcm").c_str(),"wb");if(!file)fail("cannot write audition");
-for(int id:{raid::Boat3,raid::Boat4,raid::Boat5,raid::Shot1,raid::Mouth1,raid::Mouth2,raid::Heart1,raid::Lure2,raid::After2,raid::After4}){
+for(int id:{raid::Shot1,raid::Go1,raid::Go2,raid::Seen,raid::Tall,raid::Hurt1}){
  const auto&t=foley::spoken[id];verify(t);
  printf("%s %.2f s\n",raid::lines[id].id,t.size()/48000.);
  if(fwrite(t.data(),2,t.size(),file)!=t.size())fail("short recording");
- std::vector<short> pause(id==raid::Mouth2?4800:19000);
+ std::vector<short> pause(19000);
  fwrite(pause.data(),2,pause.size(),file);
 }
 if(fclose(file))fail("cannot close recording");

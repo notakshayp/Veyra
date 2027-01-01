@@ -28,7 +28,7 @@ enum Kind{ // ground under a boot
  FlyRight,Rush,Distant,Attack,Choke,
  // struck here once more: fire, glass, current, pressure and stone
  Valve,Pilot,Whump,Sputter,Sizzle,Kindle,VenomWet,FrostLock,Crust,Glass,Suck,Zap,Clap,Fold,Hollow_,Surge_,Furnace,Scythe,Focus,
- Latch,ThornTick,FallHiss,MeteorHit,Stomp_,RiseUp,RailCrack,Ping,Echo_,Rally,Kinds,Made=Valve,Spoken=Kinds};
+ Latch,ThornTick,FallHiss,MeteorHit,Stomp_,RiseUp,RailCrack,Ping,Echo_,Rally,Chop,Kinds,Made=Valve,Spoken=Kinds};
 static const char*const mine[Kinds-PaleBreath]={"breath","hear","hunt","hurt","die","call","rip","ruby","boom","shot-ak","shot-shotgun","shot-smg","jet"}; // the names their recordings go by
 typedef std::vector<short> Take;static Take spoken[128];static bool direct[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 // Published together after loading and never modified by the audio thread.
@@ -144,6 +144,7 @@ static void make(){
   case Focus:m.open(.10f);m.ring(.002f,m.in(2500,2900),.007f,.6f);m.ring(.010f,m.in(1250,1450),.011f,.6f);m.done(t,.34f);break;
   case Latch:m.open(.22f);m.hiss(.002f,.03f,.7f,700,5200,.004f,.006f);m.ring(.034f,m.in(330,420),.018f,.9f);m.ring(.035f,m.in(1200,1500),.007f,.6f);m.hiss(.034f,.02f,.8f,900,7000,.0002f,.0018f);m.done(t,.46f);break;
   case ThornTick:m.open(.18f);for(int b=0;b<3;b++){float a=.002f+b*m.in(.012f,.030f);m.ring(a,m.in(760,1300),.0055f,.8f);m.ring(a,m.in(260,360),.009f,.5f);m.hiss(a,.012f,.6f,900,6000,.0002f,.0016f);}m.done(t,.46f);break;
+  case Chop:m.open(1.02f);for(int b=0;b<11;b++){float a=.006f+b*.0926f;m.hiss(a,.085f,b%2?.80f:1.f,26,170,.012f,.030f);m.hiss(a,.060f,.34f,240,1500,.004f,.016f);}m.hiss(0,1.0f,.16f,900,5200,.02f,9);m.ring(0,612,9,.018f);m.crush(1.3f);break;
   case Rally:m.open(.62f);for(int b=0;b<4;b++){float a=.004f+b*m.in(.07f,.11f);m.hiss(a,.05f,.8f,500,4600,.004f,.010f);m.ring(a+.006f,m.in(700,1500),.010f,.6f);m.ring(a+.007f,m.in(190,260),.018f,.5f);}m.done(t,.5f);break;
   case Pick:m.open(.12f);m.ring(.002f,m.in(560,700),.014f,.6f);m.ring(.012f,m.in(840,1050),.018f,.4f);m.hiss(.001f,.012f,.3f,1200,5000,.0002f,.0015f);m.done(t,.22f);break;
   }}

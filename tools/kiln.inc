@@ -12,7 +12,7 @@ if(kilnStills){
  auto q=raid::atCamp({4.5f,0,3});
  player.x=q.x;player.z=q.z;resetMotion();
  player.hour=15.3f;
- player.yaw=atan2(raid::ruby.x-player.x,player.z-raid::ruby.z);
+ player.yaw=atan2(raid::pad.x-player.x,player.z-raid::pad.z);
  player.pitch=-.077f;
  for(int i=0;i<48;i++)::tick(1.f/60);
  if(armed::now!=armed::flame||armed::act!=armed::Rest)fail("Kiln draw");

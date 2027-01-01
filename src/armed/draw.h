@@ -66,6 +66,7 @@ static void draw(int pass){
  for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true);
 #endif
  for(auto& c:corpses)if(c.here&&size(c.at-V3{player.x,c.at.y,player.z})<120){drawActor(c.body,-1,pass,true);drawActor(c.part,-1,pass,true);}
+ for(auto& h:riders)if(h.here)drawActor(h.body,-1,pass,true);
  if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||photo);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
@@ -78,7 +79,7 @@ static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUn
  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[w].parts,strlen(guns[w].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
 static U program_(){return ready?prog:~0u;}
 static void after(){
- shadeLate=true;local.remember();for(auto& c:corpses)if(c.here){c.body.remember();c.part.remember();}
+ shadeLate=true;local.remember();for(auto& c:corpses)if(c.here){c.body.remember();c.part.remember();}for(auto& h:riders)if(h.here)h.body.remember();
 #ifdef VEYRA_SQUAD
  for(auto& c:squadmates)if(c.visible)c.actor.remember();
 #endif

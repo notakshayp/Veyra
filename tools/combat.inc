@@ -15,9 +15,9 @@ std::vector<unsigned char> frame(width*height*4);
 FILE *pic=fopen("build/look/pixels.rgba","wb"),*snd=fopen("build/look/mix.pcm","wb");
 if(!pic||!snd)fail("cannot open capture");
 for(int f=0;f<(contact?1860:1620);f++)@autoreleasepool{
- if(f==2){raid::say(raid::Boat4,false);raid::say(raid::Boat5,false);dd.start(raid::Calm,35);}
+ if(f==2){raid::say(raid::Lab2,false);raid::say(raid::Lab4,false);dd.start(raid::Calm,35);}
  if(f==34&&!raid::use())fail("weapon out of reach");
- if(f==35){raid::phase=raid::Crossing;player.pitch=-.08f;player.yaw=atan2(raid::ruby.x-player.x,player.z-raid::ruby.z);}
+ if(f==35){raid::phase=raid::Crossing;player.pitch=-.08f;player.yaw=atan2(hallFloor().x-player.x,player.z-hallFloor().z);}
  if(contact){
   if(f==510){
    horde::clear();raid::hush();raid::phase=raid::Crossing;arrive(3);
@@ -27,14 +27,9 @@ for(int f=0;f<(contact?1860:1620);f++)@autoreleasepool{
  }else{
  if(f==480){
   horde::clear();raid::hush();raid::phase=raid::Crossing;
-  player.x=raid::ruby.x+9;player.z=raid::ruby.z+2;startBelow=true;resetMotion();
-  player.yaw=atan2(-9.f,2.f);player.pitch=atan2(raid::ruby.y+2.3f-eyeHeight,9.22f);
-  lampOn=true;dd.start(raid::Calm,31);raid::said[raid::Near1]=raid::said[raid::Mouth1]=raid::said[raid::Mouth2]=true;
- }
- if(f==481&&raid::phase!=raid::Heart)fail("did not enter hall");
- if(f==940||f==1060){
-  int k=f==940?0:1;auto p=raid::ruby+raid::seams[k];
-  raid::hitSeam(k,p,{-1,0,0},2500);
+  player.x=hallFloor().x+9;player.z=hallFloor().z+2;startBelow=true;resetMotion();
+  player.yaw=atan2(-9.f,2.f);player.pitch=atan2(hallFloor().y+2.3f-eyeHeight,9.22f);
+  lampOn=true;dd.start(raid::Calm,31);
  }
  if(f>1130)steady(f,6.8f,true);
  }

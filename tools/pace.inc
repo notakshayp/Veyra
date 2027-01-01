@@ -9,7 +9,7 @@ int bad=0;
 for(int squad_:{1,2,4})for(auto& way:ways){if(getenv("SQUAD")&&atoi(getenv("SQUAD"))!=squad_)continue;if(getenv("ONLY")&&strcmp(getenv("ONLY"),way.name))continue;
  base(1);quick=true;raid::begin(hash1(7021+squad_));quick=false;raid::hush();for(int w=0;w<armed::gunsN;w++)armed::have[w]=false;armed::take(way.gun);phase=Crossing;armed::rest(.01f);armed::brace=1;
  director.soldiers=squad_;for(int i=1;i<squad_;i++){g::party[i].active=true;g::party[i].at=me();}
- V3 stops_[5];int n=0;for(auto& p:route.posts)stops_[n++]=p.pos;stops_[n++]=beacon;int at=0;float t=0,first=0,last=0,sum=0,lo=1e9f,hi=0;int gaps=0,downs=0,held=0;float calm=0,stuck=0;V3 was=me();
+ V3 stops_[5];int n=0;for(auto& p:route.posts)stops_[n++]=p.pos;stops_[n++]=pad;int at=0;float t=0,first=0,last=0,sum=0,lo=1e9f,hi=0;int gaps=0,downs=0,held=0;float calm=0,stuck=0;V3 was=me();
  std::vector<float> when;float rng_=0;(void)rng_;V3 back=me();
  for(int f=0;f<60*60*22&&at<n;f++){
   t+=1/60.f;auto& b=g::self();memset(keys,0,sizeof keys);

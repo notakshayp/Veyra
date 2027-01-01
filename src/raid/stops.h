@@ -1,6 +1,6 @@
 #pragma once
 namespace raid {
-constexpr int lair=0; // Veil Falls: the waterfall mouth, the tunnels and the hall open to the sky
+static bool homeGround=false; // start where the walks used to, and awake: for tests that need ground they know
 struct Stop{V3 pos;bool present=false,won=false;int reward=-1;float stood[4]{};};
 struct CrossingState{
  Stop posts[3];int stand=-1,targets=0,heads=0;
@@ -14,13 +14,14 @@ static const char*const stopNames[]={"Signal camp","The Petrel","Stone circle"};
 // the trunk grid and remove only this suffix when the walk is restored.
 static int firstPost=-1,lastPost=-1;
 static unsigned revision=0;
+static bool lab=false;
 static void clearPosts(){
  if(firstPost>=0&&trunkCount==lastPost&&revision==landingRevision){
   while(trunkCount>firstPost){
    auto&t=trunks[trunkCount--];trunkHead[trunkCell(fl(t.x/8),fl(t.z/8))]=t.next;
   }
  }
- firstPost=lastPost=-1;
+ firstPost=lastPost=-1;lab=false;solid::also=nullptr;
 }
 static void landmark(int k,V3 center){
  Thing&t=thing[Post0+k];t={true,center,Q(),0,int(ti.size()),0,{}};
@@ -102,14 +103,15 @@ struct Authored{float x,y,z,yaw;};
 static const Authored landingPlace={coveX,72.58f,coveZ,-.06f};
 static const Authored standsAt[3]={{-170.9f,19.81f,489.0f,0},{-810.4f,57.61f,33.9f,0},{-1127.2f,44.44f,-104.1f,0}};
 constexpr U layoutKey=5150u;              // rocks and the stone; never enemies or rewards
+static void buildLab();
 static bool pinned(){
- if(seed!=paleKey)return false;
+ if(!homeGround||seed!=paleKey)return false;
  for(auto a:{landingPlace,standsAt[0],standsAt[1],standsAt[2]})if(absf(ground(a.x,a.z)-a.y)>.75f||slopeAt(a.x,a.z)>.3f)return false;
  return true;
 }
 static void outposts(RNG rng){
  route=CrossingState();armed::mastery=0;armed::reloadRate=1;
- V3 line=ruby-camp;float trip=mx(1,len(line.x,line.z));V3 side={-line.z/trip,0,line.x/trip};
+ V3 line=pad-camp;float trip=mx(1,len(line.x,line.z));V3 side={-line.z/trip,0,line.x/trip};
  for(int i=0;i<3;i++){
   auto&post=route.posts[i];float best=1.e8f;
   if(pinned()){post.pos={standsAt[i].x,ground(standsAt[i].x,standsAt[i].z),standsAt[i].z};post.present=true;continue;}
@@ -125,6 +127,7 @@ static void outposts(RNG rng){
   }
  }
  firstPost=trunkCount;revision=landingRevision;
+ if(!homeGround)buildLab();loadShip();
  for(int i=0;i<3;i++)if(route.posts[i].present)landmark(i,route.posts[i].pos);
  lastPost=trunkCount;
 }
@@ -134,7 +137,7 @@ static void progress(float dt){
  auto&r=route;
  updateReload();r.guideTime=mx(0,r.guideTime-dt);
  if(phase==Crossing){
-  auto&mouth=hollows::site[lair];float distance=len(player.x-mouth.x,player.z-mouth.z);
+  float distance=len(player.x-pad.x,player.z-pad.z);
   if(director.hall!=r.wasInside){r.wasInside=director.hall;r.guideTime=5;}
   r.remind+=dt;
   if(r.remind>46&&r.stand<0&&director.beat!=Surge){r.guideTime=3.5f;r.remind=0;}

@@ -298,7 +298,7 @@ static void drawMenu(float dt){
   type(L,Y+86,t,mn(16,16.f*(menuW-2*menuPad)/mx(1,measure(t,16))),page==PageLobby&&squad::countdown()>0?ember:cream);
  }
 #endif
- else type(L-1,Y+53,page==PageMission?"Mission":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"The island is quiet":"You fell"):renaming?"Rename":"New world",35,cream,letters());
+ else type(L-1,Y+53,page==PageMission?"Mission":page==PageCamera?"Camera":page==PageLens?"Lens and light":page==PagePicture?"Picture":page==PagePause?"Paused":page==PageSettings?"Settings":page==PageControls?"Controls":page==PageCredits?"Credits":page==PageWorlds?"Worlds":page==PageFallen?(raid::phase==raid::Quiet_?"You made it out":"You died"):renaming?"Rename":"New world",35,cream,letters());
  if(page==PageSettings)for(int i=0;i<tabsN;i++){auto&q=tabPlate[i];bool on=tabAt(i)==tab;float mid=q.x+q.w*.5f;
   type(mid,q.y+24,tabNames[tabAt(i)],16,on?cream:soft,sans(.5f));rule(q.x+3,q.y+36,q.x+q.w-3,q.y+36,on?1.4f:.5f,on?ember:fade(soft,.35f));}
  if(helped()){const char*t=helpOf(sel);if(*t){float room=menuW-2*menuPad;type(L,Y+menuH-22,t,mn(14,14*room/mx(1,measure(t,14))),soft);}}
@@ -684,7 +684,7 @@ static void drawResults(){
  if(!n){auto&b=gifts::self();l[n++]={"You",unsigned(mx(0,b.total)),unsigned(mx(0,b.heads)),unsigned(b.damageDealt+.5),unsigned(b.level),true};}
  int best=0;for(int i=1;i<n;i++)if(l[i].kills>l[best].kills)best=i;
  float H=166+n*50+58,Y=(uy-H)*.5f;glass(X,Y,W,H,18);char a[80];int s_=int(t);
- type(X+30,Y+54,won?"You broke the stone":"The island kept you",32,cream,letters());
+ type(X+30,Y+54,won?"You got out":"The island kept you",32,cream,letters());
  snprintf(a,sizeof a,"%s difficulty, %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"normal":rules::now.size==rules::Huge?"huge":"smaller");type(X+30,Y+82,a,15,soft);
  snprintf(a,sizeof a,"%d:%02d",s_/60,s_%60);type(X+W-30,Y+54,a,28,cream,sans(1));type(X+W-30,Y+82,"survived",14,soft,sans(1));
  float right=X+W-30,step=mn(108,(W-230)/4);const char*const head[]={"Kills","Headshots","Damage","Runes"};

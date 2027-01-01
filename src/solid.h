@@ -66,8 +66,9 @@ static void around(float x,float z){
  }
 }
 // Highest solid surface at a point, or far below ground where there is none.
+static float (*also)(float,float)=nullptr; // a floor somebody built
 static float topAt(float x,float z){
- around(player.x,player.z);float best=-1e9f;
+ around(player.x,player.z);float best=also?also(x,z):-1e9f;
  for(int k=0;k<count;k++){
   const Block& b=block[k];float u=(x-b.x0)/b.cell,v=(z-b.z0)/b.cell;if(u<0||v<0||u>=b.w-1||v>=b.h-1||b.top<best)continue;
   int i=int(u),j=int(v);u-=i;v-=j;const float* a=b.y+i+j*side;

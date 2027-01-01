@@ -52,11 +52,12 @@ static void drawCombat(){
  if(raid::flareSays>0){raid::flareSays-=opticalDT;float a=clamp(raid::flareSays*2);auto k=gifts::flareInk(gifts::local);Type t=sans(.5f);t.halo=6;t.around={0,0,0,.8f*a};float w=measure(raid::flareLine,16);disc(cx-w*.5f-14,uy*.79f-5.5f,5,{k.x,k.y,k.z,a});type(cx,uy*.79f,raid::flareLine,16,fade(cream,a),t);}
  if(raid::visionOpen())return; // nothing else is written on the air
  if(raid::phase==raid::Camp&&!armed::busy()&&raid::prompt()>=0)cue(uy*.64f,"E    Pick up");
+ if(raid::waking())return;
  if(raid::phase==raid::Heart){
-  if(r.limit>0){
-   bool inside=D.hall&&armed::size(raid::me()-raid::ruby)<36;
-   snprintf(msg,sizeof msg,"%s     /     %d s",inside?"Hold the hall":"Return to the hall",int(ceilf(r.limit)));
-  }else snprintf(msg,sizeof msg,"Break the glowing seams     /     %d left",raid::seamsLeft);
+  int d=int(len(raid::me().x-raid::pad.x,raid::me().z-raid::pad.z)),left=int(ceilf(r.limit));
+  if(left<=0)snprintf(msg,sizeof msg,d>4?"Get to the ladder     /     %d m":"Hold on",d);
+  else if(d>30)snprintf(msg,sizeof msg,"Get back to the light     /     Helicopter in %d:%02d",left/60,left%60);
+  else snprintf(msg,sizeof msg,"Hold out     /     Helicopter in %d:%02d",left/60,left%60);
   cue(50,msg);return;
  }
  if(r.stand>=0){
@@ -80,15 +81,8 @@ static void drawCombat(){
    cue(50,msg);return;
   }
  }
- if(raid::phase==raid::Camp){
-  if(!raid::holds())cue(50,"Find a weapon in the grass");
-  else if(raid::clock_<12)cue(50,"Follow the storm to the cave",12-raid::clock_);
- }else if(r.guideTime>0){
-  auto&c=raid::beacon;int d=int(len(player.x-c.x,player.z-c.z));
-  if(D.hall)cue(50,"Find the stone in the main chamber",r.guideTime);
-  else{
-   snprintf(msg,sizeof msg,"%s     /     Cave entrance   %d m",d<45?"Enter the cave":"Follow the storm",d);
-   cue(50,msg,r.guideTime);
-  }
+ if(raid::beamUp>0&&(raid::phase==raid::Camp||r.guideTime>0)){
+  int d=int(len(player.x-raid::pad.x,player.z-raid::pad.z));snprintf(msg,sizeof msg,"Get to the red light     /     Extraction   %d m",d);
+  cue(50,msg,raid::phase==raid::Camp?1:r.guideTime);
  }
 }

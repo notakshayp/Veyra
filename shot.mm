@@ -85,6 +85,7 @@ static void iris(){ // settle auto exposure at once on a hard cut
 static int quality=1;
 static void base(int place){if(raid::on)raid::leave();if(horde::on)horde::leave();armed::man::whole=false;armed::on=armed::still=false;armed::bits.clear();armed::marks.clear();worldBusy=0;islandAsked=0;firstWalk=false;hintLater=false;leavePhoto();player=State();player.quality=quality;player.fixed=1;menu=showMap=0;page=rootPage=PagePause;sel=RowWalk;pin.on=false;pointX=pointY=-1;zoomMap=false;lampOn=false;lampGlow=0;lampKnown=true;ttl=0;walkMode=0;memset(keys,0,sizeof keys);arrive(place);}
 static void lamp(){lampOn=true;lampGlow=1;lampYaw=player.yaw;lampPitch=player.pitch;}
+static raid::V3 hallFloor(){const auto&h=hollows::halls[0][0];auto&s=hollows::site[0];float x=s.x+h.u,z=s.z-h.t;return{x,hollows::stand(x,z,s.base+h.y+2).floor,z};} // the great hall behind the falls
 static void weather(int preset,float cloud,float rain,float wet,float mist){auto&p=player;if(getenv("WIND"))p.wind=atof(getenv("WIND"));p.preset=preset;p.cloud=cloud;p.rain=rain;p.wet=wet;p.mist=mist;}
 static float heldDive=0;
 static void under_(float d){heldDive=d;dive=d;submerged=sm(.3f,.56f,d);eyeHeight=restingEye(player.x,player.z)-d;}
@@ -116,13 +117,12 @@ static bool setup(const std::string& n){
   int N=getenv("FRAMES")?atoi(getenv("FRAMES")):20;horde::bite=nullptr;for(int i=0;i<N;i++)tick(1/60.f);if(n.find("Dead")!=std::string::npos){for(int i=0;i<horde::most;i++)if(horde::zed[i].s==horde::Chase){auto&z=horde::zed[i];horde::V3 d=horde::unit(z.p-horde::V3{p.x,feet,p.z});d.y=0;int b=i%3?horde::Chest:horde::Head;horde::wound(z,b,z.b[b].p,.06f);horde::drop(i,z.b[b].p,d,4);}for(int i=0;i<150;i++)tick(1/60.f);}if(n.find("Hud")!=std::string::npos){horde::phase=horde::Wave_;horde::wave=4;horde::left_=63;horde::killed=41;horde::shotsAt=20;horde::health=42;horde::hurt=.6f;horde::sting=.5f;horde::hurtNow[0]=.6f;horde::hurtNow[1]=.5f;}if(n.find("End")!=std::string::npos){horde::wave=4;horde::killed=112;horde::phase=horde::Fallen;horde::hurtNow[0]=1;horde::hurtNow[2]=.8f;menu=1;turnTo(PageFallen);}if(n.find("Menu")!=std::string::npos){horde::leave();openMenu();sel=RowHorde;}if(n.find("Row")!=std::string::npos){ // the seven side by side at FAR metres, running on the spot
    float d=getenv("FAR")?atof(getenv("FAR")):2.6f,gap=getenv("GAP")?atof(getenv("GAP")):.9f;for(auto&z:horde::zed)z=horde::Zed();for(int i=0;i<7;i++){float q=(i-3)*gap,c=cos(p.yaw),s_=sin(p.yaw);int k=horde::add(p.x+s_*d+c*q,p.z-c*d+s_*q,3.4f);auto&z=horde::zed[k];z.who=i;z.tall=1;z.phase=i*.143f;z.limp=0;z.away=d;z.yaw=p.yaw+PI+(getenv("FACE")?atof(getenv("FACE")):0);for(int f=0;f<30;f++){z.going=getenv("PACE")?atof(getenv("PACE")):3.4f;z.age+=1/60.f;horde::pose(z,1/60.f);}}armed::on=false;}
   ttl=0;int near__=0;for(auto&z:horde::zed)near__+=z.s!=horde::Gone&&z.away<3;printf("horde alive %d, close %d\n",horde::alive,near__);armed::still=true;}
- else if(n.substr(0,4)=="raid"){ // the mission, from a chosen moment: raidCamp raidWall raidGrab raidOut raidRuby raidFilm
-  base(0);if(raid::on)raid::leave();raid::quick=true;raid::begin();raid::quick=false;raid::black=0;raid::hush();printf("camp %.0f %.0f, ruby %.0f %.1f %.0f, light from %.0f, %d dens\n",raid::camp.x,raid::camp.z,raid::ruby.x,raid::ruby.y,raid::ruby.z,raid::above.y,(int)raid::dens.size());
+ else if(n.substr(0,4)=="raid"){ // the mission, from a chosen moment: raidCamp raidWall raidGrab raidOut
+  base(0);if(raid::on)raid::leave();raid::quick=true;raid::begin();raid::quick=false;raid::black=0;raid::hush();printf("camp %.0f %.0f, pad %.0f %.1f %.0f, %d dens\n",raid::camp.x,raid::camp.z,raid::pad.x,raid::pad.y,raid::pad.z,(int)raid::dens.size());
   auto stand=[&](raid::V3 q,raid::V3 at){player.x=q.x;player.z=q.z;resetMotion();raid::V3 d=at-raid::V3{q.x,eyeHeight,q.z};player.yaw=atan2(d.x,-d.z);player.pitch=atan2(d.y,len(d.x,d.z));};int N=getenv("FRAMES")?atoi(getenv("FRAMES")):20;
   if(n=="raidWall"||n=="raidGrab"){stand(raid::atCamp({0,0,.9f}),raid::atCamp(raid::lying[getenv("WEAPON")?atoi(getenv("WEAPON")):0]));}
-  if(n=="raidOut"){raid::V3 q=raid::atCamp({5,0,3});stand(q,raid::above+raid::V3{0,420,0});}
-  if(n=="raidRuby"||n=="raidFilm"){auto&h=hollows::site[1];float a=getenv("TURN")?atof(getenv("TURN")):.8f,d=getenv("FAR")?atof(getenv("FAR")):13;(void)h;player.x=raid::ruby.x+d*(float)cos(a);player.z=raid::ruby.z+d*(float)sin(a);startBelow=true;resetMotion();raid::V3 t=raid::ruby+raid::V3{0,3.2f,0}-raid::V3{player.x,eyeHeight,player.z};player.yaw=atan2(t.x,-t.z);player.pitch=atan2(t.y,len(t.x,t.z));armed::have[0]=true;armed::bring(true);raid::phase=raid::Heart;memset(raid::said,1,sizeof raid::said);}
-  for(int i=0;i<(n=="raidFilm"?5:N);i++)tick(1/60.f);if(n=="raidGrab"){raid::use();for(int i=0,m=getenv("MORE")?atoi(getenv("MORE")):0;i<m;i++)tick(1/60.f);}if(n=="raidFilm"){for(auto&s:raid::seamHp)s=0;raid::seamsLeft=1;raid::seamHp[0]=1;raid::hitSeam(0,raid::ruby,{0,0,1},5);for(int i=0;i<N;i++)tick(1/60.f);}printf("eye %.1f %.1f %.1f, alive %d, prompt %d\n",player.x,eyeHeight,player.z,horde::alive,raid::prompt());}
+  if(n=="raidOut"){raid::V3 q=raid::atCamp({5,0,3});stand(q,raid::pad+raid::V3{0,160,0});}
+  for(int i=0;i<N;i++)tick(1/60.f);if(n=="raidGrab"){raid::use();for(int i=0,m=getenv("MORE")?atoi(getenv("MORE")):0;i<m;i++)tick(1/60.f);}printf("eye %.1f %.1f %.1f, alive %d, prompt %d\n",player.x,eyeHeight,player.z,horde::alive,raid::prompt());}
  else if(n.substr(0,5)=="crowd"){ // N of them side by side, each made at random from SEED: FAR GAP FACE, SPEED, FRAMES before the picture; GUN=1 to shoot at them, WHO to fix the model
   base(getenv("AT")?atoi(getenv("AT")):1);if(const char*h=getenv("HOUR"))p.hour=atof(h);if(getenv("LAMP"))lamp();if(const char*c=getenv("SKY"))weather(1,atof(c),0,0,.03f);p.pitch=getenv("PITCH")?atof(getenv("PITCH")):-.12f;
   horde::clear();horde::pools.clear();horde::on=true;horde::phase=horde::Off;horde::bite=nullptr;horde::dice.v=hash1(getenv("SEED")?atoi(getenv("SEED")):5);float d=getenv("FAR")?atof(getenv("FAR")):3.2f,gap=getenv("GAP")?atof(getenv("GAP")):.9f,face=getenv("FACE")?atof(getenv("FACE")):0,v=getenv("SPEED")?atof(getenv("SPEED")):0;int N=getenv("FRAMES")?atoi(getenv("FRAMES")):60,many=getenv("N")?atoi(getenv("N")):6;
@@ -227,7 +227,7 @@ static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under
 #ifdef VEYRA_RAKT
 #include "rakt/entries.h"
 #endif
-int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wanted=!getenv("CLEAR");@autoreleasepool{
+int main(int argc,char**argv){raid::homeGround=true;gifts::wild=wildWanted=!getenv("PLAIN");cam::wanted=!getenv("CLEAR");@autoreleasepool{
 #ifdef FIELD_TEST_SOFTWARE
  setenv("OFFLINE_GL","1",1);
 #endif
@@ -451,15 +451,15 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
  }
  if(selftest&&getenv("RAID")){ // the whole story, played through by hand of the machine
   using namespace raid;int bad=0;auto say_=[&](bool ok,const char*w){if(!ok)bad++;printf("%s %s\n",ok?"PASS":"FAIL",w);};char t[220];auto run=[&](float s){for(int i=0;i<int(s*60);i++)::tick(1/60.f);};auto alive_=[&]{int n=0;for(auto&z:zed)n+=lives(z);return n;};
-  base(3);float x0=player.x,z0=player.z,h0=player.hour;raid::begin();say_(raid::on&&phase==Camp&&armed::have[0],"it begins on the sand with the M4 in hand");{bool all=true;for(int w=0;w<armed::gunsN;w++)if(armed::there(w))all&=armed::armed_have(w)&&armed::rounds[w]>0;say_(all,"and with every other gun carried and loaded");}run(1);say_(black<.02f&&armed::on&&armed::now==0,"the picture is there within a second");run(4);say_((said[Ask1]||said[Go1])&&voiced(0),"the story opens within seconds, and its first answer is a recorded voice");for(int k=0;k<tales;k++)if(k<5||k==8)say_(voiced(k),"every answer in a conversation that can come up is recorded");
-  sprintf(t,"camp stands %.0f m from the stone, %.1f m above the sea, slope %.2f",len(camp.x-ruby.x,camp.z-ruby.z),camp.y,slopeAt(camp.x,camp.z));say_(ground(camp.x,camp.z)>waterAt(camp.x,camp.z)+.6f&&coveAt(camp.x,camp.z)>.9f&&slopeAt(camp.x,camp.z)<.4f,t);sprintf(t,"the stone stands in the cave, %.0f m from the middle of the map, %d groups about",len(ruby.x,ruby.z),(int)dens.size());say_(ruby.y<relief(ruby.x,ruby.z)-9&&dens.size()>40,t);
+  base(3);float x0=player.x,z0=player.z,h0=player.hour;raid::begin();say_(raid::on&&phase==Camp&&armed::have[0],"it begins on the sand with the M4 in hand");{bool all=true;for(int w=0;w<armed::gunsN;w++)if(armed::there(w))all&=armed::armed_have(w)&&armed::rounds[w]>0;say_(all,"and with every other gun carried and loaded");}run(1);say_(black<.02f&&armed::on&&armed::now==0,"the picture is there within a second");run(4);say_(voiced(0)&&voiced(1)&&voiced(2),"every answer in the story has a recorded voice");for(int k=0;k<tales;k++)if(k<5||k==8)say_(voiced(k),"every answer in a conversation that can come up is recorded");
+  sprintf(t,"the start is %.0f m from the red light, %.1f m above the sea, slope %.2f",len(camp.x-pad.x,camp.z-pad.z),camp.y,slopeAt(camp.x,camp.z));say_(ground(camp.x,camp.z)>waterAt(camp.x,camp.z)+.6f&&slopeAt(camp.x,camp.z)<.4f&&slopeAt(pad.x,pad.z)<.3f&&dens.size()>40,t);
   auto stand=[&](V3 q,V3 at){player.x=q.x;player.z=q.z;resetMotion();V3 d=at-V3{q.x,eyeHeight,q.z};player.yaw=atan2(d.x,-d.z);player.pitch=atan2(d.y,len(d.x,d.z));};
   for(int w=1;w<armed::gunsN;w++)armed::have[w]=false; // laid down, to try taking them up again
   for(int w=1;w<armed::gunsN;w++){if(!armed::there(w))continue;{V3 g=atCamp({lying[w].x,0,lying[w].z+1.1f});stand(g,pegPose(w).p);}run(.1f);sprintf(t,"the %s can be reached",armed::guns[w].called);say_(prompt()==w,t);keyEvent('E',true);keyEvent('E',false);run(.60f);say_(armed::pickup<=0&&armed::act==armed::Rest,"draw complete within 600 ms");run(1.f);say_(armed::have[w]&&armed::on&&armed::now==w&&armed::act==armed::Rest,"and is in his hands");}
   {
    hush();say(Go1,false);radio(.02f);radio(.02f,true);
    say_(saying<0&&queued==0,"a surge cuts off Rao");
-   say(Heart1,false);radio(.02f,true);say_(saying==Heart1,"the stone can still speak");hush();
+   hush();
    auto saved=director;phase=Crossing;director.armed=true;
    for(int i=0;i<3;i++){
     auto&p=route.posts[i];say_(p.present,"dry reachable stop");
@@ -511,18 +511,7 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
   }
   // Every sound of numbers, for a while, in the thick of it.
   {raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);bool sane=true;double ms=0,most_=0;int seen=0,f=0;for(int d=0;d<14;d++){auto&q=dens[(d*5+3)%dens.size()];stand({q.x+12,0,q.z},{q.x,2,q.z});for(int i=0;i<150;i++,f++){gifts::self().hp=horde::health=100;if(phase==raid::Dead)break;keys['W']=i%90<50;keys[16]=i%60<30;if(i%23==0)armed::trigger(true);if(i%23==9)armed::trigger(false);player.yaw+=.02f;double a=CACurrentMediaTime();::tick(1/60.f);a=(CACurrentMediaTime()-a)*1000;ms+=a;most_=mx((float)most_,(float)a);seen=int(mx(seen,horde::alive));for(auto&z:zed)if(z.s!=horde::Gone)for(int b=0;b<horde::bonesN;b++){V3 v=z.b[b].p;float s=v.x+v.y+v.z;if(!(s==s)||absf(v.y)>3000)sane=false;}}}memset(keys,0,sizeof keys);armed::trigger(false);sprintf(t,"%d frames among them (%d at once, %d killed), a frame %.2f ms, longest %.1f",f,seen,horde::killed,ms/f,most_);say_(sane,t);}
-  raid::leave();raid::quick=true;raid::begin();raid::quick=false;armed::have[0]=true;armed::bring(true);player.x=ruby.x+9;player.z=ruby.z+2;startBelow=true;resetMotion();run(1);sprintf(t,"in the great hall the story moves on (phase %d, eye %.1f over the floor)",(int)phase,eyeHeight-ruby.y);say_(phase==raid::Heart,t);
-  {int shots=0;for(int s=0;s<3;s++){
-    if(route.limit>0){
-     float start=seamHp[s];hitSeam(s,ruby,{0,1,0},5000);
-     say_(seamHp[s]==start&&!cine,"last seam rejects an early finishing blow");
-     int peak=0;
-     for(int j=0;j<60*61;j++){gifts::self().hp=horde::health=100;if(director.grab>0)raid::use();::tick(1.f/60);peak=std::max(peak,hunting);}
-     sprintf(t,"hall held, peak %d hunters, %.1f seconds left",peak,route.limit);
-     say_(route.limit==0&&peak>=60,t);
-    }
-    while(seamHp[s]>0&&shots<400){gifts::self().hp=horde::health=100;V3 e{player.x,eyeHeight,player.z},at=ruby+seams[s];raid::shot(e,unit(at-e),200,true);shots++;if(shots%12==0)::tick(1/60.f);if(cine)break;}if(cine)break;}sprintf(t,"the stone breaks after %d rounds",shots);say_(cine,t);}
-  float up=0;int left0=alive_();for(int i=0;i<60*24;i++){::tick(1/60.f);up=mx(up,eyeHeight-above.y);if(!simulate&&(i==60*9||i==60*5))save(i==60*5?"breaking":"wave");}sprintf(t,"the eye rose %.0f m over the hill, %d of them were left and now %d",up,left0,alive_());say_(up>150&&alive_()==0,t);sprintf(t,"and he stands in the quiet cave (phase %d)",(int)phase);say_(phase==Quiet_&&!cine&&hollows::stand(player.x,player.z,feet).under,t);
+#include "tools/rescue.inc"
   raid::leave();say_(!combatCue()&&!armed::mastery&&armed::reloadRate==1,"leaving clears combat cues and run upgrades");say_(len(player.x-x0,player.z-z0)<.6f&&absf(player.hour-h0)<.4f&&!armed::on&&!raid::on,"leaving gives the walk back as it was");printf("raid: %d failed\n",bad);return bad;}
 #ifdef VEYRA_RAKT
  if(selftest&&getenv("WEATHERS")){ // does playing with the time and the weather leave anything behind?
