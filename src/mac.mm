@@ -194,7 +194,9 @@ static CAMetalDisplayLink* glassLink;
 #ifdef VEYRA_SQUAD
  squad::radio.focused=!background&&!menu&&squad::inMission;
  if(!squad::connected()&&squad::microphone)squad::stopMic();
+#ifndef START_TEST
  if(background&&squad::connected()){cursor(false);return;}
+#endif
 #endif
 #ifdef START_TEST
  background=false;

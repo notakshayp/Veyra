@@ -1,13 +1,15 @@
 // node rooms/test.mjs http://127.0.0.1:8787   (against `npx wrangler dev`)
 import assert from "node:assert";
 const at = process.argv[2] ?? "http://127.0.0.1:8787", hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const ip = () => ({ "cf-connecting-ip": `10.${[0, 0, 0].map(() => (Math.random() * 250) | 0).join(".")}` });
+// Online, Cloudflare refuses a made-up address, and answers take longer.
+const local = at.startsWith("http://127.0.0.1");
+const ip = () => !local ? {} : ({ "cf-connecting-ip": `10.${[0, 0, 0].map(() => (Math.random() * 250) | 0).join(".")}` });
 const host = (id, owner, age = "7") => new Promise((ok, no) => {
   const s = new WebSocket(`${at.replace("http", "ws")}/v1/host/${id}?age=${age}`, { headers: { "x-owner": owner, ...ip() } });
   s.binaryType = "arraybuffer"; s.got = []; s.onmessage = (m) => s.got.push(m.data); s.onopen = () => ok(s); s.onerror = () => no(new Error("refused"));
 });
 const join = (id, body, age = "7", from = ip()) => fetch(`${at}/v1/join/${id}?age=${age}`, { method: "POST", body, headers: from });
-const rest = (ms) => new Promise((r) => setTimeout(r, ms)), bytes = (...b) => new Uint8Array(b);
+const rest = (ms) => new Promise((r) => setTimeout(r, local ? ms : ms * 6)), bytes = (...b) => new Uint8Array(b);
 const id = hex(), owner = hex();
 assert.equal((await join(id, bytes(1))).status, 404); console.log("PASS no room under an unused code");
 const a = await host(id, owner);

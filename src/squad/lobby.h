@@ -83,7 +83,7 @@ static std::string returnCode;static double returnUntil=0,returnNext=0; // findi
 static bool joinRoom(const std::string& code){
  if(codeIn(code).empty()){notice="A code has six letters and numbers.";return false;}
  std::string c=codeIn(code);if(!receiveHost())return false;
- advanced=false;room.begin(false,c,seconds());roomSettled();forgetVotes();return true;
+ link.byRoom=true;advanced=false;room.begin(false,c,seconds());roomSettled();forgetVotes();return true;
 }
 static void readyUp(){
  if(!inLobby())return;readyMine=!readyMine;voteBeat=lobbyBeat=0;

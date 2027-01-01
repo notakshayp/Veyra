@@ -206,6 +206,9 @@ struct Link {
  // A friend who came by a room code knows several ways to the host and tries
  // them all at once. The first that carries a whole answer is kept.
  Address paths[8];int pathsN=0;Key knockKey{};
+ // The host may hear of this friend before the room has answered them. Their
+ // first knocks are then left alone: the answer knows every way in, and more follow.
+ bool byRoom=false;
  void addPath(const Address& a){
   if(!a.valid()||pathsN>=8)return;
   for(int i=0;i<pathsN;i++)if(paths[i]==a)return;
@@ -281,7 +284,7 @@ struct Link {
   if(fd>=0){for(int i=0;i<4;i++)if(peers[i].live)sendTo(i,Bye);close(fd);}
   for(auto& p:peers){sodium_memzero(&p,sizeof p);p=Peer();}
   sodium_memzero(secret.data(),secret.size());sodium_memzero(entry.data(),entry.size());
-  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=forwarded=false;tunnel={};pathsN=0;sodium_memzero(knockKey.data(),knockKey.size());
+  sodium_memzero(ticket.data(),ticket.size());fd=slot=-1;error=why;port=0;server=waiting=dialFailed=tailnet=lanOnly=forwarded=byRoom=false;tunnel={};pathsN=0;sodium_memzero(knockKey.data(),knockKey.size());
   for(auto& c:calls)c=Call{};
   for(auto& r:requests)r={};
   requireApproval=awaitingApproval=false;missingSince=nextCheck=0;
@@ -451,7 +454,7 @@ struct Link {
     if(!(p.addr==from))continue;
    }
    if(waiting){
-    if(n==sizeof(Ticket)&&unlock(entry)&&msg.kind==Knock){
+    if(!byRoom&&n==sizeof(Ticket)&&unlock(entry)&&msg.kind==Knock){
      memcpy(ticket.data(),msg.data,n);
      crypto_generichash(entry.data(),entry.size(),ticket.data(),ticket.size(),nullptr,0);
      p.addr=from;p.used=true;waiting=false;opened=now;helloAt=0;endLookup();

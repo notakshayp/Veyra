@@ -41,4 +41,11 @@ int main(){
  assert(host.dial(Invite{loop(lone.port),pass,true,false},true));lone.meet(host.ticket,only,1);
  for(int i=0;i<1500&&!lone.live();i++){pump(lone);pump(host);usleep(1000);}
  assert(lone.live());puts("PASS a host nobody can reach still reaches its friend");
+ // The host hears of a friend first and knocks before the room has answered them.
+ host.stop();lone.stop();assert(host.open()&&lone.waitForHost());lone.byRoom=true;pass=lone.ticket;
+ assert(host.dial(Invite{loop(lone.port),pass,true,false},true));
+ for(int i=0;i<700;i++){pump(host);pump(lone);usleep(1000);}
+ assert(lone.waiting&&!lone.live());Address late[]={loop(host.port)};lone.meet(host.ticket,late,1);
+ for(int i=0;i<1500&&!lone.live();i++){pump(lone);pump(host);usleep(1000);}
+ assert(lone.live());lone.stop();assert(!lone.byRoom);puts("PASS an early knock waits for the room's answer");
 }

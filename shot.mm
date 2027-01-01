@@ -619,13 +619,16 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
   turnTo(PageStart);step();onRow(RowSettings,PointDown);check(page==PageSettings,"a click opens the settings");step();onRow(RowBack,PointDown);check(page==PageStart&&sel==RowSettings,"Back returns to the row it came from");
   sel=RowControls;key(13);check(page==PageControls,"Return opens the controls");key(27);check(page==PageStart&&menu,"Esc leads back to the start screen");
   wayChosen=QuietWalk;step();onRow(RowWalk,PointDown);check(!menu,"the first row starts the walk");key(27);step();check(menu&&page==PagePause,"after that Esc pauses");
-  at(ux-20,uy*.5f,PointDown);check(!menu,"a click beside the card closes it");openMenu();turnTo(PageSettings);step();
+  at(ux-20,uy*.5f,PointDown);check(!menu,"a click beside the card closes it");openMenu();turnTo(PageSettings);tab=TabSound;step();
   auto rail=[&](int r,float t,int phase){auto q=rowAt_[r];at(menuX+menuPad+slideX+slideW*t,q.y+q.h*.5f,phase);};
   rail(RowSound,.75f,PointDown);check(absf(player.volume-.75f)<.01f,"click sets the sound slider");
   rail(RowSound,2,PointDrag);check(player.volume==1,"drag keeps hold beyond the slider end");at(0,0,PointUp);
-  rail(RowHour,0,PointDown);check(player.hour<.3f,"time slider starts at midnight");at(0,0,PointUp);
+  // Time and weather by hand are there for building the game, not for playing it.
+  for(int t=0;t<tabsN;t++){tab=tabAt(t);bool shown=false;for(int r:rowsOf(PageSettings))shown|=r==RowHour||r==RowWeather;check(!shown||developer(),"no building tools among the settings");}
+  tab=TabGame;step();
+  if(developer()){rail(RowHour,0,PointDown);check(player.hour<.3f,"time slider starts at midnight");at(0,0,PointUp);}
   key('L');check(lampOn,"L enables the lamp in the menu");key('L');check(!lampOn,"L disables it");
-  int c0=player.preset;{auto q=rowAt_[RowWeather];at(q.x+q.w-6,q.y+15,PointDown);check(player.preset==(c0+1)%5,"weather steps forward on the right");
+  int c0=player.preset;if(developer()){auto q=rowAt_[RowWeather];at(q.x+q.w-6,q.y+15,PointDown);check(player.preset==(c0+1)%5,"weather steps forward on the right");
    char v_[48];at(q.x+q.w-24-measure(valueOf(RowWeather,v_),14)-10,q.y+15,PointDown);check(player.preset==c0,"and back on the arrow before it");}
   int q0=player.quality;sel=RowDetail;key(39);check(player.quality==(q0+1)%3,"right arrow cycles detail");key(37);
   check(player.quality==q0,"left arrow restores detail");
@@ -638,9 +641,9 @@ int main(int argc,char**argv){gifts::wild=wildWanted=!getenv("PLAIN");cam::wante
   auto s4=landingSpot(3);float X=chartU(s4.x),Y=chartV(s4.z);at(X,Y,PointDown);at(X,Y,PointUp);step();check(showMap&&pin.on&&len(pin.x-s4.x,pin.z-s4.z)<12,"a click on the map drops a pin and stays on the map");
   check(goPlate.w>0,"the pin has a button");check(pin.name&&!strcmp(pin.name,places[3].name),"a click on a place knows its name");{float gx=pin.x,gz=pin.z;at(goPlate.x+goPlate.w*.5f,goPlate.y+goPlate.h*.5f,PointDown);check(!showMap&&len(player.x-gx,player.z-gz)<.01f&&!pin.on,"the button teleports to the pin");}
   {// Anywhere at all: five hundred clicks spread over the whole map.
-   RNG r{99};int bad_=0,wet_=0,far_=0;for(int k=0;k<500;k++){float x=(r.next()-.5f)*7800,z=(r.next()-.5f)*7800;if(!dropPin(x,z)){bad_++;continue;}if(len(pin.x-x,pin.z-z)>120)far_++;wet_+=pin.water;teleport();
+   RNG r{99};int bad_=0,wet_=0,far_=0;for(int k=0;k<500;k++){float x=(r.next()-.5f)*7800,z=(r.next()-.5f)*7800;if(!dropPin(x,z)){float u,t;if(hollows::at(x,z,u,t)>=0)continue; /* solid rock beside a cave: the map says so */ bad_++;printf("  teleport %d: no pin at %.1f %.1f\n",k,x,z);continue;}if(len(pin.x-x,pin.z-z)>120)far_++;wet_+=pin.water;teleport();
     float best=0;for(int q=0;q<8&&!pin.water;q++){float X_=player.x,Z_=player.z;for(int n=0;n<12;n++)if(!stepOn(player.x+.09f*cos(q*PI/4),player.z+.09f*sin(q*PI/4)))break;best=mx(best,len(player.x-X_,player.z-Z_));player.x=X_;player.z=Z_;}
-    if(ground(player.x,player.z)>waterAt(player.x,player.z)&&best<.8f)bad_++;if(eyeHeight<ground(player.x,player.z)+.3f)bad_++;}
+    bool shut=ground(player.x,player.z)>waterAt(player.x,player.z)&&best<.8f,low=eyeHeight<ground(player.x,player.z)+.3f;if(shut||low){bad_++;printf("  teleport %d to %.1f %.1f: %s, can move %.2f m, eye %.2f over ground %.2f\n",k,player.x,player.z,shut?"shut in":"low",best,eyeHeight,ground(player.x,player.z));}}
    char say[120];snprintf(say,sizeof say,"500 teleports all over the map leave room to move (%d in water, %d moved over 120 m)",wet_,far_);check(!bad_,say);}
   base(2);for(int k='1';k<='9';k++){float x=player.x;key(k);if(player.x!=x)check(false,"number keys no longer move the walker");}
   State before=player;float eyeB=eyeHeight;key('O');check(photo,"O opens photo mode");
