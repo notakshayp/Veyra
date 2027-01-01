@@ -18,9 +18,9 @@ vec4 past(vec2 p){
  return r/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y);
 }
 void main(){
- vec2 res=1./vec2(pixelX,pixelY),src=(uv+geo.xy*.5)*res,base=floor(src);
+ vec2 res=vec2(textureSize(sceneTex,0)),src=(uv+geo.xy*.5)*res,base=floor(src);
  vec3 m1=vec3(0.),m2=vec3(0.),sum=vec3(0.),lo=vec3(9.),hi=vec3(-9.);float ws=0.,near=0.,best=0.,fleet=0.;
- ivec2 top=ivec2(res)-1,front_=ivec2(base);near=1.;
+ ivec2 top=ivec2(res)-1,front_=clamp(ivec2(base),ivec2(0),top);near=1.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
   if((i*j)!=0)continue; // the four sides and the middle say enough
   ivec2 q=clamp(ivec2(base)+ivec2(i,j),ivec2(0),top);
@@ -34,9 +34,10 @@ void main(){
  vec2 v=uv*2.-1.;vec3 ray=front+lens*(side*v.x*aspect+up*v.y);
  vec3 rel=near>=.9999999?ray:eye-pEye+ray*z;
  // Grass has moved with the wind since the last frame. Look where it was.
- float known=0.;{uint k=texelFetch(noteTex,front_,0).w;known=float(k&1u);if((k&1u)==1u&&k>1u){vec2 q=eye.xz+ray.xz*z;float s=float(k>>1)/32767.*1.6;rel.xz-=breezeAt(q,s,time)-breezeAt(q,s,before);}}
+ uvec4 motionNote=texelFetch(noteTex,front_,0);
+ float known=0.;{uint k=motionNote.w;known=float(k&1u);if((k&1u)==1u&&k>1u){vec2 q=eye.xz+ray.xz*z;float s=float(k>>1)/32767.*1.6;rel.xz-=breezeAt(q,s,time)-breezeAt(q,s,before);}}
  // The soldier says himself how far each part of him has come.
- {uvec4 k=texelFetch(noteTex,front_,0);if(k.w==2u)rel-=vec3(k.xyz)/65535.*2.-1.;}
+ if(motionNote.w==2u)rel-=vec3(motionNote.xyz)/65535.*2.-1.;
  float pz=dot(rel,pFront);
  vec2 was=vec2(dot(rel,pSide)/(aspect*geo.z),dot(rel,pUp)/geo.z)/max(pz,1e-4)*.5+.5;
  bool lost=geo.w>.5||pz<=0.||any(lessThan(was,vec2(0.)))||any(greaterThan(was,vec2(1.)));
@@ -61,6 +62,12 @@ void main(){
  kept=mix(kept,old,trust);
  n*=1.-.55*sat((k-1.)*.6)*(1.-trust);
  n=min(n,mix(20.,mix(6.,18.,known*slow),sat(move*.12))+14.*still); // the faster it goes by, the less old samples are worth
+ // The actor motion buffer follows the closest surface, including at a
+ // silhouette. Limit stale samples when the reprojected colour disagrees.
+ if(motionNote.w==2u){
+  float reactive=smoothstep(.9,3.5,k)*smoothstep(.6,4.,move);
+  n=min(n,mix(20.,1.6,reactive));
+ }
  float w=max(best,.05);
  // Wings and drops are gone from here by the next frame. Waiting for more of
  // them would average them away, so what they cover is taken as it is.

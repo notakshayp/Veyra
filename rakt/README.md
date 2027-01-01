@@ -10,7 +10,7 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.53.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
+Veyra 0.54.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
 The bridge also wraps probe and finish dispatch. The game selects quiet radio
 traffic in `veyra/relay.blood`. The stride curve and intercept time live in `veyra/pursuit.blood`. Reach and leap timing live in `veyra/attack.blood`. See the [combat audit](../docs/0.48-audit.md) and the [character and lighting notes](../docs/0.49-audit.md). The [movement notes](../docs/0.50-audit.md) cover offline baking and the two skeletons.
 
@@ -33,9 +33,13 @@ staging byte counts. These counts do not measure presentation rate.
 
 Veyra's Blood stage accepts a spatial upscale command (21) with a scaler and distinct source and output textures. It closes outstanding blits and calls MetalFX on the existing command buffer between the developed image and the full-size overlay. The MetalFX descriptor uses perceptual RGBA8 because the source has already been tone mapped. Apple's [MetalFX overview](https://developer.apple.com/videos/play/wwdc2022/10103/) explains the input requirements.
 
-The world resolution adapts independently of the temporal history. The normal input widths are 1080, 1440 and 1680 pixels on Light, Balanced and Fine. The input never goes below the world size. Photo mode and Extreme bypass MetalFX. Smaller windows, unsupported devices and scaler creation failures use the original presentation path. The menu shows when a requested scaler is idle.
+The world resolution adapts independently of the temporal history. The normal input widths are 1080, 1440 and 1680 pixels on Light, Balanced and Fine. On base M1, Balanced can step down to 1216 pixels during sustained pressure and returns to 1440 only after the world scale recovers. The input never goes below the world size. Photo mode and Extreme bypass MetalFX. Smaller windows, unsupported devices and scaler creation failures use the original presentation path. The menu shows when a requested scaler is idle.
 
 The game keeps the existing temporal resolve for camera reprojection, moving infected, disocclusion and jitter. MetalFX Spatial runs after the weapon composite and before the final noise filter, camera signal effects and HUD. Reallocating the world no longer discards an unchanged shadow atlas. Moving shadow casters continue to update on their existing schedule.
+
+## Texture residency
+
+The island shares a single mipmapped array of terrain textures. Allocate the chain before the first layer upload. GPU staging pages retire only when their frame slot returns. Keep two ordinary pages per slot warm if available and drop unused surplus pages after eight returns. Weapon material textures store slope X, slope Y, roughness and metalness in RGBA. Soldier, hand and infected materials retain their original channel layouts. See the [rendering audit](../docs/releases/0.54.0.md).
 
 ## Build and check
 

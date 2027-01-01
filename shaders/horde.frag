@@ -16,7 +16,7 @@ void main(){
  if(pass<.5 && dot(world-eye,world-eye)<.0081)discard;
  // Only hair casts an alpha-tested silhouette.
  if(pass>1.5&&herdIs.x<.5){color=vec4(0.);return;}
- vec4 a4=texture(skinA,uv);vec3 crisp_=a4.rgb;if(drawn>.5&&herdIs.x<.5)a4=vec4(texture(skinA,uv,3.2).rgb,a4.a);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
+ vec4 a4=texture(skinA,uv,herdIs.x<.5&&herdIs.y<.5?surfaceBias:0.);vec3 crisp_=a4.rgb;if(drawn>.5&&herdIs.x<.5)a4=vec4(texture(skinA,uv,3.2).rgb,a4.a);if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
  vec4 n4=texture(skinN,uv);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own

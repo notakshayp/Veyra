@@ -17,6 +17,11 @@ static float mirrorHeight,frameRate;
 static U birdProgram,vaultProgram,fallProgram,spray,precipitation,land,landSolid,sky,sea,post,present,ui,under,quadVA,landVA,landV,landI,nInd;
 static U ldrTex,ldrF;
 static bool wantSpatial=false,usedSpatial=false;
+static float surfaceBias=0;
+static float surfaceMipBias(int scene,int resolved){
+ if(scene<=0||resolved<=scene)return 0;
+ return mx(-.45f,.62f*log2f(float(scene)/resolved));
+}
 static int spatialWidth(int quality){return quality==0?1080:quality==1?1440:1680;}
 static bool canUpscale(int quality,int pixels,bool still){
  return !still&&quality!=extremeQuality&&pixels>spatialWidth(quality);
@@ -177,14 +182,21 @@ void initRenderer(){
 }
 static float lastX=1e5,lastZ=1e5;
 void surfaceMaps(const char*dir){
- static unsigned char pixels[1024*1024*3];
+ std::vector<unsigned char> pixels(1024*1024*3);
  const char*names[]={"mossy_rock","aerial_grass_rock","rock_ground_02"};
  for(int i=0;i<6;i++){
   char file[2048];sprintf(file,"%s/%s_%s.rgb",dir,names[i/2],i%2?"nor_gl":"diff");
-  auto f=fopen(file,"rb");if(!f||fread(pixels,1,sizeof pixels,f)!=sizeof pixels)fail("Surface map missing. Please keep Veyra.app intact.");
+  auto f=fopen(file,"rb");if(!f||fread(pixels.data(),1,pixels.size(),f)!=pixels.size())fail("Surface map missing. Please keep Veyra.app intact.");
   fclose(f);glActiveTexture(GL_TEXTURE0+8);glBindTexture(GL_TEXTURE_2D_ARRAY,tex[8]);
-  if(!i)glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGB8,1024,1024,6,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
-  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,1024,1024,1,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+  if(!i){
+   glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGB8,1024,1024,6,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+#ifdef VEYRA_RAKT
+   // Reserve the full chain before the first slice upload. Otherwise we
+   // allocate and copy all six full-size layers again to add mip levels.
+   gpu::at(GL_TEXTURE_2D_ARRAY).wantMips=true;
+#endif
+  }
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,1024,1024,1,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
  }
  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
@@ -249,6 +261,7 @@ void use(U id){
  glUniform4f(glGetUniformLocation(id,"weather"),p.cloud,p.rain,p.wet,p.mist);
  glUniform4f(glGetUniformLocation(id,"params"),p.wind,waterY,p.quality,worn()?10.f:float(p.grade));
  glUniform4f(glGetUniformLocation(id,"other"),p.hour,1.f/rw,1.f/rh,id==sea?mirrorHeight:eyeHeight);
+ glUniform1f(glGetUniformLocation(id,"surfaceBias"),passId==0&&comicWanted<=0?surfaceBias:0.f);
  light::uniforms(id,(int)passId,cascadeId);glUniform1f(glGetUniformLocation(id,"drawn"),comicWanted);
 #ifdef __APPLE__
 #endif
@@ -467,7 +480,12 @@ auto&p=player;
  }
  float os=extreme?scale:mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;
  // A stable resolve size keeps history and MetalFX alive when scene detail changes.
- if(spatial)os=float(spatialWidth(p.quality))/width;
+ // In a prolonged fight the post chain can dominate even after the scene
+ // shrinks. Keep two stable input sizes with hysteresis to avoid churn.
+ static bool compact=false;
+ if(!spatial||!lean||ease>=.80f)compact=false;
+ else if(ease<.68f)compact=true;
+ if(spatial)os=float(compact?1216:spatialWidth(p.quality))/width;
  int outW=mx(w,int(width*os)),outH=outW==w?h:int(height*os);
  int mirrorW=p.quality==0?w/4:mn(w/2,extreme?1280:720),mirrorH=mx(1,mirrorW*h/w);
  bool sceneChanged=rw!=w||rh!=h,resolveChanged=ow!=outW||oh!=outH;
@@ -480,7 +498,7 @@ auto&p=player;
   glActiveTexture(GL_TEXTURE0);
  }
  if(sceneChanged||resolveChanged){
-  ow=outW;oh=outH;
+  ow=outW;oh=outH;surfaceBias=surfaceMipBias(rw,ow);
   light::resize(tex[4],worldF,sceneChanged,resolveChanged);
  }
  if(resolveChanged){

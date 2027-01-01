@@ -6,17 +6,42 @@
 #include <ImageIO/ImageIO.h>
 #endif
 namespace armed{
-static U gas[4],paperAtlas=0,inkAtlas=0,armP,sparkP,markP,va,vb,ib,fxVA,fxVB,emptyVA,skin[12][3],layerT,layerF,layerD,sunT,sunF;static int layerW=0,layerH=0;static int caseFirst=0,caseN=0;constexpr int unitA=60,unitN=61,unitM=62,unitSun=63,unitLayer=64,sunSide=1024;
-static bool picture(const std::string&file,U&t,bool linear,bool cut=false){(void)linear; // cut: the picture has a shape of its own
+static U gas[4],paperAtlas=0,inkAtlas=0,armP,sparkP,markP,va,vb,ib,fxVA,fxVB,emptyVA,skin[12][2],layerT,layerF,layerD,sunT,sunF;static int layerW=0,layerH=0;static int caseFirst=0,caseN=0;constexpr int unitA=60,unitN=61,unitSun=63,unitLayer=64,sunSide=1024;
+struct Picture {int w=0,h=0;std::vector<unsigned char> px;};
+static bool decode(const std::string&file,Picture&out,bool cut=false){
 #ifdef __APPLE__
  CFURLRef u=CFURLCreateFromFileSystemRepresentation(nullptr,(const UInt8*)file.c_str(),file.size(),false);CGImageSourceRef s=u?CGImageSourceCreateWithURL(u,nullptr):nullptr;if(u)CFRelease(u);CGImageRef im=s?CGImageSourceCreateImageAtIndex(s,0,nullptr):nullptr;if(s)CFRelease(s);if(!im)return false;
- int w=(int)CGImageGetWidth(im),h=(int)CGImageGetHeight(im);std::vector<unsigned char> px(size_t(w)*h*4);CGColorSpaceRef c=CGImageGetColorSpace(im);CGColorSpaceRef d=c&&CGColorSpaceGetModel(c)==kCGColorSpaceModelRGB?CGColorSpaceRetain(c):CGColorSpaceCreateDeviceRGB();
+ int w=out.w=(int)CGImageGetWidth(im),h=out.h=(int)CGImageGetHeight(im);auto& px=out.px;px.resize(size_t(w)*h*4);CGColorSpaceRef c=CGImageGetColorSpace(im);CGColorSpaceRef d=c&&CGColorSpaceGetModel(c)==kCGColorSpaceModelRGB?CGColorSpaceRetain(c):CGColorSpaceCreateDeviceRGB();
  CGContextRef x=CGBitmapContextCreate(px.data(),w,h,8,size_t(w)*4,d,(CGBitmapInfo)(cut?kCGImageAlphaPremultipliedLast:kCGImageAlphaNoneSkipLast));CGColorSpaceRelease(d);if(!x){CGImageRelease(im);return false;}CGContextSetBlendMode(x,kCGBlendModeCopy);CGContextDrawImage(x,CGRectMake(0,0,w,h),im);CGContextRelease(x);CGImageRelease(im); // first row is the top, as the models count it
- glGenTextures(1,&t);glActiveTexture(GL_TEXTURE0+unitA);glBindTexture(GL_TEXTURE_2D,t);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,px.data());glGenerateMipmap(GL_TEXTURE_2D);glTexParameterf(GL_TEXTURE_2D,0x84FE,4.f);glActiveTexture(GL_TEXTURE0);return true;
+ return true;
 #else
- (void)file;(void)t;return false;
+ (void)file;(void)out;(void)cut;return false;
 #endif
+}
+static void uploadPicture(const Picture&img,U&t){
+ glGenTextures(1,&t);glActiveTexture(GL_TEXTURE0+unitA);glBindTexture(GL_TEXTURE_2D,t);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,img.w,img.h,0,GL_RGBA,GL_UNSIGNED_BYTE,img.px.data());glGenerateMipmap(GL_TEXTURE_2D);glTexParameterf(GL_TEXTURE_2D,0x84FE,4.f);glActiveTexture(GL_TEXTURE0);
+}
+static bool picture(const std::string&file,U&t,bool linear,bool cut=false){
+ (void)linear;
+ Picture img;if(!decode(file,img,cut))return false;
+ uploadPicture(img,t);return true;
+}
+// Both weapon shaders reconstruct the normal Z from XY. Store roughness
+// and metalness in BA before building the mip chain. No resampling or
+// additional compression. Soldier and infected atlases have their own layout.
+static bool packWeapon(Picture&normal,const Picture&material){
+ if(normal.w!=material.w||normal.h!=material.h||normal.px.size()!=material.px.size())return false;
+ for(size_t i=0;i<normal.px.size();i+=4){
+  normal.px[i+2]=material.px[i];normal.px[i+3]=material.px[i+1];
+ }
+ return true;
+}
+static bool weaponMaps(const std::string&stem,U(&pair)[2]){
+ if(!picture(stem+"_a.jpg",pair[0],false))return false;
+ Picture normal,material;
+ if(!decode(stem+"_n.jpg",normal)||!decode(stem+"_m.jpg",material)||!packWeapon(normal,material))return false;
+ uploadPicture(normal,pair[1]);return true;
 }
 namespace man{
 static U prog,va_,vb_,ib_,own[8][2];static bool shadeLate=false;
@@ -53,13 +78,13 @@ static void drawActor(const Actor& actor,int now,int pass,bool all,const Winch* 
  if(lift_&&lift_->inside)return;
  V3 anchor_=actor.anchor,was_=actor.anchorWas;
  if(lift_){anchor_=anchor_+lift_->offset;was_=was_+lift_->previous;}
- use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);glUniform4f(glGetUniformLocation(prog,"stood"),anchor_.x,anchor_.y,anchor_.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),was_.x,was_.y,was_.z,0);
+ use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform4f(glGetUniformLocation(prog,"stood"),anchor_.x,anchor_.y,anchor_.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),was_.x,was_.y,was_.z,0);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);
  glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,actor.mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,actor.matsWas);glBindVertexArray(va_);
  for(auto&p:pieces_){if(p.group>2?all||p.group!=3:p.group!=1&&!all)continue;glUniform4f(glGetUniformLocation(prog,"manIs"),p.mat==8?2:0,p.mat>=6&&p.mat<8,p.mat+1,all?0:1);if(pass!=2&&p.mat<8)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
  if(all&&now>=0){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,actor.gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,actor.gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
   const V3 ink=signalPaint[actor.ink&3];glUniform4f(glGetUniformLocation(prog,"ownInk"),ink.x,ink.y,ink.z,0);
-  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||!(actor.sig.held&&now==1?signalPart(p.name,actor.sig):!strncmp(p.name,guns[now].parts,strlen(guns[now].parts))))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
+  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||!(actor.sig.held&&now==1?signalPart(p.name,actor.sig):!strncmp(p.name,guns[now].parts,strlen(guns[now].parts))))continue;if(pass!=2)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
  glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
 }
 static void draw(int pass){
@@ -76,9 +101,9 @@ static void draw(int pass){
 static bool halfShade=false;
 static bool casts(){if(halfShade||!on||!ready||!placed||photo||!wanted()||len(vel.x,vel.z)<.5f)return false;const float*l=light::sunDir;float m=len(l[0],l[2]);if(l[1]<.04f||player.cloud>.9f)return false;return whole||raid::droneOn||player.pitch<-.62f||(-(l[0]*sin(player.yaw)-l[2]*cos(player.yaw))/mx(m,.01f))>.25f;}
 // A weapon that nobody holds, hung up in the world.
-static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform1i(glGetUniformLocation(prog,"skinM"),unitM);V3 a{fl(P.p.x*4)*.25f,0,fl(P.p.z*4)*.25f};glUniform4f(glGetUniformLocation(prog,"stood"),a.x,a.y,a.z,0);glUniform4f(glGetUniformLocation(prog,"stoodWas"),a.x,a.y,a.z,0);if(pass==1)glEnable(GL_CLIP_DISTANCE0);
+static void hang(int w,Pose P,int pass){if(!ready||!loaded)return;use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);V3 a{fl(P.p.x*4)*.25f,0,fl(P.p.z*4)*.25f};glUniform4f(glGetUniformLocation(prog,"stood"),a.x,a.y,a.z,0);glUniform4f(glGetUniformLocation(prog,"stoodWas"),a.x,a.y,a.z,0);if(pass==1)glEnable(GL_CLIP_DISTANCE0);
  static float m[8*12];Pose rest_[52];rigs[w].sample(guns[w].idle.a,rest_);P.p=P.p-a;for(int g=0;g<8;g++){Pose q=P*rest_[0].back()*rest_[g];put(m+g*12,q.q,q.p,{0,0,0});}glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,m);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,m);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
- for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[w].parts,strlen(guns[w].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
+ for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[w].parts,strlen(guns[w].parts)))continue;if(pass!=2)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);}
 static U program_(){return ready?prog:~0u;}
 static void after(){
  shadeLate=true;local.remember();for(auto& c:corpses)if(c.here){c.body.remember();c.part.remember();}
@@ -110,7 +135,7 @@ static void shell(){ // a spent case, turned on a lathe, sixteen times over
  caseN=(int)index_.size()-caseFirst;}
 static void load(const std::string&dir){
  if(loaded||!loadKit(dir))return;shell();man::load(dir);picture(dir+"/field-paper.png",paperAtlas,false,true);picture(dir+"/field-ink.png",inkAtlas,false);{const char*b[]={"/gas-lick.png","/gas-billow.png","/gas-burst.png","/gas-smoke.png"};for(int i=0;i<4;i++)if(!picture(dir+b[i],gas[i],true))return;} // solved once by tools/fluid.cpp
- for(int k=0;k<11;k++){if((k==6&&man::ready)||k==7||(k>7&&!there(k-6)))continue;const char*e[]={"_a.jpg","_n.jpg","_m.jpg"};for(int j=0;j<3;j++)if(!picture(dir+"/s"+std::to_string(k)+e[j],skin[k][j],j>0))return;}
+ for(int k=0;k<11;k++){if((k==6&&man::ready)||k==7||(k>7&&!there(k-6)))continue;if(!weaponMaps(dir+"/s"+std::to_string(k),skin[k]))return;}
  armP=program(arm_vert,arm_frag);sparkP=program(spark_vert,spark_frag);markP=program(quad_vert,reticle_frag);
  glGenVertexArrays(1,&va);glBindVertexArray(va);glGenBuffers(1,&vb);glBindBuffer(GL_ARRAY_BUFFER,vb);glBufferData(GL_ARRAY_BUFFER,verts.size()*sizeof(Vert),verts.data(),GL_STATIC_DRAW);glGenBuffers(1,&ib);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ib);glBufferData(GL_ELEMENT_ARRAY_BUFFER,index_.size()*4,index_.data(),GL_STATIC_DRAW);
  for(int i=0;i<6;i++)glEnableVertexAttribArray(i);glVertexAttribPointer(0,3,GL_FLOAT,0,36,(void*)0);glVertexAttribPointer(1,4,GL_BYTE,1,36,(void*)12);glVertexAttribPointer(2,4,GL_BYTE,1,36,(void*)16);glVertexAttribPointer(3,2,GL_FLOAT,0,36,(void*)20);glVertexAttribPointer(4,4,GL_UNSIGNED_BYTE,1,36,(void*)28);glVertexAttribPointer(5,4,GL_UNSIGNED_BYTE,1,36,(void*)32);
@@ -140,7 +165,7 @@ static bool curtain=false,layered_=false; // curtain: nobody's hands belong in t
 static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!raid::droneOn&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
 static void pieces(){
  auto one=[&](int mat,int first,int n,int bone){glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,bone);glUniform1i(glGetUniformLocation(armP,"cloth"),mat==6?1:mat==7?2:0);
-  if(passId!=2&&mat!=7)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};
+  if(passId!=2&&mat!=7)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};
  if(man::ready&&man::placed){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,man::viewMats);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),3);glBindVertexArray(man::va_);
   for(auto&p:man::pieces_)if(p.group==2||p.group==4){glUniform1i(glGetUniformLocation(armP,"cloth"),p.mat==5?4:3);if(passId!=2)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,man::own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);glBindVertexArray(va);}
@@ -167,7 +192,7 @@ static void draw(){ // after the world is resolved, before it is developed
   glUniform4f(glGetUniformLocation(armP,"runeState"),clamp(float(rounds[now])/guns[now].mag),refill,runeFlash,waveBlocked?0.f:float(charge)/fullCharge);
   glUniform4f(glGetUniformLocation(armP,"runeTime"),waveGlow,sinf(elapsed*5),float(mastery),sinceShot);
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);const char*nm[]={"sunX","sunY","sunZ"};for(int i=0;i<3;i++)glUniform4fv(glGetUniformLocation(armP,nm[i]),1,rows[i]);
-  glUniform1i(glGetUniformLocation(armP,"skinA"),unitA);glUniform1i(glGetUniformLocation(armP,"skinN"),unitN);glUniform1i(glGetUniformLocation(armP,"skinM"),unitM);glUniform1i(glGetUniformLocation(armP,"armSun"),unitSun);V3 m=(root*pose[0]).at(guns[now].muzzle+V3{0,0,.03f});glUniform4f(glGetUniformLocation(armP,"kiln"),needle,boil,venting,elapsed);glUniform4f(glGetUniformLocation(armP,"flashHeld"),m.x,m.y,m.z,flashNow*(side()?9:now==3?18:13));};
+  glUniform1i(glGetUniformLocation(armP,"skinA"),unitA);glUniform1i(glGetUniformLocation(armP,"skinN"),unitN);glUniform1i(glGetUniformLocation(armP,"armSun"),unitSun);V3 m=(root*pose[0]).at(guns[now].muzzle+V3{0,0,.03f});glUniform4f(glGetUniformLocation(armP,"kiln"),needle,boil,venting,elapsed);glUniform4f(glGetUniformLocation(armP,"flashHeld"),m.x,m.y,m.z,flashNow*(side()?9:now==3?18:13));};
  glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
  
 #ifdef COUNTING

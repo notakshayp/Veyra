@@ -3,7 +3,7 @@
 uniform vec4 contactView;
 uniform float canopyNear; // trees close by take most of the open sky
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
-uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 ownInk;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
+uniform sampler2D skinA,skinN,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 ownInk;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
 float ownShade(vec3 p,vec3 n){
  vec4 q=vec4(p+n*.0022,1.);vec3 s=vec3(dot(sunX,q),dot(sunY,q),dot(sunZ,q))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;
@@ -61,7 +61,7 @@ void main(){
    rough=cloth==4?clamp(n4.z,.46,.79):clamp(n4.z,.72,.98);
    packed_=n4.w;
   }else{
-   vec3 m=texture(skinM,uv).rgb;
+   vec2 m=n4.ba;
    metal=cloth==1?0.:m.g;
    rough=clamp(m.r,mix(.51,.24,metal),.97);
   }

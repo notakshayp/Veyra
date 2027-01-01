@@ -1,3 +1,6 @@
+// A partial mip correction for surfaces reconstructed from a smaller scene.
+// Cutout coverage and wet specular normals keep their conservative footprint.
+uniform float surfaceBias;
 uniform float drawn; // 1: the island as somebody would draw it. Flat paint, two tones of light, ink
 #define pic(m,uv) texture(soils,vec3(uv,m),drawn*4.5)
 uniform sampler2D geoMap,detailMap,elev,biomes,grain,mirrorTex,sceneTex,leaves,shadows,glyph;
@@ -7,7 +10,7 @@ uniform sampler2DArray soils;
 // The camera the reflection was drawn with, which may be a frame old.
 uniform vec3 seenFront,seenSide,seenUp;uniform float seenLens;
 const float stoneMap=0.,stoneN=1.,sodMap=2.,sodN=3.,shingle=4.,shingleN=5.;
-vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){float a=dot(dx,dx),b=dot(dy,dy);return textureLod(soils,vec3(uv,m),max(0.,.5*log2(max(min(a,b),max(a,b)*.04)*1048576.))+drawn*4.5);}
+vec4 picGrad(float m,vec2 uv,vec2 dx,vec2 dy){float a=dot(dx,dx),b=dot(dy,dy);return textureLod(soils,vec3(uv,m),max(0.,.5*log2(max(max(min(a,b),max(a,b)*.04)*1048576.,1.))+surfaceBias)+drawn*4.5);}
 vec4 picLod(float m,vec2 uv,float l){return textureLod(soils,vec3(uv,m),l+drawn*4.5);}
 uniform vec3 eye,side,up,front,sun;
 uniform vec4 viewp,weather,params,other,dive;

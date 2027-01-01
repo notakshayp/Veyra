@@ -111,7 +111,7 @@ void main(){
   wrap=m==6?.45:.32;trans=m==6?.72:.40;gloss=m==6?.05:.025;
  }else{
   if(pass>1.5){color=vec4(1.);return;}
-  vec4 b=texture(barkMap,vec3(uv,float(m)));
+  vec4 b=texture(barkMap,vec3(uv,float(m)),bake>0?0.:surfaceBias);
   n=normalize(N);
   vec3 S=normalize(vec3(-n.z,.001,n.x)),U=vec3(0.,1.,0.);
   n=normalize(n+(S*(b.g*2.-1.)+U*(b.b*2.-1.))*1.1);

@@ -47,8 +47,23 @@ static void op(int code,std::initializer_list<W> a={}){ops.push_back(W(code)|W(a
 static W bits(double d){W w;memcpy(&w,&d,8);return w;}
 enum{Pass=1,EndPass,Pipe,Depth,View,Scissor,VBuf,FBuf,VTex,FTex,VSam,FSam,Draw,DrawIx,BlendC,Mips,CopyT,CopyB,ReadT,Visible,Spatial};
 // ---- Upload space -----------------------------------------------------
-struct Chunk{id<MTLBuffer> b=nil;size_t used=0,size=0;};
+struct Chunk{id<MTLBuffer> b=nil;size_t used=0,size=0;unsigned idle=0;};
 static std::vector<Chunk> space[flights];
+// The initial ASTC, terrain and weapon uploads can fill dozens of pages.
+// Keep the ordinary frame working set warm, then drop cold pages only
+// after their flight slot retires. Large single-use uploads never stay.
+static void recycleUploads(std::vector<Chunk>&pages){
+ size_t n=0;
+ for(auto&c:pages){
+  if(c.size>(4u<<20))continue;
+  if(c.used)c.idle=0;
+  else if(n>=2&&++c.idle>=8)continue;
+  c.used=0;
+  if(&pages[n]!=&c)pages[n]=c;
+  n++;
+ }
+ pages.resize(n);
+}
 static size_t carve(size_t n,__strong id<MTLBuffer>&out){
  auto&s=space[serial%flights];n=(n+255)&~size_t(255);
  for(auto&c:s)if(c.used+n<=c.size){size_t at=c.used;c.used+=n;out=c.b;return at;}
@@ -347,7 +362,7 @@ static void submit(bool present){@autoreleasepool{
  int bad=veyra_stage_run(state,18,ops.data(),ops.size(),shown);if(bad<0){static char m[80];snprintf(m,sizeof m,"RAKT could not draw the frame (%d).",bad);fail(m);}
  gpuMs=state[10]*1e-6f;waitMs=state[11]*1e-6f;ops.clear();[keep removeAllObjects];
  // The oldest frame has finished by now, so its upload space is free again.
- serial++;auto&mine=space[serial%flights];size_t n=0;for(auto&c:mine)if(c.size<=(4u<<20)){c.used=0;if(&mine[n]!=&c)mine[n]=c;n++;}mine.resize(n);
+ serial++;recycleUploads(space[serial%flights]);
 }}
 static void finish(){submit(false);if(veyra_stage_wait(state,18)<0)wrong("a frame failed on the GPU");gpuMs=state[10]*1e-6f;}
 

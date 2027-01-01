@@ -9,7 +9,13 @@ const vec4 cells[21]=vec4[21](vec4(0,0,512,256),vec4(512,0,512,256),vec4(0,256,5
  vec4(0,768,256,256),vec4(256,768,256,256),vec4(512,768,256,256),vec4(1024,512,512,512),vec4(1536,512,512,512));
 void main(){
  vec4 c=cells[clamp(kind,0,20)];
- vec4 leaf=texture(coverTex,(c.xy+clamp(uv,.006,.994)*c.zw)/vec2(2048.,1024.),pass>.5?0.:mesh==6?-.18:-.68);
+ // Clamp inside the selected cell by the footprint, not just a fraction
+ // of one base texel. Preserve gradients when filtering against the margin.
+ vec2 gx=dFdx(uv),gy=dFdy(uv);
+ vec2 pad=clamp(.65*(abs(gx)+abs(gy)),vec2(.006),vec2(.18));
+ vec2 atlasSize=vec2(2048.,1024.),unitUV=c.zw/atlasSize;
+ float filterWidth=pass>.5?1.:mesh==6?.883:.70;
+ vec4 leaf=textureGrad(coverTex,(c.xy+clamp(uv,pad,1.-pad)*c.zw)/atlasSize,gx*unitUV*filterWidth,gy*unitUV*filterWidth);
  if(mesh==7&&any(greaterThan(abs(uv-.5),vec2(.495))))discard;
  float grain_=fract(rnd(gl_FragCoord.xy)+frameId*.61803399);
  if(pass>1.5){if(leaf.a<.5)discard;color=vec4(1.);return;}

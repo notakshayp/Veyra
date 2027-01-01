@@ -25,6 +25,21 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  wantSpatial=spatialWas;player.quality=savedQuality;savePath=path;
 }
 {
+ armed::Picture slopes{2,1,{1,2,3,4,5,6,7,8}},maps{2,1,{17,18,19,20,21,22,23,24}};
+ expect(armed::packWeapon(slopes,maps)&&slopes.px==std::vector<unsigned char>({1,2,17,18,5,6,21,22}),"Weapon packing retains both slopes, roughness and metalness");
+ maps.w=1;maps.h=2;
+ expect(!armed::packWeapon(slopes,maps),"Mismatched weapon map dimensions fail before upload");
+ expect(surfaceMipBias(2560,2560)==0&&surfaceMipBias(0,1)==0&&surfaceMipBias(920,1440)<0&&surfaceMipBias(300,1440)==-.45f,"Detail correction is bounded and disabled at native size");
+#ifdef VEYRA_RAKT
+ std::vector<gpu::Chunk> pages(6);
+ for(auto&c:pages)c.size=4u<<20;
+ pages.back().size=12u<<20;
+ gpu::recycleUploads(pages);bool oversized=pages.size()==5;
+ for(int i=0;i<7;i++){pages.back().used=128;gpu::recycleUploads(pages);}
+ expect(oversized&&pages.size()==3&&pages.back().idle==0,"Cold upload pages expire while active pages and two spares survive");
+#endif
+}
+{
  float saved[cam::Dials];memcpy(saved,cam::dial,sizeof saved);
  bool ok=true;
  for(int i=0;i<cam::Looks;i++){

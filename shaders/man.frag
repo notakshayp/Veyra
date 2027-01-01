@@ -1,6 +1,6 @@
 // Cloth, webbing, leather and skin in the light of the island.
 in vec3 world,nrm,tng,gone,cast_,sewn;in vec2 uv;in float flip_,shelter;out vec4 color;
-uniform sampler2D skinA,skinN,skinM;uniform vec4 ownInk;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: material slot + 1 for what is dyed; round the eyes the skin is left alone
+uniform sampler2D skinA,skinN;uniform vec4 ownInk;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: material slot + 1 for what is dyed; round the eyes the skin is left alone
 vec3 sheen(vec3 R,float rough,vec3 dir,float open){
  float e=.06+rough*.9;vec3 zenith=ambient()*1.25,sky=mix(horizon(R),zenith,smoothstep(0.,.55,R.y)),ground=(dir*max(sun.y,0.)*.55*open+ambient())*vec3(.115,.110,.075);
  return mix(ground,mix(sky,ambient()*1.05,rough*.75),smoothstep(-e,e,R.y+.04));}
@@ -26,7 +26,7 @@ void main(){
    rough=id>7.5?clamp(n4.z,.21,.32):id>6.5?clamp(n4.z,.44,.86):
          id>4.5?clamp(n4.z,.46,.79):mix(clamp(n4.z,.72,.98),clamp(n4.z,.28,.55),metal);
    occ=n4.w;
-  }else{vec3 m=texture(skinM,uv).rgb;rough=m.r;metal=m.g;occ=sat(shelter*1.02);}
+  }else{vec2 m=n4.ba;rough=m.r;metal=m.g;occ=sat(shelter*1.02);}
   rough=clamp(rough,.16,1.);
  }
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
