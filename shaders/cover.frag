@@ -24,7 +24,7 @@ void main(){
   vec3 green=kind==3?vec3(.078,.112,.040):vec3(.078,.112,.035);
   col=mix(green,vec3(.335,.250,.122),ripe);col=mix(col,vec3(.40,.30,.155),leaf.b*.8);
   col=mix(col,tint.rgb*1.24,smoothstep(30.,215.,dist)*.80+.05);
-  col*=.36+1.28*leaf.g;
+  col*=.16+1.66*leaf.g;
   ao=mix(.50+.50*y,1.,.40*smoothstep(20.,120.,dist));
  }else{
   col=leaf.rgb*leaf.rgb*tint.rgb;
@@ -33,7 +33,13 @@ void main(){
    if(kind==17){gloss=.10+.2*wet;film=.03;}else if(kind==18){gloss=.01;wrap=.35;}
    // Relief from the painting's own light and dark.
    float l=dot(leaf.rgb,vec3(.4));n=normalize(n+vec3(dFdx(l),0.,dFdy(l))*1.1*(1.-smoothstep(4.,12.,dist)));
-  }else if(mesh==6){trans=.55;ao=mix(ao,1.,.3);}
+  }else if(mesh==6){
+   // A flower head is round, with a lit side and a far one, and its petals
+   // stand off from each other.
+   trans=.50;ao=mix(ao,1.,.3)*mix(.66,1.,smoothstep(.05,.60,y));float near_=1.-smoothstep(5.,16.,dist);
+   n=normalize(n*.75+side*(uv.x-.5)*(dFdx(uv.x)<0.?-1.5:1.5)-front*.25);
+   float l=dot(leaf.rgb,vec3(.4));n=normalize(n+(side*dFdx(l)+vec3(0.,dFdy(l),0.))*2.2*near_);
+  }
   else if(mesh==3){trans=.60;ao=.30+.70*ao*(.45+.55*y);}
   else{ao=.36+.64*ao;trans=.28;}
  }

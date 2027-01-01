@@ -102,11 +102,13 @@ void main(){
   green=mix(green,green.yyz*vec3(.92,1.04,.9),.35*r.y);
   vec3 dry=reed?vec3(.30,.215,.095):wood?vec3(.20,.165,.070):mix(vec3(.36,.285,.135),vec3(.27,.185,.085),q.y);
   float ripe=smoothstep(.30,.96,age+(stalk?.35:0.)+.12*(q.w-.5));
-  vec3 c=mix(green,dry,ripe)*(.84+.56*r.z);
+  vec3 c=mix(green,dry,ripe)*1.12;
   if(stalk)c=mix(c,vec3(.40,.30,.155)*(.8+.4*r.x),head);
   c=mix(c,turf*1.22,max(mix(.30,.92,smoothstep(14.,reach,dist)),(1.-solid)*.55));
+  // No two neighbours are equally light: that is what makes them blades and not a wash.
+  c*=mix(1.,.52+.96*r.z,mix(1.,.55,smoothstep(12.,40.,dist)));
   tint=vec4(c,1.);
-  ao=mix(.62+.38*smoothstep(0.,.5,t),1.,.35*smoothstep(10.,45.,dist))*(1.-.35*crush);
+  ao=mix(.38+.62*smoothstep(0.,.62,t),1.,.30*smoothstep(14.,50.,dist))*(1.-.35*crush);
   attr=vec4(ripe,ao,t,dist);uv=vec2(sideways,t);
  }else if(mesh==2){
   // Tufts painted on crossed cards carry the meadow into the distance.

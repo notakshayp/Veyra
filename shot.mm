@@ -54,7 +54,7 @@ static void save(const std::string& name){
  auto scaled=[&](CGImageRef im,int w,int h,CGInterpolationQuality q){
   CGContextRef c=CGBitmapContextCreate(0,w,h,8,w*4,cs,kCGImageAlphaNoneSkipLast);CGContextSetInterpolationQuality(c,q);
   CGContextDrawImage(c,CGRectMake(0,0,w,h),im);CGImageRef r=CGBitmapContextCreateImage(c);CGContextRelease(c);return r;};
- CGImageRef small=scaled(full,1600,1600*height/width,kCGInterpolationHigh);write(small,outDir+"/"+name+".jpg",CFSTR("public.jpeg"));CGImageRelease(small);
+ const int wide=getenv("FULL")?width:1600;CGImageRef small=scaled(full,wide,wide*height/width,kCGInterpolationHigh);write(small,outDir+"/"+name+".jpg",CFSTR("public.jpeg"));CGImageRelease(small);
  if(cropBox[2]>0){
   CGImageRef part=CGImageCreateWithImageInRect(full,CGRectMake(cropBox[0]*width,cropBox[1]*height,cropBox[2]*width,cropBox[3]*height));
   CGImageRef big=scaled(part,2*(int)CGImageGetWidth(part),2*(int)CGImageGetHeight(part),kCGInterpolationNone);

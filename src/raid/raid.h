@@ -242,7 +242,7 @@ static void tick(float dt,bool replica=false){
  if(replica&&phase!=Quiet_&&phase!=Dead){
   radio(dt);progress(dt);return;
  }
- easeTop=player.quality==2?.88f:player.quality==1?.87f:.95f;
+ easeTop=player.quality==2?.72f:player.quality==1?.87f:.95f;
  if(phase==Camp||phase==Crossing||phase==Heart){
   auto&D=director;auto&mouth=hollows::site[lair];
   D.mouth=len(player.x-mouth.x,player.z-mouth.z)<85;

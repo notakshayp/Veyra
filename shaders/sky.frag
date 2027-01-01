@@ -43,7 +43,7 @@ vec3 stormOver(vec3 sky,vec3 d){
  sky*=1.-(.26+.36*rise*exp(-sq(side_/3400.))*smoothstep(-.9,.8,facing_))*stormEye.w*mix(.6,1.,day);
  float along=dot(c,way)/flat_;const float R=2250.;if(abs(side_)>R)return sky;float half_=sqrt(R*R-side_*side_)/flat_;
  float t0=max((base-ht)/d.y,along-half_),t1=min((base+tall-ht)/d.y,along+half_);if(t1<=t0||d.y<.004)return sky;
- int n=pass>.5?4:quality<.5?6:quality<1.5?9:14;t1=min(t1,t0+1900.);float dt=(t1-t0)/float(n),j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
+ int n=pass>.5?4:quality<.5?6:9;t1=min(t1,t0+1900.);float dt=(t1-t0)/float(n),j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  float through=1.,depth_=0.;vec3 sum=vec3(0.),L=lightVec();vec3 to=normalize(vec3(L.x,.22,L.z))*170.;vec2 hit=stormNow.yw-stormEye.xz;
  for(int i=0;i<n;i++){
   float t=t0+(float(i)+j)*dt;vec3 q=eye+d*t-vec3(stormEye.x,base,stormEye.z);float lie_,none_;float in_=massAt(q,pass>.5?0.:1.,lie_);if(in_<=0.)continue;
@@ -89,7 +89,7 @@ void main(){later=uvec4(0u);
   if(h>.012){
    const float base=1470.;float tall=mix(640.,330.,clouds*clouds),edge=.690-clouds*.268;
    float t0=max(0.,(base-ht)/h),t1=(base+tall-ht)/h;t1=min(t1,t0+5200.);
-   int n=pass>.5?3:quality<1.5?5:7;float dt=(t1-t0)/float(n);
+   int n=pass>.5?3:5;float dt=(t1-t0)/float(n);
    float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
    float through=1.;vec3 L=lightVec();vec2 lean_=L.xz/max(L.y,.16);
    // Forward scattering lights the rims, back scattering the far side.

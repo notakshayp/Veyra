@@ -249,14 +249,16 @@ void main(){later=uvec4(0u);
   // a hand to a few strides wide: feather moss, bright cushions, dark star
   // moss, dry golden moss and pale reindeer lichen where little else will grow.
   float kindA=strew2(p,2.9,11.).x+.30*(d.r-.6)+.22*(c.b-.5),kindB=strew2(p.yx+31.,4.3,17.).y+.26*(d.g-.4)+.20*(c.r-.6),kindC=strew2(p+77.,1.7,7.).x+.24*(d.b-.5);
-  float cushy=smoothstep(.02,.07,kindA)*smoothstep(-.25,.15,lush-.25),star=smoothstep(.03,.08,kindB)*(1.-cushy),gold=smoothstep(-.03,-.09,kindA)*(1.-star)*(1.-.75*lush),pale=smoothstep(.05,.10,kindC)*smoothstep(.75,.25,lush)*(1.-cushy)*(1.-star);
+  float cushy=smoothstep(-.03,.15,kindA)*smoothstep(-.25,.15,lush-.25),star=smoothstep(-.02,.15,kindB)*(1.-cushy),gold=smoothstep(.02,-.16,kindA)*(1.-star)*(1.-.75*lush),pale=smoothstep(.02,.17,kindC)*smoothstep(.75,.25,lush)*(1.-cushy)*(1.-star);
   float n2=n0*(1.-.65*woodland)*smoothr(60.,26.,dist);
   // Each kind weighs the three grains differently: cushions are round and
   // large, star moss is all points, lichen is a sponge of pale branches.
   float pile=h1.g*(.42+.26*cushy-.20*star-.14*pale)+h2.b*(.34-.14*cushy+.04*star+.20*pale)+h3.g*(.24-.12*cushy+.16*star-.06*pale),low=smoothstep(.25,.50,pile+swell_);
   {vec3 own=meadow;float g0=.55+.75*low;
-   own=mix(own,vec3(.076,.092,.026)*g0,.70*cushy);own=mix(own,vec3(.032,.050,.021)*(g0+.25*h3.r),.70*star);
-   own=mix(own,vec3(.118,.090,.036)*g0,.62*gold);own=mix(own,vec3(.122,.121,.088)*(.50+.70*low),.62*pale);meadow=mix(meadow,own,n2);}
+   own=mix(own,vec3(.070,.086,.030)*g0,.55*cushy);own=mix(own,vec3(.040,.055,.024)*(g0+.25*h3.r),.55*star);
+   own=mix(own,vec3(.098,.082,.040)*g0,.42*gold);own=mix(own,vec3(.096,.097,.066)*(.50+.70*low),.36*pale);meadow=mix(meadow,own,n2);}
+  // Where grass stands, what is under it lies in its shade.
+  meadow*=1.-.42*textureLod(floraMap,(p+4096.)/8192.,0.).a*n0*(1.-woodland);
   meadow*=mix(1.,.52+.86*low+.30*(h3.b-.5),n0*.86);
   meadow=mix(meadow,meadow*mix(vec3(1.10,.93,.74),vec3(.86,1.08,.80),smoothstep(.35,.65,h2.r)),n0*.7);
   turfN+=n0*vec2(h1.r-.6,h1.b-.5)*.9+n1*(vec2(h2.r-.6,h2.g-.4)*1.5+vec2(h3.r-.6,h3.g-.4)*1.0);

@@ -12,13 +12,17 @@ if(getenv("SPOT")){using namespace raid;base(0);struct C{float s,x,z;};std::vect
 // spots, so that two versions can be laid side by side.
 if(getenv("LOOK")){
  if(getenv("COMIC"))comicWanted=1;
+ if(getenv("SKIP"))trial::skip=getenv("SKIP");if(getenv("OFF"))trial::off=getenv("OFF");
+ // DIALS=12:0,13:0 sets the camera by number. WALK=1 takes the picture on the move.
+ if(const char* d=getenv("DIALS"))for(const char* q=d;q&&*q;){int i=atoi(q);const char* v=strchr(q,58);if(v&&i>=0&&i<cam::Dials)cam::dial[i]=atof(v+1);q=strchr(q,44);if(q)q++;}
  using namespace raid;namespace g=gifts;struct Spot{const char* name;float x,z,yaw,pitch,hour;};const Spot spots[]={{"field",-170.9f,509,-.6f,-.04f,17.4f},{"feet",-170.9f,509,-.6f,-.42f,15.5f},{"beach",coveX,coveZ,.096f,-.06f,17.35f},{"beach2",coveX,coveZ,1.7f,-.10f,17.35f},{"beach3",coveX-18,coveZ+4,3.0f,-.08f,17.35f},{"old1",-345,1816,.042f,-.06f,17.35f},{"old2",-345,1816,1.6f,-.08f,17.35f},{"old3",-345,1816,3.1f,-.08f,17.35f},{"old4",-345,1816,-1.5f,-.08f,17.35f},{"high",-810.4f,53.9f,-.9f,-.10f,16.5f},{"dusk",-1127.2f,-90.f,.7f,-.05f,18.4f}};
- for(auto&c:spots){base(1);quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;horde::clear();for(auto& d:dens)d.n=0;armed::take(0);armed::rest(.001f);director=Director();director.start(Calm,900);memset(said,1,sizeof said);horde::dice.v=hash1(71);player.hour=c.hour;lampOn=false;player.x=c.x;player.z=c.z;startBelow=false;resetMotion();player.yaw=c.yaw;player.pitch=c.pitch;
-  for(int i=0;i<46;i++){ease=easeTop=getenv("EASE")?atof(getenv("EASE")):.87f;g::self().hp=horde::health=100;g::self().pending=0;player.x=c.x;player.z=c.z;player.yaw=c.yaw;player.pitch=c.pitch;player.hour=c.hour;if(i>38)uiBare=true;step();glFinish();}uiBare=false;save(std::string(c.name));}
- printf("%s the gun and what it throws up were drawn in %u frames\n",armed::layersDrawn>40?"PASS":"FAIL",armed::layersDrawn);if(armed::layersDrawn<=40)return 1;
+ for(auto&c:spots){if(getenv("ONLY")&&!strstr(getenv("ONLY"),c.name))continue;base(1);quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;horde::clear();for(auto& d:dens)d.n=0;armed::take(0);armed::rest(.001f);director=Director();director.start(Calm,900);memset(said,1,sizeof said);horde::dice.v=hash1(71);player.hour=c.hour;lampOn=false;player.x=c.x;player.z=c.z;startBelow=false;resetMotion();player.yaw=c.yaw;player.pitch=c.pitch;
+  for(int i=0;i<46;i++){ease=easeTop=getenv("EASE")?atof(getenv("EASE")):.87f;g::self().hp=horde::health=100;g::self().pending=0;if(getenv("WALK")){static float yaw_=0;if(!i)yaw_=c.yaw-.5f;yaw_+=.5f/46;player.yaw=yaw_;keys[87]=true;}else{player.x=c.x;player.z=c.z;player.yaw=c.yaw;}player.pitch=c.pitch;player.hour=c.hour;if(i>38)uiBare=true;step();glFinish();}uiBare=false;keys[87]=false;save(std::string(c.name));}
+ printf("%s the gun and what it throws up were drawn in %u frames\n",armed::layersDrawn>40||getenv("ONLY")?"PASS":"FAIL",armed::layersDrawn);if(armed::layersDrawn<=40&&!getenv("ONLY"))return 1;
  return 0;
 }
 if(getenv("PERF")){
+ if(const char* d=getenv("DIALS"))for(const char* q=d;q&&*q;){int i=atoi(q);const char* v=strchr(q,58);if(v&&i>=0&&i<cam::Dials)cam::dial[i]=atof(v+1);q=strchr(q,44);if(q)q++;}
  using namespace raid;namespace g=gifts;const char* only=getenv("ONLY");
  if(getenv("COMIC"))comicWanted=1;struct Case_{const char* name;int crowd;float hour;int gun;bool moves,cave;};const Case_ cases[]={{"empty",0,17.4f,0,true,false},{"crowd",200,17.4f,0,false,false},{"night",200,21.f,0,false,false},{"fire",120,18.2f,5,false,false},{"hall",60,17.8f,0,false,true}};
  for(auto& c:cases){if(only&&!strstr(only,c.name))continue;

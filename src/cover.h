@@ -256,7 +256,10 @@ static void makeMeshes(){
  for(int s=0;s<rockShapes;s++){Boulder b=boulder(s);for(int l=0;l<3;l++)rockModel(models[Rock+3*s+l],b,res[l]);}
 }
 // ----------------------------------------------------------------- atlas
-constexpr int AW=2048,AH=1024;
+// Painted at twice the size the cells are laid out in, so that a petal is still
+// a petal at arm's length.
+constexpr int fine=2,AW=2048*fine,AH=1024*fine;
+inline Rect cellAt(int c){Rect r=cells[c];return {r.x*fine,r.y*fine,r.w*fine,r.h*fine};}
 static unsigned char* paint;
 struct Ink{float r,g,b;};
 inline Ink operator*(Ink a,float s){return {a.r*s,a.g*s,a.b*s};}
@@ -269,6 +272,7 @@ inline void dab(int x,int y,Ink c,float a){
  t[3]=mx(t[3],255*a);
 }
 static void stroke(float x,float y,float X,float Y,float r0,float r1,Ink a,Ink b){
+ x*=fine;y*=fine;X*=fine;Y*=fine;r0*=fine;r1*=fine;
  float dx=X-x,dy=Y-y,l=mx(1e-4f,dx*dx+dy*dy),R=mx(r0,r1)+1;
  int x0=fl(mn(x,X)-R),x1=fl(mx(x,X)+R)+1,y0=fl(mn(y,Y)-R),y1=fl(mx(y,Y)+R)+1;
  for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){
@@ -278,13 +282,14 @@ static void stroke(float x,float y,float X,float Y,float r0,float r1,Ink a,Ink b
 }
 // A pointed or rounded leaf, darker on one half and pale along the rib.
 static void leaf(float x,float y,float a,float L,float W,Ink c,float blunt=1){
+ x*=fine;y*=fine;L*=fine;W*=fine;
  float dx=cos(a),dy=sin(a);int R=int(L+W)+2;
  for(int j=-R;j<=R;j++)for(int i=-R;i<=R;i++){
   float X=fl(x)+i,Y=fl(y)+j,u=((X-x)*dx+(Y-y)*dy)/L,v=(Y-y)*dx-(X-x)*dy;
   if(u<0||u>1||absf(v)>W+1)continue;
   float w=W*pow(mx(0,(float)sin(PI*pow(u,.62f))),blunt),d=w-absf(v);
   if(d<-.5f)continue;
-  float rib=1-sm(.3f,1.3f,absf(v));
+  float rib=1-sm(.3f*fine,1.3f*fine,absf(v));
   dab(int(X),int(Y),c*(.80f+.28f*(v>0)+.35f*rib),d+.5f);
  }
 }
@@ -294,7 +299,7 @@ static void blade(float x,float h,float lean,float curl,float w,Ink a,Ink b,int 
  for(int i=1;i<=n;i++){float t=i/float(n),X=x+lean*t+curl*t*t*t,Y=h*(t-.16f*sq(t)*absf(curl)/mx(40,h));
   stroke(px,py,X,Y,w*(1-.8f*(t-1.f/n)),w*(1-.8f*t),blend(a,b,t-1.f/n),blend(a,b,t));px=X;py=Y;}
 }
-static void begin(int c){clipTo=cells[c];}
+static void begin(int c){clipTo=cellAt(c);}
 static void paintTuft(int c,U key,int count,float dry,float tall,float w,bool heads){
  // Red is ripeness, green lightness, blue marks seed heads. The shader
  // colours them to suit the season and the ground they stand on.
@@ -361,13 +366,21 @@ static void paintAtlas(){
   begin(Yellow);blade(64,200,-6,8,1.4f,st,st);for(int k=0;k<3;k++)leaf(64,26+30*k,k%2?.6f:2.5f,30,6,{.26f,.38f,.13f});for(int k=0;k<11;k++){float a=k*TAU/11+.2f*r.next();leaf(66,208,a,21,5.5f,Ink{.88f,.68f,.08f}*(.85f+.25f*r.next()),.5f);}stroke(66,208,67,209,5,5,{.72f,.48f,.05f},{.72f,.48f,.05f});
   begin(Harebell);blade(64,190,12,14,1.1f,st,{.36f,.40f,.22f});for(int k=0;k<4;k++){float x=66+(k%2?18:-13)+k*3,y=226-k*30;stroke(70,y-6,x,y+4,.8f,.7f,st,st);for(int i=0;i<5;i++)leaf(x,y+4,-PI/2+(i-2)*.30f,24,5.2f,Ink{.42f,.44f,.78f}*(.82f+.3f*r.next()),.45f);}
   begin(Daisy);blade(64,196,5,-6,1.4f,st,st);for(int k=0;k<4;k++)leaf(64,14+18*k,k%2?.45f:2.7f,26,5,{.25f,.36f,.14f});for(int k=0;k<17;k++){float a=k*TAU/17;leaf(64,206,a,23,3.7f,Ink{.88f,.88f,.84f}*(.88f+.14f*r.next()),.45f);}stroke(64,206,64.5f,206,6.5f,6.5f,{.85f,.62f,.10f},{.70f,.47f,.06f});
-  begin(Orchid);blade(64,240,3,4,1.9f,st,{.42f,.30f,.30f});for(int k=0;k<4;k++)leaf(64,6+10*k,k%2?.75f:2.3f,58-7*k,9,{.27f,.40f,.16f});for(int k=0;k<30;k++){float t=k/30.f,a=k*2.4f,x=66+cos(a)*15*(1-.55f*t),y=128+t*112;for(int i=0;i<4;i++)leaf(x,y,a+(i-1.5f)*.8f,11*(1-.4f*t),3.6f,blend({.60f,.30f,.52f},{.76f,.52f,.70f},r.next()),.5f);}
+  begin(Orchid);blade(64,240,3,4,1.9f,st,{.42f,.30f,.30f});for(int k=0;k<4;k++)leaf(64,6+10*k,k%2?.75f:2.3f,58-7*k,9,{.27f,.40f,.16f});
+  // A spike of separate flowers, the far side first and in shade: each has its
+  // own shadow, five petals paler at the rim, and a dark spotted throat.
+  {struct F{float t,a;};F f_[26];for(int k=0;k<26;k++)f_[k]={k/26.f,k*2.39996f};std::sort(f_,f_+26,[](const F&p,const F&q){return sin(p.a)>sin(q.a);});
+   for(auto&f:f_){float near_=.5f-.5f*(float)sin(f.a),young=sm(.72f,1,f.t),x=65+cos(f.a)*14.5f*(1-.70f*f.t),y=112+f.t*128-3*near_,R=(8.2f-4.9f*f.t)*(.80f+.4f*r.next()),lit=mix(.66f,1.f,near_)*(.88f+.24f*r.next());
+    stroke(65,y-4,x,y,.9f,.7f,st,st);stroke(x,y-1.5f,x+.5f,y-1.5f,R*.40f,R*.40f,{.34f,.20f,.33f},{.34f,.20f,.33f});
+    Ink in=Ink{.74f,.47f,.69f}*lit,out=blend({.92f,.74f,.88f},{.98f,.87f,.94f},r.next())*lit;if(young>.3f){in=blend(in,{.38f,.36f,.26f},young);out=blend(out,{.50f,.47f,.36f},young);}
+    float turn_=r.next()*.6f;for(int i=0;i<5;i++){float a=turn_+i*TAU/5;leaf(x,y,a,R,R*.34f,in,.55f);stroke(x+cos(a)*R*.55f,y+sin(a)*R*.55f,x+cos(a)*R*.86f,y+sin(a)*R*.86f,R*.10f,R*.13f,out,out);}
+    stroke(x,y,x+.3f,y,R*.16f,R*.16f,{.34f,.12f,.30f},{.34f,.12f,.30f});}}
   begin(Umbel); // Angelica and yarrow: rays from one point, each with a flat head of tiny white flowers.
   blade(64,150,3,3,1.8f,st,{.36f,.44f,.20f});leaf(63,46,2.45f,40,12,{.24f,.38f,.13f});leaf(64,74,.65f,36,11,{.27f,.41f,.15f});
   // The head is a loose dome seen from a little above: small clusters with air
   // between them, the far ones first and dimmer, the near ones lower.
   for(int k=0;k<31;k++){float f=k/30.f,a=k*2.39996f+.5f*r.next(),q=__builtin_sqrtf(mn(1.f,(k*7%31+.5f)/31)),deep=1-2*f,X=66+(46*q+4*r.next())*(float)cos(a),Y=200+15*deep+11*(1-q*q)+5*(r.next()-.5f),lit=mix(.98f,.74f,sm(-.6f,1,deep))*(.92f+.10f*r.next()),R=4.2f+2.6f*r.next();
-   stroke(66,152,X,Y-2,.8f,.5f,{.30f,.41f,.18f},{.40f,.49f,.25f});
+   if(k%3==0)stroke(66,152,X,Y-2,.55f,.35f,{.27f,.36f,.17f},{.36f,.44f,.23f}); // a few rays, with air between
    for(int m=0;m<15;m++){float b=r.next()*TAU,p=R*__builtin_sqrtf(r.next()),x=X+cos(b)*p,y=Y+.62f*(float)sin(b)*p,g=lit*(.70f+.22f*r.next()+.08f*(float)sin(b));stroke(x,y,x+.5f,y+.4f,1.15f,.8f,{g*.97f,g,g*.91f},{g*.95f,g*.98f,g*.87f});}}}
  float x,y;
  {begin(Leaves);RNG r{67};for(int k=0;k<120;k++){fallen(r,106,x,y);leaf(x+128,y+128,r.next()*TAU,8+5*r.next(),2.8f+1.4f*r.next(),blend({.24f,.17f,.10f},r.next()<.25f?Ink{.46f,.36f,.15f}:Ink{.36f,.26f,.16f},r.next()),.7f);}}
@@ -391,7 +404,7 @@ static unsigned char* shrinkAtlas(const unsigned char* a,int w,int h,int level){
   float c[4]={};for(int k=0;k<4;k++){auto t=a+4*((2*j+(k>>1))*w+2*i+(k&1));float q=t[3]+.75f;c[3]+=t[3];for(int z=0;z<3;z++)c[z]+=t[z]*q;}
   auto t=o+4*(j*(w/2)+i);float q=c[3]+3;for(int z=0;z<3;z++)t[z]=mn(255,c[z]/q+.5f);t[3]=c[3]*.25f+.5f;}
  for(int c=0;c<Cells;c++){
-  static float goal[Cells];Rect f=cells[c],r{f.x>>level,f.y>>level,f.w>>level,f.h>>level};
+  static float goal[Cells];Rect f=cellAt(c),r{f.x>>level,f.y>>level,f.w>>level,f.h>>level};
   if(level==1){int n=0;for(int j=0;j<f.h;j++)for(int i=0;i<f.w;i++)n+=paint[4*((f.y+j)*AW+f.x+i)+3]>=128;goal[c]=n/float(f.w*f.h);}
   float lo=.4f,hi=5;
   for(int it=0;it<8;it++){float s=(lo+hi)*.5f;int n=0;for(int j=0;j<r.h;j++)for(int i=0;i<r.w;i++)n+=o[4*((r.y+j)*(w/2)+r.x+i)+3]*s>=128;(n/float(r.w*r.h)<goal[c]?lo:hi)=s;}

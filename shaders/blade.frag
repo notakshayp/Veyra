@@ -5,7 +5,7 @@ out vec4 color;
 void main(){
  if(pass>1.5){color=vec4(1.);return;}
  float ripe=attr.x,ao=attr.y,t=attr.z,dist=attr.w,edge=abs(uv.x),close=1.-smoothstep(5.,18.,dist);
- vec3 col=tint.rgb*mix(1.,.60+.60*t,.55+.45*close);
+ vec3 col=tint.rgb*mix(1.,.50+.84*t,.60+.40*close);
  col*=1.+.30*front_(world.xz,time)*smoothstep(.05,.4,wind)*t*(1.-wet*.6); // leaning blades turn their pale side up
  // A folded midrib, faint veins and a drier rim, visible at arm's length.
  col*=1.+close*(.14*(1.-smoothstep(.02,.2,edge))-.09*edge+.05*sin(uv.x*23.));

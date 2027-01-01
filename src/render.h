@@ -378,7 +378,7 @@ auto&p=player;
 #endif
  
   // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
-  const float least=worn()?.66f:easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  const float least=worn()?(p.quality==2?.58f:.66f):easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
   if(span>.45f&&shown>9&&late>.5f*shown&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__

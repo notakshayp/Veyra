@@ -20,7 +20,7 @@ static void init(){
  }
  glBindVertexArray(0);
  glGenTextures(1,&atlasT);glActiveTexture(GL_TEXTURE0+48);glBindTexture(GL_TEXTURE_2D,atlasT);
- unsigned char* pic=paint;int w=AW,h=AH;constexpr int top=6;
+ unsigned char* pic=paint;int w=AW,h=AH;constexpr int top=7;
  for(int l=0;l<=top;l++){
   glTexImage2D(GL_TEXTURE_2D,l,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pic);
   if(l==top)break;
