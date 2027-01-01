@@ -13,13 +13,25 @@ void main(){
  if(ship||lab){
   paint=shade_<.25?wood:shade_<.45?vec3(.030,.034,.036):shade_<.63?vec3(.50,.085,.018):shade_<.82?vec3(.20,.205,.205):vec3(.56,.55,.50);
   float grime=smoothstep(.48,.80,weather+.14*(fine-.5));paint*=mix(1.,.62,grime*(lab?1.:.55));gloss=ship?.5:.12;
-  if(lab){ // rain has run down the concrete for years, and hands have been on the door
-   float run=lump(vec3(sewn.x*9.,sewn.y*.9,sewn.z*9.)),low=smoothstep(1.1,.0,sewn.y);paint=mix(paint,paint*vec3(.52,.45,.34),.75*smoothstep(.52,.74,run*.7+low*.32));
-   float smear=smoothstep(.765,.80,lump(sewn*vec3(5.,3.2,5.)+4.)*.75+.25*lump(sewn*vec3(31.,9.,31.)))*smoothstep(2.0,1.0,sewn.y)*smoothstep(3.1,1.6,length(sewn.xz));paint=mix(paint,vec3(.060,.0042,.0034),smear*.92);gloss=mix(gloss,.55,smear);}
+  if(lab&&shade_>0.){ // poured between planks a lifetime ago, and left alone since
+   float plank=sewn.y/.24,seam=1.-smoothstep(.0,.055,abs(fract(plank)-.5)-.445),board=rnd(vec2(floor(plank),floor(dot(sewn.xz,vec2(.31,.27)))));bool wall_=abs(N.y)<.5;
+   paint=mix(vec3(.185,.178,.158),vec3(.115,.112,.102),smoothstep(.30,.72,weather));if(wall_)paint*=(.86+.24*board)*(1.-.35*(1.-seam));
+   float run=lump(vec3(sewn.x*7.,sewn.y*.55,sewn.z*7.)),thin=lump(vec3(sewn.x*23.,sewn.y*1.3,sewn.z*23.)),top_=smoothstep(.4,2.75,sewn.y);
+   paint*=1.-.62*smoothstep(.46,.70,run*.68+thin*.32)*(wall_?mix(.45,1.,top_):.5);                                   // black where rain runs
+   float crack=abs(lump(sewn*vec3(1.7,1.1,1.7)+3.)+.35*lump(sewn*vec3(6.,4.,6.))-.68);paint*=1.-.75*(1.-smoothstep(.0,.014,crack));
+   float damp_=.55*smoothstep(1.3,.0,sewn.y)+.62*smoothstep(1.9,2.75,sewn.y)+(wall_?0.:.55)+.30*(1.-smoothstep(.0,.05,crack)),spot=lump(sewn*2.3+11.)*.55+lump(sewn*7.9)*.30+fine*.15,moss=smoothstep(.62,.80,spot*.78+damp_*.52);
+   vec3 green=mix(vec3(.026,.043,.008),vec3(.105,.120,.020),lump(sewn*31.)*.6+.4*fine);paint=mix(paint,green*(.75+.5*lump(sewn*90.)),moss);
+   float lichen=smoothstep(.735,.765,lump(sewn*5.3+40.)*.7+.3*lump(sewn*19.))*(1.-moss);paint=mix(paint,vec3(.34,.33,.22),.55*lichen);gloss=.05*(1.-moss);}
  }else paint*=.63+.48*weather+.14*fine;
  if(shade_<0.){
   paint=vec3(.006,.008,.010);gloss=.9;
-  if(shade_<-.55){float line=.6+.4*sin(sewn.y*520.),text=step(.55,rnd(floor(sewn.yz*vec2(46.,60.))))*step(.4,fract(sewn.y*23.));own=vec3(.10,.62,.52)*(.10+.55*text)*line;} // a screen nobody has switched off
+  if(shade_<-.86){ // leaves and grass, each a little its own colour
+   float own_=rnd(floor(sewn.xz*17.)+floor(sewn.y*13.)),dry=smoothstep(.72,.95,rnd(floor(sewn.zx*9.)+7.));paint=mix(mix(vec3(.022,.046,.008),vec3(.075,.108,.018),own_),vec3(.16,.125,.045),dry*.7);gloss=.06;}
+  else if(shade_<-.70){ // plate steel, rusted through its last coat of paint
+   float r1=lump(sewn*vec3(3.,2.2,3.))*.6+lump(sewn*vec3(13.,9.,13.))*.4,streak=lump(vec3(sewn.x*26.,sewn.y*1.1,2.)),rusty=smoothstep(.34,.60,r1*.7+streak*.32+.12*smoothstep(1.2,.0,sewn.y));
+   paint=mix(vec3(.060,.072,.062),mix(vec3(.040,.017,.009),vec3(.150,.058,.022),lump(sewn*41.)*.7+.3*fine),rusty);gloss=mix(.22,.04,rusty);
+   float hand=smoothstep(.755,.79,lump(sewn*vec3(6.,4.,6.)+4.)*.75+.25*lump(sewn*vec3(31.,9.,31.)))*smoothstep(1.75,1.1,sewn.y)*smoothstep(.5,.9,sewn.y);paint=mix(paint,vec3(.046,.0032,.0026),hand*.9);}
+  else if(shade_<-.55){float line=.6+.4*sin(sewn.y*520.),text=step(.55,rnd(floor(sewn.yz*vec2(46.,60.))))*step(.4,fract(sewn.y*23.));own=vec3(.10,.62,.52)*(.10+.55*text)*line;} // a screen nobody has switched off
   else if(shade_<-.30)own=vec3(3.2,.10,.06)*(.25+.75*step(.5,fract(time*.9)))*(ship?2.2:1.);
  }
  vec3 fill=ambient()*(.35+.39*sat(N.y+.25))*mix(1.,1.,open)*room+.015*room;

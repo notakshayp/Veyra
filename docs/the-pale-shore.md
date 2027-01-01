@@ -2,7 +2,7 @@
 
 ## Playing 0.45.0
 
-You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. A red light goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there, hold out until the helicopter arrives, and climb the ladder.
+You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there, hold out until the helicopter arrives, and climb the ladder.
 
 You carry every gun from the start, with the M4 in your hands. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
@@ -12,7 +12,7 @@ The camera moves because the body under it does: breath, each boot coming down, 
 
 ### The crossing
 
-Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. The red light can be seen from anywhere in the open. You can go straight to it or fight at the three landmarks along the way.
+Walk with **WASD**, run with **Shift**, jump with **Space**, swim when you reach deep water, and use **L** for the lamp. The red smoke can be seen from anywhere in the open, and the strip along the top of the screen always shows which way it is and how far. Friends are on it too, in their own colours. You can go straight to it or fight at the three landmarks along the way.
 
 **X** brings out the flare pistol. Click sends a flare where you point, in your own colour; **X** again puts it away. You have three. A flare lights the ground, shows your friends where you are, and is heard by everything near it.
 
@@ -35,7 +35,7 @@ Terrain, sound, your squad's health and frame times affect how many actually arr
 
 When the squad has done enough, everything stops. The world swims and three marks burn in the air. Look to one with the mouse and click, or press **1**, **2** or **3**. Everyone sees their own three at the same moment, and nothing moves again until all of you have taken one. In a squad, a mark is taken for anyone who has not chosen after 45 seconds.
 
-Kills, held landmarks and quiet ground gained towards the light all count for the whole squad. Nothing on screen counts them. The first vision comes after about ten kills' worth, and each one after it costs the same, up to twelve in a run.
+Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. The first vision comes after about ten kills' worth, and each one after it costs the same, up to twelve in a run.
 
 The colour tells you how rare a mark is: white, green, blue, violet, and red for two powers joined into one. Taking a mark again makes it stronger and rarer. Rare colours turn up more often the deeper you are into a run.
 
@@ -63,7 +63,7 @@ Press **F** within 22 metres of a site to signal the stand. Walking past it in s
 
 ### The way out
 
-Step under the red light and the wait begins: a little under three minutes. They can hear you from all over, and they come from every side. The helicopter is in sight for the last half minute. When the ladder is down, get to it. It leaves when everyone who is still alive has reached it, or after about half a minute with whoever has.
+Reach the red smoke and the wait begins: a little under three minutes. They can hear you from all over, and they come from every side. The helicopter is in sight for the last half minute. When the ladder is down, get to it. It leaves when everyone who is still alive has reached it, or after about half a minute with whoever has.
 
 ### Dying
 

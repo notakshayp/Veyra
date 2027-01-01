@@ -180,6 +180,7 @@ static void tick(float dt,bool replica=false){
  if(!cine)shipTick(dt);
  armed::firePlace=gifts::emberAt;armed::fireW=gifts::emberLight;armed::fireCold=gifts::emberCold;
  armed::sparks=sparks;armed::glowW=0;if(flight_.here&&(phase==Heart||cine)){armed::glowPlace=flight_.p+V3{0,-.4f,0};armed::glowW=fmodf(elapsed,1.1f)<.55f?3.4f:.7f;}
+ else if(beamUp>.1f&&!cine&&size(me()-pad)<70){armed::glowPlace=pad+V3{0,.9f,0};armed::glowW=beamUp*(6.2f+1.3f*sinf(elapsed*9.1f)*sinf(elapsed*5.3f));} // the burner under the smoke
  if(!cine&&phase!=Boat)player.hour=mn(mx(19.2f,nightfall),player.hour+dt*.0017f);
  if(phase==Boat||phase==Quiet_||phase==Dead){foley::radioLoss=0;radio(dt);}
  if(cine){film(dt);for(auto&z:zed)z.mind.wake=0;return;}

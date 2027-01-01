@@ -3,7 +3,7 @@
 // laboratory somewhere under it, a red light a long way off, and a helicopter
 // with a ladder.
 namespace raid{
-constexpr float doorHalf=1.15f,doorTall=2.35f,frontHalf=2.7f,frontTall=3.15f,backLong=8.5f;
+constexpr float doorHalf=1.05f,doorTall=2.15f,frontHalf=2.45f,frontTall=2.75f,backLong=5.6f;
 constexpr float holdFor=165,arriveIn=32,hover=10.2f,ladderLong=9.3f; // seconds, and metres
 static float labFloor=0;
 static float beamUp=0;static int aboard=0;static float boarding=0;
@@ -13,31 +13,28 @@ struct Shaper{ // boxes and sheets into the shared prop mesh, in the frame of q
  V3 o;Q q;void face(V3 a,V3 b,V3 c,V3 d,int shade){V3 n=unit(armed::cross(b-a,c-a));unsigned k=unsigned(tv.size());V3 m=q.turn(n);for(V3 p:{a,b,c,d}){V3 w=o+q.turn(p);Vert v{};v.x=w.x;v.y=w.y;v.z=w.z;v.n[0]=m.x*127;v.n[1]=m.y*127;v.n[2]=m.z*127;v.n[3]=(signed char)shade;tv.push_back(v);}for(unsigned i:{0,1,2,0,2,3})ti.push_back(k+i);}
  void box(V3 c,V3 h,int shade,float turn=0){V3 p[8];float cs=cosf(turn),sn=sinf(turn);for(int i=0;i<8;i++){float x=i&1?h.x:-h.x,y=i&2?h.y:-h.y,z=i&4?h.z:-h.z;p[i]=c+V3{x*cs+z*sn,y,-x*sn+z*cs};}
   face(p[0],p[2],p[3],p[1],shade);face(p[4],p[5],p[7],p[6],shade);face(p[0],p[4],p[6],p[2],shade);face(p[1],p[3],p[7],p[5],shade);face(p[2],p[6],p[7],p[3],shade);face(p[0],p[1],p[5],p[4],shade);}};
-static void buildLab(){ // only its door shows
- enum{iron=43,orange=69,grey=94,white=120,screen=-80,red=-60};float low=1e9f;for(float x=-frontHalf;x<=frontHalf+.01f;x+=.9f){V3 p=fromLab({x,0,-.3f});low=mn(low,p.y);}labFloor=mn(camp.y,low+.25f);
- Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};Shaper s{{},facing(campYaw)};const float W=frontHalf,H=frontTall,D=doorHalf,T=doorTall;
- // The front: two thick cheeks, a lintel, and wing walls stepping down into the slope.
- for(float a:{-1.f,1.f}){s.box({a*(D+(W-D)*.5f),H*.5f-.9f,.35f},{(W-D)*.5f,H*.5f+.9f,.45f},grey);
-  for(int i=0;i<4;i++)s.box({a*(W+.42f+.80f*i),(H-.62f*(i+1))*.5f-.9f,.55f+.34f*i},{.43f,(H-.62f*(i+1))*.5f+.9f,.24f},grey,a*-.40f);
-  s.box({a*(D+.09f),T*.5f,.02f},{.10f,T*.5f,.16f},iron);}
- s.box({0,(H+T)*.5f,.35f},{D+.02f,(H-T)*.5f,.45f},grey);s.box({0,H+.10f,.25f},{W+.16f,.13f,.66f},grey);s.box({0,T+.07f,.02f},{D+.19f,.08f,.16f},iron);
- // The roof goes back under the turf.
- auto slab=[&](float x0,float x1,int shade){s.face({x0,H,.5f},{x0,-1.2f,backLong},{x1,-1.2f,backLong},{x1,H,.5f},shade);};slab(-W,W,grey);
- for(float a:{-1.f,1.f})s.face({a*W,H,.5f},{a*W,-1.6f,.5f},{a*W,-1.6f,backLong},{a*W,-1.2f,backLong},grey);
- // Two leaves of steel, shut: ribs, rivets, the wheel, and the bar across.
- for(float a:{-1.f,1.f}){s.box({a*D*.5f,T*.5f,.34f},{D*.5f-.012f,T*.5f,.07f},iron);for(float y:{.22f,.90f,1.58f,2.16f})s.box({a*D*.5f,y,.25f},{D*.5f-.07f,.055f,.035f},iron);for(float x:{.14f,.98f})s.box({a*x,T*.5f,.255f},{.05f,T*.5f-.05f,.03f},iron);
-  for(int i=0;i<7;i++)for(float x:{.14f,.98f})s.box({a*x,.14f+.345f*i,.218f},{.018f,.018f,.012f},grey);}
- for(int i=0;i<8;i++){float q=i*TAU/8;V3 c{.36f+.21f*cosf(q),1.22f+.21f*sinf(q),.15f};s.box(c,{.055f,.055f,.022f},orange,0);}s.box({.36f,1.22f,.17f},{.20f,.018f,.018f},orange);s.box({.36f,1.22f,.17f},{.018f,.20f,.018f},orange);s.box({.36f,1.22f,.20f},{.05f,.05f,.06f},iron);
- s.box({-.02f,1.22f,.205f},{D*.93f,.065f,.030f},iron);
- // Warning stripes over it, the lamp, a dead keypad, a plate with a number, a vent.
- for(int i=0;i<9;i++)s.box({-1.04f+.26f*i,T+.30f,-.112f},{.13f,.085f,.006f},i%2?iron:orange);s.box({0,T+.54f,-.16f},{.14f,.075f,.06f},iron);s.box({0,T+.54f,-.225f},{.10f,.05f,.02f},red);
- s.box({D+.52f,1.32f,-.13f},{.12f,.19f,.03f},iron);s.box({D+.52f,1.38f,-.162f},{.085f,.075f,.004f},screen);s.box({D+.52f,.55f,-.11f},{.022f,.60f,.018f},iron);s.box({-D-.66f,1.72f,-.112f},{.42f,.20f,.008f},white);s.box({-D-.66f,1.72f,-.122f},{.34f,.025f,.004f},orange);s.box({-D-.66f,1.80f,-.122f},{.24f,.018f,.004f},iron);s.box({-D-.66f,1.64f,-.122f},{.30f,.018f,.004f},iron);
- s.box({1.5f,H+.45f,2.3f},{.17f,.75f,.17f},iron);s.box({1.5f,H+1.22f,2.3f},{.27f,.06f,.27f},iron);
- // The apron in front, cracked and a little sunk.
- for(int i=0;i<3;i++)for(int k=0;k<2;k++){V3 p=fromLab({-1.75f+1.75f*i,0,-1.0f-1.72f*k});s.box({-1.75f+1.75f*i,p.y-labFloor-.34f,-1.0f-1.72f*k},{.86f,.40f,.845f},grey,.010f*(i-k));}
+static void buildLab(){ // one old block of concrete in the grass, and a door that is shut
+ enum{iron=43,grey=94,rust=-100,leaf=-118};float low=1e9f;for(float x=-frontHalf;x<=frontHalf+.01f;x+=.8f)for(float z:{-.3f,2.5f,backLong}){V3 p=fromLab({x,0,z});low=mn(low,p.y);}labFloor=mn(camp.y,low+.30f);
+ Thing& t=thing[LabT];t={true,{camp.x,labFloor,camp.z},Q(),0,int(ti.size()),0,{}};Shaper s{{},facing(campYaw)};const float W=frontHalf,H=frontTall,D=doorHalf,T=doorTall,B=backLong;
+ for(float a:{-1.f,1.f})s.box({a*(D+(W-D)*.5f),H*.5f-.9f,.30f},{(W-D)*.5f,H*.5f+.9f,.40f},grey);s.box({0,(H+T)*.5f,.30f},{D,(H-T)*.5f,.40f},grey);
+ s.box({0,H*.5f-.9f,.70f+(B-.70f)*.5f},{W,H*.5f+.9f,(B-.70f)*.5f},grey);s.box({0,-.55f,.2f},{D,.56f,.30f},grey);
+ // Two leaves of plate, rusted into each other: a few ribs, big hinges, a bar.
+ for(float a:{-1.f,1.f}){s.box({a*D*.5f,T*.5f,.40f},{D*.5f-.010f,T*.5f,.06f},rust);for(float y:{.16f,1.07f,1.99f})s.box({a*D*.5f,y,.325f},{D*.5f-.04f,.05f,.028f},rust);s.box({a*(D*.5f),T*.5f,.33f},{.045f,T*.5f-.04f,.022f},rust);for(float y:{.45f,1.70f})s.box({a*(D-.07f),y,.31f},{.055f,.12f,.05f},rust);}
+ s.box({.0f,1.20f,.285f},{D*.62f,.050f,.030f},rust,0);for(float a:{-1.f,1.f})s.box({a*D*.50f,1.20f,.295f},{.05f,.10f,.045f},rust);
+ // What has grown over it since: grass and heather along the top, strands hanging
+ // over the edges, and more of it climbing from the corners.
+ RNG r{hash1(U(camp.x*8)*31u+U(camp.z*8))|1u};r.next();auto in=[&](float a,float b){return a+(b-a)*r.next();};
+ auto leaf_=[&](V3 p,V3 out,float k){V3 up_=unit(V3{in(-.7f,.7f),-1,in(-.5f,.5f)}),side_=unit(armed::cross(up_,out+V3{in(-.5f,.5f),in(-.2f,.6f),in(-.5f,.5f)})),tip=p+up_*k*1.5f+out*(k*in(.1f,.7f));s.face(p,p+(tip-p)*.45f+side_*k*.55f,tip,p+(tip-p)*.45f-side_*k*.55f,leaf);};
+ auto strand=[&](V3 p,V3 out,float l){V3 along=unit(armed::cross(out,{0,1,0}));float off=0,turn=in(0,6);for(float y=0;y<l;y+=in(.035f,.075f)){off+=in(-.016f,.016f);V3 q=p+along*(off+.03f*sinf(y*6+turn))+V3{0,-y,0}+out*in(.006f,.035f);float k=in(.030f,.062f)*(1-.45f*y/l);leaf_(q,out,k);if(in(0,1)<.5f)leaf_(q+along*in(-.06f,.06f),out,k*.9f);}};
+ const int many=player.quality==0?34:62;
+ for(int i=0;i<many;i++){float x=in(-1,1);x=(x<0?-1:1)*powf(absf(x),.62f)*W;bool middle=absf(x)<D*.8f;strand({x,H+.02f,-.10f},{0,0,-1},middle?in(.12f,.50f):in(.3f,1.9f));}
+ for(float a:{-1.f,1.f})for(int i=0;i<many/2;i++)strand({a*W,H+.02f,in(-.05f,B)},{a,0,0},in(.25f,1.7f));
+ for(int i=0;i<many;i++){float a=i&1?1.f:-1.f,x=a*(W-absf(in(-1,1)*in(0,1))*1.1f),h=in(.25f,1.35f);strand({x,h,-.10f},{0,0,-1},h+.15f);} // up from the ground at either side
+ auto blade=[&](V3 p,float l,float w){float q=in(0,TAU);V3 side_{cosf(q)*w,0,sinf(q)*w},lean{in(-.35f,.35f)*l,l,in(-.35f,.35f)*l};V3 mid=p+V3{lean.x*.35f,l*.55f,lean.z*.35f},tip=p+lean*.96f;s.face(p-side_,mid-side_*.8f,tip,mid+side_*.8f,leaf);s.face(p-side_,mid+side_*.8f,tip,p+side_,leaf);};
+ for(int i=0;i<many*9;i++){float edge=in(0,1)<.45f?in(-.08f,.25f):in(-.05f,B-.1f);V3 p{in(-W,W),H-.02f,edge};float clump=in(.10f,.42f);for(int k=0;k<3;k++)blade(p+V3{in(-.05f,.05f),0,in(-.05f,.05f)},clump*in(.6f,1.1f),in(.006f,.013f));}
  t.n=int(ti.size())-t.first;dirty=true;
- auto post=[&](float x,float z,float r){V3 p=camp+facing(campYaw).turn({x,0,z});registerTrunk(p.x,p.z,r);};
- for(float x=-W;x<=W+.01f;x+=.36f)post(x,-.02f,.34f);for(float a:{-1.f,1.f}){for(float z=.6f;z<5.4f;z+=.5f)post(a*(W-.1f),z,.28f);for(int i=0;i<4;i++)post(a*(W+.42f+.80f*i),.55f+.34f*i,.40f);}
+ auto post=[&](float x,float z,float r_){V3 p=camp+facing(campYaw).turn({x,0,z});registerTrunk(p.x,p.z,r_);};
+ for(float x=-W;x<=W+.01f;x+=.36f){post(x,-.02f,.34f);post(x,B-.3f,.34f);}for(float a:{-1.f,1.f})for(float z=.4f;z<B-.2f;z+=.42f)post(a*(W-.24f),z,.34f);
  lab=true;}
 // ---- Waking up -----------------------------------------------------------------------
 struct Wake{float t=-1;V3 stand,lie;float yaw=0;};static Wake wake_;constexpr float wakeFor=7.4f;
@@ -55,17 +52,20 @@ static void wakeTick(float dt){
  if(t>=wakeFor){w.t=-1;viewRoll=0;black=0;player.x=w.stand.x;player.z=w.stand.z;player.yaw=w.yaw;player.pitch=-.02f;resetMotion();armed::bring(true);armed::man::placed=false;}}
 // ---- The light over the place ------------------------------------------------------------
 static void beacon_(std::vector<float>& fx){
- if(beamUp<=.01f||phase==Quiet_)return;using namespace gifts;Canvas c{fx,armed::eyeAt(),armed::toWorld({0,0,-1}),7000};float d=len(pad.x-c.eye.x,pad.z-c.eye.z),beat=.86f+.14f*sinf(elapsed*2.3f);
- const float sun_=sm(-.12f,.20f,sinf((player.hour-6)*PI/12)),lit=1-.92f*sun_; // at night it only shines; by day it hides what is behind it
- float tall=mix(8,560,beamUp),day=.35f+.65f*sm(-.12f,.20f,sinf((player.hour-6)*PI/12)),near_=mix(.45f,1,sm(4,40,d));V3 foot=pad+V3{0,.2f,0},top=pad+V3{player.wind*6,tall,0};
- // A column of lit red smoke with a hard bright core, so that it stands out
- // against a noon sky as well as at night.
- // Closer together near the ground, where somebody may be standing beside it.
- const int m=player.quality==0?40:64;float core=.22f+d*.0038f,halo=.9f+d*.0115f;
- auto thick=[&](V3 p,float r,V3 k,float a,float turn,float shine){if(a>.004f)c.put({p.x,p.y,p.z,r,0,0,0,0,k.x,k.y,k.z,a,turn,0,.16f,shine});}; // an early moment of the puff, while there is still body to it
- for(int i=0;i<m;i++){float f=(i+.5f)/m,y=f*f*.8f+f*.2f,gap=tall*(1.6f*f+.2f)/m,w=(1-.80f*y*y)*near_;V3 p=lerp(foot,top,y)+V3{sinf(y*19+elapsed*.5f),0,cosf(y*15-elapsed*.4f)}*(halo*.10f);
-  thick(p,mx(halo,gap*.9f),V3{1.05f,.030f,.022f}*beat,.62f*w,i*.7f+elapsed*.05f,lit);for(int k=0;k<(lit<.6f?5:1);k++)thick(p+V3{0,gap*.2f*k,0},mx(core*(1+.16f*k),gap*.80f),V3{lit<.6f?1.5f:3.6f,.030f,.018f}*beat,mn(1,1.25f*w),i*1.3f+k*1.9f,lit);}
- V3 star=lerp(foot,top,.34f);c.sprite(star,1.1f+d*.0085f,0,V3{22,3.2f,2.0f}*(beat*beamUp*day),.95f,elapsed*.2f,{},0,mx(.35f,lit));c.sprite(star,5+d*.030f,0,V3{3.4f,.12f,.08f}*(beat*beamUp),.55f,-elapsed*.1f,{},0,mx(.25f,lit));
+ if(beamUp<=.01f||phase==Quiet_)return;using namespace gifts;Canvas c{fx,armed::eyeAt(),armed::toWorld({0,0,-1}),7000};float d=len(pad.x-c.eye.x,pad.z-c.eye.z);
+ // One column of red smoke, always climbing, thinner at the foot and leaning
+ // with the wind higher up. By day it hides the sky behind it; at night the
+ // burner under it lights it from below.
+ const float sun_=sm(-.12f,.20f,sinf((player.hour-6)*PI/12)),tall=mix(6,430,beamUp),own=mix(.52f,.06f,sun_);const int m=player.quality==0?60:110;
+ V3 foot=pad+V3{0,.15f,0};float climb=elapsed*.055f,least=d*.0030f,flick=.92f+.08f*sinf(elapsed*7.3f)*sinf(elapsed*4.1f);
+ for(int i=0;i<m;i++){
+  float f=(i+climb*m*.18f)/m;f-=fl(f);float y=f*(.30f+.70f*f),high=y*tall,gap=tall*(.30f+1.40f*f)/m,ends=sm(0,.012f,f)*(1-sm(.62f,1,f)); // closer together near the ground
+  U seed_=hash1(U(i)*7919u+5u);float a=(seed_&1023)*TAU/1024,curl=(.10f+.022f*high)*(.5f+.5f*((seed_>>10&255)/255.f));
+  V3 p=foot+V3{player.wind*(.05f*high+.00042f*high*high)+curl*sinf(a+elapsed*.35f),high,player.wind*.03f*high+curl*cosf(a-elapsed*.29f)};
+  float r=mx(mx(.34f+.030f*high,least*(1+.9f*y)),gap*1.15f),glow_=mix(1.f,.16f,sm(0,.55f,y))*flick;
+  V3 k=lerp(V3{1.15f,.020f,.012f}*(.30f+1.25f*glow_),V3{1.35f,.030f,.020f},sun_);
+  auto thick=[&](float size_,float at_,float turn){if(at_>.004f)c.put({p.x,p.y,p.z,size_,0,0,0,0,k.x,k.y,k.z,at_,turn,0,.10f+.16f*y,own});};
+  float solid=ends*mix(.80f,1.2f,sun_)*mix(.62f,1,sm(3,22,d));for(int n=0;n<(sun_>.4f?3:2);n++)thick(r*(1+.22f*n),mn(1,solid*(1-.16f*n)),a+n*2.1f+elapsed*.06f*(seed_&1?1:-1));}
  if(d<130){static float puff=0;if((puff-=opticalDT)<0){puff=.07f;auto& b=armed::bit(0,foot+V3{armed::any(-.2f,.2f),.1f,armed::any(-.2f,.2f)},{player.wind*1.6f+armed::any(-.3f,.3f),armed::any(1.6f,3.f),armed::any(-.3f,.3f)},armed::any(2.5f,4.5f),armed::any(.15f,.35f));b.grow=armed::any(.6f,1.1f);b.drag=.5f;b.fall=-.12f;b.r=.62f;b.g=.07f;b.b=.05f;b.a=.42f;b.spin=armed::any(-.6f,.6f);}}}
 // ---- The helicopter --------------------------------------------------------------------------
 struct Flight{V3 p;float yaw=0,nose=0,bank=0,sway=0,side=0,drop=0;bool here=false;};
