@@ -9,10 +9,17 @@ vec2 jump(float i){return fract(sin(vec2(127.1,311.7)*i+vec2(.31,.73))*43758.545
 void untile(float C,float M,vec2 uv,vec2 dx,vec2 dy,float k,out vec3 col,out vec2 nrm){
  float l=k*6.,i=floor(l),f=fract(l);
  vec2 oa=jump(i),ob=jump(i+1.);
- vec3 a=picGrad(C,uv+oa,dx,dy).rgb,b=picGrad(C,uv+ob,dx,dy).rgb;
+ // Quarter-turn alternate patches around the same pivot. Counter-rotate
+ // normal slopes, keeping derivatives correct and the same four reads.
+ vec2 turnUV=vec2(-uv.y,uv.x),turnX=vec2(-dx.y,dx.x),turnY=vec2(-dy.y,dy.x);
+ bool odd=mod(i,2.)>.5;
+ vec2 ua=(odd?turnUV:uv)+oa,ub=(odd?uv:turnUV)+ob;
+ vec2 ax=odd?turnX:dx,ay=odd?turnY:dy,bx=odd?dx:turnX,by=odd?dy:turnY;
+ vec3 a=picGrad(C,ua,ax,ay).rgb,b=picGrad(C,ub,bx,by).rgb;
  float w=smoothstep(.2,.8,f-.45*dot(a-b,vec3(.333)));
  col=mix(a,b,w);
- nrm=mix(picGrad(M,uv+oa,dx,dy).xy,picGrad(M,uv+ob,dx,dy).xy,w)-.5;
+ vec2 na=picGrad(M,ua,ax,ay).xy-.5,nb=picGrad(M,ub,bx,by).xy-.5;
+ nrm=mix(odd?vec2(na.y,-na.x):na,odd?nb:vec2(nb.y,-nb.x),w);
 }
 // Rock, scree and heath look alike at many scales. Double the size of the
 // photo each time its texels fall below the pixel and cross-fade, so a face
@@ -416,6 +423,12 @@ void main(){later=uvec4(0u);
   float sl=max(0.,log2(fp*12.));vec2 sw=abs(norm.zx)/(abs(norm.x)+abs(norm.z)+1e-4);
   float stain=textureLod(grain,vec2(p.x/43.+outcrop.g*.4,y/390.),sl).r*sw.x+textureLod(grain,vec2(p.y/43.+outcrop.g*.4+.37,y/390.),sl).r*sw.y;
   float seep=smoothstep(.62,.76,stain+geo.b*.16-.05)*smoothstep(.72,.45,norm.y);
+  // Warm exposed ribs and cool, damp cuts remain legible through haze.
+  // Use the existing erosion and bedding masks, with no extra height reads.
+  float relief=smoothstep(60.,410.,dist)*(1.-smoothstep(.50,.94,norm.y));
+  float cut_=smoothstep(.18,.69,hollow+.32*seep+.38*geo.b-.26*ribs);
+  float sunward=sat(.5+.55*dot(norm,sun));
+  S*=mix(vec3(1.),mix(vec3(1.13,1.065,.98)*(.93+.24*sunward),vec3(.59,.66,.74),cut_),relief);
   S*=1.-.42*seep;wetness=max(wetness,seep*.30*rock);
   S*=(1.+.42*tone1)*(1.-.62*crack);
   rockBump+=vec3(leanN.x,0.,leanN.y)*1.5;

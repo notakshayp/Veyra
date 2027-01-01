@@ -144,7 +144,10 @@ static void tick(float dt){
  // The view climbs with each shot, and settles most of the way back.
  {float was=climbed;climbed=mix(climbed,climbTo,1-exp(-dt*34));p.pitch=clamp(p.pitch+climbed-was,-1.48f,1.48f);if(sinceShot>.11f){float d=climbTo*(1-exp(-dt*(side()?17.f:now==3?8.6f:now==2?11.f:14.f)));climbTo-=d;}}
  float settle=now==3?22.f:now==2?27.f:side()?34.f:now==4?36.f:31.f;
- {float loose_=strapped()?mn(1.f,cam::dial[cam::Weight]):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.56f,.38f,loose_),dt);} // a little of every shot is left over
+ // Sharper return to battery after a short burst. This is the hand rig
+ // only. Spread, climb, shot timing and projectile direction stay unchanged.
+ settle*=1.f+.12f*sm(.043f,.115f,sinceShot)*(1.f-.55f*heat);
+ {float loose_=strapped()?mn(1.f,cam::dial[cam::Weight]):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.58f,.45f,loose_),dt);} // a little of every shot is left over
  followHands(dt);const float W=strapped()?cam::dial[cam::Weight]:0.f;static const float light_[gunsN]={1.f,1.34f,.92f,.84f,1.20f,.70f};
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(.64f,mix(.07f,.17f,mn(1.f,W)),aim)*(1+.55f*W/light_[now]);

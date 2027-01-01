@@ -2,18 +2,17 @@
 
 The whole game drawn by RAKT on Metal: island, water, caves, menus, map and photo mode. The app does not link OpenGL.
 
-- `shaders/` is the only source of the look. `metalize.py` translates all 59 programs to `build/veyra.metal`. Edit the GLSL, never the output.
+- `shaders/` is the only source of the look. `metalize.py` translates the shader programs to `build/veyra.metal`. Edit the GLSL, never the output.
 - `gl.h` records the renderer's draw calls as a list of words. `src/render.h` and its neighbours are almost unchanged.
 - `veyra/stage.blood` runs the list: RAKT opens the device, queue and window surface, encodes, submits, presents and times each frame.
-- `kit/` is the unmodified RAKT consumer kit; `kit/REVISION` names the commit.
+- `kit/` is the RAKT consumer kit with the typed Objective-C bridge for Blood 0.0.19. `kit/REVISION` names the commit.
 - Movement and crowd spacing rules run in Blood. World generation, animation, collision and sound are still C++.
 
 ## Mission frame cost
 
-Veyra 0.43.0 uses the published RAKT 0.0.1-prealpha.3 consumer kit at
-[c5fb12f](https://github.com/notakshayp/rakt/tree/c5fb12f6d2902a44bd9cbf19386003a17e396554).
-The earlier 494406a snapshot already had the quality controller. The only
-changed kit source was `engine/interface_draw.blood` for text fitting.
+Veyra 0.46.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
+The bridge also wraps probe and finish dispatch. The game selects quiet radio
+traffic in `veyra/relay.blood`. See the [performance audit](../docs/0.46-audit.md).
 
 The mission passes 12 completed frame samples at a time through
 `rakt.quality.observe`. CPU time ends before submission. The GPU timing comes

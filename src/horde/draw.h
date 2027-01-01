@@ -42,7 +42,7 @@ static int stageRows(){
   float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;if(rowFor[i].previous<0)stands_[i]=0;if(rowFor[i].previous<0||((i+turn_)&3)==0){float want=0;if(d>16&&!inRock(z.p.x,z.p.z)){want=clamp(seenGround(z.p.x,z.p.z)-ground(z.p.x,z.p.z),-6.f,6.f)*sm(16,26,d);}stands_[i]=rowFor[i].previous<0?want:mix(stands_[i],want,.6f);}const V3 onLand{0,stands_[i],0};for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p+onLand-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
   {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];w[4]=goreLevel?z.soaking*(goreLevel==1?.5f:1.f):0;w[5]=w[6]=w[7]=0;}
   {float*w=o+63*4;bool ally=z.mind.friendId>=0;w[0]=z.frost;w[1]=z.char_;w[2]=z.venom;w[3]=z.acid+(ally?2:z.s==Piece||lost(z,Head)?4:z.s>=Falling?4:0);}
-  float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
+  float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(hash1(t^0x137bu)&65535)/65536.f;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
   {float*w=x+20;w[1]=z.skin.bald;w[2]=z.skin.hair;w[3]=z.skin.wear;const Shape&s=z.sh;const float v[28]={s.legs,s.trunk,s.neck,s.arms,s.shoulders,s.hips,s.head,s.deep,s.limb,s.belly,s.f[0],s.f[1],s.f[2],s.f[3],s.f[4],s.f[5],s.hipY,s.neckY,s.headY,s.shX,s.shY,s.shZ,s.thX,s.f[6],z.skin.tone[0],z.skin.tone[1],z.skin.tone[2],z.skin.rot};memcpy(x+24,v,sizeof v);w=x+52;w[0]=goreLevel?z.skin.mouth:0;w[1]=goreLevel?z.skin.hands:0;w[2]=z.skin.weave;w[3]=z.skin.dye;
    for(int c=0;c<3;c++){w=x+56+c*4;if(goreLevel>=2&&c<z.cuts){V3 J=z.J[z.cut[c].from];w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=float(1+z.cut[c].from+z.cut[c].to*32+parent[z.cut[c].from]*1024);}else w[0]=w[1]=w[2]=w[3]=0;}if(z.s==Piece){V3 J=z.J[z.keepA];w=x+56;w[0]=J.x;w[1]=J.y;w[2]=J.z;w[3]=-float(1+z.keepA+z.keepB*32+z.keepA*1024);}
    for(int c=0;c<4;c++){w=x+68+c*4;bool h=goreLevel&&c<z.stains;w[0]=h?z.stain[c].at.x:0;w[1]=h?z.stain[c].at.y:0;w[2]=h?z.stain[c].at.z:0;w[3]=h?z.stain[c].r:0;}}
@@ -54,8 +54,11 @@ static int stageRows(){
  bool busy=!photoHold&&m>18;
  // Restrict the extra bias to distant bodies. Preserve the normal face,
  // weapon, and near-shadow thresholds even in a dense group.
- float farLimit=busy&&pressure.detail?24.f:busy?30.f:44.f;
- for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<(busy?4.f:5.5f)&&i<(busy?6:10)?0:d<(busy?11:17)&&i<(busy?18:60)?1:d<farLimit?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<(busy?62:100))sort_[3][who][3].push_back(k.k);}
+ float farLimit=busy&&(pressure.detail||pressure.shadows)?24.f:busy?30.f:44.f;
+ // A wide lens makes distant silhouettes smaller, never larger. Keep the
+ // near levels and the view down a sight unchanged.
+ float screenScale=photoHold?1.f:clamp(lensNow()/.568f,.9f,1.45f);
+ for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<(busy?4.f:5.5f)&&i<(busy?6:10)?0:d<(busy?11:17)&&i<(busy?18:60)?1:d*screenScale<farLimit?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<(busy?62:100))sort_[3][who][3].push_back(k.k);}
  order.clear();for(int q=0;q<4;q++)for(int w=0;w<castN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};for(int i:v)order.push_back(rowFor[i]);}
  return m;
 }

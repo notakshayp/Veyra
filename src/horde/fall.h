@@ -116,6 +116,8 @@ struct Response{
  float life=0,duration=0;
  int count=0,kills=0,heads=0,chain=0,best=0;float window=0;
  void confirm(Result result){
+  // A pellet or an automatic follow-up must not erase a killing hit.
+  if(result<marker&&life>duration*.40f)return;
   marker=result;
   duration=life=result==Headshot?.265f:result==Kill?.205f:.145f;
  }
@@ -125,18 +127,20 @@ struct Response{
   window=2.45f;best=std::max(best,chain);
  }
  void finish(float dt){
-  window=mx(0,window-dt);
+  window=mx(0,window-dt);if(window<=0)chain=0;
   life=mx(0,life-dt);
   if(life==0)marker=None;
   if(!count)return;
   confirm(heads?Headshot:kills?Kill:Body);
   if(foley::mission.load()){
-   if(kills){
-    if(chain>=3&&chain%3==0)foley::send(foley::Bolt,.22f,1.13f,0,.3f,foley::Guns,3,.065f);
-   }
+   // A tight mechanical return, pitched up slightly across a streak.
+   // Aggregate pellets and penetrations, capped at two cues per frame.
+   float lift=mn(1.f,mx(0.f,(chain-1)*.20f));
+   if(kills&&(heads||chain>1))
+    foley::send(heads?foley::Bolt:foley::Brass,.13f+.10f*lift,1.01f+.22f*lift,0,.3f,foley::Guns,3,.068f);
    // One tactile close layer behind the shot, never a UI beep.
    foley::send(heads?foley::HitBone:kills?foley::Thud:foley::Flesh,
-    heads?.71f:kills?.53f:.39f,heads?1.43f:kills?.83f:1.15f,0,.15f,foley::Guns,4,.044f);
+    heads?.70f:kills?.56f:.36f,heads?1.31f+.12f*lift:kills?.81f+.10f*lift:1.09f,0,.15f,foley::Guns,4,.022f);
   }
   count=kills=heads=0;
  }

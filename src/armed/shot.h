@@ -90,7 +90,23 @@ static void shoot(){
  {float big[]={.056f,.034f,.072f,.110f,.040f};for(int i=0,m=now==3?3:2;i<m;i++){Bit&g_=fireball(mz+d*(.03f+big[now]*1.1f*i)+V3{loosely(-.012f,.012f),loosely(-.012f,.012f),loosely(-.012f,.012f)},d*7.f+V3{vx,0,vz},big[now]*dim*(1-.3f*i)*(1-.35f*aim),.042f,.02f+.05f*i,1.7f);g_.fall=0;g_.turn=loosely(0,6.28f);g_.n=g_.p-mz;g_.length=-1;}}
  {Bit&f=bit(4,mz+d*.018f,{0,0,0},.026f,plume[now]*.62f*dim*(1-.63f*aim));
   f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
- for(int i=0,m=now==3?5:3;i<m;i++){Bit&q_=bit(0,mz+d*loosely(.05f,.35f),d*loosely(.8f,now==3?6.f:3.4f)+V3{loosely(-.25f,.25f),loosely(.05f,.40f),loosely(-.25f,.25f)}+V3{vx,0,vz}*.8f,loosely(.55f,1.5f),loosely(.030f,.055f)*(now==3?1.6f:1));q_.grow=loosely(.24f,.50f);q_.drag=4.2f;q_.fall=-.22f;q_.r=q_.g=q_.b=.50f;q_.a=loosely(.07f,.14f)*(1-.62f*aim)*(1-.7f*player.rain);q_.spin=loosely(-1,1);}
+ // A fast pressure jet and a slower rolling wisp. The latter hangs in
+ // world space rather than tracking the weapon or filling the optic.
+ // Negative length tags powder only, never impact dust or weather.
+ int clouds=now==3?3:lightPilot||heat<.38f?2:1+(shots&1);
+ for(int i=0;i<clouds;i++){
+  bool jet=i==0;
+  float bore=plume[now]/.098f,age=jet?loosely(.20f,.33f):loosely(.48f,.81f);
+  V3 offset=d*(jet?.09f:.025f);
+  V3 drift={loosely(-.21f,.21f),loosely(.12f,.38f),loosely(-.21f,.21f)};
+  Bit& q_=bit(0,mz+offset,d*(jet?loosely(4.5f,6.9f):loosely(.64f,1.22f))+drift+V3{vx,0,vz}*.25f,
+              age,(jet?.033f:.022f)*bore);
+  q_.length=jet?-1.f:-2.f;q_.n=offset;
+  q_.grow=(jet?.43f:.22f)*bore;q_.drag=jet?7.6f:2.7f;q_.fall=jet?-.42f:-.90f;
+  q_.r=.38f;q_.g=.41f;q_.b=.44f;
+  q_.a=(jet?.15f:.095f)*loosely(.85f,1.1f)*(1-.55f*aim)*(1-.68f*player.rain)*(1-.29f*heat);
+  q_.spin=loosely(-1.6f,1.6f);
+ }
  {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
  float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*(now==3?2.35f:2.65f)}*steady);kickTurn.hit({g.flip*(now==3?1.38f:1.62f)*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
@@ -134,6 +150,7 @@ static void fly(float dt){
  else flashNow=mx(0,flashNow-dt*(now==flame?3.f:45.f));
 
  for(size_t i=0;i<bits.size();){Bit&b=bits[i];if(fresh&&b.age==0){
+   if(b.kind==0&&b.length<0)b.p=flashPlace+b.n;
    if(b.kind==4){
     b.p=flashPlace;
     b.n=unit(onWeapon(guns[now].muzzle+V3{0,0,.25f})-flashPlace);

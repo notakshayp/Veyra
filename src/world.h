@@ -44,7 +44,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.45.0"
+#define VEYRA_VERSION "0.46.0"
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
 static float lensNow();
@@ -59,11 +59,15 @@ static const Knob knob[Dials]={{"Body movement",0,2,.1f,Percent},{"Free aim",0,2
  {"Field of view",80,125,1,Degrees},{"Fisheye",0,2,.05f,Percent},{"Lens flare",0,2,.1f,Percent},{"Glow",0,2,.1f,Percent},{"Colour fringes",0,2,.1f,Percent},{"Dark corners",0,2,.1f,Percent},{"Soft edges",0,2,.1f,Percent},{"Dirt on the glass",0,2,.1f,Percent},
  {"Resolution",.7f,1.4f,.05f,Percent},{"Sharpness",0,2,.1f,Percent},{"Exposure",-2,2,.1f,Stops},{"Slow auto exposure",0,2,.1f,Percent},{"Shutter speed",0,8,1,Speed},{"Film grain",0,2,.1f,Percent},{"Contrast",.5f,1.5f,.05f,Percent},{"Colour",0,2,.05f,Percent},{"White balance",3500,9500,100,Kelvin},{"Signal glitches",0,2,.1f,Percent},{"Static and blocks",0,2,.1f,Percent}};
 static const int speeds[9]={30,48,60,90,125,180,250,500,1000};
-constexpr int Looks=4;
-static const char*const lookName[Looks+1]={"4K stream","Clean","Cinema","Raw body camera","Your own"};
+constexpr int Looks=7, defaultLook=1;
+static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","Sprint 60","Clean","Cinema","Raw body camera","Your own"};
 // The first three belong to the body and are left alone by a change of look.
 static const float look_[Looks][Dials]={
  {1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f}, // as the owner set it, 31 December 2026
+ // Optical changes only. Preserve the player's control and comfort settings.
+ {1,1,1, 104,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0},
+ {1,1,1, 99,.75f,.9f,1.1f,.5f,1.1f,.7f,.8f, .90f,.7f,.1f,1.4f,2,1.2f,1.f,.75f,6000,.6f,.2f},
+ {1,1,1, 100,.65f,.3f,.4f,0,.5f,0,0, .85f,.9f,0,.6f,6,.6f,1.0f,.95f,6500,0,0},
  {1,1,1, 96,.4f,.4f,.5f,0,.3f,0,0, 1.05f,1,0,.5f,6,0,1,1,6500,0,0},
  {1,1,1, 90,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
  {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1}};

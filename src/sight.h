@@ -94,8 +94,5 @@ static void drawCombat(){
    cue(top,msg);return;
   }
  }
- if(raid::beamUp>0&&(raid::phase==raid::Camp||r.guideTime>0)){
-  snprintf(msg,sizeof msg,"Get to the red smoke");
-  cue(top,msg,raid::phase==raid::Camp?mx(0,18-raid::clock_):r.guideTime);
- }
+ // The signal plume and compass already tell this story.
 }

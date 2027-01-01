@@ -74,6 +74,10 @@ void main(){
   bool broken=!stalk&&q.z>.90;
   float tb=.42+.3*r.w;
   vec2 bend=breeze(spot,wood?.45:reed?.8:1.);
+  // Flexible outer blades flutter independently at their tips. The root
+  // stays planted and the cost vanishes with the near blade meshes.
+  float flutter=(1.-smoothstep(3.,12.,dist))*wind*(.025+.065*q.z);
+  bend+=vec2(-lean.y,lean.x)*flutter*sin(time*(5.8+2.*r.y)+6.28*q.x);
   // What a blade gains sideways comes off its height.
   float u=broken?min(t,tb):t,flex=u*u;
   vec2 off=lean*arch*H*flex+bend*H*flex*(.8+.4*q.x);sway=(wood?.45:reed?.8:1.)*H*flex*(.8+.4*q.x);
@@ -103,6 +107,10 @@ void main(){
   vec3 dry=reed?vec3(.30,.215,.095):wood?vec3(.20,.165,.070):mix(vec3(.36,.285,.135),vec3(.27,.185,.085),q.y);
   float ripe=smoothstep(.30,.96,age+(stalk?.35:0.)+.12*(q.w-.5));
   vec3 c=mix(green,dry,ripe)*1.12;
+  // Older tips bleach together in patches while the wet roots stay green.
+  float bleach=smoothstep(.48,.95,t+(.5-lush)*.45)*(.14+.46*ripe)*(1.-.65*wet);
+  c*=mix(vec3(.77,.86,.83),vec3(1.),smoothstep(.04,.48,t));
+  c=mix(c,vec3(.38,.29,.13)*(.80+.28*r.y),bleach);
   if(stalk)c=mix(c,vec3(.40,.30,.155)*(.8+.4*r.x),head);
   c=mix(c,turf*1.22,max(mix(.30,.92,smoothstep(14.,reach,dist)),(1.-solid)*.55));
   // No two neighbours are equally light: that is what makes them blades and not a wash.
@@ -148,7 +156,13 @@ void main(){
   p.xz+=vec2(-f.y,f.x)*(tex.x-.5)*.5*max(s,px*4.)*(localN.x>0.?1.:-1.)-f*tip*s*.6+bend+step_.xy*tex.y*s*.7;
   p.y+=tex.y*s*(1.-.3*tip)*(1.-.75*sat(step_.z));
   n=normalize(vec3(f.x*.4,1.,f.y*.4));
-  uv=tex;tint=vec4(vec3(.9+.2*localN.z),1.);attr=vec4(localN.z,.55+.45*tex.y,tex.y,dist);
+  // Distant white petals used to stay at full contrast even when a
+  // single fragment covered most of the plant. Return energy to the turf.
+  float footprint=smoothstep(.12,.63,px/max(s,.03));
+  float fade_=max(footprint,.7*smoothstep(8.,48.,dist));
+  vec3 age_=mix(vec3(.81,.75,.57),vec3(.98,.97,.91),fract(id*43.));
+  uv=tex;tint=vec4(age_*(.9+.2*localN.z)*(1.-.65*fade_),1.);
+  attr=vec4(localN.z,.55+.45*tex.y,tex.y,dist);
  }else if(mesh==7){
   // Litter lies in the same 25 cm lattice as the finest terrain mesh, so it
   // drapes over the ground instead of floating or sinking.

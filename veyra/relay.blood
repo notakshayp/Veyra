@@ -1,0 +1,36 @@
+namespace veyra
+
+// One bit per recording. A silent channel is a valid result. The caller
+// supplies entropy independent of combat, weather and encounter placement.
+@export("veyra_relay")
+pub fn relay(available:u32, recent:u32, preferred:u32, salt:u32) -> u32 {
+    let pool = (available & 4095) & (4095 ^ (recent & 4095))
+    let themed = pool & preferred
+    let mask = if themed != 0 { themed } else { pool }
+    let count = 0u32
+    for i in 0u32..12 { count += (mask >> i) & 1 }
+    if count == 0 { return 12 }
+    let rank = salt % count
+    for i in 0u32..12 {
+        if ((mask >> i) & 1) != 0 {
+            if rank == 0 { return i }
+            rank -= 1
+        }
+    }
+    12
+}
+
+test "radio runs dry and never chooses a missing or recent recording" {
+    assert relay(0,0,0,0) == 12
+    assert relay(4095,4095,0,78) == 12
+    assert relay(11,2,8,7) == 3
+    assert relay(11,10,8,7) == 0
+    let heard = 0u32
+    for i in 0u32..12 {
+        let pick = relay(4095,heard,42,i*113)
+        assert pick < 12
+        assert (heard & (1u32 << pick)) == 0
+        heard |= 1u32 << pick
+    }
+    assert heard == 4095
+}

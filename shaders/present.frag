@@ -64,7 +64,9 @@ vec3 worn_(vec2 p){
  float bad=fuzz.x,rough=fuzz.y,tick=floor(time*30.),hit=0.;vec2 q=p;
  if(bad>.01){float band=floor(p.y*34.+rnd(vec2(tick,3.))*6.);hit=step(1.-bad*.34,rnd(vec2(band,tick)));q.x+=hit*(rnd(vec2(band+9.,tick))-.5)*(.010+.050*bad);
   if(rough>.01){vec2 cell=floor(p*vec2(40.,22.));if(rnd(cell+tick*1.31)<bad*bad*.30*rough)q+=(vec2(rnd(cell+tick),rnd(cell-tick))-.5)*.07;}}
- vec2 e=1./vec2(textureSize(ldrTex,0));vec3 m=max(catmull(q),0.);
+ vec2 e=1./vec2(textureSize(ldrTex,0));// Light retains the five-tap reconstruction in finish and sharpens
+ // bilinear output here. Avoid a second cubic at display resolution.
+ vec3 m=quality<.5?grab(q):max(catmull(q),0.);
  if(fuzz.w>.01){vec3 a=grab(q+vec2(e.x,0.)),b=grab(q-vec2(e.x,0.)),c=grab(q+vec2(0.,e.y)),d=grab(q-vec2(0.,e.y));
   vec3 lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d))),amt=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.))*min(.225,.185*fuzz.w);
   vec3 s_=(m-(a+b+c+d)*amt)/(1.-4.*amt),room=(hi-lo)*.10*fuzz.w;m=clamp(s_,lo-room,hi+room);}

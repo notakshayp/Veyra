@@ -107,8 +107,10 @@ void main(){
  if(kind_.x>8.5){gas();return;}
  float r=length(local),a=0.,k=kind_.x,z=dot(seen-eye,front),behind=ahead(gl_FragCoord.xy/sparkSize)-z;vec3 c=paint.rgb;float add=kind_.z;
  if(k<.5){ // smoke, dust and mist: the same solved puff, tinted by what it is
+  if(k<0.&&(r>=1.||behind<-.10*kind_.w))discard;
   vec4 g=smokeAt(vec2(local.x,-local.y)*.5+.5,1.+pow(clamp(dryFilm,0.,1.),.7)*60.);
   a=clamp(g.g*1.45,0.,1.)*smoothstep(0.,.5,behind/max(kind_.w,.05)+.1);c*=mix(.42,1.42,g.b);
+  if(k<0.)a*=(1.-smoothstep(.68,1.,r))*mix(.58,1.18,g.b);
  }else if(k<1.5){float w=1.-abs(local.x);a=w*w*smoothstep(-1.,-.2,local.y)*(1.-.35*smoothstep(.8,1.,local.y));if(behind<-.02)a=0.;}
  else if(k<2.5){ // a crumb of earth, stone or worse: broken outline, a lit side and a dark one
   float an=atan(local.y,local.x),s_=kind_.y*13.7,edge_=.62+.15*sin(an*2.+s_)+.11*sin(an*3.-s_*1.7)+.08*sin(an*5.+s_*2.3);
@@ -152,8 +154,13 @@ void main(){
   float fresh=1.-dryFilm;
   a=max(soak*(.58+.24*wet_+.15*pore),.58*drops)*(.57+.43*fresh)*(1.-smoothstep(.021,.058,abs(off)));
   c*=mix(.71,1.21,pore)*mix(1.,.76,wet_);
-  // The stain darkens the underlying material without a second specular lobe.
-  c*=.82;
+  // A porous brown rim stays after the thin, wet centre loses its sheen.
+  float skin_=wet_*fresh*fresh*smoothstep(.26,.69,pore+.17*rag.r);
+  vec3 view_=normalize(eye-seen);
+  float graze_=1.-sat(dot(view_,n));
+  c*=mix(vec3(.69,.51,.38),vec3(.94,.78,.71),fresh);
+  c+=ambient()*skin_*(.022+.19*graze_*graze_*graze_);
+
  }
  else{ // Incandescent gas follows the bore, with short lateral port flares.
   if(behind<-.035)discard;

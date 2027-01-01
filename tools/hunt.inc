@@ -2,6 +2,34 @@
 using namespace raid;
 int bad=0;
 auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FAIL",what);};
+{
+ float saved[cam::Dials];memcpy(saved,cam::dial,sizeof saved);
+ bool ok=true;
+ for(int i=0;i<cam::Looks;i++){
+  cam::wear(i);ok&=cam::lookNow()==i;
+  for(int j=0;j<cam::Dials;j++)ok&=cam::dial[j]>=cam::knob[j].lo&&cam::dial[j]<=cam::knob[j].hi;
+  for(int j=0;j<cam::Fov;j++)ok&=cam::dial[j]==saved[j];
+ }
+ memcpy(cam::dial,saved,sizeof saved);
+ expect(ok,"all body camera presets round trip and preserve movement");
+}
+{
+ RNG audit{414};bool ok=true;
+ for(int row=0;row<8;row++){
+  int n=foley::castSize[row]+(row==2?8:0);
+  foley::Player::Rotation rot;int last=-1,prev=-1;
+  for(int cycle=0;cycle<80;cycle++){
+   unsigned mask=0;
+   for(int j=0;j<n;j++){
+    int k=rot.next(n,j%8,audit);
+    if(k<0||k>=n){ok=false;break;}
+    ok&=k!=last&&k!=prev&&!(mask&(1u<<k));prev=last;last=k;mask|=1u<<k;
+   }
+   ok&=mask==((1u<<n)-1);
+  }
+ }
+ expect(ok,"eight vocal banks exhaust each bag and avoid the previous two takes");
+}
 Director test;float still=0,first=0,maxQuiet=0;int bursts=0;
 for(int f=0;f<1800*60;f++){
  Beat prev=test.beat;test.tick(1.f/60,f%2700<400?24:90,f/120,850,false,false,true);
@@ -200,4 +228,33 @@ for(bool full:{false,true}){
    full?"runner falls and regains feet":"toe catch and recovery");
 }
 expect(drift<.012f,"fall preserves joint lengths");
+// Exercise the solo control path without a window or saved preferences.
+{
+ auto press=[](int key){keyEvent(key,true);keyEvent(key,false);};
+ horde::clear();hush();closeMenu();showMap=0;photo=false;
+ wakeUp();press(13);
+ expect(!waking()&&!menu&&beamUp>0,"skip the opening without entering the menu");
+#ifdef VEYRA_BLOOD
+ auto prior=lengthOf;lengthOf=[](int){return 2.f;};
+ telling=Telling();radioRest=0;memset(said,0,sizeof said);
+ unsigned mask=0;
+ for(int n=0;n<12;n++){
+  intercept(7,true,true,false,false);
+  if(queued==1&&queue_[0]>=Lost&&queue_[0]<linesN)mask|=1u<<(queue_[0]-Lost);
+  hush();radioRest=0;
+ }
+ intercept(7,true,true,false,false);
+ expect(mask==4095&&!queued,"the twelve transmissions give way to silence");
+ lengthOf=prior;
+#endif
+ depart(1);raid::tick(.016f);
+ expect(saying==Out1,"extraction audio starts while the helicopter is in flight");
+ clock_=1;press(32);raid::tick(.016f);
+ expect(menu&&page==PageFallen&&phase==Quiet_,"skip departure into the extraction report");
+ cycle(RowAgain,1);expect(!menu&&!cine&&on&&!waking(),"retry immediately after extraction");
+ phase=raid::Dead;clock_=1.5f;press(13);raid::tick(.016f);
+ expect(menu&&page==PageFallen&&phase==raid::Dead,"skip death without accidentally selecting retry");
+ cycle(RowHorde,1);
+ expect(!on&&menu&&page==PageStart&&!talking(),"leave a run with radio silent");
+}
 leave();printf("hunt: %d failed\n",bad);return bad!=0;

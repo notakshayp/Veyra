@@ -103,8 +103,8 @@ void main(){
   vec2 q=ray*vec2(aspect,1.);float t=dream.w,w=dream.x*dream.x;
   p+=w*vec2(sin(q.y*5.+t*.9)+.6*sin(q.y*11.-t*1.3+q.x*4.),cos(q.x*4.+t*.7)+.5*sin(q.x*9.+t*1.1))*.0062;p=mix(p,.5+ray*(.965+.012*sin(t*.8)),w);p=clamp(p,.002,.998);
  }
- vec3 base=scene(p);vec4 gun_=vec4(0.);if(chest)gun_=armNear(p); // laid over at the end, once
- if(chest)base=crisp(p);
+ vec3 base=chest?crisp(p):scene(p);vec4 gun_=vec4(0.);if(chest)gun_=armNear(p); // laid over at the end, once
+
  // Camera motion blur. Re-project this pixel's view ray through last
  // frame's camera. Rotation alone needs no depth and moves everything.
  vec2 ndc=p*2.-1.;
@@ -120,8 +120,12 @@ void main(){
   vel*=min(1.,34.*pixelX/max(length(vel),1e-6));
   // Only the world smears. The gun moves with the head and stays sharp.
   vec3 sum=world_(p);
-  for(int i=1;i<=6;i++){float o=float(i)/12.;sum+=world_(p+vel*o)+world_(p-vel*o);}
-  c=chest?sum/13.:over(sum/13.,p);
+  // Five taps at Light, nine at Balanced, thirteen at Fine. Integrate
+  // over the same shutter interval and keep the weapon layer separate.
+  int pairs=quality<.5?2:quality<1.5?4:6;
+  for(int i=1;i<=pairs;i++){float o=float(i)*.5/float(pairs);sum+=world_(p+vel*o)+world_(p-vel*o);}
+  sum/=float(2*pairs+1);
+  c=chest?sum:over(sum,p);
  }
  {float soft=max(dream.x*.95,dream.y*(.35+.65*smoothstep(.05,.45,dot(ray,ray)*2.2)));
   if(soft>.01){ // two pictures that do not quite meet, and focus lost towards the edge
@@ -131,7 +135,7 @@ void main(){
    c=mix(c,sum/n,soft);c=mix(c,scene(p+twin),.38*soft);
   }}
  if(chest){ // good glass, but very wide: a thread of colour and a little softness, and only at the rim
-  float k=r2*r2*lensIs.y;vec2 e=ray*k*.0036;if(k>.04){c.r+=world_(p+e).r-world_(p).r;c.b+=world_(p-e).b-world_(p).b;c=max(c,0.);}
+  float k=r2*r2*lensIs.y;vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
   if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));

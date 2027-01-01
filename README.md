@@ -27,7 +27,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.45.0
+## Play · 0.46.0
 
 | Key | |
 | --- | --- |
@@ -43,7 +43,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | X | bring out the flare pistol, or put it away. Click fires it where you point |
 | Esc | menu |
 
-**Settings, Advanced camera** has four looks and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
+Choose **Settings → Picture → Bodycam preset** for seven looks. Patrol is the new default, Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
 
 **Settings, Art style** switches to a drawn, anime look. It is an early preview: rough, and slower than the realistic one.
 
@@ -70,7 +70,7 @@ The last line packs the installer. The app gets an ad hoc signature.
 
 ### Releases
 
-[GitHub Actions](.github/workflows/build.yml) builds the game and its installer for every push to `main` and every pull request. To put out a new version, raise the number in `rakt/app.sh` and `src/world.h`, add `docs/releases/<version>.md` if there is news, and push to `main`. The release and its `.dmg` appear by themselves. A version that is already out is never replaced.
+[GitHub Actions](.github/workflows/build.yml) builds the game and its installer for every push to `main` and every pull request. To put out a new version, raise the version in `src/world.h` and the build number in `rakt/app.sh`, add `docs/releases/<version>.md` if there is news, and push to `main`. The release and its `.dmg` appear by themselves. A version that is already out is never replaced.
 
 ## How it is put together
 

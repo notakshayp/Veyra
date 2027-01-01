@@ -39,11 +39,23 @@ void main(){
   vec3 axis=side*d.x+up*d.y,crossAxis=up*d.x-side*d.y;
   p+=axis*c.y*s+crossAxis*c.x*s;
  }
+ else if(k<.5&&more.y<0.){
+  // Stretch along projected velocity, then let the plume roll and rise.
+  vec2 flow=vec2(dot(way.xyz,side),dot(way.xyz,up));
+  vec2 dir=normalize(flow+vec2(.0001,.02));
+  vec2 perp=vec2(dir.y,-dir.x);
+  float narrow=mix(more.y< -1.5?.42:.59,.97,dryFilm);
+  vec2 offset=s*(perp*c.x*narrow+dir*c.y*(1.28-.22*dryFilm));
+  p+=side*offset.x+up*offset.y;
+  float ca=cos(more.x),sa=sin(more.x);
+  local=mat2(ca,sa,-sa,ca)*c;
+ }
  else{float q=more.x;p+=(side*cos(q)+up*sin(q))*c.x*s+(up*cos(q)-side*sin(q))*c.y*s;}
  vec3 lit=ambient()*1.15+solar()*(.25+.45*sat(sun.y))*mix(1.,.15,shelterAt(p));if(torchAt.w>.003){vec3 l;lit+=torchOn(p,l)*.7;}if(abs(flashAt.w)>.001){vec3 l,q=flashOn(p,l)*.5;lit+=k<.5?min(q,lit*.45+vec3(.05)):q;} // smoke at the muzzle glows, it does not white out the view
  if(k<2.5&&tint.r>tint.g*4.&&tint.r<.3){
   float backlit=pow(max(0.,dot(normalize(p-eye),sun)),6.);
   lit+=solar()*backlit*.48*(1.-shelterAt(p));
  }
- paint=vec4(tint.rgb*mix(lit,vec3(1.),more.w),tint.a);seen=p;kind_=vec4(k,more.x*7.3+where_.w*3.,more.w,s);gl_Position=project(p);
+ if(k<.5&&more.y<0.)lit+=solar()*.27*pow(sat(dot(normalize(p-eye),sun)),5.)*(1.-shelterAt(p));
+ paint=vec4(tint.rgb*mix(lit,vec3(1.),more.w),tint.a);seen=p;kind_=vec4(k<.5&&more.y<0.?-1.:k,more.x*7.3+where_.w*3.,more.w,s);gl_Position=project(p);
 }

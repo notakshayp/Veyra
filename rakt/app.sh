@@ -16,9 +16,14 @@ for flag in "$@"; do
   name="Veyra Co-op Playtest"
  fi
 done
+version=$(awk '/^#define VEYRA_VERSION / {gsub(/"/,"",$3); print $3}' src/world.h)
+test -n "$version"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
-<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.45.0</string><key>CFBundleVersion</key><string>56</string>
+<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>57</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+<key>LSSupportsGameMode</key><true/>
+<key>GCSupportsGameMode</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Speak to the friends in your Veyra squad using push-to-talk or automatic voice.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Host or join a private game and ask your router for a temporary internet connection when hosting online or creating a friend code.</string><key>CFBundleIconFile</key><string>Veyra</string><key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/><key>NSPrincipalClass</key><string>NSApplication</string></dict></plist>
 PLIST

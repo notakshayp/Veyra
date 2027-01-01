@@ -2,9 +2,10 @@
 // What is said on the radio. Each line has a name; a recording with that name
 // takes precedence over bundled radio takes (see rakt/README.md, "Your own voices").
 namespace raid{
-struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X nobody we know
+struct Line{const char*id;char who;const char*text;}; // who: R Rao, F Finch, X Stone, L unknown transmission
 enum Say{Lab1,Lab2,Lab3,Lab4,Lab5,Lab6,Lab7,Way1,NoGun,Go1,Go2,Seen,Blind,Shot1,Tall,Caller1,Hurt1,Crawl1,Blood1,Hold1,Hold2,Hold3,Hold4,Hold5,Hold6,Out1,Out2,Out3,Out4,Dead1,Reactions,
- Ask1=Reactions+60,Ans1,Ask2,Ask3,Ans3,Ask3b,Ask4,Ask5,Ask6,Ans6,Ask6b,Ans6b,Ask7,Ans7,Ask7b,Ans7b,Ask8,Ans8,Ask9,Ask9b,linesN};
+ Ask1=Reactions+60,Ans1,Ask2,Ask3,Ans3,Ask3b,Ask4,Ask5,Ask6,Ans6,Ask6b,Ans6b,Ask7,Ans7,Ask7b,Ans7b,Ask8,Ans8,Ask9,Ask9b,Lost,linesN=Lost+12};
+static_assert(linesN<=128,"speech bank capacity");
 static const Line lines[linesN]={
  {"lab1",'Y',"Rao? I just woke up, outside the lab. The bunker's sealed itself behind me."},
  {"lab2",'R',"Four? Thank God. We lost all of you at once. Who else got out?"},
@@ -116,7 +117,19 @@ static const Line lines[linesN]={
  {"ask8",'Y',"Is anyone coming back for me?"},
  {"ans8",'R',"Finch will be at the shore. I made him promise."},
  {"ask9",'Y',"There's a cave beside the water. The light goes in through the roof."},
- {"ask9b",'Y',"And if I don't come out?"}};
+ {"ask9b",'Y',"And if I don't come out?"},
+ {"lost01",'L',"Is anybody still on this channel?"},
+ {"lost02",'L',"I can hear my own voice coming back."},
+ {"lost03",'L',"There's water in the hallway."},
+ {"lost04",'L',"We lost the last light an hour ago."},
+ {"lost05",'L',"He knew my name."},
+ {"lost06",'L',"I counted six beds. Seven people."},
+ {"lost07",'L',"Something's been knocking from inside the walls."},
+ {"lost08",'L',"We buried him yesterday."},
+ {"lost09",'L',"That's my sister breathing."},
+ {"lost10",'L',"Please. Just say something."},
+ {"lost11",'L',"I can't feel the rain anymore."},
+ {"lost12",'L',"I'm still here."}};
 // ---- The story, told by asking ----------------------------------------------------
 // One short exchange at a time, each waiting for its moment and for quiet. A
 // fight cuts it off, and it picks up at the line that was lost.
@@ -137,10 +150,39 @@ static bool remark(int id){
  if(lengthOf&&lengthOf(id)<=0)return false;
  say(id);radioRest=24;return true;
 }
+// Independent of all mission randomness. Remember eight broadcasts across
+// retries in this process. Never restart the pool in a long crossing.
+static RNG airDice{72391};
+static unsigned recentAir[8]={},airHead=0;
+static float quietAir=0;
+static void resetAir(unsigned key){
+ airDice.v=hash1(key+airDice.v);quietAir=0;
+}
+static void intercept(float dt,bool clear,bool raining,bool wounded,bool aftermath){
+#ifdef VEYRA_BLOOD
+ if(!clear||saying>=0||queued||radioRest>0||gap>0||telling.now>=0||!lengthOf){quietAir=0;return;}
+ quietAir+=dt;
+ if(quietAir<3.8f)return;
+ quietAir=0;
+ unsigned available=0,recent=0;
+ for(unsigned bit:recentAir)recent|=bit;
+ for(int i=0;i<12;i++)if(!said[Lost+i]&&lengthOf(Lost+i)>0)available|=1u<<i;
+ // Rain and its absence, a casualty, or a voice looking for an answer.
+ constexpr unsigned rainSet=(1u<<2)|(1u<<10),hurtSet=(1u<<8)|(1u<<9)|(1u<<11);
+ unsigned preferred=raining?rainSet:wounded?hurtSet:aftermath?0xF0u:0x80Bu;
+ if(!raining)available&=~(1u<<10);
+ airDice.next();
+ unsigned pick=vport::checked(veyra_relay(available,recent,preferred,airDice.v));
+ if(pick>=12||!remark(Lost+pick))return;
+ recentAir[airHead++%8]=1u<<pick;
+ radioRest=38+airDice.next()*40;
+#endif
+}
 static bool react(int base,int count=3){
  if(base<0||count<1||Reactions+base+count>linesN)return false;
  for(int k=0;k<count;k++)if(said[Reactions+base+k])return false;
- for(int k=0;k<count;k++)if(remark(Reactions+base+k))return true;
+ int start=int(airDice.next()*count);
+ for(int k=0;k<count;k++)if(remark(Reactions+base+(start+k)%count))return true;
  return false;
 }
 static void hush(){telling.spoken=false;foley::radioEpoch.fetch_add(1);queued=0;saying=-1;left_=0;gap=0;}

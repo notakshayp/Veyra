@@ -106,10 +106,10 @@ static const char* helpOf(int i){
  case RowFlash:return "Soften lightning and muzzle flashes.";
  case RowMotion:return "Calm holds the runes still while you read them.";
  case RowScreen:return "Cmd F works anywhere.";
- case RowDetail:return "Light is the fastest and coolest. Fine is the sharpest.";
+ case RowDetail:return "Light favours frame rate. Balanced keeps more detail. Fine is the sharpest.";
  case RowComic:return "Realistic, or drawn like an anime.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
- case RowCamLook:return "Ready-made camera looks. Advanced camera has every dial.";
+ case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
  case RowTune+cam::Fov:return "How wide the camera sees.";
  case RowBlur:return "Smears the picture a little when you run.";
  case RowStats:return "Shows frames a second in the corner. H switches it.";
@@ -230,7 +230,7 @@ static const char* labelOf(int i,bool band){
  if(i>=RowRemove1&&i<=RowRemove3){static char who[3][40];int k=i-RowRemove1;snprintf(who[k],40,"Remove %s",squad::standings(squad::seconds()).label(k+1));return who[k];}
  if(i==RowReady)return squad::readyMine?"Wait, not yet":"Ready";
 #endif
- if(i==RowHorde&&hordeOn())return "Leave the mission";
+ if(i==RowHorde&&hordeOn())return page==PageFallen?"Main menu":"Leave the mission";
  if(i>=RowBind&&i<=RowBindEnd)return binds[i-RowBind].name;
  switch(i){case RowHost:return "Host game";case RowEnter:case RowGo:return "Join game";case RowCode:return "Code";case RowInvite:return "Copy code";case RowMission:return "Mission";case RowHard:return "Difficulty";case RowSize:return "Horde size";case RowSky:return "Time and weather";case RowFriendly:return "Friendly fire";case RowLeaveRoom:return page==PageLobby?"Leave squad":"Leave the squad";case RowLobby:return "Back to the lobby";case RowTalkVolume:return "Voice chat";case RowAimSpeed:return "Aiming speed";case RowInvert:return "Invert look";case RowResetTab:return "Reset this page";}
  if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Play solo":firstWalk?"Start walking":"Continue";
@@ -239,7 +239,7 @@ static const char* labelOf(int i,bool band){
  if(i==RowWorn)return "View";
  if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";
  if(i==RowRig)return "Advanced camera";
- if(i==RowCamLook)return "Look";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
+ if(i==RowCamLook)return "Bodycam preset";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
  if(i>=RowTune&&i<=RowTuneEnd)return cam::knob[i-RowTune].name;
  if(i==RowTuneReset)return "Reset the camera";
  if(i==RowWild)return "Fire and lightning";
@@ -516,7 +516,7 @@ static void drawStats(){
 }
 // Optional accessibility captions. All combat information lives in the scene.
 static void drawCaptions(){
- veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":l.who=='Y'?"YOU":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
+ veilA=1;shiftX=shiftY=0;float cx=ux*.5f;if(raid::saying>=0){float point=17+4*subtitleSize;auto&l=raid::lines[raid::saying];const char*who=l.who=='R'?"RAO":l.who=='F'?"FINCH":l.who=='Y'?"YOU":l.who=='L'?"UNKNOWN":"STONE";Type t=serif(0,.5f);t.halo=8;t.around={0,0,0,.62f};Type k=sans(.5f,1.6f);k.halo=6;k.around={0,0,0,.55f};Color c=l.who=='X'?Color{.98f,.46f,.44f,1}:cream;std::string s=l.text;std::vector<std::string> rows;float most_=mn(ux-120,760);while(!s.empty()){size_t cut=s.size();if(measure(s.c_str(),point,1)>most_){cut=0;for(size_t i=0;i<s.size();i++)if(s[i]==' '){if(measure(s.substr(0,i).c_str(),point,1)>most_)break;cut=i;}if(!cut)cut=s.size();}rows.push_back(s.substr(0,cut));s=cut<s.size()?s.substr(cut+1):"";}
   float y=uy-86-(point+5)*(rows.size()-1.f);if(*who)type(cx,y-28,who,11.5f,soft,k);for(auto&r:rows){type(cx,y,r.c_str(),point,c,t);y+=point+5;}}
 }
 static void drawPhotoBar(){
@@ -684,7 +684,7 @@ static void drawResults(){
  if(!n){auto&b=gifts::self();l[n++]={"You",unsigned(mx(0,b.total)),unsigned(mx(0,b.heads)),unsigned(b.damageDealt+.5),unsigned(b.level),true};}
  int best=0;for(int i=1;i<n;i++)if(l[i].kills>l[best].kills)best=i;
  float H=166+n*50+58,Y=(uy-H)*.5f;glass(X,Y,W,H,18);char a[80];int s_=int(t);
- type(X+30,Y+54,won?"You got out":"The island kept you",32,cream,letters());
+ type(X+30,Y+54,won?"Extraction report":"Last transmission",32,cream,letters());
  snprintf(a,sizeof a,"%s difficulty, %s horde",rules::hardName[rules::now.hard],rules::now.size==rules::Usual?"normal":rules::now.size==rules::Huge?"huge":"smaller");type(X+30,Y+82,a,15,soft);
  snprintf(a,sizeof a,"%d:%02d",s_/60,s_%60);type(X+W-30,Y+54,a,28,cream,sans(1));type(X+W-30,Y+82,"survived",14,soft,sans(1));
  float right=X+W-30,step=mn(108,(W-230)/4);const char*const head[]={"Kills","Headshots","Damage","Runes"};
@@ -692,7 +692,10 @@ static void drawResults(){
  for(int i=0;i<n;i++){float y=Y+170+i*50;if(l[i].me&&n>1)box(X+16,y-30,W-32,44,5,fade(ember,.13f));type(X+30,y,l[i].name,mn(19,19*(W-260-step*2)/mx(1,measure(l[i].name,19))),l[i].me?cream:soft);
   unsigned v[]={l[i].kills,l[i].heads,l[i].damage,l[i].runes};for(int k=0;k<4;k++){snprintf(a,sizeof a,"%u",v[k]);type(right-step*(3-k),y,a,19,k==0&&i==best&&n>1&&l[i].kills?ember:cream,sans(1));}}
  float y=Y+H-26;
- if(n==1&&raid::director.fired>0){snprintf(a,sizeof a,"%d%% of your shots hit",int(mn(100,100.f*raid::director.landed/raid::director.fired)+.5f));type(X+30,y,a,14.5f,soft);}
+ if(n==1&&horde::response.best>1&&W>=410){
+  snprintf(a,sizeof a,"Best streak   %d",horde::response.best);type(right,y,a,15,ember,sans(1));
+ }
+ if(n==1&&raid::director.fired>0){snprintf(a,sizeof a,"Accuracy   %d%%",int(mn(100,100.f*raid::director.landed/raid::director.fired)+.5f));type(X+30,y,a,14.5f,soft);}
  else if(n>1&&l[best].kills){snprintf(a,sizeof a,"Most kills: %s",l[best].name);type(X+30,y,a,14.5f,soft);}
 }
 #ifdef VEYRA_SQUAD
@@ -737,6 +740,17 @@ void drawUI(){
  countM=0;
  if(deciding||menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
  if(combat)drawCombat();
+ // H previously changed the preference but showed nothing in a mission.
+ // Plain text avoids blurring a second copy of the world behind a counter.
+ if(combat&&stats&&!raid::waking()){
+  veilA=1;shiftX=shiftY=0;char report[112];Type t=sans(0);t.halo=5;t.around={0,0,0,.8f};
+#ifdef VEYRA_RAKT
+  if(stats==2)snprintf(report,sizeof report,"%d fps    GPU %.1f ms    %d x %d",int(frameRate+.5f),gpu::gpuMs,rw,rh);
+  else
+#endif
+  snprintf(report,sizeof report,"%d fps",int(frameRate+.5f));
+  type(32,worn()?68:36,report,13,cream,t);
+ }
  if(raid::on&&subtitleSize>=0&&!photo&&!menu&&!showMap)drawCaptions();
  if(!raid::on&&statE.v>0)drawStats();
  if(barE.v>0)drawPhotoBar();

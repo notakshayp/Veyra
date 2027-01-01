@@ -35,3 +35,6 @@ SEND(rakt_msg_flag2)
 SEND(rakt_msg_three2)
 SEND(rakt_msg_state)
 SEND(rakt_msg_source2)
+
+SEND(rakt_msg_probe_dispatch)
+SEND(rakt_msg_finish_dispatch)

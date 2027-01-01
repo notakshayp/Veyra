@@ -32,7 +32,8 @@ enum Kind{ // ground under a boot
 static const char*const mine[Kinds-PaleBreath]={"breath","hear","hunt","hurt","die","call","rip","ruby","boom","shot-ak","shot-shotgun","shot-smg","jet"}; // the names their recordings go by
 typedef std::vector<short> Take;static Take spoken[128];static bool direct[128];static std::atomic<bool> spokenReady[128];static Take own_[Kinds-PaleBreath][takes];static std::atomic<int> ownN[Kinds-PaleBreath];
 // Published together after loading and never modified by the audio thread.
-static Take studio[Kinds],cast[8][8];
+static Take studio[Kinds],cast[8][10];
+static constexpr int castSize[8]={10,9,10,9,9,9,9,10};
 static Take pursuit[8];
 static std::atomic<bool> castReady{false};
 static Take bank[Kinds][takes];static std::atomic<bool> ready{false};
@@ -265,7 +266,22 @@ struct Player{
  Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0;unsigned shots=0;
  // Give the closest vocalisations room to finish. A large simultaneous wake
  // should not cut off the last syllable on every adjacent frame.
- int lastPursuit=-1;
+ // A bag for each behaviour, with a two-take exclusion across refills.
+ // The last eight hunt entries come from the pursuit library.
+ struct Rotation{
+  unsigned left=0;int last=-1,older=-1;
+  int next(int n,int preferred,RNG& random){
+   if(!left)left=(1u<<n)-1;
+   int first=int(random.next()*n);
+   if(preferred>=0&&random.next()<.36f&&(left&(1u<<(preferred%n))))first=preferred%n;
+   for(int j=0;j<n;j++){
+    int pick=(first+j)%n;
+    if(!(left&(1u<<pick))||pick==last||pick==older)continue;
+    left^=1u<<pick;older=last;return last=pick;
+   }
+   return first;
+  }
+ } rotation[8];
  Voice* slot(const Event&e){
   Voice *empty=nullptr,*low=nullptr,*same=nullptr;int count=0;
   int limit=e.priority==5?8:e.bus==Speech?1:e.bus==Guns?7:e.bus==Dead?6:4;
@@ -296,15 +312,14 @@ struct Player{
    int own=e.kind>=PaleBreath&&e.kind<Kinds?ownN[e.kind-PaleBreath].load():0;
    if(e.kind>=Spoken){int i=e.kind-Spoken;if(spokenReady[i].load())b->t=&spoken[i];}
    else if(own)b->t=&own_[e.kind-PaleBreath][take%own];
-   else if(active&&castReady.load(std::memory_order_acquire)&&e.kind==PaleHunt&&!pursuit[0].empty()){
-    int pick=(e.throat>=0?e.throat:take)%8;
-    if(pick==lastPursuit)pick=(pick+1+int(r.next()*6))%8;
-    lastPursuit=pick;
-    b->t=pursuit[pick].empty()?&cast[2][pick]:&pursuit[pick];
+   else if(active&&castReady.load(std::memory_order_acquire)&&throatFor(e.kind)>=0){
+    int row=throatFor(e.kind);
+    bool chase=row==2;
+    int pick=rotation[row].next(castSize[row]+(chase?8:0),e.throat,r);
+    if(chase&&pick>=castSize[row])b->t=&pursuit[pick-castSize[row]];
+    else b->t=&cast[row][pick];
+    if(b->t->empty())b->t=&cast[row][take%8];
    }
-   else if(active&&castReady.load(std::memory_order_acquire)&&throatFor(e.kind)>=0&&
-           !cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8].empty())
-    b->t=&cast[throatFor(e.kind)][(e.throat<0?take:e.throat)%8];
    else if(active&&castReady.load(std::memory_order_acquire)&&!studio[e.kind].empty())b->t=&studio[e.kind];
    else if(e.kind>=Made)b->t=&bank[e.kind][take];
    else if(e.kind>=KeyDown)b->t=nullptr;

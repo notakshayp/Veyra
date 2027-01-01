@@ -78,12 +78,16 @@ static void beacon_(std::vector<float>& fx){
  V3 foot=pad+V3{0,.15f,0};float climb=elapsed*.055f,least=d*.0030f,flick=.92f+.08f*sinf(elapsed*7.3f)*sinf(elapsed*4.1f);
  for(int i=0;i<m;i++){
   float f=(i+climb*m*.18f)/m;f-=fl(f);float y=f*(.30f+.70f*f),high=y*tall,gap=tall*(.30f+1.40f*f)/m,ends=sm(0,.012f,f)*(1-sm(.62f,1,f)); // closer together near the ground
-  U seed_=hash1(U(i)*7919u+5u);float a=(seed_&1023)*TAU/1024,curl=(.10f+.022f*high)*(.5f+.5f*((seed_>>10&255)/255.f));
-  V3 p=foot+V3{player.wind*(.05f*high+.00042f*high*high)+curl*sinf(a+elapsed*.35f),high,player.wind*.03f*high+curl*cosf(a-elapsed*.29f)}+V3{cosf(a),0,sinf(a)}*(washed*f*13); // thrown outward along the ground
-  float r=(1+3.4f*washed)*mx(mx(.34f+.030f*high,least*(1+.9f*y)),gap*1.15f),glow_=mix(1.f,.16f,sm(0,.55f,y))*flick;
-  V3 k=lerp(V3{1.15f,.020f,.012f}*(.30f+1.25f*glow_),V3{.74f,.040f,.034f},sun_);
-  auto thick=[&](float size_,float at_,float turn){if(at_>.004f)c.put({p.x,p.y,p.z,size_,0,0,0,0,k.x,k.y,k.z,at_,turn,0,.10f+.16f*y,own});};
-  float solid=(droneOn?.30f:1.f)*ends*mix(1,.07f,washed*(2-washed))*mix(.80f,1.2f,sun_)*mix(.62f,1,sm(3,22,d));for(int n=0;n<(sun_>.4f?d>420?6:3:2);n++)thick(r*(1+.12f*n),mn(1,solid*(1-.07f*n)),a+n*2.1f+elapsed*.06f*(seed_&1?1:-1));}
+  U seed_=hash1(U(i)*7919u+5u);float a=(seed_&1023)*TAU/1024,curl=(.1f+.017f*high);
+  // Adjacent billows share a wind field. The centreline must not zigzag
+  // independently at every marker, especially against a clear sky.
+  float roll=.037f*high-elapsed*.47f,whirl=.014f*high-elapsed*.24f;
+  float jitter=.12f*sinf(a);
+  V3 p=foot+V3{player.wind*(.05f*high+.00042f*high*high)+curl*(sinf(whirl)+.39f*sinf(roll)+jitter),high,player.wind*.03f*high+curl*(cosf(whirl)+.42f*cosf(roll)-jitter)}+V3{cosf(a),0,sinf(a)}*(washed*f*13); // thrown outward along the ground
+  float r=(1+3.4f*washed)*mx(mx(.46f+.046f*high,least*(1+1.1f*y)),gap*1.27f),glow_=mix(1.f,.16f,sm(0,.55f,y))*flick;
+  V3 k=lerp(V3{1.15f,.020f,.012f}*(.30f+1.25f*glow_),V3{.64f,.039f,.027f}*(.81f+.16f*cosf(roll)),sun_);
+  auto thick=[&](float size_,float at_,float turn){if(at_>.004f)c.put({p.x,p.y,p.z,size_,0,0,0,0,k.x,k.y,k.z,at_,turn,0,.08f+.23f*y+.04f*sinf(a+roll),own});};
+  float solid=(droneOn?.30f:1.f)*ends*mix(1,.07f,washed*(2-washed))*mix(.80f,1.2f,sun_)*mix(.62f,1,sm(3,22,d));for(int n=0;n<(sun_>.4f&&d>420?3:2);n++)thick(r*(1+.12f*n),mn(1,solid*(1-.07f*n)),a+n*2.1f+elapsed*.06f*(seed_&1?1:-1));}
  if(d<130&&washed<.3f){static float puff=0;if((puff-=opticalDT)<0){puff=.07f;auto& b=armed::bit(0,foot+V3{armed::any(-.2f,.2f),.1f,armed::any(-.2f,.2f)},{player.wind*1.6f+armed::any(-.3f,.3f),armed::any(1.6f,3.f),armed::any(-.3f,.3f)},armed::any(2.5f,4.5f),armed::any(.15f,.35f));b.grow=armed::any(.6f,1.1f);b.drag=.5f;b.fall=-.12f;b.r=.62f;b.g=.07f;b.b=.05f;b.a=.42f;b.spin=armed::any(-.6f,.6f);}}}
 static bool gone_=false,shownEnd=false;constexpr float cutAt=5.6f; // the ending: they have left; the result is up
 // ---- The helicopter --------------------------------------------------------------------------

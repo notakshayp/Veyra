@@ -20,6 +20,7 @@ static U screenF;
 static float ownShare=0; // how much of the time the graphics chip works on this game
 static float frameWork=0;static int thermal=0; // million GPU cycles a frame, and how hot macOS says it is, 0 to 3
 static float comicWanted=0; // the drawn look
+static bool baseM1=false;
 static float ease=1,patience=14,easeTop=1; // share of the full picture size drawn now
 static float prevCam[9],shutterOpen;
 static U tex[14],worldF,reflectF,shadowF,depth1,depth2;
@@ -378,8 +379,8 @@ auto&p=player;
 #endif
  
   // Half the frames late is a drop to 30 that the eye sees at once: do not wait for the two seconds to be over.
-  const float least=worn()?(p.quality==2?.58f:.66f):easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
-  if(span>.45f&&shown>9&&late>.5f*shown&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
+  const float least=easeTop<1&&p.quality==0?.56f:worn()?(p.quality==2?.58f:.66f):easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;if(ease>easeTop)ease=easeTop;
+  if(span>.40f&&shown>9&&(late>.5f*shown||ownMs/shown>16.35f)&&ownMs/shown>14.2f&&ease>least+.001f){ease=mx(least,ease-.10f);if(calm<20)patience=mn(60,patience*1.5f);calm=0;span=late=ownMs=0;shown=0;}
   if(span>2){
 #ifdef __APPLE__
    auto h=health::now();thermal=h.state;if(h.clock){frameWork=h.gpuBusy*h.gpuMHz*span/shown;
@@ -396,15 +397,18 @@ auto&p=player;
  // Tape resolves about 760 points across. Drawing much more under it is
  // wasted, so the camcorder look pays for itself.
  static bool taped;bool retune=taped!=(p.grade==7);taped=p.grade==7;
- float scale=mn(1.f,(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
+ // Leave the full-resolution UI and still photography alone.
+ bool lean=baseM1&&easeTop<1&&!photoHold&&p.quality==1;
+ float scale=mn(1.f,(lean?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
  int w=mx(4,width*scale),h=mx(4,height*scale);
  // A 1536 square shadow tile still costs full price at 719 scene pixels.
  // Reduce only the mission's shadow atlas under sustained GPU pressure.
  int shadowSize=p.quality==2?2048:p.quality==1?1536:1024;
  if(easeTop<1&&!photoHold&&p.quality==1)shadowSize=ease<=.68f?1024:ease<=.78f?1280:1536;
+ if(lean)shadowSize=mn(shadowSize,1024);
  if(pressure.shadows&&!photoHold&&easeTop<1){
-  int cap=p.quality==2?1536:p.quality==1?1280:1024;
+  int cap=p.quality==2?1536:p.quality==1?1280:768;
   if(shadowSize>cap)shadowSize=cap;
  }
  // Only the depth atlas depends on its tile size. Avoid recreating the
@@ -416,7 +420,7 @@ auto&p=player;
  }
  if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
   oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
-  float os=mn(1.f,(photoHold?2880.f:p.quality==0?1600.f:p.quality==1?(worn()?2200.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
+  float os=mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
   mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
   frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
   light::resize(tex[4],worldF);

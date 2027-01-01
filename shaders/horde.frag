@@ -132,6 +132,34 @@ void main(){
   base=mix(base*mix(1.,.72,st.x),mix(vec3(.115,.155,.19),vec3(.33,.40,.45),.50*c1+.50*vein),fr*(.42+.34*st.x)); // the coat still shows through
   rough=mix(rough,mix(.52,.17,glint),fr);N=normalize(N+(tng*(b1-.5)+cross(N,tng)*(c1-.5))*fr*.34);own+=vec3(.010,.016,.022)*vein*fr;
  }
+ // Per-person exposure, not per draw slot. Bleached shoulders, a damp
+ // hem, and asymmetrical bruising follow the rest pose through animation.
+ if(human_&&!ally&&herdIs.x<.5&&drawn<.5){
+  float stage_=fract(about.w*5.31+about.y*.43);
+  if(cloth){
+   float hem=1.-smoothstep(.12,.55,sewn.y+.1*(about.z-.5));
+   float shoulder=smoothstep(1.06,1.47,sewn.y);
+   vec3 wash=stage_<.32?vec3(.68,.85,1.02):stage_<.65?vec3(1.14,.85,.64):vec3(.83,.95,.74);
+   base*=mix(vec3(1.),wash,.71*(1.-stain));
+   base*=1.-.38*hem+.15*shoulder*about.z;
+  }else if(herdIs.y<.5){
+   float offset_=sewn.y-texelFetch(herd,ivec2(52,y),0).z;
+   float side_=stage_>.5?1.:-1.;
+   vec2 cheek=vec2((sewn.x-.041*side_)*16.,(offset_-.046)*13.);
+   float bruise=(1.-smoothstep(.14,1.17,dot(cheek,cheek)))*smoothstep(.0,.048,sewn.z);
+   // Sunken, asymmetric lids and branching capillaries. Follow the
+   // actual eye registration of each mesh and fade out before subpixel.
+   vec2 orbit=vec2(abs(sewn.x)-herdEye.x,offset_-herdEye.y+.007);
+   float mask_=smoothstep(.02,.06,sewn.z)*(1.-smoothstep(4.,11.,length(world-eye)));
+   float socket_=1.-smoothstep(.007,.046,length(orbit*vec2(1.,1.27)));
+   float broken=1.-smoothstep(.005,.032,abs(orbit.x+.40*orbit.y));
+   float vein_=smoothstep(.54,.76,n4.r+.17*broken)*bruise;
+   vec3 pallor=mix(vec3(.70,.86,.77),vec3(.91,.68,.73),stage_);
+   base=mix(base,vec3(dot(base,vec3(.3,.59,.11))),.33*(1.-stain));
+   base*=1.-mask_*(.52*socket_+.35*vein_)*(1.-stain);
+   base*=mix(vec3(1.),pallor*mix(vec3(1.),vec3(.54,.36,.56),bruise),1.-stain);
+  }
+ }
  if(ally&&herdIs.x<.5){float m=smoothstep(.055,.030,abs(length(vec2(sewn.x-.165,sewn.y-(texelFetch(herd,ivec2(52,y),0).y-.045)))-.045)+.018*lump(sewn*70.));base=mix(base,vec3(.44,.43,.39),m*.9);rough=mix(rough,.9,m);} // a pale mark on the shoulder of the raised
  // ---- The same world as the ground they stand on. Nothing here is brighter or
  // cleaner than stone and grass; folds hold shadow; cloth drinks light; only
@@ -184,7 +212,12 @@ void main(){
   float reach_=clamp(dist*.00042,.0044,.0125),r=length(q*vec2(1.,1.22)),iris=1.-smoothstep(reach_*.62,reach_,r),pupil=mix(smoothstep(.0010,.0021,r),1.,smoothstep(4.,9.,dist));
   float socket=(1.-smoothstep(reach_,reach_*2.3,r))*.045,lid=smoothstep(reach_*.95,reach_*.25,q.y),face_=smoothstep(.05,.45,dot(face,V));
   float amb_=dot(ambient(),vec3(.2126,.7152,.0722)),mood=(human_?.16:1.)*(.15+.17*amb_)*(1.-.85*st.x)*mix(1.,.35,st.y);
-  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
+  // A partially clouded cornea catches skylight at conversational range.
+  // No independent glow or new distance marker.
+  float cloudy=human_?smoothstep(.22,.75,fract(about.w*7.2+step(0.,sewn.x)*.43)):0.;
+  float veil_=cloudy*face_*(1.-smoothstep(2.,7.,dist))*(1.-smoothstep(.004,.010,length(q*vec2(1.,1.7))));
+  soft=mix(soft,ambient()*vec3(.46,.50,.47)*inside,veil_*.76);
+  own+=vec3(1.,.047,.026)*(iris*pupil*lid+socket)*face_*mood*(1.-cloudy)*(1.-smoothstep(38.,120.,dist))*(1.-smoothstep(.0,.6,rain)*.2);
  }
  if(drawn>.5&&!ally){ // brows, eyes, nostrils and mouth are what is darker than the skin round it
   float hi=dot(crisp_,vec3(.33)),lo=dot(texture(skinA,uv,3.2).rgb,vec3(.33)),mark=smoothstep(.90,.70,hi/max(lo,.02))*(1.-smoothstep(9.,26.,dist))*(herdIs.x>.5?.35:cloth?.55:1.);

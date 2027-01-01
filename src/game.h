@@ -135,7 +135,7 @@ static bool hordeOn();
 // touching it never ends anything: it is read when the next walk begins.
 enum Way_{QuietWalk,PaleShore};static int wayChosen=PaleShore;
 static const char*const wayNames[]={"Quiet Walk","The Pale Shore"};
-static const char*const wayLines[]={"The island, its weather and nobody else.","Land, arm yourself, cross and break the stone."};
+static const char*const wayLines[]={"The island, its weather and nobody else.","The Pale Shore   /   Outbreak"};
 namespace horde{extern int goreLevel;}
 static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWanted=false; // smear: motion blur. wildWanted: fire, the flamethrower and lightning
 // ---- Settings that are kept --------------------------------------------------
@@ -184,7 +184,7 @@ static void writeChoices(){
 }
 // How the body camera is set up, apart from the rest: one number for each part.
 static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".lens").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
-static void readDials(){if(!savePath||!*savePath)return;
+static void readDials(){cam::wear(cam::defaultLook);if(!savePath||!*savePath)return;
  if(FILE*f=fopen((std::string(savePath)+".lens").c_str(),"rb")){float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=cam::knob[i].lo-.001f&&v[i]<=cam::knob[i].hi+.001f)cam::dial[i]=v[i];fclose(f);return;}
  // Set in 0.41: how it moves is kept, how it looked is not.
  if(FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb")){float v[4];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<3;i++)if(v[i+1]>=0&&v[i+1]<=2)cam::dial[i]=v[i+1];fclose(f);}}
@@ -473,7 +473,7 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=true;cam::wear(0);for(int n=0;n<3;n++)cam::dial[n]=1;smear=true;stats=0;writeDials();}
+ if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=true;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=true;stats=0;writeDials();}
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -526,9 +526,9 @@ void cycle(int i,int d){
  case RowAimSpeed:aimSpeed=mn(2,mx(.2f,aimSpeed+d*.05f));writePrefs();break;
  case RowInvert:invertLook=!invertLook;writePrefs();break;
  case RowResetTab:resetTab();return;
- case RowTuneReset:cam::wear(0);for(int n=0;n<3;n++)cam::dial[n]=1;writeDials();return;
+ case RowTuneReset:cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;writeDials();return;
  case RowTuneCopy:if(toClipboard)toClipboard(dialsText().c_str());dialsCopied=elapsed;return;
- case RowCamLook:{int n=cam::lookNow();n=n==cam::Looks?(d>0?0:cam::Looks-1):(n+d+cam::Looks)%cam::Looks;cam::wear(n);writeDials();return;}
+ case RowCamLook:{int n=cam::lookNow();n=n==cam::Looks?(d>0?0:cam::Looks-1):(n+d+cam::Looks)%cam::Looks;cam::wear(n);if(!cam::wanted){cam::wanted=true;writeChoices();}writeDials();return;}
  case RowCamLens:turnTo(PageLens);return;
  case RowCamPicture:turnTo(PagePicture);return;
  case RowGuns:case RowDead:case RowVoices:case RowBed:{auto&a=foley::volume[i-RowGuns];a=clamp(a.load()+d*.05f);writePrefs();}break;
@@ -609,6 +609,22 @@ void keyEvent(int k,bool down){
   if(page==PageSettings&&(k=='Q'||k=='E'||k==9)){turnTab(k=='Q'?-1:1);return;}
   if(k==13||k==32||((k==37||k==39||k=='A'||k=='D')&&turns))cycle(sel,k==37||k=='A'?-1:1);
   return;
+ }
+ // Consume the press here, so it cannot also select Retry or queue a jump.
+ if(raid::on&&!menu&&!photo&&!showMap&&(k==13||k==32)){
+#ifdef VEYRA_SQUAD
+  if(!squad::inMission)
+#endif
+  {
+   if(raid::waking()){raid::wake_.t=raid::wakeFor;raid::wakeTick(0);raid::hush();raid::beamUp=1;return;}
+   if(raid::phase==raid::Breaking&&raid::clock_>.8f){
+    raid::hush();raid::said[raid::Out2]=raid::said[raid::Out3]=true;
+    raid::clock_=raid::cutAt+9.61f;return;
+   }
+   if(raid::phase==raid::Dead&&raid::clock_>1.2f){
+    raid::hush();raid::said[raid::Dead1]=true;raid::clock_=9.1f;return;
+   }
+  }
  }
  if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}

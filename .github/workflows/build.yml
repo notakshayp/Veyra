@@ -1,5 +1,5 @@
 # Builds the game on a clean Mac for every push and pull request. When the
-# version in rakt/app.sh has no release yet, a push to main also makes one.
+# version in src/world.h has no release yet, a push to main also makes one.
 name: Build
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          v=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' rakt/app.sh)
+          v=$(awk '/^#define VEYRA_VERSION / {gsub(/"/,"",$3); print $3}' src/world.h)
           test -n "$v"
           grep -q "VEYRA_VERSION \"$v\"" src/world.h
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -105,7 +105,7 @@ jobs:
           path: out
       - name: Release, once for each version
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION is already out. Raise the version in rakt/app.sh to release again."; exit 0; fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION is already out. Raise the version in src/world.h to release again."; exit 0; fi
           (cd out && sha256sum -c SHA256SUMS.txt)
           notes="docs/releases/$VERSION.md"; [ -f "$notes" ] || notes=docs/releases/default.md
           gh release create "v$VERSION" "out/Veyra-$VERSION.dmg" out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Veyra $VERSION" --notes-file "$notes"

@@ -402,9 +402,9 @@ static CAMetalDisplayLink* glassLink;
  mainWin.title=@"Veyra on RAKT";
 #ifdef VEYRA_SQUAD
 #ifdef VEYRA_COOP_PLAYTEST
- mainWin.title=@"Veyra 0.43.0  ·  Co-op playtest";
+ mainWin.title=@"Veyra " VEYRA_VERSION "  ·  Co-op playtest";
 #else
- mainWin.title=@"Veyra 0.43.0  ·  The Pale Shore";
+ mainWin.title=@"Veyra " VEYRA_VERSION "  ·  The Pale Shore";
 #endif
  // Keep the session alive when a display link stops while the host copies a code.
  [NSTimer scheduledTimerWithTimeInterval:1./30. repeats:YES block:^(NSTimer*){
@@ -448,6 +448,10 @@ static CAMetalDisplayLink* glassLink;
 #ifdef FIELD_TEST
  boot("");savePath=nullptr;
 #else
+#ifdef VEYRA_RAKT
+ // Rendering only. Do not change the director's crowd cap or saved tier.
+ baseM1=[gpu::device.name isEqualToString:@"Apple M1"];
+#endif
  boot(fullPath);
 #endif
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
