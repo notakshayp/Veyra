@@ -442,7 +442,7 @@ struct Layer{
 };
 static U season=1;
 static const float thick[3]={.85f,1,1.16f},stretch[3]={.92f,1,1.08f}; // by quality
-static int level(){return player.quality;}
+static int level(){return std::min(player.quality,2);} // Extreme retains Fine placement and density.
 // Density falls with distance. Candidates come in a fixed order, so each
 // one has the single radius at which it retires and nothing pops.
 struct Falloff{float peak,flat,soft;};
@@ -733,9 +733,9 @@ inline void show(int mesh,const Instance& v){
 static int stones(){int n=0;for(int m=Rock;m<Meshes;m++)n+=held[m];return n;}
 // A blade needs its full curve only underfoot. Past that the extra rows are
 // smaller than a pixel at the size a frame is really drawn.
-static float bladeNear(){return player.quality==2?4.7f:player.quality==1?3.6f:2.6f;}
-static float bladeLow(){return player.quality==2?16.f:player.quality==1?10.5f:9.f;}
-static float bladeMid(){return player.quality==2?11.f:player.quality==1?9.f:7.f;}
+static float bladeNear(){return player.quality>=2?4.7f:player.quality==1?3.6f:2.6f;}
+static float bladeLow(){return player.quality>=2?16.f:player.quality==1?10.5f:9.f;}
+static float bladeMid(){return player.quality>=2?11.f:player.quality==1?9.f:7.f;}
 static void gather(float aspect,bool everything=false){
  auto& p=player;for(int& h:held)h=0;
  float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=mx(.685f,lensNow()*1.12f)*aspect*(viewRoll!=0?1.35f:1.f);
@@ -794,7 +794,7 @@ static void gather(float aspect,bool everything=false){
       float size=v[i].s/mx(1,D);mesh=Rock+3*shape+(size>.045f&&v[i].s>.10f?0:size>.010f?1:2);
      }
      if(mesh==Fern&&D>14)mesh=FernFar;
-     if(mesh==Dome&&D>(player.quality==2?16.f:7.f))mesh=DomeFar;
+     if(mesh==Dome&&D>(player.quality>=2?16.f:7.f))mesh=DomeFar;
      if(D>15+3.2f*v[i].s&&(mesh==Log||mesh==Deadfall))mesh=mesh==Log?LogFar:DeadfallFar;
      // Near by, kelp is a heap of real straps. They settle flat with distance.
      if(mesh==Litter&&int(v[i].w)==Kelp&&D<13+slack){Instance s=v[i];s.w=34+fract(s.w);s.ao=13;s.s*=1.18f;show(Wrack,s);}

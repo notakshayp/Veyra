@@ -27,7 +27,9 @@ static const char* climates[]={"Passing fronts","Clear","Low cloud","Rain","Sea 
 static const char* grades[]={"Natural","Nordic","Amber film","Silver","Vivid","Field camera","Cinema","Camcorder","Fujifilm","Anamorphic"};
 constexpr int looks=10;static bool lampKnown;
 static const char* meters[]={"Off","Simple","Full"};
-static const char* budgets[]={"Light","Balanced","Fine"};
+static const char* budgets[]={"Light","Balanced","Fine","Extreme"};
+constexpr int budgetCount=sizeof budgets/sizeof *budgets;
+static_assert(budgetCount==extremeQuality+1);
 static char notification[140];
 static float ttl,autosave;
 static void keepWorlds(const State&);static bool borrowedNow();static void readChoices();static bool borrowed=false;
@@ -102,7 +104,7 @@ void boot(const char* path){
  savePath=path;auto f=fopen(path,"rb");bool resume=false;
  if(f){
   State a;
-  if(fread(&a,sizeof a,1,f)==1&&a.id==player.id&&a.quality>=0&&a.quality<=2&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1){
+  if(fread(&a,sizeof a,1,f)==1&&a.id==player.id&&a.quality>=0&&a.quality<budgetCount&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1){
    startBelow=a.fixed&2;a.fixed&=1;player=a;resume=true;
   }
   fclose(f);
@@ -162,6 +164,7 @@ static void writePrefs(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".prefs",tmp=to+".new";FILE*f=fopen(tmp.c_str(),"wb");if(!f)return;
  fprintf(f,"veyra 1\nguns %.3f\nhorde %.3f\nradio %.3f\nplace %.3f\ntalk %.3f\nsubtitles %d\nstats %d\naim %.3f\ninvert %d\nmic %d\nhard %d\nsize %d\nsky %d\nfriendly %d\n",
   foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),talkVolume.load(),subtitleSize,stats,aimSpeed,int(invertLook),talkWanted,rules::wanted.hard,rules::wanted.size,rules::wanted.sky,rules::wanted.friendly);
+ fprintf(f,"quality %d\n",player.quality);
  for(int i=0;i<bindsN;i++)fprintf(f,"key%d %d\n",i,binds[i].key);
  bool ok=!ferror(f);if(!fclose(f)&&ok)rename(tmp.c_str(),to.c_str());
 }
@@ -172,6 +175,7 @@ static void readPrefs(){
  while(fscanf(f,"%23s %f",n,&v)==2){if(!(v>=-1&&v<=255))continue;std::string s=n;int k=int(v);auto part=[&](std::atomic<float>&a){a=clamp(v);};auto pick=[&](unsigned char&c,int most){if(k>=0&&k<most)c=(unsigned char)k;};
   if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
   else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
+  else if(s=="quality"){if(k==v&&k>=0&&k<budgetCount)player.quality=k;}
   else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,rules::SkyCount);else if(s=="friendly")pick(rules::wanted.friendly,2);
   else if(s.compare(0,3,"key")==0){int i=atoi(n+3);if(i>=0&&i<bindsN&&((k>='A'&&k<='Z')||k==32))binds[i].key=(unsigned char)k;}}
  fclose(f);for(int i=0;i<bindsN;i++)for(int j=0;j<i;j++)if(binds[i].key==binds[j].key){for(int q=0;q<bindsN;q++)binds[q].key=was[q];return;}
@@ -349,7 +353,7 @@ static void teleport(){
 // thread of its own, so the window stays alive.
 static const U approved[]={90210,777,11,606,404,6174}; // walked end to end by the checks; the fallback
 static U islandAsked;static int islandWait;static bool freshWorld,returning,worldInline=false;static State returnTo;static char comingName[28];
-static bool sane(const State&a){return a.id==player.id&&a.quality>=0&&a.quality<=2&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1;}
+static bool sane(const State&a){return a.id==player.id&&a.quality>=0&&a.quality<budgetCount&&a.grade>=0&&a.grade<looks&&a.preset>=0&&a.preset<5&&absf(a.x)<=3998&&absf(a.z)<=3998&&a.hour>=0&&a.hour<24&&absf(a.pitch)<1.56f&&absf(a.yaw)<1e6&&a.volume>=0&&a.volume<=1;}
 static bool readPlace(const char*tail,State&a){
  if(!savePath)return false;FILE*f=fopen((std::string(savePath)+tail).c_str(),"rb");if(!f)return false;
  bool ok=fread(&a,sizeof a,1,f)==1&&sane(a);fclose(f);return ok;
@@ -512,7 +516,7 @@ void cycle(int i,int d){
  case RowMap:showMap=true;menu=0;break;
  case RowPhoto:enterPhoto();break;
  case RowColour:p.grade=(p.grade+looks+d)%looks;if(!menu)announce(grades[p.grade]);break;
- case RowDetail:p.quality=(p.quality+3+d)%3;if(!menu)announce(budgets[p.quality]);break;
+ case RowDetail:p.quality=(p.quality+budgetCount+d)%budgetCount;writePrefs();if(!menu)announce(budgets[p.quality]);break;
  case RowStats:stats=(stats+3+d)%3;writePrefs();if(!menu&&!stats)announce("Performance display off");break;
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;
  case RowLook:p.sensitivity=clamp(p.sensitivity+d*.00023f,.00055f,.006f);break;

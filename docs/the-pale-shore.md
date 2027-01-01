@@ -1,12 +1,14 @@
 # Veyra · The Pale Shore
 
-## Playing 0.51.0
+## Playing 0.52.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
 You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. Daylight and a clear view are the defaults on a fresh install. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
+
+For the sharpest picture, select **Settings → Picture → Quality → Extreme**. The world and weapon render at the window’s pixel size up to the pixel count of 4K, even during a fight. Frame rate can drop substantially. **Shift + Q** cycles quality during play. Choose **Balanced** for smoother play.
 
 In clear view, **Settings → Picture → Noise reduction** reduces shimmer on leaves and clothing. Turn it off if you prefer stronger sharpening. Choose **Settings → Picture → Bodycam preset** for seven looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
 
@@ -26,7 +28,7 @@ For the standard crowd size, new packs aim for these numbers on Balanced. Existi
 
 | Players | Peak outdoor target on Balanced | Target at the pickup point |
 | --- | ---: | ---: |
-| 1, Normal | 112 | 81 |
+| 1, Normal | 26 | 24 |
 | 1, Story or Nightmare | 144 | 104 |
 | 2 | 192 | 140 |
 | 3 | 240 | 176 |

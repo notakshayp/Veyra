@@ -152,7 +152,7 @@ static void draw(){ // after the world is resolved, before it is developed
 #ifdef COUNTING
  if(strstr(trial::off,"gunall"))return;
 #endif
- if(!layered())return;if(shown()&&man::ready&&!man::placed)man::step(.016f);{int w_=mn(width,photoHold?2560:player.quality==2?(ease<.72f?1728:2048):player.quality==1?(ease<.72f?1680:1920):1600);size_(w_,int(w_*float(height)/width));}place();
+ if(!layered())return;if(shown()&&man::ready&&!man::placed)man::step(.016f);{int w_=player.quality==extremeQuality&&!photoHold?rw:mn(width,photoHold?2560:player.quality==2?(ease<.72f?1728:2048):player.quality==1?(ease<.72f?1680:1920):1600);size_(w_,w_==rw?rh:int(w_*float(height)/width));}place();
  if(!emptyVA)glGenVertexArrays(1,&emptyVA);
  ++layersDrawn;
  // The sun's look at the weapon.

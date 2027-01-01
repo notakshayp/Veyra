@@ -106,7 +106,7 @@ static const char* helpOf(int i){
  case RowFlash:return "Soften lightning and muzzle flashes.";
  case RowMotion:return "Calm holds the runes still while you read them.";
  case RowScreen:return "Cmd F works anywhere.";
- case RowDetail:return "Light favours frame rate. Balanced keeps more detail. Fine is the sharpest.";
+ case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";

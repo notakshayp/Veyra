@@ -3,6 +3,7 @@
 #ifdef VEYRA_BLOOD
 #include "blood_bridge.h"
 #endif
+constexpr int extremeQuality=3;
 struct State {
  unsigned id=0x56590101, key=7321;
  float x=0,z=0,yaw=0,pitch=0,hour=16.4f,cloud=.22f,rain=0,wet=0,mist=.1f,volume=.50f,sensitivity=.0037f,wind=.45f;

@@ -213,7 +213,7 @@ static void leap(Canvas& c,const Event& e,float t,unsigned s,int q){
 }
 static void beam(Canvas& c,V3 a,V3 b,int colour,float w0,float w1,float l0,float l1){V3 t=b-a;if(size(t)<.01f)return;t=unit(t);Node n[2]={{a,t,w0,0,0,l0},{b,t,w1,0,0,l1}};strip(c,n,2,10,float(colour));}
 static void drawEffects(std::vector<float>& fx){
- int q=player.quality;bool tight=opticalDT>.034f;
+ int q=std::min(2,player.quality);bool tight=player.quality!=extremeQuality&&opticalDT>.034f;
  Canvas c{fx,armed::eyeAt(),armed::toWorld({0,0,-1}),tight?620:q==0?760:q==1?1150:1600};
  for(auto& p:plumes)drawJet(c,p,tight?0:q);
  drawFlares(c);

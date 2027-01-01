@@ -58,7 +58,7 @@ static int stageRows(){
  static std::vector<float> sort_[4][peopleN][4];for(auto&x:sort_)for(auto&y:x)for(auto&z:y)z.clear();float zoom=lensNow()>.568f?.568f/lensNow():lensNow()/.568f;trianglesDrawn=0;
  // Keep close faces sharp. Reduce the cost of distant silhouettes, reflections
  // and shadows before losing attackers, especially as the GPU warms up.
- bool busy=!photoHold&&m>18;
+ bool busy=!photoHold&&p.quality!=extremeQuality&&m>18;
  // Restrict the extra bias to distant bodies. Preserve the normal face,
  // weapon, and near-shadow thresholds even in a dense group.
  float farLimit=busy&&(pressure.detail||pressure.shadows)?24.f:busy?30.f:44.f;

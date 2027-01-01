@@ -9,6 +9,18 @@ if(getenv("RUN_ROUTE")){
 int bad=0;
 auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FAIL",what);};
 {
+ const auto savedQuality=player.quality;
+ const char* path=savePath;savePath=nullptr;
+ player.quality=1;cycle(RowDetail,1);cycle(RowDetail,1);
+ expect(player.quality==extremeQuality&&sane(player)&&cover::level()==2,"Extreme is selectable and safe for saved worlds and foliage");
+ cycle(RowDetail,1);bool wraps=player.quality==0;cycle(RowDetail,-1);
+ expect(wraps&&player.quality==extremeQuality,"Quality wraps both ways between Light and Extreme");
+ State badTier=player;badTier.quality=budgetCount;
+ expect(!sane(badTier),"Unknown quality levels are rejected");
+ expect(extremeScale(2560,1536)==1&&extremeScale(3840,2160)==1&&extremeScale(7680,4320)==.5f,"Extreme uses backing pixels up to the 4K pixel budget");
+ player.quality=savedQuality;savePath=path;
+}
+{
  float saved[cam::Dials];memcpy(saved,cam::dial,sizeof saved);
  bool ok=true;
  for(int i=0;i<cam::Looks;i++){

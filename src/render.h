@@ -11,6 +11,7 @@
 #include "pressure.h"
 #include "../build/packed.h"
 #include "../assets/widths.h"
+static float extremeScale(int w,int h){return mn(1.f,sqrtf((3840.f*2160.f)/(float(w)*h)));}
 static int width=1260,height=760,rw,rh,sw,mw,mh,oldQ=-1;
 static float mirrorHeight,frameRate;
 static U birdProgram,vaultProgram,fallProgram,spray,precipitation,land,landSolid,sky,sea,post,present,ui,under,quadVA,landVA,landV,landI,nInd;
@@ -372,7 +373,11 @@ auto&p=player;
  constexpr bool eases=true;
 #endif
  static float calm=0,span=0,late=0,ownMs=0;static int shown=0;
- if(eases&&!menu&&!showMap&&!photo&&opticalDT<.1f){
+ // easeTop also identifies a live mission for the chest camera. Bypass the
+ // adaptive controller here without changing that signal or the chosen lens.
+ const bool extreme=p.quality==extremeQuality;
+ if(extreme){ease=1;calm=0;}
+ if(!extreme&&eases&&!menu&&!showMap&&!photo&&opticalDT<.1f){
   calm+=opticalDT;span+=opticalDT;shown++;late+=opticalDT>.0190f;
 #ifdef VEYRA_RAKT
   ownMs+=gpu::gpuMs;
@@ -424,17 +429,19 @@ auto&p=player;
  // Leave the full-resolution UI and still photography alone.
  bool lean=baseM1&&easeTop<1&&!photoHold&&p.quality==1;
  float scale=mn(1.f,(lean?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
+ // Limit allocation on large Retina displays by area, keeping the aspect ratio.
+ if(extreme)scale=extremeScale(width,height);
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
  int w=mx(4,width*scale),h=mx(4,height*scale);
  // A 1536 square shadow tile still costs full price at 719 scene pixels.
  // Reduce only the mission's shadow atlas under sustained GPU pressure.
- int shadowSize=p.quality==2?2048:p.quality==1?1536:1024;
+ int shadowSize=p.quality>=2?2048:p.quality==1?1536:1024;
  if(easeTop<1&&!photoHold&&p.quality==1)shadowSize=ease<=.68f?1024:ease<=.78f?1280:1536;
  // Spend the Fine budget on the scene. A full 4 x 2048 atlas and
  // native gun layer used to push the terrain below Balanced's resolution.
  if(easeTop<1&&!photoHold&&p.quality==2)shadowSize=ease<=.71f?1024:ease<=.79f?1280:1536;
  if(lean)shadowSize=mn(shadowSize,1024);
- if(pressure.shadows&&!photoHold&&easeTop<1){
+ if(!extreme&&pressure.shadows&&!photoHold&&easeTop<1){
   int cap=p.quality?1280:768;
   if(shadowSize>cap)shadowSize=cap;
  }
@@ -447,8 +454,8 @@ auto&p=player;
  }
  if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
   oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
-  float os=mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
-  mw=oldQ==0?w/4:mn(w/2,720);mh=mw*h/w; // ripples hide anything finer
+  float os=extreme?scale:mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
+  mw=oldQ==0?w/4:mn(w/2,extreme?1280:720);mh=mw*h/w; // ripples hide anything finer
   frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
   light::resize(tex[4],worldF);
   glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);

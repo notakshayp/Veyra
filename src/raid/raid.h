@@ -221,7 +221,7 @@ static void tick(float dt,bool replica=false){
  if(phase==Boat||phase==Quiet_||phase==Dead||phase==Breaking){foley::radioLoss=0;radio(dt);}
  // Camera settings apply to a guest as well as the host.
  // Fine must resolve more terrain than Balanced even with the wide lens.
- easeTop=player.quality==2?(baseM1?.77f:.89f):player.quality==1?.87f:.95f;
+ easeTop=player.quality>=2?(baseM1?.77f:.89f):player.quality==1?.87f:.95f;
  if(cine){film(dt);if(!replica)people_(dt,&pad);return;}
  if(replica&&phase!=Quiet_&&phase!=Dead){
   if((phase==Camp||phase==Crossing||phase==Heart)&&!waking())breathe(dt);
