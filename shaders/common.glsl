@@ -4,8 +4,7 @@ uniform float surfaceBias;
 uniform float drawn; // 1: the island as somebody would draw it. Flat paint, two tones of light, ink
 #define pic(m,uv) texture(soils,vec3(uv,m),drawn*4.5)
 uniform sampler2D geoMap,detailMap,elev,biomes,grain,mirrorTex,sceneTex,leaves,shadows,glyph;
-// Six photographs of the ground share one unit: rock, turf and gravel, each
-// with its relief.
+// Rock, turf, gravel and forest floor share one texture array with their relief.
 uniform sampler2DArray soils;
 // The camera the reflection was drawn with, which may be a frame old.
 uniform vec3 seenFront,seenSide,seenUp;uniform float seenLens;
@@ -79,8 +78,8 @@ float glimpse(vec3 p,vec3 R){
 float shelterAt(vec3 p){int i=hollowOf(p);return i<0?0.:1.-smoothstep(.01,.30,hollowLight(p).x);}
 float daylight(){return smoothstep(-.115,.165,sun.y);}
 vec3 lightVec(){return sun.y>-.06?sun:-sun;}
-vec3 solar(){return mix(vec3(1.,.38,.16),vec3(1.,.916,.797),smoothstep(.035,.64,sun.y))*smoothstep(-.065,.085,sun.y)*mix(1.54,.066,clouds);}
-vec3 ambient(){return mix(vec3(.026,.045,.086),mix(vec3(.259,.335,.459),vec3(.435,.51,.609),clouds),daylight());}
+vec3 solar(){return mix(vec3(1.,.38,.16),vec3(1.,.902,.743),smoothstep(.035,.64,sun.y))*smoothstep(-.065,.085,sun.y)*mix(1.64,.066,clouds);}
+vec3 ambient(){return mix(vec3(.026,.045,.086),mix(vec3(.245,.321,.454),vec3(.435,.51,.609),clouds),daylight());}
 vec3 horizon(vec3 d){
  float day=daylight(),setting=1.-smoothstep(.0,.29,abs(sun.y));
  float r=pow(sat(dot(d,sun)*.5+.5),4.);
@@ -211,7 +210,10 @@ vec3 air(vec3 c,vec3 d,float dist,float y){
  float thin=airMass(lo*.00085,hi*.00085);
  // Low-altitude aerial perspective. Preserve close contrast and
  // separate successive ridges in diffuse light without extra texture reads.
- float clean=dist*.000060*thin;
+ // Keep the near field clear. Separate distant rock faces with a cool,
+ // humidity-dependent falloff even on a cloudless afternoon.
+ float clean=dist*thin*(.000060+.000038*daylight()*smoothstep(145.,980.,dist));
+ clean+=.049*smoothstep(235.,1850.,dist)*daylight()*(1.-smoothstep(180.,770.,lo));
  clean+=.000145*min(dist,1450.)*smoothstep(34.,340.,dist)*groundFog*daylight();
  float depth=dist*(.00010*clouds*clouds*thin+.00019*rain+layer)+banks(d,dist);
  // Showers hang in curtains. Some hills stand clear while others vanish.
@@ -333,7 +335,7 @@ float cascade(vec3 p,int c,float soft){
    if(d<q.z-bias){sum+=d;hit++;}
   }
   if(hit<.5)return 1.;
-  width=clamp((q.z-sum/hit)*2.*range*.0065*shadowSpread/(2.*R),texel*.9,.008*shadowSpread);
+  width=clamp((q.z-sum/hit)*2.*range*.0092*shadowSpread/(2.*R),texel*.95,.010*shadowSpread);
  }
  float lit=0.;
  for(int i=0;i<shadowTaps;i++){
@@ -362,7 +364,11 @@ vec3 flatPaint(vec3 a){float l=dot(a,vec3(.2126,.7152,.0722));return steps_(max(
 vec3 islandBounce(vec3 N,vec3 L,vec3 dir,float open){
  float toSun=dot(N.xz,L.xz)/max(length(L.xz),.05);
  vec3 amb=ambient()*(.5+.5*N.y)*(1.+.2*toSun*(1.-clouds));
- amb+=(dir*sat(L.y)*open*.8+ambient())*vec3(.135,.125,.082)*(.5-.5*N.y)*(1.+1.3*sat(-N.y)); // a face turned to the ground sees nothing but lit grass
+ // Cool sky above, warm earth and grass below. Fade out the green
+ // bounce on the scree and on the open water.
+ float green=smoothstep(1.,10.,eye.y)*(1.-smoothstep(168.,424.,eye.y))*daylight()*open;
+ vec3 groundTint=mix(vec3(.146,.125,.105),vec3(.116,.156,.077),green);
+ amb+=(dir*sat(L.y)*open*.8+ambient())*groundTint*(.5-.5*N.y)*(1.+1.3*sat(-N.y));
  return amb;
 }
 // Wrap softens the terminator on thin, scattering foliage. Transmission
@@ -401,7 +407,8 @@ vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float
  }
  float spec=pow(sat(dot(N,normalize(L-v))),32.)*gloss;
  float through=trans*(.85*pow(sat(dot(v,L)),5.)+.18*sat(-nl))*occ;
- vec3 direct=(a*(key+through)+spec)*dir*lit,sky=a*amb;
+ // Thin foliage scatters more green and gold than blue when backlit.
+ vec3 direct=(a*(key+through*vec3(1.26,1.43,.79))+spec)*dir*lit,sky=a*amb;
  const vec3 Y=vec3(.2126,.7152,.0722);
  if(torchAt.w>.003&&dist<lampLimit+.2){
   vec3 l,e=torchOn(p,l);float tl=dot(N,l);

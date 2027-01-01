@@ -40,6 +40,10 @@ static void stroke(float x,float y,float X,float Y,float r,float R,float b,float
 static void clothe(RNG& r,float x,float y,float X,float Y,float needleL,float needleR,float pitch,float step,float shade,float young){
  float dx=X-x,dy=Y-y,l=len(dx,dy);if(l<2)return;
  float ax=dx/l,ay=dy/l;
+ // Taper individual spruce needles instead of building an opaque mat.
+ // Keep the same woody axis and deterministic growth sequence.
+ float fine=sm(16.f,9.f,needleL);
+ needleR*=1.f-.18f*fine;
  for(int layer=0;layer<3;layer++){
   if(layer==1)stroke(x,y,X,Y,1.3f,.7f,shade*.34f,shade*.42f,0,0);
   for(float s=1;s<l;s+=step*(.6f+.8f*r.next())){
@@ -48,7 +52,8 @@ static void clothe(RNG& r,float x,float y,float X,float Y,float needleL,float ne
    float ang=pitch*(1.12f-.42f*f)*(.82f+.36f*r.next()),L=needleL*(.72f+.4f*r.next())*(1-.28f*f*f);
    float c=cos(ang)*L,q=sin(ang)*L*side,px=x+ax*s,py=y+ay*s;
    float b=shade*(.30f+.40f*(up*.5f+.5f)+.46f*r.next())+.24f*young*sm(.5f,1,f);
-   stroke(px,py,px+ax*c-ay*q,py+ay*c+ax*q,needleR,needleR*.55f,b*.82f,b*1.14f,-ay*side*.85f,ax*side*.85f);
+   if(layer!=1&&fine>.4f&&sin(x+3.f*y+s*11.f)>.51f)continue;
+   stroke(px,py,px+ax*c-ay*q,py+ay*c+ax*q,needleR,needleR*.36f,b*.82f,b*1.14f,-ay*side*.85f,ax*side*.85f);
   }
  }
 }
@@ -264,6 +269,26 @@ struct Grower{
    for(int j=0;j<R-1;j++)for(int k=0;k<S;k++){int a=first+j*(S+1)+k;m.quad(a,a+1,a+S+1,a+S+2);}
   }
  }
+ // Short buttresses plunge below the lowest ring. Generate once on the
+ // near mesh only, with no extra draw or collision volume.
+ void roots(int form){
+  // A snapped side shoot under the live crown. Leave the far outline
+  // alone and avoid consuming the deterministic branch generator.
+  if(crownLow>.12f){
+   float h=.56f*crownLow,a=TAU*cellHash(form,2,1351);
+   V3 start=stem(h),out=ring(a);
+   V3 snag[3]={start,start+out*.026f+V3{0,.004f,0},start+out*.046f+V3{0,-.002f,0}};
+   limb(*full,snag,3,.0042f,.0026f,a,.03f,5,.52f);
+  }
+  for(int k=0;k<5;k++){
+   float t=cellHash(form,k,1349),a=1.25664f*k+.63f*t;
+   auto u=ring(a),v=ring(a+.32f-.64f*t);
+   float l=.054f+.041f*t;
+   V3 r[4]={u*.009f+V3{0,.029f,0},u*.023f+V3{0,.009f,0},
+     u*(l*.63f)+V3{0,-.001f,0},v*l+V3{0,-.032f,0}};
+   limb(*full,r,4,.0125f,.0024f,t,0,5,.73f);
+  }
+ }
  void limb(TreeMesh&m,const V3*p,int n,float w0,float w1,float phase,float flex,int sides=3,float ao=.62f){
   int first=m.count;float run=0;
   for(int j=0;j<n;j++){
@@ -313,7 +338,7 @@ static float bushReach(float h){return .30f*pow(mx(.001f,sin(PI*clamp(.06f+.90f*
 struct Habit{float low,gap,droop,comb,scale;int boughs;float (*reach)(float);U key;};
 static void spruce(int id,Habit a){
  Grower g{&nearMesh[id],&midMesh[id],{a.key},0};g.reach=a.reach;g.crownLow=a.low;g.bendX=.022f*(g.rnd()-.5f);g.bendZ=.022f*(g.rnd()-.5f);g.wave=TAU*g.rnd();
- g.trunk(.985f);
+ g.trunk(.985f);g.roots(id);
  for(int b=0;b<a.boughs;b++){
   if(id==10&&b%5==2)continue;
   float t=(b+.15f+.7f*g.rnd())/a.boughs,h=a.low+(.962f-a.low)*pow(t,.95f),az=2.39996f*b+1.1f*(g.rnd()-.5f);
@@ -376,7 +401,7 @@ static void spruce(int id,Habit a){
 static void pine(int id,U key,float low=.47f,float bx=.075f,float bz=-.045f,float wide=1,int boughs=34){
  const float span=.92f-low;auto usual=[&](float h){return .47f+(h-low)/span*.45f;};
  Grower g{&nearMesh[id],&midMesh[id],{key},1};g.reach=pineReach;g.crownLow=low;g.bendX=bx;g.bendZ=bz;g.wave=2.1f;
- g.trunk(.93f);
+ g.trunk(.93f);g.roots(id);
  for(int b=0;b<boughs;b++){
   float t=(b+.2f+.6f*g.rnd())/boughs,h=low+span*t,az=2.39996f*b+.9f*(g.rnd()-.5f),L=wide*(id==15?.55f+.75f*(.5f+.5f*(float)cos(az)):1)*pineReach(mn(.97f,usual(h)+.05f))*(.66f+.46f*g.rnd());
   if(b<8&&g.rnd()<.35f)continue;
@@ -442,8 +467,7 @@ static void snapped(int id,U key){
  for(int k=0;k<6;k++){float h=.07f+.24f*g.rnd(),a=1.1f+1.5f*g.rnd(),w=g.girth(h),z=.008f+.010f*g.rnd();V3 c=g.stem(h);auto&m=*g.full;int mid=m.add({c.x+w*.8f*(float)cos(a),h+z*.35f,c.z+w*.8f*(float)sin(a),0,1,0,.5f,.5f,1,0,0,3}),last=0;
   for(int q=0;q<=6;q++){float t=a+(q/6.f-.5f)*2.4f*z/w*.8f,R=w*.92f+z*(float)sin(PI*q/6);int e=m.add({c.x+R*(float)cos(t),h,c.z+R*(float)sin(t),(float)cos(t)*.4f,.8f,(float)sin(t)*.4f,q/6.f,.4f,1,0,0,3});if(q){int k3[]={mid,last,e};if(m.indices<47990)for(int i:k3)m.index[m.indices++]=i;}last=e;}}
 }
-static void growModels(){
- drawAtlas();drawBark();
+static void growTreeMeshes(){
  spruce(0,{.10f,.10f,.62f,1.f,1.f,104,spruceReach0,61121});
  spruce(1,{.17f,.24f,.44f,.75f,.9f,96,spruceReach1,7433});
  spruce(2,{.15f,.16f,1.02f,1.45f,1.05f,96,spruceReach2,18211});
@@ -453,5 +477,8 @@ static void growModels(){
  spruce(10,{.20f,.20f,1.10f,1.6f,1.0f,92,oldReach,66029});birch(11,71143,false,true);
  spruce(12,{.13f,.20f,.84f,1.2f,1.12f,98,spruceReach2,30871});spruce(13,{.21f,.36f,.50f,.8f,1.28f,72,spruceReach0,92317});
  pine(14,60413,.27f,.02f,.018f,.80f,38);pine(15,14779,.40f,.17f,-.06f,1.32f,30);birch(16,38609,false);snag(17,25117,.52f);
+}
+static void growModels(){
+ drawAtlas();drawBark();growTreeMeshes();
 }
 }

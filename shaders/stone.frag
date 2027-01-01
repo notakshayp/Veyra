@@ -3,7 +3,7 @@ in vec3 world,N;in vec4 attr,tint;in vec2 uv;flat in int kind;
 out vec4 color;
 uniform int mesh;
 #undef pic
-#define pic(m,uv) texture(soils,vec3(uv,m),-.8)
+#define pic(m,uv) texture(soils,vec3(uv,m),max(-.42,surfaceBias))
 // Films mirror the sky, and at night there is little of it to mirror.
 float daylightOr(float night){return mix(night,1.,daylight());}
 void main(){
@@ -51,6 +51,13 @@ void main(){
   mossy*=alive;col=mix(col,mossC,mossy);if(alive<.99)col=mix(vec3(dot(col,vec3(.3,.59,.11)))*mix(vec3(.93,.96,1.),vec3(1.1,1.,.86),fract(v*3.7)),col,alive*.7+.3);
   n=normalize(n+(bump*1.9*(1.-.5*mossy)+vec3(a.b-c.b,c.r-a.r,a.g-c.g)*.16)*fine*smoothstep(.015,.1,size)+(mossN+vec3(m3.r-.6,0.,m3.b-.5)*2.2*fine)*mossy*.80);velvet=mossy;
   ao=mix(.42,1.,smoothstep(-.02,.10+.24*size,above))*(.80+.20*smoothstep(-.4,.5,y));
+  // A dark tide mark collects algae below the splash line. Wet patches
+  // follow cracks on the same stone instead of tinting the entire bank.
+  float line=world.y-wetLevel(world.xz)+.14*(m.r-.6)+.042*(m2.g-.4);
+  float algae=(1.-smoothstep(.012,.174,line))*smoothstep(.34,.76,cushion+.15*tuft)*alive;
+  col=mix(col,vec3(.040,.057,.024)*(.56+.63*m3.g),.68*algae);
+  col*=1.-.24*(1.-smoothstep(.02,.069,abs(line-.094)))*fine;
+  damp=max(wet,shoreDamp*(.59+.41*smoothstep(.17,.66,bed)));
   // No dry stone returns more than about a quarter of the light.
   float shine=max(col.r,max(col.g,col.b));col*=min(1.,mix(.27,.24,1.-daylight())/max(shine,1e-3));
   // Pale mineral inclusions break through on dry fractured edges.
@@ -72,7 +79,7 @@ void main(){
   n=normalize(n+vec3(fl-.5,0.,mott-.4)*.55*(1.-smoothstep(3.,10.,dist)));
   ao=mix(.30,1.,smoothstep(-.005,.05,above));gloss=mix(.20,.045,dry);film=(1.-dry)*(.012+.16*pow(1.-sat(dot(normalize(eye-world),n)),5.))*daylightOr(.4);velvet=0.;
  }else{
-  bool drift=kind==30,heart=uv.y>1.5;
+  bool drift=kind==30,plate=kind==32&&uv.y>3.,heart=uv.y>1.5&&!plate;
   // Bark in long plates; driftwood is bare, silvered and finely checked.
   vec2 q=vec2(uv.x*(mesh==10?9.:5.),uv.y*(mesh==10?3.:mesh==9?11.:3.))+v*13.;
   vec4 b1=texture(grain,vec2(q.x*.13,q.y*.031)),b2=texture(grain,vec2(q.x*.55,q.y*.083)+.3);
@@ -88,6 +95,15 @@ void main(){
    moss=max(moss,smoothstep(.12,.0,above-.06*c.r)*.6*float(mesh!=8));
    col=mix(col,mossC,moss);
    n=normalize(n+(mossN+vec3(m3.r-.6,0.,m3.b-.5)*1.6)*moss*.7);velvet=moss;
+  }
+  // The upturned root plate is soil, not a second cut through the
+  // heartwood. Keep the packed scan in world units on both wood LODs.
+  if(plate){
+   vec2 soilUV=vec2(uv.x,uv.y-4.)*size/2.11;
+   vec3 dirt=pic(6.,soilUV).rgb,slopes=pic(7.,soilUV).rgb;
+   col=mix(dirt*dirt*vec3(.73,.62,.48),mossC,.47*velvet);
+   vec3 along=normalize(vec3(n.z,.001,-n.x));
+   n=normalize(n+(along*(slopes.x-.5)+vec3(0.,slopes.y-.5,0.))*.92);
   }
   ao=mix(.36,1.,smoothstep(-.02,mesh==8?.03:.20,above));gloss=.012+.05*damp;col*=1.-.4*damp;
   film=damp*.03*smoothstep(0.,.6,n.y);

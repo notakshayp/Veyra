@@ -158,7 +158,7 @@ static void drawLand(int pass){
  if(drawN.size()){use(landSolid);glMultiDrawElements(GL_TRIANGLES,drawN.data(),GL_UNSIGNED_INT,drawAt.data(),(GLsizei)drawN.size());}
  if(holedN.size()){use(land);glMultiDrawElements(GL_TRIANGLES,holedN.data(),GL_UNSIGNED_INT,holedAt.data(),(GLsizei)holedN.size());}
 }
-namespace timber{void prepare(U);}namespace falls{void start();}
+namespace timber{void prepare(U);void loadBark(const char*); }namespace falls{void start();}
 #ifdef __APPLE__
 #endif
 
@@ -183,16 +183,17 @@ void initRenderer(){
 static float lastX=1e5,lastZ=1e5;
 void surfaceMaps(const char*dir){
  std::vector<unsigned char> pixels(1024*1024*3);
- const char*names[]={"mossy_rock","aerial_grass_rock","rock_ground_02"};
- for(int i=0;i<6;i++){
-  char file[2048];sprintf(file,"%s/%s_%s.rgb",dir,names[i/2],i%2?"nor_gl":"diff");
+ timber::loadBark(dir);
+ const char*names[]={"mossy_rock","aerial_grass_rock","rock_ground_02","forest_ground_06"};
+ for(int i=0;i<8;i++){
+  char file[2048];sprintf(file,"%s/%s_%s.rgb",dir,names[i/2],i==7?"nr":i%2?"nor_gl":"diff");
   auto f=fopen(file,"rb");if(!f||fread(pixels.data(),1,pixels.size(),f)!=pixels.size())fail("Surface map missing. Please keep Veyra.app intact.");
   fclose(f);glActiveTexture(GL_TEXTURE0+8);glBindTexture(GL_TEXTURE_2D_ARRAY,tex[8]);
   if(!i){
-   glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGB8,1024,1024,6,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+   glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGB8,1024,1024,8,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
 #ifdef VEYRA_RAKT
    // Reserve the full chain before the first slice upload. Otherwise we
-   // allocate and copy all six full-size layers again to add mip levels.
+   // allocate and copy all eight full-size layers again to add mip levels.
    gpu::at(GL_TEXTURE_2D_ARRAY).wantMips=true;
 #endif
   }

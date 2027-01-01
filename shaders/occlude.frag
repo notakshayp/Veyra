@@ -9,7 +9,7 @@ void main(){
  vec2 px=vec2(pixelX,pixelY);
  vec2 at=(floor(uv/px)+.5)*px;
  vec3 P=viewPos(at);
- if(P.z>420.){color=vec4(1.,1.,P.z,1.);return;}
+ if(P.z>420.){color=vec4(1.,1.,P.z,0.);return;}
  vec3 l=P-viewPos(at-vec2(px.x,0)),r=viewPos(at+vec2(px.x,0))-P,b=P-viewPos(at-vec2(0,px.y)),t=viewPos(at+vec2(0,px.y))-P;
  vec3 N=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
  vec3 V=-normalize(P);if(dot(N,V)<0.)N=-N;
@@ -59,5 +59,24 @@ void main(){
   }
   lit=mix(lit,1.,smoothstep(45.,90.,P.z));
  }
- color=vec4(mix(1.,vis,fade),lit,P.z,1.);
+ // Integrate sunlight through the canopy using the first shadow cascade.
+ // One stratified pair at half resolution, filtered together with contact AO.
+ float shafts=0.;
+ if(geo.z>.01&&quality>.5&&sun.y>.07&&clouds<.83&&P.z>1.&&dive.w<.5&&drawn<.5){
+  vec3 ray=normalize(front*P.z+side*P.x+up*P.y);
+  float span=min(22.,length(P));
+  vec3 begin=shpos(eye,0),travel=shpos(eye+ray*span,0)-begin;
+  float litAir=0.;
+  for(int k=0;k<2;k++){
+   vec3 q=begin+travel*((float(k)+n2)*.5);
+   float keep=1.-smoothstep(.83,.985,max(abs(q.x),abs(q.y)));
+   vec2 at_=vec2((clamp(q.x,-.99,.99)+1.)*.125,sat(.5+.5*q.y));
+   float depth=textureLod(shadows,at_,0.).r;
+   litAir+=keep*step(.5+.5*q.z,depth);
+  }
+  float forward_=sat(dot(ray,sun));
+  shafts=litAir*span*(.00026+.0014*sq(sq(forward_)))*geo.z*
+   smoothstep(.07,.28,sun.y)*(1.-smoothstep(.17,.83,clouds))*smoothr(420.,185.,P.z);
+ }
+ color=vec4(mix(1.,vis,fade),lit,P.z,shafts);
 }

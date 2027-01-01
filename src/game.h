@@ -681,6 +681,31 @@ void climate(float dt){
  p.cloud=mix(p.cloud,c,a);p.rain=mix(p.rain,r,a);p.mist=mix(p.mist,m,a);p.wind=mix(p.wind,mn(1.f,.34f+.46f*c+.24f*r),a);
  p.wet=mix(p.wet,p.rain,1-exp(-dt*(p.rain>p.wet?.16f:.022f)));
 }
+// Track contacts locally, including remote poses. No simulation RNG or
+// network messages. Sample at most one new splash every 135 ms.
+static void wading(){
+ static float next=0;static int write=0;
+ if(menu||showMap||photoHold||!horde::alive||elapsed<next)return;
+ next=elapsed+.135f;
+ int best=-1;float range=11.f*11.f;
+ for(int i=0;i<horde::most;i++){
+  auto& z=horde::zed[i];
+  if(z.s<horde::Chase||z.s>horde::Swipe||z.going<.37f||z.mind.leap>=0)continue;
+  float d=sq(z.p.x-player.x)+sq(z.p.z-player.z);
+  if(d>=range||waterAt(z.p.x,z.p.z)-z.p.y<.045f)continue;
+  bool recent=false;
+  for(int k=6;k<9;k++)if(elapsed-drops[k][2]<.28f&&
+    sq(drops[k][0]-z.p.x)+sq(drops[k][1]-z.p.z)<.49f)recent=true;
+  if(!recent){best=i;range=d;}
+ }
+ if(best<0)return;
+ auto& z=horde::zed[best];
+ bool left=z.phase<.5f;
+ auto p=z.b[z.swim>.5f?(left?horde::LHand:horde::RHand):(left?horde::LFoot:horde::RFoot)].p;
+ if(p.y>waterAt(p.x,p.z)+.12f||sq(p.x-z.p.x)+sq(p.z-z.p.z)>2.25f)return;
+ float* w=drops[6+write];write=(write+1)%3;
+ w[0]=p.x;w[1]=p.z;w[2]=elapsed;w[3]=sm(11.f,6.f,__builtin_sqrtf(range))*clamp(.27f+.15f*z.going);
+}
 void tick(float dt){
 #ifdef VEYRA_SQUAD
  squad::pollSession();
@@ -732,6 +757,7 @@ void tick(float dt){
  {bool want=menu&&page!=PageStart&&page!=PageJoin&&squad::inLobby()&&!squad::advanced;if(want)squad::setStage();else if(!squad::inLobby())squad::strikeStage();if(squad::staging())squad::poseStage(dt);}
  squad::radio.loud=talkVolume.load();
 #endif
+ wading();
  syncSound(dt,menu||showMap);
 }
 #include "ui.h"

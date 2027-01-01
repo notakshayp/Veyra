@@ -159,6 +159,20 @@ void prepare(U leafT){
 #endif
  for(auto&b:activeModels)glGenBuffers(1,&b.ib);for(auto&c:cast)glGenBuffers(1,&c.ib);
 }
+// Replace the two near conifer layers in place after the low-frequency
+// crown atlas has been baked. Birch and snags retain their authored bark.
+void loadBark(const char*dir){
+ std::vector<unsigned char> data(barkPx*barkPx*4);
+ glActiveTexture(GL_TEXTURE0+24);glBindTexture(GL_TEXTURE_2D_ARRAY,barkT);
+ for(int m=0;m<2;m++){
+  std::string path=std::string(dir)+(m?"/pine_bark.rgba":"/bark_brown_02.rgba");
+  FILE*f=fopen(path.c_str(),"rb");
+  if(!f||fread(data.data(),1,data.size(),f)!=data.size())fail("Missing bark material. Please keep Veyra.app intact.");
+  fclose(f);
+  glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,m,barkPx,barkPx,1,GL_RGBA,GL_UNSIGNED_BYTE,data.data());
+ }
+ glGenerateMipmap(GL_TEXTURE_2D_ARRAY);glActiveTexture(GL_TEXTURE0);
+}
 // Sunlight reaching the foot and the top of every tree.
 static int litNext=1<<30;
 static void light(int from,int to){for(int i=from;i<to&&i<planted;i++){auto&t=site[i];t.low=sunlight::at(t.x,t.y+.12f*t.s,t.z);t.high=sunlight::at(t.x,t.y+t.s,t.z);}}

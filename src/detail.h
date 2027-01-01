@@ -66,8 +66,10 @@ static void waveMap(){
 
 // Ring centres remain where the foot or hand touched the water. The
 // disturbance expands and dissipates independently after the player stops.
+// Six player events and a separate bounded budget for nearby waders.
+static float drops[9][4]={};
 static void pushWake(){
- static float drops[6][4]={},last;static int n,oldStep;
+ static float last;static int n,oldStep;
  auto &p=player;float dep=waterAt(p.x,p.z)-ground(p.x,p.z);
  bool swimming=swimBlend(dep)>.5f;
  if(!menu&&!showMap&&submerged<.4f&&dep>.015f&&pace>.03f&&
@@ -81,5 +83,5 @@ static void pushWake(){
  }
  oldStep=foot;
  glUseProgram(sea);
- glUniform4fv(glGetUniformLocation(sea,"wake[0]"),6,drops[0]);
+ glUniform4fv(glGetUniformLocation(sea,"wake[0]"),9,drops[0]);
 }

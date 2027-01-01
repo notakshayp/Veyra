@@ -117,13 +117,17 @@ void main(){
   c=mix(c,around,quiet*(.27-.25*edge));
   amt*=mix(.12,.53,edge);
  }
- if(upscaled<.5)c=clamp((c-4.*around*amt)/(1.-4.*amt),lo,hi);
+ // Reduce ringing on high-contrast foliage using existing neighbour taps.
+ if(upscaled<.5){
+  amt*=1.-.45*smoothstep(.12,.46,dot(hi-lo,vec3(.25,.5,.25)));
+  c=clamp((c-4.*around*amt)/(1.-4.*amt),lo,hi);
+ }
  float l=dot(c,vec3(.2126,.7152,.0722));
  // Temporal grain, stronger in the shadows as on a real sensor. It also
  // dithers the 8-bit output so skies never band.
  vec2 seed=gl_FragCoord.xy+fract(time*7.31)*vec2(97.13,31.71);
  float n=rnd(seed)+rnd(seed+vec2(.37,17.1))-1.;
- float strength=grade==2.?.03:grade==5.?.022:grade==6.?.016:grade==9.?.013:.0035;
+ float strength=grade==2.?.03:grade==5.?.022:grade==6.?.016:grade==9.?.013:.002;
  if(grade==9.&&l<=.0005&&abs(uv.y-.5)>.5*aspect/2.39-.002){color=vec4(0.,0.,0.,1.);return;}
  // Film grain has a size of its own and shows most in the middle tones.
  if(grade==8.){vec2 k=gl_FragCoord.xy/1.6+floor(fract(time*3.7)*64.)*vec2(17.,29.),i=floor(k),f=fract(k);f=f*f*(3.-2.*f);

@@ -25,7 +25,8 @@ void main(){
  float day=daylight();
  // Partial compensation retains the contrast between open heath and woods.
  // Night has its own much dimmer key so the moon never looks like a second sun.
- float targetDay=clamp(.075+.48*(log2(.154)-meanEV),-.63,1.18);
+ float forestShade=smoothstep(2.8,5.2,-meanEV)*(1.-approach);
+ float targetDay=clamp(.042+(.48+.065*forestShade)*(log2(.154)-meanEV),-.63,1.26);
  float targetNight=clamp(.38+.26*(log2(.012)-meanEV),-.24,.75);
  // Under rock the eye opens much further, but never far enough to turn a
  // dark place into a bright one.
@@ -46,6 +47,7 @@ void main(){
  float cave=max(approach,smoothstep(1.2,2.6,last.r));
  float rate=errorEV<0.?mix(2.28,10.,cave):mix(.944,6.6,cave);
  rate*=mix(1.,errorEV<0.?.62:.50,min(1.,strain)); // quicker to shut than to open
+ rate*=1.+.51*forestShade*day;
  float knee=mix(.8,1.42,cave);
  float dt=clamp(meterSeconds,0.,.25);
  float linearTime=min(dt,max(0.,abs(errorEV)-knee)/rate);

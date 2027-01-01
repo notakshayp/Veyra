@@ -3,5 +3,9 @@ https://polyhaven.com/license
 Mossy Rock             https://polyhaven.com/a/mossy_rock
 Aerial Grass Rock      https://polyhaven.com/a/aerial_grass_rock
 Rock Ground 02         https://polyhaven.com/a/rock_ground_02
+Forest Ground 06       https://polyhaven.com/a/forest_ground_06  (Charlotte Baglioni)
+Bark Brown 02          https://polyhaven.com/a/bark_brown_02     (Rob Tuytel)
+Pine Bark              https://polyhaven.com/a/pine_bark         (Dimitrios Savva)
 The renderer blends colour and OpenGL normal maps at runtime.
+tools/pack-biomes.sh packs these last three materials with their roughness maps.
 The glyph atlas was rasterised from Liberation Sans and Noto Serif.

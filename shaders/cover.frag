@@ -19,7 +19,9 @@ void main(){
  if(mesh==7&&any(greaterThan(abs(uv-.5),vec2(.495))))discard;
  float grain_=fract(rnd(gl_FragCoord.xy)+frameId*.61803399);
  if(pass>1.5){if(leaf.a<.5)discard;color=vec4(1.);return;}
- if(leaf.a<.32+.36*grain_)discard;
+ // Limit stochastic coverage noise as a blade recedes to a pixel.
+ float coverageWidth=mix(.17,.068,smoothstep(9.,42.,attr.w));
+ if(leaf.a<.5+(2.*grain_-1.)*coverageWidth)discard;
  if(mesh==7&&tint.a<grain_)discard;
  float dist=attr.w,ao=attr.y,y=attr.z,trans=.42,wrap=.40,gloss=.02,sun_=tint.a,film=0.;
  vec3 n=normalize(N),col;

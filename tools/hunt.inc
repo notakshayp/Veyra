@@ -11,16 +11,33 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
 {
  if(getenv("SIMULATE")){
   // Generate the same branch layouts used in the distant crown atlas.
-  timber::pine(4,33391);timber::pine(14,60413,.27f,.02f,.018f,.80f,38);
-  timber::pine(15,14779,.40f,.17f,-.06f,1.32f,30);
-  float top=0;bool complete=true;
-  for(int form:{4,14,15})for(auto mesh:{timber::nearMesh+form,timber::midMesh+form}){
+  timber::growTreeMeshes();
+  float top=0;bool complete=true;int largest=0,mostIndices=0;
+  for(int form=0;form<timber::forms;form++)for(auto mesh:{timber::nearMesh+form,timber::midMesh+form}){
    complete&=mesh->count>0&&mesh->count<16000&&mesh->indices<47990;
-   for(int i=0;i<mesh->count;i++)top=mx(top,mesh->v[i].y);
+   largest=std::max(largest,mesh->count);mostIndices=std::max(mostIndices,mesh->indices);
+   for(int i=0;i<mesh->indices;i++)complete&=mesh->index[i]<unsigned(mesh->count);
+   if(form==4||form==14||form==15)for(int i=0;i<mesh->count;i++)top=mx(top,mesh->v[i].y);
    mesh->count=mesh->indices=0;
   }
+  printf("Largest tree mesh %d vertices, maximum %d indices\n",largest,mostIndices);
+  expect(complete,"all near and mid tree meshes fit the buffer and have valid indices");
   printf("Pine crown maximum height %.4f\n",top);
-  expect(complete&&top<=1.02f,"near and middle Scots pines fit the vertical span of the distant atlas");
+  expect(top<=1.02f,"near and middle Scots pines fit the vertical span of the distant atlas");
+ }
+ if(getenv("SIMULATE")){
+  auto prev=player;float clockBefore=elapsed;int count=horde::alive;
+  auto saved=horde::zed[0];auto& z=horde::zed[0];z=horde::Zed{};
+  int oldMenu=menu;bool mapBefore=showMap,holdBefore=photoHold;menu=0;showMap=false;photoHold=false;
+  horde::alive=1;player.x=LX;player.z=LZ+2;
+  z.s=horde::Chase;z.p={LX,LH-.35f,LZ};z.going=2.7f;z.phase=.22f;z.mind.leap=-1;
+  z.b[horde::LFoot].p=z.p;
+  elapsed=15.f;wading();
+  bool hit=drops[6][3]>0&&drops[6][0]==LX&&drops[6][1]==LZ&&drops[0][3]==0;
+  elapsed+=.5f;z.p.y=LH+.1f;wading();
+  expect(hit&&drops[7][3]==0,"wading creates a foot ripple without overwriting player wakes or splashing dry ground");
+  z=saved;horde::alive=count;player=prev;elapsed=clockBefore;menu=oldMenu;showMap=mapBefore;photoHold=holdBefore;
+  memset(drops,0,sizeof drops);
  }
  const auto savedQuality=player.quality;
  const char* path=savePath;savePath=nullptr;

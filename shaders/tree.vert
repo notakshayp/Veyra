@@ -23,6 +23,9 @@ void main(){
  lean*=1.+4.5*step(.917,fract(site.w*97.31))+(data.w>6.5&&data.w<7.5?2.2:0.);if(data.w>7.5&&data.w<8.5)lean+=vec2(.16,.10);
  float wave=inst.x*.21+inst.z*.13;
  vec2 sway=vec2(.011+.012*sin(time*1.1+wave),.009*cos(time*.87+wave*1.3))*wind*(1.+1.1*front_(inst.xz,time));
+ // Coherent gusts pass across the grove before the flexible tips respond.
+ float travelling=sin(wave*.78-time*1.31);
+ sway+=vec2(.009,.003)*wind*travelling;
  stand=vec3(site.x,site.z,s);stand_=inst.xz;
  if(lod==2){
   if(dist<reach.x||dist>reach.y){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -45,7 +48,11 @@ void main(){
   return;
  }
  vec3 p=pos,n=localN;uv=tex;
- if(trait.w<3.5)uv.y*=s/.62;
+ if(trait.w<3.5){
+  // One tile is a metre along the stem. Vary the starting scar by tree.
+  uv.y*=s/(trait.w<1.5?1.04:.62);
+  if(bake==0)uv+=vec2(site.w,fract(site.w*11.83));
+ }
  if(bake>0){
   vec2 D=vec2(cos(bakeTurn),sin(bakeTurn));
   world=p;N=n;attr=vec4(trait.x,p.y,.5,trait.w);stand=vec3(1.,0.,9.);

@@ -90,7 +90,8 @@ namespace light{
  // Ambient occlusion and contact shadows, then combine with the raw light.
  static void shadeContacts(){
   glDisable(GL_DEPTH_TEST);glDisable(GL_BLEND);
-  auto common=[&](U id){glUseProgram(id);glUniform4f(glGetUniformLocation(id,"geo"),jx,jy,0,0);
+  float canopy=::sm(.28f,.72f,forest(player.x,player.z))*::sm(310.f,180.f,eyeHeight);
+  auto common=[&](U id){glUseProgram(id);glUniform4f(glGetUniformLocation(id,"geo"),jx,jy,canopy,0);
    glUniform1i(glGetUniformLocation(id,"rawTex"),18);glUniform1i(glGetUniformLocation(id,"occTex"),19);};
   glActiveTexture(GL_TEXTURE0+16);glBindTexture(GL_TEXTURE_2D,depthT);
   glActiveTexture(GL_TEXTURE0+18);glBindTexture(GL_TEXTURE_2D,rawT);

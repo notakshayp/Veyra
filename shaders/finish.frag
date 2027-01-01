@@ -309,7 +309,10 @@ void main(){
   c+=.085*(l-.42)*(1.-shadows*.55);c*=frame;
  }else{
   // Keep daylight chroma in the midtones, ease it off at the shoulder.
-  c=mix(gray,c,1.-.07*highlights);
+  // Protect pale foliage and stone against a yellow cast under low sun.
+  float straw=smoothstep(.08,.39,min(c.r,c.g)-c.b)*daylight();
+  c=mix(gray,c,1.-.10*highlights-.19*straw);
+  c+=vec3(-.014,.002,.012)*straw;
   c+=vec3(-.004,.002,.009)*shadows+vec3(.008,.004,-.008)*highlights;
  }
  if(chest){ // a good sensor and an honest developer: deep blacks, clean whites, colour as it was

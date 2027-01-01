@@ -1,5 +1,5 @@
 in vec2 uv;out vec4 color;
-uniform sampler2D rawTex;uniform usampler2D noteTex;uniform vec4 wake[6],rockAt,fallHit[2],fallLip[2];uniform float spate;
+uniform sampler2D rawTex;uniform usampler2D noteTex;uniform vec4 wake[9],rockAt,fallHit[2],fallLip[2];uniform float spate;
 // Directional bands with independent periods and deep-water phase speeds.
 // Each height field and its slopes travel together, anchored in the world,
 // and are filtered to the pixel footprint. xy slope, z height, w curvature.
@@ -95,9 +95,9 @@ float above(vec3 p,float roll,float fade,out float bed,out float X){
 float roll(vec2 q){return (.046*band(q,171.,-1.28,6.52,.1).z+.033*band(q,89.3,-.57,4.53,.1).z)*gale();}
 vec2 rings(vec2 q){
  vec2 slope=vec2(0.);
- for(int i=0;i<6;i++){
+ for(int i=0;i<9;i++){
   vec4 w=wake[i];float age=time-w.z;
-  if(age>2.42||w.w<.001)continue;
+  if(age<0.||age>2.42||w.w<.001)continue;
   vec2 a=q-w.xy;float r=length(a),phase=r-(.14+age*1.36);
   float atten=exp(-abs(phase)*6.3)*smoothstep(.0,.128,age)*smoothr(2.42,.17,age);
   slope+=a/max(.06,r)*sin(phase*32.)*(.039*w.w*atten);
@@ -217,7 +217,10 @@ void main(){
  float g1=textureLod(grain,turn(q-drift*1.15,-.31)/153.,max(0.,log2(3.4*fp))).g;
  float gust=smoothstep(.36,.76,.69*g0+.34*g1);
  float shoal=smoothstep(.0,fresh?.7:2.2,S.y);
- float force=(fresh?.10+.70*wind*wind:.46+.86*wind)*mix(.42,1.,shoal);
+ // The lee of the shallow margin is sheltered. Long wind streaks move
+ // through deeper water while the reflection stays readable by the bank.
+ if(fresh)gust=smoothstep(.27,.82,gust)*(.52+.48*shoal);
+ float force=(fresh?.074+.66*wind*wind:.46+.86*wind)*mix(.42,1.,shoal);
  float ruffle=force*(.24+1.09*gust)*(1.+1.3*sat(length(sg)));
  vec4 W=swell(q,fp,fresh)*gale()*smoothstep(-.1,fresh?.25:3.2,S.y);
  vec4 chop=band(q,17.1,.74,2.17,fp)*.064+band(q,7.39,.236,1.37,fp)*.057;
@@ -238,7 +241,7 @@ void main(){
    }
   }
  }
- if(dist<6.)g+=rings(q)*smoothstep(.01,.2,dep);
+ if(dist<13.)g+=rings(q)*smoothstep(.01,.2,dep)*smoothr(13.,9.,dist);
  // Below the falls the lake heaves outward, in rings that never close.
  float pound=0.,plunge=99.;
  if(fresh&&dist<420.){vec2 fd=q-fallHit[0].xz;
@@ -271,7 +274,7 @@ void main(){
   // gradient floor above for steep waves and the smaller mirror buffer.
   if(fresh){
    float calm_=(1.-smoothstep(.27,.81,wind))*(1.-smoothstep(.04,.52,rain));
-   smear*=mix(1.,.43,calm_);
+   smear*=mix(1.,.38,calm_)*(.66+.34*gust);
    blur+=mix(.55,.20,calm_)+.87*smoothstep(.10,.55,-d.y);
   }else blur+=.35;
   vec3 mirror=.40*textureLod(mirrorTex,clamp(tc,.001,.999),blur).rgb
@@ -287,8 +290,8 @@ void main(){
  vec3 lamp=solar()*sunShade,tl=vec3(0.),torch=torchAt.w>.003&&dist<lampLimit+.2?torchOn(p,tl):vec3(0.);
  // Breaking waves lift sand. The shallows turn olive before they turn blue.
  float silt=surfy?smoothr(3.2,.3,S.y)*.7:0.;
- vec3 absorb=fresh?vec3(.41,.150,.135):mix(vec3(.44,.13,.098),vec3(.46,.26,.36),silt);
- vec3 deep=fresh?vec3(.006,.046,.043):mix(vec3(.0042,.030,.043),vec3(.030,.052,.043),silt);
+ vec3 absorb=fresh?mix(vec3(.31,.109,.095),vec3(.50,.167,.134),smoothstep(.18,2.2,dep)):mix(vec3(.44,.13,.098),vec3(.46,.26,.36),silt);
+ vec3 deep=fresh?mix(vec3(.012,.066,.058),vec3(.005,.035,.046),smoothstep(.45,5.,dep)):mix(vec3(.0042,.030,.043),vec3(.030,.052,.043),silt);
  vec3 body=deep*(ambient()*1.08+lamp*(.28+.41*sat(dot(N,sun))));
  // One history drives everything white. Where a crest broke, the water is
  // first a boiling mass, then milky with sinking bubbles under a torn
@@ -405,6 +408,11 @@ void main(){
   vec3 Tr=exp(-absorb*path);
   float net=caustic(q+through.xz*bedDepth,max(0.,log2(fp*42.)+bedDepth*.35))*smoothstep(.03,.4,bedDepth)*smoothr(8.,1.,bedDepth);
   bed*=1.+(net*1.25-.35*smoothstep(.03,.4,bedDepth))*smoothr(.75,.2,length(sg))*sat(dot(lamp,vec3(.4)))*smoothr(.6,.05,fp);
+  if(fresh){
+   float clear=smoothr(2.1,.3,bedDepth);
+   bed*=mix(vec3(1.),vec3(1.07,1.13,1.04),clear);
+   bed+=vec3(.006,.013,.010)*clear*ambient();
+  }
   body=mix(body,bed*(1.-.22*smoothstep(0.,.05,bedDepth)),Tr);
  }
  // Bubbles below the surface scatter daylight back before the water can
@@ -452,6 +460,22 @@ void main(){
  if(torch.r>0.){
   float g2=max(rough,.0012)+.002,th=sat(dot(N,normalize(tl-d))),tD=g2/(3.1416*sq(th*th*(g2-1.)+1.));
   c+=torch*(min(tD*.021/(4.*max(cosV,.12)),6.)*(1.-foam)+foam*.34*(.4+.6*thick)*sat(dot(foamN,tl)*.7+.3)+vec3(.004,.016,.014)*(1.-foam));
+ }
+ // Small wind-trapped leaves collect in sheltered shallows. Analytic
+ // tapered silhouettes take no particles, depth writes or texture reads.
+ if(fresh&&dep>.012&&dep<.83&&dist<14.&&fp<.038){
+  vec2 flake=(q+.016*sin(q.yx*2.+time*.76)+chop.xy*.04)*1.42;
+  vec2 cell=floor(flake);
+  float id=rnd(cell);
+  if(id<.30){
+   vec2 v=turn(fract(flake)-.29-.42*vec2(fract(id*113.),fract(id*61.)),id*103.+.14*sin(time+id*53.));
+   v.y+=v.x*v.x*1.7;
+   float width=.029*(1.-sq(v.x/.074));
+   float aa=max(.002,fp*.85);
+   float leaf=(1.-smoothstep(-aa,aa,abs(v.y)-width))*smoothr(.83,.42,dep)*smoothr(14.,7.,dist);
+   vec3 pigment=mix(vec3(.072,.026,.009),vec3(.248,.151,.041),fract(id*76.));
+   c=mix(c,pigment*(ambient()+lamp*.76)*(.82+.38*smoothstep(-aa,aa,v.y)),leaf);
+  }
  }
  c+=ambient()*.24*length(ring);
  // Thin water at the edge lets the wet ground show through.

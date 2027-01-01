@@ -108,18 +108,30 @@ void main(){
   if(pass>1.5){if(leaf.r<.5)discard;color=vec4(1.);return;}
   if(leaf.r<mix(1.05,.5,smoothstep(.03,.17,facing)))discard;
   col=foliage(m,leaf.g);
+  // Separate pale shoots from the woody bases of individual sprays.
+  float shoot=smoothstep(.42,.83,leaf.g);
+  if(m==4||m==5){
+   col*=mix(vec3(.84,.94,.88),vec3(1.19,1.16,1.05),shoot);
+   // Bright cutout edges are partial needles, never sheets of pale green.
+   col*=.71+.29*smoothstep(.45,.98,leaf.r);
+  }
   float d=ux.x*uy.y-ux.y*uy.x;
   vec3 T=(wx*uy.y-wy*ux.y)*sign(d),B=(wy*ux.x-wx*uy.x)*sign(d);vec2 k=leaf.ba*2.-1.;
   n=normalize(normalize(N)+(k.x*T/max(length(T),1e-9)+k.y*B/max(length(B),1e-9))*(m==6?.65:.49)+vec3(0.,.22,0.));
   occ*=.72+.28*leaf.g;
-  wrap=m==6?.45:.32;trans=m==6?.72:.40;gloss=m==6?.05:.025;
+  wrap=m==6?.45:.32;trans=m==6?.80:.39+.17*shoot;gloss=m==6?.05:.025;
  }else{
   if(pass>1.5){color=vec4(1.);return;}
   vec4 b=texture(barkMap,vec3(uv,float(m)),bake>0?0.:surfaceBias);
   n=normalize(N);
   vec3 S=normalize(vec3(-n.z,.001,n.x)),U=vec3(0.,1.,0.);
   n=normalize(n+(S*(b.g*2.-1.)+U*(b.b*2.-1.))*1.1);
-  float h1=b.a;
+  // Scans store roughness where the two procedural materials store
+  // height. Recover a crevice mask from the scan's luminance instead.
+  bool scan=m<2&&bake==0;
+  float h1=scan?sat(1.32*b.r-.07):b.a;
+  float roughWood=scan?b.a:.78;
+  if(scan)b.r=sat(b.r*b.r*2.15);
   if(m==0)col=mix(vec3(.030,.023,.019),vec3(.175,.138,.112),b.r*1.15);
   else if(m==1){
    float high=smoothstep(.26,.60,y+.10*(b.r-.4));
@@ -135,12 +147,13 @@ void main(){
   float moss=sat(shadeSide*.55+damp*.75-.45+.55*(.55-h1))*(m==1?.45:m==3?.6:1.);
   col=mix(col,vec3(.052,.070,.018)*(.55+.9*b.r),moss*.85);
   occ*=.55+.45*smoothstep(.05,.55,h1);
+  if(scan)col*=mix(vec3(.84,.82,.81),vec3(1.05,1.02,.97),attr.z);
   // Break up the repeating bark strip with the tree's age and the
   // side of the trunk. Damp furrows stay dark under pale raised lichen.
   float dampWood=damp*shadeSide*(1.-attr.z*.65);
   float lichen=smoothstep(.63,.86,.49*h1+.33*b.r+.43*dampWood+.17*attr.z);
   col=mix(col*(1.-.31*dampWood),vec3(.15,.16,.094)*(.66+.61*h1),lichen*.68);
-  gloss=mix((m==2?.03:.012)+.043*dampWood,.009,lichen);
+  gloss=mix((m==2?.03:.009+.062*(1.-roughWood))+.043*dampWood,.009,lichen);
  }
 #endif
  if(bake>0){

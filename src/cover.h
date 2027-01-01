@@ -212,7 +212,7 @@ static void makeMeshes(){
    P3 b{-.468f,.012f*ca,.012f*sa},m1{-.482f-.008f*r.next(),l*.6f*ca,l*.6f*sa};float a2=a+.7f*(r.next()-.5f);P3 e{-.480f-.034f*r.next(),l*(float)cos(a2),l*(float)sin(a2)};
    limb(m,b,m1,{-.004f,.004f*(r.next()-.5f),.004f*(r.next()-.5f)},w,w*.62f,5,3,.5f,100+k);limb(m,m1,e,{-.008f*r.next(),.010f*(r.next()-.5f),.010f*(r.next()-.5f)},w*.62f,.0009f,4,4,.5f,120+k);}
   {const int A=22,B=4;int base=m.nv; // earth still held by the roots, a rough shallow dish
-   for(int j=0;j<=B;j++)for(int k=0;k<=A;k++){float a=k*TAU/A,f=j/float(B),R=(.040f+.020f*rand2(k%A/2,2,93)+.008f*rand2(k%A,4,93))*pow(f,.8f);m.vert({-.488f+.018f*f*f+.007f*(rand2(k%A,j,95)-.5f)*(j>0),R*(float)cos(a),R*(float)sin(a),-1+.5f*f,.6f*f*(float)cos(a),.6f*f*(float)sin(a),R*9*(float)cos(a),R*3*(float)sin(a)});}
+   for(int j=0;j<=B;j++)for(int k=0;k<=A;k++){float a=k*TAU/A,f=j/float(B),R=(.040f+.020f*rand2(k%A/2,2,93)+.008f*rand2(k%A,4,93))*pow(f,.8f);m.vert({-.488f+.018f*f*f+.007f*(rand2(k%A,j,95)-.5f)*(j>0),R*(float)cos(a),R*(float)sin(a),-1+.5f*f,.6f*f*(float)cos(a),.6f*f*(float)sin(a),R*(float)cos(a),4.f+R*(float)sin(a)});}
    for(int j=0;j<B;j++)for(int k=0;k<A;k++){int q=base+k+j*(A+1);m.quad(q,q+1,q+A+1,q+A+2);m.quad(q+1,q,q+A+2,q+A+1);}}
   for(int k=0;k<19;k++){float x=-.16f+.63f*(k+r.next())/19,a=r.next()*TAU,f=x+.5f,R=mix(.0235f,.0065f,f+.02f),l=(.030f+.085f*sq(r.next()))*(1.2f-absf(x));if(sin(a)<-.35f)a+=PI;
    P3 way{.75f,(float)sin(a),(float)cos(a)};bough(m,{x,.004f+.8f*R*(float)sin(a),.006f+.8f*R*(float)cos(a)},way,l,mn(.0046f,R*.42f),r,700+30*k,k%3?1:2,k%4==1);}}
@@ -227,7 +227,7 @@ static void makeMeshes(){
    P3 b{-.468f,.012f*ca,.012f*sa},m1{-.482f-.008f*r.next(),l*.6f*ca,l*.6f*sa};float a2=a+.7f*(r.next()-.5f);P3 e{-.480f-.034f*r.next(),l*(float)cos(a2),l*(float)sin(a2)};
    limb(m,b,m1,{-.004f,.004f*(r.next()-.5f),.004f*(r.next()-.5f)},w,w*.62f,5,3,.5f,100+k);limb(m,m1,e,{-.008f*r.next(),.010f*(r.next()-.5f),.010f*(r.next()-.5f)},w*.62f,.0009f,4,4,.5f,120+k);}
   {const int A=22,B=4;int base=m.nv; // earth still held by the roots, a rough shallow dish
-   for(int j=0;j<=B;j++)for(int k=0;k<=A;k++){float a=k*TAU/A,f=j/float(B),R=(.040f+.020f*rand2(k%A/2,2,93)+.008f*rand2(k%A,4,93))*pow(f,.8f);m.vert({-.488f+.018f*f*f+.007f*(rand2(k%A,j,95)-.5f)*(j>0),R*(float)cos(a),R*(float)sin(a),-1+.5f*f,.6f*f*(float)cos(a),.6f*f*(float)sin(a),R*9*(float)cos(a),R*3*(float)sin(a)});}
+   for(int j=0;j<=B;j++)for(int k=0;k<=A;k++){float a=k*TAU/A,f=j/float(B),R=(.040f+.020f*rand2(k%A/2,2,93)+.008f*rand2(k%A,4,93))*pow(f,.8f);m.vert({-.488f+.018f*f*f+.007f*(rand2(k%A,j,95)-.5f)*(j>0),R*(float)cos(a),R*(float)sin(a),-1+.5f*f,.6f*f*(float)cos(a),.6f*f*(float)sin(a),R*(float)cos(a),4.f+R*(float)sin(a)});}
    for(int j=0;j<B;j++)for(int k=0;k<A;k++){int q=base+k+j*(A+1);m.quad(q,q+1,q+A+1,q+A+2);m.quad(q+1,q,q+A+2,q+A+1);}}
   for(int k=0;k<12;k++){float x=-.10f+.58f*(k+r.next())/17,a=r.next()*TAU,l=(.018f+.075f*sq(r.next()))*(1.15f-absf(x));if(cos(a)<-.45f)a+=PI;P3 c{x,.004f,.006f};limb(m,c,c+P3{.45f*l,l*(float)cos(a),l*(float)sin(a)},{0,.10f*l,0},.0036f,.0010f,4,3,.5f,140+k);}}
  {auto& m=models[Wrack];RNG r{8837}; // torn kelp in a heap: leathery straps with thickness, curled and lying over each other
@@ -421,7 +421,7 @@ static Site look(float x,float z){
  // Above the tree line a thin, short turf hangs on between rock and scree.
  float alpine=.52f*sm(690,430,s.y)*sm(-.22f,.10f,n(x,z,19,1207)+.5f*n(x,z,5.3f,1208));
  if(s.y>170){int i=clamp(x*.25f+1024.5f,0,2047),j=clamp(z*.25f+1024.5f,0,2047);auto g=geology::geo+4*(i+j*N);alpine*=(1-.85f*g[1]/255.f)*(1-g[0]/255.f*.9f);}
- s.sward=sm(s.fresh?-.18f:2.1f,s.fresh?.61f:5.1f,s.h)*sm(.83f,.26f,s.slope)*mx(sm(315,165,s.y),alpine)*road;
+ s.sward=sm(s.fresh?-.32f:2.1f,s.fresh?.62f:5.1f,s.h)*sm(.83f,.26f,s.slope)*mx(sm(315,165,s.y),alpine)*road;
  s.shoreline=s.fresh?0:sm(.2f,.7f,s.h)*sm(5.2f,2.6f,s.h);
  if(hollows::clear(x,z)||onSlab(x,z,-.02f))s.sward=s.woods=s.shoreline=0;
  s.open=(1-s.woods)*s.sward;
@@ -471,9 +471,12 @@ static void sowBlades(Layer& l,Tile& t,Instance* out,float dist){
   float rank=(t.tried+t.jitter)/area,draw=reach(f,rank,cover);
   if(draw<4)continue;
   float marsh=s.fresh?sm(18,2,h):0;
+  float reedBed=marsh*sm(2.8f,.1f,h)*sm(-.31f,.28f,drift+.35f*(patch-.52f));
   int form=marsh>q?4:shade>.28f+.4f*q?3:patch>.80f?2:patch>.42f?1:0;
   const float heights[]={.15f,.255f,.45f,.21f,.56f};
   float height=heights[form]*(.62f+.72f*tall)*(.82f+.42f*clamp(patch))*(.45f+.55f*s.sward);
+  // Gaps between reed beds expose stones below the waterline.
+  height*=1.f+marsh*(.51f*reedBed-.19f-.25f*sm(.40f,.05f,patch));
   float age=clamp(meadowAge(x,z,lift,marsh,shade)+.18f*(ripe-.5f)+(form==0?-.08f:form==2?.14f:form==3?-.16f:form==4?-.1f:0));
   out[t.count++]={x,lift,z,height,r.next()*TAU,age,form+.999f*id,mn(draw,l.range*stretch[level()]*(.86f+.14f*id))};
  }
@@ -611,11 +614,14 @@ static void sowLitter(Layer& l,Tile& t,Instance* out,float){
   float x=(t.x+r.next())*l.size,z=(t.z+r.next())*l.size,q=r.next(),id=r.next()*.999f,big=r.next(),a=r.next()*TAU,tone=r.next();
   float lift=ground(x,z),h=lift-waterAt(x,z);if(h<.3f)continue;
   Site s=look(x,z);int cell=-1;float size=.62f+.24f*big;
-  if(s.shoreline>.3f){ // wrack line, where the last high tide left it
+  if(s.fresh&&h<1.65f&&s.slope<.54f&&q<.27f*sm(1.65f,.32f,h)){
+   cell=q<.067f?Twigs:Needles;size*=.67f;
+  }else if(s.shoreline>.3f){ // wrack line, where the last high tide left it
    continue; // the beaches are clean: no torn weed anywhere
   }else if(s.woods>.12f&&s.slope<.7f){
    float under=sm(.12f,.5f,s.woods);
-   if(q<.50f*under)cell=Needles;else if(q<.66f*under)cell=Twigs;else if(q<.86f*under&&n(x,z,4.3f,1951)>.12f)cell=Moss;
+   float pocket=sm(-.38f,.3f,n(x,z,5.f,1952));
+   if(q<(.25f+.32f*pocket)*under)cell=Needles;else if(q<(.45f+.25f*pocket)*under)cell=Twigs;else if(q<.86f*under&&n(x,z,4.3f,1951)>.12f)cell=Moss;
   }
   if(cell>=0)out[t.count++]={x,lift,z,size,a,tone*.998f+Litter,cell+id,l.range*stretch[level()]*(.78f+.22f*big)};
  }
@@ -686,8 +692,18 @@ static void sowPebbles(Layer& l,Tile& t,Instance* out,float dist){
  for(;t.tried<want&&t.count<l.cap;t.tried++){
   RNG r{hash1(t.x*62071u+t.z*10753u+t.tried*9203u+seed+97)};r.next();
   float x=(t.x+r.next())*l.size,z=(t.z+r.next())*l.size;
-  float lift=ground(x,z),h=lift-waterAt(x,z);if(h<-.6f||h>6)continue;
-  float bank=sm(6,2.2f,h)*sm(-.6f,-.1f,h),cover=bank*clamp(.45f+.75f*n(x,z,3.1f,2101)+.5f*n(z,x,.9f,2102));
+  float lift=ground(x,z),h=lift-waterAt(x,z);if(h<-.81f)continue;
+  // Small inland spill fans on bare slopes and trail edges. Reuse the
+  // shoreline pebble pool, keeping the tile and instance caps unchanged.
+  float bank=sm(6,2.2f,h)*sm(-.81f,-.14f,h);
+  if(h>6){
+   float path=gravel(x,z);
+   float edge=sm(1.1f,2.f,path)*sm(3.8f,2.2f,path);
+   float talus=sm(90,250,lift)*sm(-.09f,.46f,n(x,z,15,2191));
+   bank=mx(.33f*edge,.50f*talus);
+   if(bank<.04f)continue;
+  }
+  float cover=bank*clamp(.45f+.75f*n(x,z,3.1f,2101)+.5f*n(z,x,.9f,2102));
   float draw=reach(f,(t.tried+t.jitter)/area,cover);if(draw<2.5f)continue;
   float size=.012f+.058f*r.next()*sq(r.next())+.01f*r.next(),turn=r.next()*TAU,tone=r.next(),squat=r.next();
   out[t.count++]={x,lift-size*.12f,z,size,turn,tone*.998f+Rock,.6f+squat*.39f,mn(draw,l.range*stretch[level()]*.95f)};

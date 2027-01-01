@@ -150,6 +150,10 @@ void main(){later=uvec4(0u);
  rock*=1.-path;
  // Where the bedrock comes up, turf thins to grit and then to stone.
  float cavern=shelterAt(world);
+ // Loose stone travels down channels and collects where a wall flattens.
+ float channel=smoothstep(.34,.73,geo.b*.65+hollow*.64+.47*geo.g+.16*(a.g-.42));
+ float apron=smoothstep(.57,.83,norm.y)*(1.-smoothstep(.90,.99,norm.y));
+ scree=max(scree,apron*smoothstep(66.,220.,y)*(.24+.68*channel)*(1.-rock));
  scree=max(scree,smoothstep(.25,.75,openings.y+edge*.8)*.85);
  vec2 swash=coast<3.&&coast>-.5&&dist<420.&&!mirror?swashWet(p):vec2(0.);
  float wetness=max(max(wet,swash.x),(1.-smoothstep(.12,.95,coast+.25*sp))*(wetLevel(p)>1.?1.:.62));
@@ -181,6 +185,7 @@ void main(){later=uvec4(0u);
  float scour=smoothstep(.52,.80,geo.a+(outcrop.g-.40)*.52+(broad.r-.60)*.34);
  float exposed=scour*smoothstep(390.,660.,y)*(1.-smoothstep(.79,.99,norm.y));
  drift-=exposed*1.15;
+ drift+=(channel-.3)*soft*.72+soft*.42*(1.-sat(dot(norm,sun))-.45);
  float snow=smoothstep(-soft,soft,drift)*smoothstep(-hang,hang,lie)*smoothstep(330.,430.,y+(a.r-.6)*160.)*(1.-.22*path);
  bool close=dist<140.&&!mirror;
  // Only untile() needs the two patch selectors.
@@ -239,6 +244,18 @@ void main(){later=uvec4(0u);
   meadow=mix(meadow,needles,woodland*.80);
   meadow=mix(meadow,mix(vec3(.030,.044,.010),vec3(.112,.134,.030),smoothstep(.20,.62,cushion))*(.62+.5*d.b),mossy*.92);
   turfN=mix(turfN,vec2(c.b-d.r,c.r-d.b)*1.6,mossy*smoothr(40.,8.,dist));
+ }
+ // Keep the measured woodland floor at its 2.11 metre scale and hide
+ // tile edges with a continuous phase from the same soil field.
+ float soilGloss=.006;
+ float leafBed=woodland*soil*smoothr(29.,9.,dist)*smoothstep(.18,.67,.42+.46*hollow+.32*c.g-.17*lush);
+ if(leafBed>.01&&!mirror){
+  vec2 uf=p/2.11+vec2(.23,.19)*(b.rg-.5);
+  vec3 albedo=picGrad(6.,uf,dpx.xz/2.11,dpy.xz/2.11).rgb;
+  vec3 nr=picGrad(7.,uf,dpx.xz/2.11,dpy.xz/2.11).rgb;
+  meadow=mix(meadow,albedo*albedo*vec3(.81,.80,.74),leafBed*.89);
+  turfN=mix(turfN,nr.xy-.5,leafBed);
+  soilGloss+=leafBed*.043*(1.-nr.z);
  }
  // Within a stone's throw the turf has a pile: stems, cushions and the dark
  // between them, down to a couple of centimetres. Without it soil and moss
@@ -351,12 +368,13 @@ void main(){later=uvec4(0u);
   float farRock=1.-close2;
   if(farRock>.02){
    vec2 face=abs(norm.zx)/(abs(norm.x)+abs(norm.z)+1e-4);
-   vec2 h1=vec2(p.x+.21*y,p.y-.17*y);
+   vec2 h1=vec2(p.x+.21*y,p.y-.17*y)+vec2(a.g-.46,a.b-.5)*13.;
+   // Break up persistent stripes with skewed, shorter fracture planes.
    float jl=max(0.,log2(fp*512./33.)-.9),kl=max(0.,log2(fp*512./118.)-.9);
-   vec2 j1=vec2(textureLod(grain,vec2(h1.x/33.,y/210.),jl).g,textureLod(grain,vec2(h1.y/33.+.4,y/210.),jl).g);
-   vec2 k1=vec2(textureLod(grain,vec2(h1.x/118.+.2,y/530.),kl).g,textureLod(grain,vec2(h1.y/118.+.7,y/530.),kl).g);
+   vec2 j1=vec2(textureLod(grain,vec2(h1.x/33.,y/137.),jl).g,textureLod(grain,vec2(h1.y/33.+.4,y/137.),jl).g);
+   vec2 k1=vec2(textureLod(grain,vec2(h1.x/118.+.2,y/371.),kl).g,textureLod(grain,vec2(h1.y/118.+.7,y/371.),kl).g);
    float wall=smoothstep(.86,.62,norm.y),jn=dot(j1,face),kn=dot(k1,face);
-   float shadeJ=clamp(1.-(jn-.398)*.7-(kn-.398)*1.0,.55,1.35)*(1.-.34*smoothstep(.50,.66,jn))*(1.-.38*smoothstep(.52,.66,kn));
+   float shadeJ=clamp(1.-(jn-.398)*.48-(kn-.398)*.81,.62,1.29)*(1.-.21*smoothstep(.50,.66,jn))*(1.-.23*smoothstep(.52,.66,kn));
    // Broken rock is made of facets that each face their own way. They are laid
    // out on the face itself, across and up, so none is drawn out down a wall.
    // A facet shows by how it catches the light. Only here and there does the
@@ -387,9 +405,9 @@ void main(){later=uvec4(0u);
    C*=sqrt(mix(1.,shadeJ,farRock*mix(.55,1.,wall)));
    // The joints also catch the light: slopes of the same two patterns.
    float e1=max(.5,fp),e2=max(1.6,fp);
-   vec2 sj=vec2(textureLod(grain,vec2((h1.x+e1)/33.,y/210.),jl).g,textureLod(grain,vec2((h1.y+e1)/33.+.4,y/210.),jl).g)-j1;
-   vec2 sk=vec2(textureLod(grain,vec2((h1.x+e2)/118.+.2,y/530.),kl).g,textureLod(grain,vec2((h1.y+e2)/118.+.7,y/530.),kl).g)-k1;
-   vec2 tilt=face*(sj/e1*.9+sk/e2*2.6);
+   vec2 sj=vec2(textureLod(grain,vec2((h1.x+e1)/33.,y/137.),jl).g,textureLod(grain,vec2((h1.y+e1)/33.+.4,y/137.),jl).g)-j1;
+   vec2 sk=vec2(textureLod(grain,vec2((h1.x+e2)/118.+.2,y/371.),kl).g,textureLod(grain,vec2((h1.y+e2)/118.+.7,y/371.),kl).g)-k1;
+   vec2 tilt=face*(sj/e1*.68+sk/e2*1.74);
    rockBump+=farRock*wall*vec3(clamp(tilt.x,-.7,.7),0.,clamp(tilt.y,-.7,.7));
   }
   vec3 S=C*C;float gray=dot(S,vec3(.3,.59,.11));
@@ -413,11 +431,11 @@ void main(){later=uvec4(0u);
   // Layering shows on some faces and is shattered or hidden on others.
   bedded=.18+.82*smoothstep(.44,.66,textureLod(grain,rot(q0,1.9)/233.,3.).r+(b.g-.4)*.35-.02);
   float bed=(s1.r-.597)*1.5+(thick-.597)*1.9;
-  S*=clamp(1.+bed*bedded,.42,1.7);
+  S*=clamp(1.+bed*bedded,.58,1.47);
   // Thin shadow under each proud layer, and light on its upper lip.
   float lip=(s2.r-s1.r)/(e*137.)*min(2.4,.45+fp*3.);
   vec3 dip=normalize(vec3(.17,1.,-.11));dip=dip-norm*dot(dip,norm);
-  rockBump=rockBump*1.25-dip*clamp(lip*2.6,-.55,.55)*bedded;
+  rockBump=rockBump*(1.25-.51*farRock)-dip*clamp(lip*2.6,-.55,.55)*bedded;
   // Seepage stains run down from the gullies. The two fixed projections
   // avoid turning world coordinates by a normal that varies per pixel.
   float sl=max(0.,log2(fp*12.));vec2 sw=abs(norm.zx)/(abs(norm.x)+abs(norm.z)+1e-4);
@@ -430,6 +448,12 @@ void main(){later=uvec4(0u);
   float sunward=sat(.5+.55*dot(norm,sun));
   S*=mix(vec3(1.),mix(vec3(1.13,1.065,.98)*(.93+.24*sunward),vec3(.59,.66,.74),cut_),relief);
   // Mineral runoff follows fissures instead of repeating with the albedo.
+  // Break long vertical bands into ledges and fans of crumbled stone.
+  float ledge=relief*smoothstep(.33,.72,norm.y+bed*.18);
+  float mineralBand=smoothstep(.34,.71,thick+.27*broad.b+.14*b.g-.18);
+  S=mix(S,vec3(.159,.154,.144)*(.62+.75*mineralBand),.25*relief);
+  S*=mix(vec3(1.),vec3(.78,.87,.95),channel*relief*.69);
+  S*=1.+.21*ledge-.16*relief*(1.-mineralBand);
   float iron=smoothstep(.39,.75,stain+.15*thick+.20*crack-.11)*relief;
   S*=mix(vec3(1.),vec3(1.12,.91,.78),iron*(1.-seep));
   S*=1.-.42*seep;wetness=max(wetness,seep*.30*rock);
@@ -438,6 +462,10 @@ void main(){later=uvec4(0u);
   vec3 tone=mix(vec3(.90,.89,.88),vec3(1.06,.98,.87),smoothstep(.45,.75,thick+(broad.g-.4)*.5));
   base=mix(base,S*tone*.78*(.82+.5*mix(v,.5,.6*farRock)),rock);
  }
+ // The high-water line follows the wet hollows rather than a level stripe.
+ float shoreBand=1.-smoothstep(.06,.46,abs(coast+.14*(c.r-.6)+.11*(d.r-.6)));
+ base*=mix(vec3(1.),vec3(.63,.70,.62),shoreBand*(1.-snow));
+ wetness=max(wetness,.91*shoreBand*(1.-snow));
  base*=clamp(.94+(c.g-.5)*.4+(d.b-.5)*.26+(b.b-.5)*.12,.55,1.45);
  vec2 groundBump=mix(turfN,gravN,share);
  vec3 bumpy=vec3(groundBump.x,0.,-groundBump.y)*(1.35+.45*far)*(1.-rock)+rockBump*rock*1.35;
@@ -478,7 +506,7 @@ void main(){later=uvec4(0u);
   float l_=dot(base,vec3(.2126,.7152,.0722));vec3 rock_=mix(vec3(.205,.195,.200),vec3(.300,.270,.245),smoothstep(.40,.62,textureLod(grain,world.xz*.0031+world.y*.0043,1.).r)),turf_=mix(vec3(.082,.150,.036),vec3(.150,.215,.052),smoothstep(.38,.64,textureLod(grain,p*.0165,2.).g))*mix(.78,1.18,smoothstep(.45,.55,textureLod(grain,p*.061,2.).b));
   base=mix(mix(mix(base,turf_,.72*(1.-share)),rock_,.75*rock),vec3(.86,.90,.96),smoothstep(.42,.58,snow));
  }
- vec3 lit=illuminate(base,norm,world,ao,vis,mix(.006,.024,rock)+.30*wetness*(1.-snow)*mix(.35,1.,max(rock,share)));
+ vec3 lit=illuminate(base,norm,world,ao,vis,mix(soilGloss,.024,rock)+.30*wetness*(1.-snow)*mix(.35,1.,max(rock,share)));
  // Moss and turf are velvet: their tips catch light when seen from the side.
  if(velvet>.01&&drawn<.5){float side_=pow(1.-sat(dot(normalize(eye-world),norm)),3.);lit+=base*(ambient()*1.1+solar()*vis*skyShade(world)*.55)*side_*velvet*(1.-share)*(1.-rock)*(1.-snow)*.85;}
  // Wet porous ground absorbs light before a reflective film collects.

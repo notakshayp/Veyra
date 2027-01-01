@@ -15,7 +15,7 @@ void main(){
  // broadly and the waxy sides reflect more as they get wet.
  float thin_=smoothstep(.04,.91,t);
  float film=0.,gloss=mix(.019,.050,thin_)*(1.-.70*ripe);
- float transmit=(.31+.38*thin_)*(1.-.51*ripe);
+ float transmit=(.31+.38*thin_)*(1.-.51*ripe)*(kind==4?.63:1.);
  ao*=.85+.15*smoothstep(.0,.38,t);
  if(wet>.008&&dist<22.){
   float near=1.-smoothstep(4.,22.,dist),up=smoothstep(-.26,.57,reflect(normalize(world-eye),n).y);

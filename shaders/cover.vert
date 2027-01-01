@@ -73,6 +73,11 @@ void main(){
   float arch=stalk?.10+.12*q.w:(tussock?.62:wood?.72:reed?.30:.46)*(.35+1.1*q.w);
   bool broken=!stalk&&q.z>.90;
   // Older blades bow out from the tuft and fold over their tips.
+  if(reed){
+   float stand=smoothstep(.23,.78,id);
+   H*=.78+.36*stand;
+   arch*=1.26-.58*stand;
+  }
   float ageBend=data.y*data.y;
   if(!stalk){arch*=.90+.52*ageBend;broken=q.z>.96-.19*ageBend;}
   float tb=.42+.3*r.w;
@@ -105,7 +110,8 @@ void main(){
   n=normalize(mix(n,vec3(0.,1.,0.),.30+.45*smoothstep(8.,40.,dist)));
   float lush;vec3 turf=swardColour(spot,inst.y,lush);
   float age=sat(data.y+.42*(.52-lush)+.34*(q.x-.5)+.10*t);
-  vec3 green=wood?vec3(.066,.104,.031):reed?vec3(.078,.112,.040):tussock?vec3(.108,.128,.046):vec3(.074,.112,.032);
+  if(reed)age=sat(.26*age+.32*id+.15*t);
+  vec3 green=wood?vec3(.066,.104,.031):reed?vec3(.043,.084,.038):tussock?vec3(.108,.128,.046):vec3(.074,.112,.032);
   green=mix(green,green.yyz*vec3(.92,1.04,.9),.35*r.y);
   vec3 dry=reed?vec3(.30,.215,.095):wood?vec3(.20,.165,.070):mix(vec3(.36,.285,.135),vec3(.27,.185,.085),q.y);
   float ripe=smoothstep(.30,.96,age+(stalk?.35:0.)+.12*(q.w-.5));
@@ -116,6 +122,11 @@ void main(){
   float bleach=smoothstep(.48,.95,t+(.5-lush)*.45)*(.14+.46*ripe)*(1.-.65*wet);
   c*=mix(vec3(.77,.86,.83),vec3(1.),smoothstep(.04,.48,t));
   c=mix(c,vec3(.38,.29,.13)*(.80+.28*r.y),bleach);
+  if(reed){
+   float young=1.-smoothstep(.43,.88,id);
+   c*=mix(vec3(.60,.77,.80),vec3(.97,.98,.94),smoothstep(.45,.94,t));
+   c=mix(c,vec3(.033,.078,.044)*(.65+.75*t),.58*young);
+  }
   if(stalk)c=mix(c,vec3(.40,.30,.155)*(.8+.4*r.x),head);
   c=mix(c,turf*1.22,max(mix(.30,.92,smoothstep(14.,reach,dist)),(1.-solid)*.55));
   // No two neighbours are equally light: that is what makes them blades and not a wash.
