@@ -3,7 +3,7 @@
 // angular dispersion, independent of the lens used to draw the hands.
 static bool combatCue(){if(raid::on&&raid::flareSays>0)return true;
  return raid::raidLives()&&(raid::phase==raid::Camp||raid::phase==raid::Crossing||raid::phase==raid::Heart)
-  &&!armed::man::whole&&!menu&&!showMap&&!islandAsked&&!worldBusy&&raid::black<.45f;
+  &&!armed::man::whole&&!raid::droneOn&&!menu&&!showMap&&!islandAsked&&!worldBusy&&raid::black<.45f;
 }
 static void drawSight(){
  float cx=ux*.5f,cy=uy*.5f,px=mx(1,1/unitPx);
@@ -68,7 +68,7 @@ static void drawCombat(){
  if(raid::waking())return;
  if(raid::phase==raid::Heart){
   int d=int(len(raid::me().x-raid::pad.x,raid::me().z-raid::pad.z)),left=int(ceilf(r.limit));
-  if(left<=0)snprintf(msg,sizeof msg,d>4?"Get to the ladder     /     %d m":"Hold on",d);
+  if(left<=0)snprintf(msg,sizeof msg,d>30?"Get back to the smoke     /     %d m":"Hold on",d);
   else if(d>30)snprintf(msg,sizeof msg,"Get back to the smoke     /     Helicopter in %d:%02d",left/60,left%60);
   else snprintf(msg,sizeof msg,"Hold out     /     Helicopter in %d:%02d",left/60,left%60);
   cue(top,msg);return;

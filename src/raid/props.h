@@ -3,7 +3,7 @@
 // helicopter. All of it is one mesh, drawn piece by piece.
 namespace raid{
 using ware::Vert;
-enum Thing_{LabT,Post0,Post1,Post2,HullT,RotorT,TailT,LadderT,things_};
+enum Thing_{LabT,Post0,Post1,Post2,HullT,RotorT,TailT,things_};
 struct Thing{bool here=false;V3 p;Q q;float glow=0;int first=0,n=0;V3 where;float grow=1;V3 was;Q turned;bool seen=false;};static Thing thing[things_];static std::vector<Vert> tv;static std::vector<unsigned> ti;static U tva=0,tvb,tib,trow;static bool dirty=false;
 // Where he lands: the weapons lie on the ground before him, each on its side.
 static const V3 lying[armed::gunsN]={{-.55f,0,-2.35f},{-1.25f,0,-1.55f},{.35f,0,-2.40f},{1.30f,0,-2.15f},{-.35f,0,-1.45f},{.95f,0,-1.35f}};static const float askew[armed::gunsN]={.10f,.20f,-.08f,.14f,-.12f,.06f};

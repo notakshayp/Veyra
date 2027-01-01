@@ -13,9 +13,9 @@ static float aimZoom=1; // looking down a sight narrows the view a little
 static bool worn(){return cam::wanted&&easeTop<1&&!photo&&!photoHold;} // the camera on the chest, in a mission
 // The field of view asked for is the one seen across the middle of the bent
 // picture, so more fisheye never shows less of the world.
-static void bend(float&a,float&b,float&c){float k=cam::dial[cam::Curve];a=1-.285f*k;b=.165f*k;c=.120f*k;}
+static void bend(float&a,float&b,float&c){float k=cam::dial[cam::Curve]*(raid::droneOn?.35f:1.f);a=1-.285f*k;b=.165f*k;c=.120f*k;}
 static float camLens(){float a,b,c;bend(a,b,c);float r=float(width)/height,d=r*r/(1+r*r);return clamp(tanf(cam::dial[cam::Fov]*PI/360)/(r*(a+b*d+c*d*d)),.35f,1.30f);}
-static float lensNow(){return photoLens>0?photoLens:aimZoom*(worn()&&!keys['Z']?camLens():keys['Z']?.244f:player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
+static float lensNow(){return photoLens>0?photoLens:raid::droneOn?raid::droneLens:aimZoom*(worn()&&!keys['Z']?camLens():keys['Z']?.244f:player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
 namespace optic{
  static U shader,shots[3],frames[3];static int w[3],h[3],stills;
  static void size(int i,int W,int H_){

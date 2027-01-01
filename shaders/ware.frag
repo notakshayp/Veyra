@@ -66,7 +66,7 @@ void hind(){
  vec2 xy=b.xy*2.-1.;if(dot(T,T)>1e-16&&dot(B,B)>1e-16){T=normalize(T-N*dot(T,N));B=normalize(B-N*dot(B,N));N=normalize(N*sqrt(max(1.-dot(xy,xy),.03))+T*xy.x+B*xy.y);}
  vec3 base=pow(a.rgb,vec3(2.2));float grey_=dot(base,vec3(.2126,.7152,.0722)),loud=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
  // Years of salt and sun: the bright colours have gone and what is left is dull.
- base=mix(base,grey_*vec3(1.02,1.02,.93),mix(.45,.90,smoothstep(.015,.10,loud)));base=mix(base,vec3(.085,.088,.074),.28);float soot=smoothstep(.45,.85,lump(sewn*vec3(1.1,2.3,.55))*.7+lump(sewn*7.)*.3);base*=mix(1.,.66,soot);
+ base=mix(base,grey_*vec3(1.02,1.02,.93),mix(.45,.90,smoothstep(.015,.10,loud)));base=mix(base,vec3(.085,.088,.074),.28)*vec3(.80,.83,.68);float soot=smoothstep(.45,.85,lump(sewn*vec3(1.1,2.3,.55))*.7+lump(sewn*7.)*.3);base*=mix(1.,.66,soot);
  float metal=a.a*.8,rough=clamp(b.z+.16,.30,1.),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyShade(world):0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
@@ -103,7 +103,7 @@ void main(){
  vec3 fill=ambient()*(.35+.39*sat(N.y+.25))*mix(1.,1.,open)*room+.015*room;
  vec3 light=dir*vis*sat(nl),R=reflect(v,N);float nv=sat(dot(N,V)),fres=.04+.96*pow(1.-nv,5.);
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);fill+=e*.55*sat(dot(l,N))+e*gloss*.5*pow(sat(dot(N,normalize(l+V))),60.);}
- if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);if(ship&&flashAt.w<=-700.)e*=.22;fill+=e*sat(dot(l,N));}
+ if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);fill+=e*sat(dot(l,N));}
  vec3 shine=gloss>0.?(mix(vec3(.05,.055,.04),mix(horizon(R),ambient()*1.2,smoothstep(0.,.5,R.y)),smoothstep(-.1,.1,R.y))*fres*gloss*room+dir*vis*pow(sat(dot(N,normalize(L+V))),90.)*gloss*1.1):vec3(0.);
  float ember=1.-smoothstep(.018,.060,abs(weather-.64+.18*(fine-.5)));if(!ship)own+=vec3(1.,.36,.038)*glow_*ember*step(.41,shade_);
  color=vec4(air(paint*(fill+light)+shine+own,v,dist,world.y),sat(length(light)/max(.001,length(fill+light))));

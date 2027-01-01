@@ -2,7 +2,7 @@
 
 ## Playing 0.45.0
 
-You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there, hold out until the helicopter arrives, and climb the ladder.
+You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
 You carry every gun from the start, with the M4 in your hands. You see the mission through a camera worn on the chest: a wide, bent lens, a time stamp, static when the link is bad, and rain or blood on the glass. **N**, or **Settings, View**, switches to a clear view and back. There is no crosshair: raise the gun and aim with its own sights. In the clear view a mark appears when a round lands; the body camera shows none. Weapon names and ammunition counts stay off screen. Radio captions are optional and start off.
 
@@ -63,7 +63,7 @@ Press **F** within 22 metres of a site to signal the stand. Walking past it in s
 
 ### The way out
 
-Reach the red smoke and the wait begins: a little under three minutes. They can hear you from all over, and they come from every side. The helicopter is in sight for the last half minute. When the ladder is down, get to it. It leaves when everyone who is still alive has reached it, or after about half a minute with whoever has.
+Reach the red smoke and the wait begins: a little under three minutes. They can hear you from all over, and they come from every side. The helicopter is in sight for the last half minute. When it is overhead and everyone still alive is within about thirty metres of the smoke, you are out; if somebody strays, it waits about half a minute and then leaves with whoever is there. The ending is seen from the air, and your results come up over it.
 
 ### Dying
 

@@ -49,23 +49,4 @@ struct Corpse{
   lay(part,loose_,false);}
 };
 static Corpse corpses[4];
-// The same joints, holding on to a ladder for dear life.
-struct Rider{
- bool here=false;Actor body;V3 at;
- void hang(V3 grip_,Q ladder,float yaw,int who,float t,bool far_side){
-  Actor& a=body;V3 an{float(fl(grip_.x*.25f)*4),0,float(fl(grip_.z*.25f)*4)};if(!a.placed){a.placed=true;a.fresh_=true;}a.anchor=an;at=grip_;(void)yaw;
-  Q to[Bones];auto J=[&](int b,Q q){to[b]=to[parentOf(b)]*q;};float w=who*1.7f,kick=sinf(t*2.3f+w),slow_=sinf(t*1.1f+w);
-  to[Hip]=ladder*(far_side?Q():spin({0,1,0},PI))*spin({1,0,0},-.10f+.04f*slow_)*spin({0,0,1},.07f*sinf(t*1.6f+w));
-  for(int b=Waist;b<=Head;b++)J(b,spin({1,.15f*slow_,0},b>=Neck1?(who%2?.10f:-.14f):-.03f));
-  for(int s=0;s<2;s++){int A=s?ArmR:ArmL;float m=s?-1.f:1.f,high=s==who%2?.0f:.26f;
-   J(A+Clav,spin({0,0,1},m*.22f));J(A+Up1,spin({1,0,0},-.52f)*spin({0,0,1},m*(2.12f-high)));J(A+Up2,Q());J(A+Fore1,spin({1,0,0},-.50f-high*1.3f));J(A+Fore2,Q());J(A+Hand,spin({1,0,0},-.15f));
-   for(int k=0;k<15;k++)J(A+Finger+k,spin({0,0,1},-m*(k<3?.25f:.95f)));
-   int l=s?LegR:LegL;bool step_=s!=who%2;float up_=step_?.95f:.16f+.13f*kick,bend=step_?1.30f:.42f+.16f*kick;
-   J(l+Thigh1,spin({0,0,1},m*.06f)*spin({1,0,0},-up_));J(l+Thigh2,Q());J(l+Calf1,spin({1,0,0},bend));J(l+Calf2,Q());J(l+Foot_,spin({1,0,0},step_?-.10f:.45f));J(l+Toe_,Q());}
-  for(int b=Pouch;b<Bones;b++)J(b,Q());
-  Pose*b=a.bone;for(int i=0;i<Bones;i++){int p=parentOf(i);b[i]={p<0?V3{}:b[p].at(bind[i]-bind[p]),to[i]};}
-  V3 palm=(b[ArmL+Finger+6].p+b[ArmR+Finger+6].p)*.5f,shift=grip_-an-palm;for(int i=0;i<Bones;i++){b[i].p=b[i].p+shift;put(a.mats+i*12,b[i].q,b[i].p,bind[i],(i>=ArmL+Hand&&i<ArmR)||(i>=ArmR+Hand&&i<LegL)?handSize:1);}
-  if(a.fresh_){memcpy(a.matsWas,a.mats,sizeof a.mats);a.anchorWas=a.anchor;a.fresh_=false;}}
-};
-static Rider riders[4];
 }}

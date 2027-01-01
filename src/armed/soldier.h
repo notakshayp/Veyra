@@ -200,7 +200,7 @@ void solve(float dt,const Driver& p){
   if(queue_.size()==1)target=1-sm(.015f,.17f,remaining);
  }
  claspIs+=(target-claspIs)*(1-exp(-dt*(hold_?19:23)));if(claspIs<.004f)claspIs=0;if(claspIs>.997f)claspIs=1;}
- const float own=p.other||whole||photo?0:sm(.55f,1.25f,-p.pitch);V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
+ const float own=p.other||whole||raid::droneOn||photo?0:sm(.55f,1.25f,-p.pitch);V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
  if(arrival!=cameraArrival||!placed||size(mv)>40){arrival=cameraArrival;placed=true;vel=mv={0,0,0};hipYaw=p.yaw;moving=back_=sink=0;ground_=feet;for(auto&f:plant)f.t=2;fresh_=true;lead={0,0,-.10f};eyeLow=0;backward=turning=false;}
  V3 was=anchor;anchor={fl(p.x*4)*.25f,0,fl(p.z*4)*.25f};V3 shift=was-anchor;for(auto&f:plant){f.p=f.p+shift;f.from=f.from+shift;f.to=f.to+shift;} // the feet stay where they are in the world
  vel=lerp(vel,mv,1-exp(-dt*13));float v=len(vel.x,vel.z);airborne_+=((airborne?1.f:0.f)-airborne_)*(1-exp(-dt*(airborne?9:16)));

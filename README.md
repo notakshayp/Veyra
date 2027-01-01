@@ -5,7 +5,7 @@
 
 ![Low sun over the headland, through the body camera](docs/sun.jpg)
 
-You wake on the grass outside a bunker. The lab is under it, and its door has sealed behind you. You were too late: the whole island is infected. Red smoke goes up a long way off. Get to it, hold on until the helicopter comes, and take the ladder. Where you wake and where the smoke stands are different every time. Nobody gets a second life.
+You wake on the grass outside a bunker. The lab is under it, and its door has sealed behind you. You were too late: the whole island is infected. Red smoke goes up a long way off. Get to it, hold on until the helicopter comes, and get out. Where you wake and where the smoke stands are different every time. Nobody gets a second life.
 
 ![The infected closing in](docs/fight.jpg)
 

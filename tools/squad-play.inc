@@ -241,7 +241,7 @@ if(simulate&&getenv("SQUAD_TEST")){
     if(!server)check(squad::fxTop>0,"guest received host VFX");
     printf("remote travel %.2f metres\n",movedBy);check(moved,"remote movement");check(paired,"they were shown at the same moment");verified=true;
    }
-   if(ending&&verified){ // the flare pistol in a friend's hands, a death that lasts, and the ladder
+   if(ending&&verified){ // the flare pistol in a friend's hands, a death that lasts, and the way out
     static int since=0;++since;static bool sawPistol=false,sawFlare=false,sawDown=false,watched=false,rode=false,done=false;bool death=!strcmp(ending,"death");
     horde::clear();for(auto& d:raid::dens)d.n=0;keys['C']=false;armed::wantFire=armed::wantAim=false;raid::director.grab=0;gifts::self().pending=0;
     if(!server){if(since==5){armed::wantAim=false;keyEvent('X',true);keyEvent('X',false);}if(since==60){player.pitch=.5f;player.yaw=1.1f;armed::trigger(true);}if(since==63)armed::trigger(false);}
@@ -251,8 +251,8 @@ if(simulate&&getenv("SQUAD_TEST")){
     int go=death?600:190;if(server&&since==go){raid::phase=raid::Crossing;armed::V3 p=raid::pad;player.x=p.x+1;player.z=p.z;resetMotion();}
     if(!server&&!death&&since>=go&&since<go+4){armed::V3 p=raid::pad;player.x=p.x-1;player.z=p.z+1;resetMotion();}
     if(server&&since>go&&raid::phase==raid::Heart)raid::route.limit=mn(raid::route.limit,2.5f);
-    if(raid::cine&&!rode){rode=true;printf("aboard %d\n",raid::aboard);check(raid::aboard==(death?1:3),death?"the living leave, the dead stay":"both are on the ladder");}
-    if(rode&&!done){int n=0;for(auto& h:armed::man::riders)n+=h.here;if(raid::clock_>2){done=true;check(n==(death?1:2),"and can be seen hanging from it");}}
+    if(raid::cine&&!rode){rode=true;printf("aboard %d\n",raid::aboard);check(raid::aboard==(death?1:3),death?"the living leave, the dead stay":"both are aboard");}
+    if(rode&&!done&&raid::clock_>2){int n=gifts::self().hp>0;for(auto& c:armed::man::squadmates)n+=c.visible;done=true;check(raid::droneOn&&n==(death?1:2),"and stand there, seen from the air");}
     if(raid::phase==raid::Quiet_||since>1900){check(rode&&done,"the ending plays for both");if(server){check(sawPistol,"a friend's flare pistol is seen, in their colour");check(sawFlare,"and the flare goes where they pointed it");}if(death){check(sawDown,"the dead lie where they fell and are not got up");if(!server)check(watched,"and watch the one who is left");}
      if(raid::phase==raid::Quiet_){fflush(stdout);usleep(server?1500000:200000);squad::leave();return 0;}}
    }else

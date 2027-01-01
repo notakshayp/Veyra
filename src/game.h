@@ -679,7 +679,7 @@ void tick(float dt){
   // Once, on the first dark evening, say that it exists.
   if(!lampKnown&&!lampOn&&!menu&&!showMap&&!photo&&ttl<=0&&sin((player.hour-6)*PI/12)<-.10f){lampKnown=true;announce("L turns on your headlight");ttl=4.5f;}}
  if(photo)photoTick(dt);
- else if(!menu&&!showMap){
+ else if((!menu||(raid::on&&raid::cine))&&!showMap){ // behind the result the island goes on
   if(!player.fixed)player.hour+=dt/100;
   if(player.hour>=24)player.hour-=24;
   look((keys[39]-keys[37])*dt*660,(keys[40]-keys[38])*dt*530);
