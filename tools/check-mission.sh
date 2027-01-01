@@ -6,7 +6,7 @@ sh rakt/build.sh
 python3 bake.py
 clang++ -O2 -std=c++17 -fobjc-arc -Wno-deprecated-declarations -Wno-macro-redefined \
   -ffp-contract=off -arch arm64 -mmacosx-version-min=15.0 -DVEYRA_RAKT -DVEYRA_BLOOD \
-  shot.mm build/veyra.a -framework Cocoa -framework AudioToolbox -framework Metal \
+  shot.mm build/veyra.a -framework Cocoa -framework AudioToolbox -framework Metal -framework MetalFX \
   -framework QuartzCore -framework ImageIO -framework IOKit -o build/checks-runner
 mkdir -p build/checks
 echo "Running RADIO"

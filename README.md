@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.52.0
+## Play · 0.53.0
 
-[Release notes](docs/releases/0.52.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.53.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -45,6 +45,8 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | Hold Tab in co-op | kills, damage and ping |
 | X | bring out the flare pistol, or put it away. Click fires it where you point |
 | Esc | menu |
+
+To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
 
 For higher resolution choose **Settings → Picture → Quality → Extreme**. This holds the world and gun at the window's pixel size up to a 4K pixel budget, even in combat. Expect lower frame rates. Balanced remains the default.
 

@@ -12,10 +12,22 @@
 #include "../build/packed.h"
 #include "../assets/widths.h"
 static float extremeScale(int w,int h){return mn(1.f,sqrtf((3840.f*2160.f)/(float(w)*h)));}
-static int width=1260,height=760,rw,rh,sw,mw,mh,oldQ=-1;
+static int width=1260,height=760,rw,rh,sw,mw,mh;
 static float mirrorHeight,frameRate;
 static U birdProgram,vaultProgram,fallProgram,spray,precipitation,land,landSolid,sky,sea,post,present,ui,under,quadVA,landVA,landV,landI,nInd;
 static U ldrTex,ldrF;
+static bool wantSpatial=false,usedSpatial=false;
+static int spatialWidth(int quality){return quality==0?1080:quality==1?1440:1680;}
+static bool canUpscale(int quality,int pixels,bool still){
+ return !still&&quality!=extremeQuality&&pixels>spatialWidth(quality);
+}
+static bool supportsSpatial(){
+#ifdef VEYRA_RAKT
+ return gpu::spatialSupported();
+#else
+ return false;
+#endif
+}
 // Zero is the window. The offline shot tool renders into its own target.
 static U screenF;
 static float ownShare=0; // how much of the time the graphics chip works on this game
@@ -212,10 +224,10 @@ void uploadWorld(){
 static float seen_[10];static bool mirrorDrawn;
 static void rememberMirror(){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);float v[10]={b*e,f,-a*e,a,0,b,-b*f,e,a*f,lensNow()};rolled(v+3,v+6);memcpy(seen_,v,sizeof v);}
 static bool mirrorDue(){
- static U cameTo=~0u;static float level_=-9;static int wide=0;static bool last=false;auto&p=player;
+ static U cameTo=~0u;static float level_=-9;static int wide=0,tall=0;static bool last=false;auto&p=player;
  float dot_=seen_[0]*sin(p.yaw)*cos(p.pitch)+seen_[1]*sin(p.pitch)-seen_[2]*cos(p.yaw)*cos(p.pitch);
- bool must=!last||cameTo!=cameraArrival||level_!=mirrorHeight||wide!=mw||surf::view[3]>.5f||surf::mirrorFresh<.99f||seen_[9]!=lensNow()||dot_<.9985f||photoHold;
- cameTo=cameraArrival;level_=mirrorHeight;wide=mw;last=must;return must;
+ bool must=!last||cameTo!=cameraArrival||level_!=mirrorHeight||wide!=mw||tall!=mh||surf::view[3]>.5f||surf::mirrorFresh<.99f||seen_[9]!=lensNow()||dot_<.9985f||photoHold;
+ cameTo=cameraArrival;level_=mirrorHeight;wide=mw;tall=mh;last=must;return must;
 }
 static void armedUniforms(U);
 void use(U id){
@@ -358,7 +370,7 @@ auto&p=player;
  // Between two worlds the last picture of the old one stays, dimmed and soft.
  if(worldBusy){
   glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
-  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);quad(present);drawUI();return;}
+  glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);glUseProgram(present);glUniform1f(glGetUniformLocation(present,"upscaled"),0);quad(present);drawUI();return;}
 #ifdef __APPLE__
 #endif
  // A fanless Mac can only shed about four watts. Ask for more and macOS keeps
@@ -376,6 +388,7 @@ auto&p=player;
  // easeTop also identifies a live mission for the chest camera. Bypass the
  // adaptive controller here without changing that signal or the chosen lens.
  const bool extreme=p.quality==extremeQuality;
+ const bool spatial=wantSpatial&&canUpscale(p.quality,width,photoHold||photo)&&supportsSpatial();
  if(extreme){ease=1;calm=0;}
  if(!extreme&&eases&&!menu&&!showMap&&!photo&&opticalDT<.1f){
   calm+=opticalDT;span+=opticalDT;shown++;late+=opticalDT>.0190f;
@@ -394,6 +407,7 @@ auto&p=player;
   bool saturated=shown>=18&&ownMs>21.f*shown;
   float least=fineMission?(emergency?.58f:saturated?.65f:.70f):
     easeTop<1&&p.quality==0?.56f:worn()?.66f:easeTop<1&&p.quality==1?.58f:p.quality==2?.60f:p.quality==1?.68f:.78f;
+  if(balancedM1&&spatial&&emergency&&!worn())least=.51f; // same 632 px emergency floor
   if(balancedM1&&!emergency)least=mx(least,.74f);
   if(ease>easeTop)ease=easeTop;
   bool overloaded=late>.5f*shown||ownMs>16.35f*shown;
@@ -425,10 +439,10 @@ auto&p=player;
  }else span=late=ownMs=0,shown=0;
  // Tape resolves about 760 points across. Drawing much more under it is
  // wasted, so the camcorder look pays for itself.
- static bool taped;bool retune=taped!=(p.grade==7);taped=p.grade==7;
+ const bool taped=p.grade==7;
  // Leave the full-resolution UI and still photography alone.
  bool lean=baseM1&&easeTop<1&&!photoHold&&p.quality==1;
- float scale=mn(1.f,(lean?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
+ float scale=mn(1.f,(lean&&!spatial?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
  // Limit allocation on large Retina displays by area, keeping the aspect ratio.
  if(extreme)scale=extremeScale(width,height);
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
@@ -445,19 +459,31 @@ auto&p=player;
   int cap=p.quality?1280:768;
   if(shadowSize>cap)shadowSize=cap;
  }
- // Only the depth atlas depends on its tile size. Avoid recreating the
- // colour, reflection and temporal targets for a shadow-only change.
- if(sw!=shadowSize&&rw==w&&rh==h&&oldQ==p.quality&&!retune){
+ // Resolution changes never invalidate a shadow tile of the same size.
+ if(sw!=shadowSize){
   sw=light::sm=shadowSize;
   frame(shadowF,6,sw*4,sw,0);light::remap=true;
   glActiveTexture(GL_TEXTURE0);
  }
- if(rw!=w||rh!=h||sw!=shadowSize||oldQ!=p.quality||retune){
-  oldQ=p.quality;rw=w;rh=h;sw=shadowSize;light::sm=sw;
-  float os=extreme?scale:mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;ow=mx(rw,int(width*os));oh=ow==rw?rh:int(height*os);
-  mw=oldQ==0?w/4:mn(w/2,extreme?1280:720);mh=mw*h/w; // ripples hide anything finer
-  frame(worldF,4,rw,rh,depth1);frame(reflectF,3,mw,mh,depth2);frame(shadowF,6,sw*4,sw,0);
-  light::resize(tex[4],worldF);
+ float os=extreme?scale:mn(1.f,(photoHold?2880.f:p.quality==0||lean?1440.f:p.quality==1?(worn()?1940.f*mn(1.15f,cam::dial[cam::Detail]):1840.f):easeTop<1?(ease<=.71f?1740.f:1940.f):2560.f)*(photoHold?1:.4f+.6f*ease)/width) /* present.frag takes it to the window's own pixels */;
+ // A stable resolve size keeps history and MetalFX alive when scene detail changes.
+ if(spatial)os=float(spatialWidth(p.quality))/width;
+ int outW=mx(w,int(width*os)),outH=outW==w?h:int(height*os);
+ int mirrorW=p.quality==0?w/4:mn(w/2,extreme?1280:720),mirrorH=mx(1,mirrorW*h/w);
+ bool sceneChanged=rw!=w||rh!=h,resolveChanged=ow!=outW||oh!=outH;
+ if(sceneChanged){
+  rw=w;rh=h;frame(worldF,4,rw,rh,depth1);
+  lastX=1e5;
+ }
+ if(mw!=mirrorW||mh!=mirrorH){
+  mw=mirrorW;mh=mirrorH;frame(reflectF,3,mw,mh,depth2);
+  glActiveTexture(GL_TEXTURE0);
+ }
+ if(sceneChanged||resolveChanged){
+  ow=outW;oh=outH;
+  light::resize(tex[4],worldF,sceneChanged,resolveChanged);
+ }
+ if(resolveChanged){
   glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
@@ -465,7 +491,6 @@ auto&p=player;
   glBindFramebuffer(GL_FRAMEBUFFER,ldrF);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,ldrTex,0);
   if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the display target.");
   glActiveTexture(GL_TEXTURE0);
-  lastX=1e5;
  }
  mirrorHeight=waterY=basin(p.x,p.z)<2.96f?LH:0;
  bool moved=len(p.x-lastX,p.z-lastZ)>timber::resortDistance;
@@ -559,9 +584,14 @@ auto&p=player;
   memcpy(prevCam,now,sizeof now);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);
- glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,ldrTex);glActiveTexture(GL_TEXTURE0);
+ U picture=ldrTex;
+#ifdef VEYRA_RAKT
+ if(spatial)picture=gpu::spatial(ldrTex,width,height);
+#endif
+ usedSpatial=picture!=ldrTex;
+ glActiveTexture(GL_TEXTURE0+15);glBindTexture(GL_TEXTURE_2D,picture);glActiveTexture(GL_TEXTURE0);
 
- glUseProgram(present);glUniform1f(glGetUniformLocation(present,"denoise"),denoise&&comicWanted<=0?1.f:0.f);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,comicWanted>0?0.f:cam::dial[cam::Squeeze],comicWanted>0?0.f:cam::dial[cam::Grain],cam::dial[cam::Sharp]);
+ glUseProgram(present);glUniform1f(glGetUniformLocation(present,"upscaled"),usedSpatial);glUniform1f(glGetUniformLocation(present,"denoise"),denoise&&comicWanted<=0?1.f:0.f);glUniform4f(glGetUniformLocation(present,"fuzz"),worn()?mn(1.f,cam::fuzz*cam::dial[cam::Signal]):0.f,comicWanted>0?0.f:cam::dial[cam::Squeeze],comicWanted>0?0.f:cam::dial[cam::Grain],cam::dial[cam::Sharp]);
  quad(present);
 #ifdef __APPLE__
 #endif

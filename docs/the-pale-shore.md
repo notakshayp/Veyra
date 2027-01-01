@@ -1,12 +1,14 @@
 # Veyra · The Pale Shore
 
-## Playing 0.52.0
+## Playing 0.53.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
 You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. Daylight and a clear view are the defaults on a fresh install. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
+
+To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
 
 For the sharpest picture, select **Settings → Picture → Quality → Extreme**. The world and weapon render at the window’s pixel size up to the pixel count of 4K, even during a fight. Frame rate can drop substantially. **Shift + Q** cycles quality during play. Choose **Balanced** for smoother play.
 

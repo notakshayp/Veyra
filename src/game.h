@@ -129,7 +129,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowDenoise,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
+ RowMode,RowBlur,RowDenoise,RowSpatial,RowWild,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
  RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
  RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+12,rowCount};
 static bool hordeOn();
@@ -164,7 +164,7 @@ static void writePrefs(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".prefs",tmp=to+".new";FILE*f=fopen(tmp.c_str(),"wb");if(!f)return;
  fprintf(f,"veyra 1\nguns %.3f\nhorde %.3f\nradio %.3f\nplace %.3f\ntalk %.3f\nsubtitles %d\nstats %d\naim %.3f\ninvert %d\nmic %d\nhard %d\nsize %d\nsky %d\nfriendly %d\n",
   foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),talkVolume.load(),subtitleSize,stats,aimSpeed,int(invertLook),talkWanted,rules::wanted.hard,rules::wanted.size,rules::wanted.sky,rules::wanted.friendly);
- fprintf(f,"quality %d\n",player.quality);
+ fprintf(f,"quality %d\nmetalfx %d\n",player.quality,int(wantSpatial));
  for(int i=0;i<bindsN;i++)fprintf(f,"key%d %d\n",i,binds[i].key);
  bool ok=!ferror(f);if(!fclose(f)&&ok)rename(tmp.c_str(),to.c_str());
 }
@@ -175,6 +175,7 @@ static void readPrefs(){
  while(fscanf(f,"%23s %f",n,&v)==2){if(!(v>=-1&&v<=255))continue;std::string s=n;int k=int(v);auto part=[&](std::atomic<float>&a){a=clamp(v);};auto pick=[&](unsigned char&c,int most){if(k>=0&&k<most)c=(unsigned char)k;};
   if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
   else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
+  else if(s=="metalfx")wantSpatial=k==1;
   else if(s=="quality"){if(k==v&&k>=0&&k<budgetCount)player.quality=k;}
   else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,rules::SkyCount);else if(s=="friendly")pick(rules::wanted.friendly,2);
   else if(s.compare(0,3,"key")==0){int i=atoi(n+3);if(i>=0&&i<bindsN&&((k>='A'&&k<='Z')||k==32))binds[i].key=(unsigned char)k;}}
@@ -220,7 +221,7 @@ static const std::vector<int>& rowsOf(int k){
  if(k==PageSettings){
   static Rows t[5],dev;if(t[0].empty()){
    t[TabGame]={RowGore,RowText,RowShake,RowFlash,RowMotion,RowCredits};
-   t[TabPicture]={RowScreen,RowDetail,RowComic,RowWorn,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig};
+   t[TabPicture]={RowScreen,RowDetail,RowSpatial,RowComic,RowWorn,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig};
    t[TabSound]={RowSound,RowGuns,RowDead,RowBed,RowVoices};
 #ifdef VEYRA_SQUAD
    t[TabSound].push_back(RowTalkVolume);
@@ -481,7 +482,7 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){p.quality=1;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=denoise=true;stats=0;writeDials();}
+ if(tab==TabPicture){p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=denoise=true;stats=0;writeDials();}
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -501,6 +502,7 @@ void cycle(int i,int d){
  switch(i){
  case RowWalk:if(rootPage==PageStart){if(wayChosen==PaleShore&&!hordeOn()){closeMenu();showMap=0;hintLater=false;startRaid();}else startWalk();return;}showMap=0;closeMenu();return;
  case RowMode:wayChosen^=1;writeChoices();break;
+ case RowSpatial:if(supportsSpatial()&&p.quality!=extremeQuality){wantSpatial=!wantSpatial;writePrefs();}break;
  case RowDenoise:denoise=!denoise;writeChoices();break;
  case RowBlur:smear=!smear;writeChoices();break;
  case RowComic:comicWanted=1-comicWanted;writeChoices();return;

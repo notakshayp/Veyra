@@ -3,11 +3,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 app="${1:-build/Veyra.app}"; [ $# -gt 0 ] && shift
-[ -f build/veyra.a ] || sh rakt/build.sh
+[ build/veyra.a -nt veyra/stage.blood ] || sh rakt/build.sh
 . rakt/squad.sh
 python3 bake.py; python3 rakt/metalize.py
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-clang++ -O3 -std=c++17 -fobjc-arc -Wno-deprecated-declarations -Wno-macro-redefined -ffp-contract=off -fmodules-cache-path="$PWD/build/cache" -arch arm64 -mmacosx-version-min=15.0 -DVEYRA_RAKT -DVEYRA_BLOOD -DVEYRA_SQUAD -I"$sodium_dir/include" -I"$opus_dir/include/opus" "$@" src/mac.mm build/veyra.a "$sodium_dir/lib/libsodium.a" "$opus_dir/lib/libopus.a" -framework AVFoundation -framework Cocoa -framework IOKit -framework Metal -framework AudioToolbox -framework QuartzCore -framework ImageIO -o "$app/Contents/MacOS/Veyra"
+clang++ -O3 -std=c++17 -fobjc-arc -Wno-deprecated-declarations -Wno-macro-redefined -ffp-contract=off -fmodules-cache-path="$PWD/build/cache" -arch arm64 -mmacosx-version-min=15.0 -DVEYRA_RAKT -DVEYRA_BLOOD -DVEYRA_SQUAD -I"$sodium_dir/include" -I"$opus_dir/include/opus" "$@" src/mac.mm build/veyra.a "$sodium_dir/lib/libsodium.a" "$opus_dir/lib/libopus.a" -framework AVFoundation -framework Cocoa -framework IOKit -framework Metal -framework MetalFX -framework AudioToolbox -framework QuartzCore -framework ImageIO -o "$app/Contents/MacOS/Veyra"
 ident=local.mountains.veyra.native; [ $# -gt 0 ] && ident=local.mountains.veyra.native.test
 name="Veyra"
 for flag in "$@"; do
@@ -20,7 +20,7 @@ version=$(awk '/^#define VEYRA_VERSION / {gsub(/"/,"",$3); print $3}' src/world.
 test -n "$version"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
-<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>63</string>
+<key>CFBundleName</key><string>$name</string><key>CFBundleExecutable</key><string>Veyra</string><key>CFBundleIdentifier</key><string>$ident</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>64</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 <key>LSSupportsGameMode</key><true/>
 <key>GCSupportsGameMode</key><true/>

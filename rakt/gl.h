@@ -11,6 +11,7 @@
 // to the window.
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
+#import <MetalFX/MetalFX.h>
 #import <QuartzCore/QuartzCore.h>
 #import <OpenGL/gl3.h> // names of constants and types only
 #include <objc/runtime.h>
@@ -44,7 +45,7 @@ static NSMutableArray* keep=nil;   // objects this frame's list points at
 static inline W ptr(id o){return (W)(__bridge void*)o;}
 static void op(int code,std::initializer_list<W> a={}){ops.push_back(W(code)|W(a.size())<<8);ops.insert(ops.end(),a);}
 static W bits(double d){W w;memcpy(&w,&d,8);return w;}
-enum{Pass=1,EndPass,Pipe,Depth,View,Scissor,VBuf,FBuf,VTex,FTex,VSam,FSam,Draw,DrawIx,BlendC,Mips,CopyT,CopyB,ReadT,Visible};
+enum{Pass=1,EndPass,Pipe,Depth,View,Scissor,VBuf,FBuf,VTex,FTex,VSam,FSam,Draw,DrawIx,BlendC,Mips,CopyT,CopyB,ReadT,Visible,Spatial};
 // ---- Upload space -----------------------------------------------------
 struct Chunk{id<MTLBuffer> b=nil;size_t used=0,size=0;};
 static std::vector<Chunk> space[flights];
@@ -171,6 +172,7 @@ static void upload(Tex&t){@autoreleasepool{
  t.raw.clear();t.raw.shrink_to_fit();
  if(t.mipsDue){t.mipsDue=false;if(t.levels>1){shut();op(Mips,{ptr(t.t)});}}
 }}
+#include "spatial.h"
 struct Kind{MTLPixelFormat f;int texel;};
 static Kind kind(int internal){switch(internal){
  case GL_R8:return{MTLPixelFormatR8Unorm,1};case GL_R32F:return{MTLPixelFormatR32Float,4};case GL_RGBA16F:return{MTLPixelFormatRGBA16Float,8};

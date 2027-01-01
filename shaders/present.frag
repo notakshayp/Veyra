@@ -1,6 +1,6 @@
 // Upscale the developed frame to the window with a Catmull-Rom filter,
 // which stays sharp where bilinear goes soft, then add fine sensor grain.
-uniform sampler2D ldrTex;uniform float denoise;
+uniform sampler2D ldrTex;uniform float denoise;uniform float upscaled;
 in vec2 uv;
 out vec4 color;
 vec3 reconstruct(vec2 p,out vec3 n0,out vec3 n1,out vec3 n2,out vec3 n3){
@@ -68,7 +68,7 @@ vec3 worn_(vec2 p){
   if(rough>.01){vec2 cell=floor(p*vec2(40.,22.));if(rnd(cell+tick*1.31)<bad*bad*.30*rough)q+=(vec2(rnd(cell+tick),rnd(cell-tick))-.5)*.07;}}
  vec2 e=1./vec2(textureSize(ldrTex,0));// Light retains the five-tap reconstruction in finish and sharpens
  // bilinear output here. Avoid a second cubic at display resolution.
- vec3 m=quality<.5?grab(q):max(catmull(q),0.);
+ vec3 m=upscaled>.5||quality<.5?grab(q):max(catmull(q),0.);
  if(fuzz.w>.01){vec3 a=grab(q+vec2(e.x,0.)),b=grab(q-vec2(e.x,0.)),c=grab(q+vec2(0.,e.y)),d=grab(q-vec2(0.,e.y));
   vec3 lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d))),amt=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.))*min(.225,.185*fuzz.w);
   vec3 s_=(m-(a+b+c+d)*amt)/(1.-4.*amt),room=(hi-lo)*.10*fuzz.w;m=clamp(s_,lo-room,hi+room);}
@@ -89,7 +89,16 @@ void main(){
  // The cubic filter already reads the four outer taps. Use them again
  // for the edge estimate, saving four texture reads per output pixel.
  vec3 n0,n1,n2,n3,c;
- if(denoise>.5){
+ if(upscaled>.5){
+  // MetalFX already reconstructed at the output resolution. Avoid a second
+  // cubic and edge enhancement. Keep the optional flat-area noise filter.
+  c=texelFetch(ldrTex,at,0).rgb;
+  n0=n1=n2=n3=c;
+  if(denoise>.5){
+   n0=grab(uv+vec2(e.x,0));n1=grab(uv-vec2(e.x,0));
+   n2=grab(uv+vec2(0,e.y));n3=grab(uv-vec2(0,e.y));
+  }
+ }else if(denoise>.5){
   c=max(reconstruct(uv,n0,n1,n2,n3),0.);
  }else{
   c=abs(fwidth(uv.x)*float(size.x)-1.)<.002?texelFetch(ldrTex,at,0).rgb:max(catmull(uv),0.);
@@ -108,7 +117,7 @@ void main(){
   c=mix(c,around,quiet*(.27-.25*edge));
   amt*=mix(.12,.53,edge);
  }
- c=clamp((c-4.*around*amt)/(1.-4.*amt),lo,hi);
+ if(upscaled<.5)c=clamp((c-4.*around*amt)/(1.-4.*amt),lo,hi);
  float l=dot(c,vec3(.2126,.7152,.0722));
  // Temporal grain, stronger in the shadows as on a real sensor. It also
  // dithers the 8-bit output so skies never band.

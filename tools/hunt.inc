@@ -18,7 +18,11 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  State badTier=player;badTier.quality=budgetCount;
  expect(!sane(badTier),"Unknown quality levels are rejected");
  expect(extremeScale(2560,1536)==1&&extremeScale(3840,2160)==1&&extremeScale(7680,4320)==.5f,"Extreme uses backing pixels up to the 4K pixel budget");
- player.quality=savedQuality;savePath=path;
+ expect(canUpscale(1,2560,false)&&!canUpscale(1,1440,false)&&!canUpscale(1,2560,true)&&!canUpscale(extremeQuality,2560,false),"MetalFX bypasses native sizes, photo mode and Extreme");
+ expect(spatialWidth(0)<spatialWidth(1)&&spatialWidth(1)<spatialWidth(2),"MetalFX increases input resolution from Light through Fine");
+ bool spatialWas=wantSpatial;wantSpatial=true;cycle(RowSpatial,1);
+ expect(wantSpatial,"Extreme retains the previous MetalFX choice");
+ wantSpatial=spatialWas;player.quality=savedQuality;savePath=path;
 }
 {
  float saved[cam::Dials];memcpy(saved,cam::dial,sizeof saved);

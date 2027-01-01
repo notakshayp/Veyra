@@ -111,6 +111,7 @@ static const char* helpOf(int i){
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
  case RowTune+cam::Fov:return "How wide the camera sees.";
+ case RowSpatial:return !supportsSpatial()?"MetalFX is unavailable on this device.":player.quality==extremeQuality?"Extreme uses native rendering. Choose another quality to upscale.":wantSpatial&&!usedSpatial?"Uses MetalFX when the output is larger than the input.":"Upscales the picture before the HUD. Try Balanced for faster play.";
  case RowDenoise:return "Calms fine shimmer in clear view. Body camera grain has its own control.";
  case RowBlur:return "Smears the picture a little when you run.";
  case RowStats:return "Shows frames a second in the corner. H switches it.";
@@ -174,6 +175,7 @@ static const char* valueOf(int i,char*a){
  switch(i){
  case RowHour:sprintf(a,"%02d:%02d",t/60,t%60);return a;
  case RowMode:return wayNames[wayChosen];
+ case RowSpatial:return !supportsSpatial()?"Unavailable":p.quality==extremeQuality?"Native":!wantSpatial?"Off":usedSpatial?"On":"On (idle)";
  case RowDenoise:return denoise?"On":"Off";
  case RowBlur:return smear?"On":"Off";
  case RowWorn:return cam::wanted?"Body camera":"Clear";
@@ -250,6 +252,7 @@ static const char* labelOf(int i,bool band){
  switch(i){case RowHost:return "Host game";case RowEnter:case RowGo:return "Join game";case RowCode:return "Code";case RowInvite:return "Copy code";case RowMission:return "Mission";case RowHard:return "Difficulty";case RowSize:return "Horde size";case RowSky:return "Time and weather";case RowFriendly:return "Friendly fire";case RowLeaveRoom:return page==PageLobby?"Leave squad":"Leave the squad";case RowLobby:return "Back to the lobby";case RowTalkVolume:return "Voice chat";case RowAimSpeed:return "Aiming speed";case RowInvert:return "Invert look";case RowResetTab:return "Reset this page";}
  if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Play solo":firstWalk?"Start walking":"Continue";
  if(i==RowMode)return "Play";
+ if(i==RowSpatial)return "MetalFX upscaling";
  if(i==RowDenoise)return "Noise reduction";
  if(i==RowBlur)return "Motion blur";
  if(i==RowWorn)return "View";
@@ -508,7 +511,7 @@ static void drawPlace(float y){
 // this Mac's own counters; a line whose counter is missing is left out.
 static void drawStats(){
  veilA=statE.at();shiftX=shiftY=0;if(stats<2){drawPlace(22);return;}
- const Color good=accent,bad={.96f,.55f,.36f,1};char a[10][48];const char*n[10];bool hot[10]={};int k=0;
+ const Color good=accent,bad={.96f,.55f,.36f,1};char a[12][48];const char*n[12];bool hot[12]={};int k=0;
  auto line=[&](const char*name,bool alarm,const char*f,auto... v){n[k]=name;hot[k]=alarm;snprintf(a[k++],48,f,v...);};
  line("Late frames, last 10 s",pace_::late>12,"%d of %d",pace_::late,pace_::seen);line("Slowest frame",pace_::worst>34,"%.0f ms",pace_::worst);
 #ifdef __APPLE__
@@ -521,7 +524,7 @@ static void drawStats(){
  if(h.clock&&ownShare>0){float rest=mx(0,h.gpuBusy-ownShare);line("Used by other apps",rest>.25f,"%.0f%%",rest*100);}
  if(h.heat)line("Chip temperature",h.cpuC>90,"%.0f \xC2\xB0""C",h.cpuC);line("Heat, says macOS",h.state>1,"%s",warmth[int(clamp(h.state,0,3))]);
 #endif
- line("Picture drawn at",false,"%d \xC3\x97 %d",rw,rh);line("Size held back for heat",ease<.80f,ease>.995f?"No":"%.0f%%",(1-ease)*100);
+ line("Picture drawn at",false,"%d \xC3\x97 %d",rw,rh);if(usedSpatial)line("MetalFX input",false,"%d \xC3\x97 %d",ow,oh);line("Size held back for heat",ease<.80f,ease>.995f?"No":"%.0f%%",(1-ease)*100);
  const float W=306,H=150+k*22,X=ux-W-24,Y=22;glass(X,Y,W,H,16);char m[24];sprintf(m,"%d",int(frameRate+.5f));
  float w=type(X+20,Y+45,m,35,frameRate<54?bad:cream,serif());type(X+28+w,Y+44,"frames a second",13.5f,soft);
  // One stroke for each of the last frames; the line marks a frame on time.

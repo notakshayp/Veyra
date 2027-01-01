@@ -33,20 +33,25 @@ namespace light{
  }
  // Called after the scene target exists. sceneT is the texture water,
  // rain and the lens read; geometry is lit into rawT first.
- static void resize(U sceneT,U sceneF){
+ static void resize(U sceneT,U sceneF,bool sceneChanged,bool resolveChanged){
   if(!depthT)init();
-  target(depthT,16,rw,rh,GL_DEPTH_COMPONENT24,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,GL_NEAREST);
-  target(rawT,18,rw,rh,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_NEAREST);
-  target(noteT,53,rw,rh,GL_RGBA16UI,GL_RGBA_INTEGER,GL_UNSIGNED_SHORT,GL_NEAREST);
-  target(occT,19,(rw+1)/2,(rh+1)/2,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_NEAREST);
-  // The built-up picture survives a change of internal size.
-  static int pw,ph;bool same=pw==ow&&ph==oh;pw=ow;ph=oh;
-  if(!same)for(U p:past)target(p,17,ow,oh,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_LINEAR);
-  attach(rawF,rawT,depthT);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,noteT,0);{const GLenum both[]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};glDrawBuffers(2,both);}
-  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the lighting notes.");
-  attach(composeF,sceneT,0);attach(sceneF,sceneT,depthT);attach(occF,occT,0);
-  for(int i=0;i<2;i++)attach(pastF[i],past[i],0);
-  glActiveTexture(GL_TEXTURE0);if(!same)fresh=true;remap=true;
+  if(sceneChanged){
+   target(depthT,16,rw,rh,GL_DEPTH_COMPONENT24,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,GL_NEAREST);
+   target(rawT,18,rw,rh,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_NEAREST);
+   target(noteT,53,rw,rh,GL_RGBA16UI,GL_RGBA_INTEGER,GL_UNSIGNED_SHORT,GL_NEAREST);
+   target(occT,19,(rw+1)/2,(rh+1)/2,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_NEAREST);
+   attach(rawF,rawT,depthT);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,noteT,0);{const GLenum both[]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};glDrawBuffers(2,both);}
+   if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)fail("Could not prepare the lighting notes.");
+   attach(composeF,sceneT,0);attach(sceneF,sceneT,depthT);attach(occF,occT,0);
+  }
+  // Retain temporal history across world scale changes and keep the
+  // lighting textures when only the MetalFX input resolution changes.
+  if(resolveChanged){
+   for(U p:past)target(p,17,ow,oh,GL_RGBA16F,GL_RGBA,GL_FLOAT,GL_LINEAR);
+   for(int i=0;i<2;i++)attach(pastF[i],past[i],0);
+   fresh=true;
+  }
+  glActiveTexture(GL_TEXTURE0);
  }
  // Beside daylight a headlamp is a weak thing. Its power follows the scale the
  // eye has settled on, so it means the same in a cave at noon and at midnight.
