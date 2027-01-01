@@ -23,7 +23,7 @@ static void checkTunnel(){
  assert(tailIPv4(0x64400001)&&tailIPv4(0x647ffffe)&&!tailIPv4(0x643fffff)&&!tailIPv4(0x64800000));
  Invite t,parsed;t.target.ip4(htonl(0x64400005));t.target.addr.sin6_port=htons(tailPort);t.tailnet=true;
  auto code=t.encode();
- assert(code.substr(0,4)=="VT8-"&&parsed.decode(code)&&parsed.tailnet&&!parsed.reverse);
+ assert(code.substr(0,4)=="VT9-"&&parsed.decode(code)&&parsed.tailnet&&!parsed.reverse);
  assert(parsed.target==t.target&&parsed.target.socket4().sin_port==htons(47831));
  Invite valid=parsed;
  t.reverse=true;assert(t.encode().empty());t.reverse=false;t.target.ip4(htonl(INADDR_LOOPBACK));assert(t.encode().empty());
