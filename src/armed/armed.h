@@ -3,6 +3,7 @@
 // everything that answers the player (recoil, sway, steps, landings, aiming)
 // is a spring laid over it, so no two shots or steps look the same.
 #include "rig.h"
+#include "motion.h"
 #include "../raid/deck.h"
 namespace armed{
 static float pickup=0,exertion=0,reloadRate=1;static bool inspect=false;
@@ -38,6 +39,8 @@ static std::vector<Cut> queue_;static float head_=0;static Pose pose[52],from[52
 // The projector heats as it burns. The needle on its side has weight: it lags,
 // overshoots and trembles, and past the red the valve shuts until it has cooled.
 static float boil=0,needle=0,needleV=0;static bool venting=false;static int vents=0;
+static bool raid_soft();
+static motion::Stop stopHands;
 static float brace=0,shouldered=0;static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0;static int shots=0;static float punch=0;
 static Spring3 jolt,kickAt,kickTurn,lag,step_,tilt;static Spring dip,lift,sunk;static V3 runAt[2]={{0,-.032f,-.060f},{-.02f,-.02f,.02f}},runTurn[2]={{-.31f,.41f,.14f},{-.10f,.22f,.10f}};/* across the chest at a run */static Pose root;static float bones[56*12];
 static RNG dice{0x2545F491};static float any(float a,float b){return a+(b-a)*dice.next();}
@@ -67,7 +70,7 @@ static bool have[gunsN]={true,true,true,true,true,true};static float grabT=-1,ch
 static void take(int w);
 static bool busy(){return act==Hiding||act==Drawing||act==Reloading||act==Striking||grabT>=0||checks>0||signal_.u>=0;}
 static bool armed_have(int w){return there(w)&&have[w];}
-static void take(int w){if(!there(w))return;
+static void take(int w){if(!there(w))return;stopHands={};
  if(gifts::running)for(int i=0;i<gunsN;i++)if(slot(i)==slot(w))have[i]=false;
  have[w]=true;rounds[w]=guns[w].mag;locked[w]=false;first[w]=false;if(!on){next_=w;bring(true);return;}swap(w);}bool gunHidden_=false;
 static void grab(int w,Pose where){if(grabbing())return;signalReset();grabWhat=w;grabWhere=where;grabT=0;wantFire=wantAim=pulled=false;aim=0;if(!on)aimZoom=1;on=true;now=next_=w;rounds[w]=guns[w].mag;locked[w]=false;first[w]=true;gunHidden_=true;rigs[w].sample(guns[w].idle.a,pose);memcpy(from,pose,sizeof pose);queue_.assign({guns[w].idle});head_=guns[w].idle.a;act=Rest;fade=1;sound(3,.30f,.9f);}
@@ -155,7 +158,29 @@ static void tick(float dt){
  float side_=vx*cos(p.yaw)+vz*sin(p.yaw),speed=len(vx,vz);tilt.go({side_*.010f*loose,0,-side_*.0125f*loose},9,.8f,dt);
  static bool air=false;static float fall=0;if(airborne){air=true;fall=mn(fall,lift_);}else if(air){air=false;dip.v-=clamp(-fall*.085f,.05f,.9f);fall=0;}dip.go(airborne?.012f:0,15,.55f,dt);
  // Steps: down and out with each foot, a figure of eight in the hands.
- float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);const float late=gait-.62f*mn(1.f,W);amp*=1+.45f*W*(1+.35f*wander_(gait*.5f,21));V3 s{(float)sin(late)*.0062f*amp*w,-absf((float)cos(late))*.0070f*amp*w+.0035f*w,0};step_.go(s,30,1,dt);
+ float w=mn(1,speed/1.9f)*(airborne?0:1)*mix(1.f,.16f,aim),amp=mix(1.f,2.1f,run);const float late=gait-.62f*mn(1.f,W);amp*=1+.45f*W*(1+.35f*wander_(gait*.5f,21));V3 s{(float)sin(late)*.0062f*amp*w,-absf((float)cos(late))*.0070f*amp*w+.0035f*w,0};
+ // Use the same footfall clock as the third-person legs. Only the hands carry
+ // these small accelerations. Never move the camera, reticle or shot direction.
+ static U lastArrival=~0u;
+ float phase=((foot&1)?0.f:.5f)+.5f*stride;
+ float stop=stopHands.update(speed,dt,phase,motion::available&&lastArrival==cameraArrival&&
+       !airborne&&submerged<.1f&&!busy()&&!trying&&!wantFire&&act==Rest);
+ lastArrival=cameraArrival;
+ float strideMix=motion::available&&!airborne?sm(2.6f,5.5f,speed)*run:0;
+ if(strideMix>0||stop>0){
+  float free=(1-aim)*(1-shouldered)*(raid_soft()?.25f:1.f);
+  if(strideMix>0){
+   motion::Sample fast(motion::Sprint,phase);
+   V3 hip=fast.hip();Q spine=fast.joint(2);
+   s=lerp(s,V3{hip.x*.37f+spine.turn({0,0,1}).x*.0175f,(hip.y-.991f)*.31f,0},strideMix*free*.57f);
+  }
+  if(stop>0){
+   motion::Sample brake(motion::Brake,stopHands.phase());
+   V3 hip=brake.hip();
+   s=s+V3{(stopHands.mirror?-1.f:1.f)*hip.x*.20f,(hip.y-1.f)*.092f,0}*(stop*free);
+  }
+ }
+ step_.go(s,30,1,dt);
  elapsedIdle+=dt*(1+exertion*.54f);float br=mix(1.f,.30f,aim)*(1+.60f*exertion);V3 breath{(float)sin(elapsedIdle*.83f)*.0016f*br,(float)sin(elapsedIdle*1.62f+.6f)*.0021f*br,0};
  if(W>0){float q=W*mix(1.f,.34f,aim)*(1+.8f*exertion);breath=breath+V3{.0024f*wander_(elapsed*.71f,31)+.0008f*wander_(elapsed*2.9f,32),.0021f*wander_(elapsed*.64f,33)+.0007f*wander_(elapsed*3.1f,34),0}*q;}
  V3 l=lag.at(),t=tilt.at(),k=kickAt.at(),kt=kickTurn.at(),st=step_.at();

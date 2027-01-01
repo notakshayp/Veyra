@@ -23,3 +23,20 @@ test "attack loads then extends at the damage frame and releases" {
     assert attack_drive(0.55) < attack_drive(0.39)
     assert attack_drive(0.88) == 0.0
 }
+
+// The launch belongs to the pursuit simulation. Reach the last planted
+// sample of Spring at 360 ms and hold the landing pose until contact.
+@export("veyra_pounce_phase")
+pub fn pounce_phase(elapsed: f32) -> f32 {
+    if elapsed <= 0.0 { return 0.0 }
+    if elapsed < 0.36 { return 0.35 * elapsed / 0.36 }
+    if elapsed >= 1.0 { return 0.67 }
+    0.35 + 0.5 * (elapsed - 0.36)
+}
+
+test "the leap plant and flight cannot run through the landing" {
+    assert pounce_phase(-1.0) == 0.0
+    assert pounce_phase(0.36) == 0.35
+    assert pounce_phase(0.55) > 0.35
+    assert pounce_phase(1.4) == 0.67
+}

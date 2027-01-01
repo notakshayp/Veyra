@@ -63,13 +63,22 @@ static float shot(V3 o,V3 d,float reach,bool rifle);
 static void thrown(const Zed& z,V3 way){ // somebody landed on you
  if(!raidLives()||gifts::nearestPlayer(z.p)!=gifts::local)return;float soft_=lowShake?.35f:1.f;
  vx+=way.x*5.2f;vz+=way.z*5.2f;armed::kickTurn.hit({-2.4f*soft_,armed::any(-1,1)*2.f*soft_,armed::any(-1,1)*2.4f*soft_});armed::jolt.hit({-.9f*soft_,armed::any(-.5f,.5f)*soft_,0});armed::aim=0;foley::send(foley::Flesh,.7f,.75f,0,.2f,foley::Dead,4);}
-static void struckBy(float much,V3 from){harm(much*1.45f,from);}static void bleeds(V3,V3,float){}
+static void struckBy(float much,V3 from){
+ if(director.soloNormal()&&director.struckRest>0)return;
+ auto& self=gifts::self();float before=self.hp+self.shield;
+ harm(much*1.45f,from);
+ if(director.soloNormal()&&self.hp+self.shield<before){
+  director.struckRest=.21f;
+  self.regen=mn(self.regen,2.55f);
+ }
+}
+static void bleeds(V3,V3,float){}
 static void seize(const Zed& z){
  if(gifts::self().ghost>0||z.mind.friendId>=0||director.immunity>0||!raidLives())return;
  if(z.mind.heavy){
   V3 shove=unit(me()-z.p);vx+=shove.x*3.6f;vz+=shove.z*3.6f;
  }else if(z.tint%6==0&&z.crawl<=0){
-  director.grab=1.4f;director.immunity=7;announce("Grabbed     E to break free");
+  director.grab=director.soloNormal()?.96f:1.4f;director.immunity=director.soloNormal()?9:7;announce("Grabbed     E to break free");
  }
 }
 static void hook(){horde::knocked=thrown;horde::holdPlayer=seize;armed::struck=shot;armed::strike_=horde::swat;armed::stains=horde::soaked;horde::speak=horde::voice;horde::bite=struckBy;horde::bleed=nullptr;armed::layered_=true;}
@@ -90,7 +99,7 @@ static void breathe(float dt){
  float speed=len(vx,vz);
  bool trying=keys[16]&&(keys['W']||keys['A']||keys['S']||keys['D']||speed>3);
  if(trying){
-  float seconds=rules::now.hard==rules::Nightmare?9.5f:rules::now.hard==rules::Story?15.f:11.f;
+  float seconds=rules::now.hard==rules::Nightmare?9.5f:rules::now.hard==rules::Story?15.f:director.soloNormal()?12.5f:11.f;
   if(speed>3.f)lungs=mx(0, lungs-dt/(seconds*(1+2*gifts::self().val(gifts::Haste))));
   rested=0;
  }else if(!airborne){
@@ -213,6 +222,7 @@ static void tick(float dt,bool replica=false){
  }
  if(phase==Camp||phase==Crossing||phase==Heart){
   auto&D=director;
+  D.struckRest=mx(0,D.struckRest-dt);
   D.mouth=false;D.hall=phase==Heart;D.armed=holds()&&!waking();
   if(D.armed){
    D.observe(dt,opticalDT*1000,player.quality);

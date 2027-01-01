@@ -1,10 +1,14 @@
 The horde
 
+The run, sprint, stop, reversal, dodge, stumble, recovery and leap layers
+are retargeted excerpts from Ajian Motion 6.5 (https://github.com/Ajian-Motion/ajian-motion),
+Copyright (c) 2026 Ajian Motion contributors. See AJIAN-LICENSE.txt.
+
 The 21 people come from the Microsoft Rocketbox avatar library
 (https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft,
 MIT License. The full text is in ROCKETBOX-LICENSE.txt beside this file.
 
-Their movement comes from "The 100STYLE Dataset - Ian Mason"
+Their base movement comes from "The 100STYLE Dataset - Ian Mason"
 (https://zenodo.org/records/8127870), CC-BY-4.0, and from the CMU Graphics Lab
 Motion Capture Database (http://mocap.cs.cmu.edu), created with funding from
 NSF EIA-0196217, in the BVH form made by Bruce Hahne.

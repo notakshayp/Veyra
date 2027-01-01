@@ -10,9 +10,9 @@ The whole game drawn by RAKT on Metal: island, water, caves, menus, map and phot
 
 ## Mission frame cost
 
-Veyra 0.49.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
+Veyra 0.50.0 uses [RAKT e2a3915](https://github.com/notakshayp/rakt/tree/e2a39150d9efed6652e3d1b22a1b83a2998a7321).
 The bridge also wraps probe and finish dispatch. The game selects quiet radio
-traffic in `veyra/relay.blood`. The stride curve and intercept time live in `veyra/pursuit.blood`. The reach and recovery timing lives in `veyra/attack.blood`. See the [combat audit](../docs/0.48-audit.md) and the [character and lighting notes](../docs/0.49-audit.md).
+traffic in `veyra/relay.blood`. The stride curve and intercept time live in `veyra/pursuit.blood`. Reach and leap timing live in `veyra/attack.blood`. See the [combat audit](../docs/0.48-audit.md) and the [character and lighting notes](../docs/0.49-audit.md). The [movement notes](../docs/0.50-audit.md) cover offline baking and the two skeletons.
 
 The mission passes 12 completed frame samples at a time through
 `rakt.quality.observe`. CPU time ends before submission. The GPU timing comes

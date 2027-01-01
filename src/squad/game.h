@@ -340,6 +340,12 @@ static void sendCrowd(){
   b.at=z.p;b.tint=z.tint;b.id=i;b.yaw=int16_t(armed::man::round_(z.yaw)*10430);
   b.look=Byte((z.who&3)|z.kind<<2|z.shirt<<4);b.skin=Byte((z.sick?1:0)|(z.eaten?2:0)|(z.chilled?4:0)|(z.mind.dragged?8:0)|(z.who>>2&7)<<4);b.tall=normalized(z.tall-.5f);b.mood=z.s;
   b.going=normalized(z.going/12);b.phase=normalized(z.phase);b.time=normalized(z.t);
+  // Chase has no strike clock. Send its one-shot pose in that slot and
+  // the mirror bit in the unused top bit of skin, without growing the packet.
+  if(z.s==horde::Chase){
+   b.time=Byte((int(z.action.take)<<5)|int(clamp(z.action.phase)*31+.5f));
+   if(z.action.flip)b.skin|=128;
+  }
   // Use the existing spare byte for intent, leading shoulder and
   // takeoff progress. The host remains authoritative for all hits.
   int leap=z.mind.leap<0?0:1+int(clamp(z.mind.leap/1.6f)*30+.5f);
@@ -384,11 +390,15 @@ static void crowdUpdate(const Message& m,int n){
   float drift=b.phase/255.f-z.phase;drift-=floorf(drift+.5f);
   z.phase+=drift*.45f;z.phase-=floorf(z.phase);
   z.s=horde::Mood(b.mood);z.hp=float(b.damage);z.kind=b.look>>2&3;z.sick=b.skin&1;z.eaten=b.skin&2;z.chilled=b.skin&4;z.mind.dragged=b.skin&8;z.going=b.going*12.f/255;
-  z.t=b.time/255.f;z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
+  if(z.s==horde::Chase){
+   z.action.take=armed::motion::Take(b.time>>5);z.action.flip=(b.skin&128)!=0;
+   z.action.phase=(b.time&31)/31.f;
+  }else{z.action={};z.t=b.time/255.f;}
+  z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
   z.mind.mood=horde::Will(b.gesture&3);z.mind.flank=b.gesture&4?-.7f:.7f;
   int leap=b.gesture>>3;z.mind.leap=leap?(leap-1)*(1.6f/30.f):-1.f;
   z.slip.down=b.flags&1;z.slip.weight=b.fall/255.f;z.slip.side=(b.flags&2)?-1:1;
-  z.slip.span=z.slip.down?1.43f:.64f;z.slip.time=z.slip.weight*.3f*z.slip.span;
+  z.slip.span=z.slip.down?1.43f:.64f;z.slip.time=z.slip.weight>0?z.action.phase*z.slip.span:-1.f;
  }
 }
 static void animateCrowd(float dt){
@@ -399,6 +409,12 @@ static void animateCrowd(float dt){
   float k=1-expf(-dt*21);auto next=armed::lerp(z.p,g.at,k);z.v=(next-z.p)*(1/mx(dt,.001f));z.p=next;
   z.yaw+=armed::man::round_(g.yaw-z.yaw)*k;z.age+=dt;z.t+=dt;
   if(z.mind.leap>=0)z.mind.leap+=dt;
+  if(z.action.take!=armed::motion::Jog&&!z.mind.frozen){
+   float span=z.action.take==armed::motion::Trip||z.action.take==armed::motion::Catch?
+        z.slip.span:z.action.take==armed::motion::Reverse?.51f:z.action.take==armed::motion::Jump?1.5f:.38f;
+   z.action.phase=mn(1,z.action.phase+dt/span);
+   z.slip.time=z.action.phase*z.slip.span;
+  }
   z.away=armed::size(z.p-raid::me());z.mind.look=z.p+V3{2*sinf(z.yaw),1.45f,-2*cosf(z.yaw)};
   if(z.away<30&&(z.call-=dt)<0){horde::voice(0,z,.86f);z.call=horde::any(3,11);}
   horde::alive++;

@@ -33,6 +33,7 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  }
  expect(ok,"eight vocal banks exhaust each bag and avoid the previous two takes");
 }
+#include "motion.inc"
 Director test;float still=0,first=0,maxQuiet=0;int bursts=0;
 for(int f=0;f<1800*60;f++){
  Beat prev=test.beat;test.tick(1.f/60,f%2700<400?24:90,f/120,850,false,false,true);
@@ -69,6 +70,21 @@ base(1);
  teleport();expect(underground(),"chamber arrival is below the surface");
 }
 base(1);quick=true;begin();quick=false;hush();armed::take(0);
+{
+ auto old=director;auto mode=rules::now;auto saved=gifts::self();float hp=horde::health;
+ rules::now.hard=rules::Normal;director.soldiers=1;
+ auto& b=gifts::self();b.hp=100;b.grace=b.shield=0;
+ V3 source=me()+V3{1,0,0};
+ struckBy(6,source);float firstHit=b.hp;struckBy(6,source);
+ expect(firstHit<100&&b.hp==firstHit&&director.struckRest>.2f&&b.regen<2.6f,
+        "simultaneous claws deal one hit on solo Normal");
+ for(int i=0;i<15;i++)raid::tick(1.f/60);
+ struckBy(6,source);
+ expect(b.hp<firstHit,"another strike can land after the recovery window");
+ director.soldiers=2;float before=b.hp;struckBy(6,source);struckBy(6,source);
+ expect(before-b.hp>14,"the solo recovery window cannot block squad damage");
+ director=old;rules::now=mode;gifts::self()=saved;horde::health=hp;
+}
 {
  auto saved=director;bool light=lampOn;
  auto mode=rules::now;rules::now.hard=rules::Nightmare;

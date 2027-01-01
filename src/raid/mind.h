@@ -398,14 +398,14 @@ static void people_(float dt,const V3*alarm=nullptr){
   // The island warms to you. Early pushes are small enough to clear and later
   // ones are not. Each has an end, so killing it buys room to move.
   float warm=alarm?1.f:mix(.28f,1.f,mx(sm(40,780,D.time),sm(40,520,horde::killed/float(D.soldiers))));
-  int goal_=int(D.goal*warm),most_=int(goal_*1.35f)+6;bool full=!alarm&&D.beat==Surge&&D.pushed>=most_;
+  int goal_=int(D.arrivalGoal()*warm),most_=int(goal_*1.35f)+6;bool full=!alarm&&D.beat==Surge&&D.pushed>=most_;
   int need=full?0:int(mn(room,goal_-hunting));if(full&&hunting<=D.scaled(5,3))D.spent=true;
   if(need>0){
-   int n=int(mn(need,D.beat==Surge||D.hall?D.scaled(14,8):D.scaled(9,5)));
+   int n=int(mn(need,D.packSize()));
    if(alarm)pack(n,*alarm,110,D.arrivals%5==2);
    else{int came=pack(int(mn(n,trail.left)),trail.at,trail.reach,D.arrivals%5==2);trail.left-=came;D.pushed+=came;}
   }
-  D.pack=D.hall?.34f:D.beat==Surge?.36f:.62f;
+  D.pack=D.packInterval();
  }
  if(D.hall)return;
  for(auto&d:dens){

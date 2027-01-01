@@ -6,6 +6,7 @@ Keep these with every copy of Veyra.
 | --- | --- | --- | --- |
 | Soldier, weapons, hand and body movement | DanlyVostok, SpatialNeglect, bobeer, DJMaesen, Ian Mason, CMU Graphics Lab | CC-BY 4.0; CMU: free for any use | [assets/armed/credits.txt](assets/armed/credits.txt) |
 | The horde: people | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft | MIT | [assets/horde/ROCKETBOX-LICENSE.txt](assets/horde/ROCKETBOX-LICENSE.txt) |
+| Player and infected movement layers | [Ajian Motion contributors](https://github.com/Ajian-Motion/ajian-motion), © 2026 | MIT | [Motion license](assets/horde/AJIAN-LICENSE.txt) |
 | The horde: movement, voices | Ian Mason, CMU Graphics Lab, artisticdude | CC-BY 4.0; CMU: free for any use; voices CC0 | [assets/horde/credits.txt](assets/horde/credits.txt) |
 | The helicopter | [Hind Attack Helicopter](https://sketchfab.com/3d-models/hind-attack-helicopter-bb65bdfde2c54007a52dfbe1d91d930d) by [Ashley Aslett](https://sketchfab.com/AshleyAslett) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [assets/horde/credits.txt](assets/horde/credits.txt). Changed: parts joined into three, blades replaced by a blur, colours dulled, pictures made smaller and repacked |
 | Gunshots | The Free Firearm Sound Library | CC0 | [assets/armed/credits.txt](assets/armed/credits.txt) |

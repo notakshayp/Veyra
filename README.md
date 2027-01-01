@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.49.0
+## Play · 0.50.0
 
-[Release notes](docs/releases/0.49.0.md) · [Combat, camera and performance audit](docs/0.49-audit.md)
+[Release notes](docs/releases/0.50.0.md) · [Movement, solo balance and performance](docs/0.50-audit.md)
 
 | Key | |
 | --- | --- |

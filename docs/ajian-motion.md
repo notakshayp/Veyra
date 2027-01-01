@@ -1,5 +1,7 @@
 # Ajian Motion in Veyra
 
+This records the 0.49 feasibility study. See the [0.50 implementation](0.50-audit.md) for the shipped tracks, blending and timing.
+
 **Use it for offline motion authoring.** Start with a hard plant and reversal for a runner that overshoots, and a broken stride after a failed lunge. Those moves make a pursuer's momentum readable. Play them on a real loss of footing or direction. A stumble on an arbitrary timer would make the horde look synchronized and give away free escapes.
 
 [Ajian Motion 6.5](https://github.com/Ajian-Motion/ajian-motion#readme) combines procedural animation controllers with a [catalog of 200 paired JSON and BVH tracks](https://github.com/Ajian-Motion/ajian-motion/blob/main/Motions/index.csv). The [locomotion commands](https://github.com/Ajian-Motion/ajian-motion/blob/main/docs/MOTIONS.md) control speed, turn angle, time and seed. A saved clip is a take, so you cannot assume every motion has an adjustable controller. The [MIT terms](https://github.com/Ajian-Motion/ajian-motion/blob/main/Motions/LICENSE) cover the example motions. Retain the notice with reused data. Leave AC02 out of the game and tools package because its [character terms](https://github.com/Ajian-Motion/ajian-motion/blob/main/licenses/AJIAN-CHARACTER.md) are separate and noncommercial.

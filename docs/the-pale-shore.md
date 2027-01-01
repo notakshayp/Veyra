@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.49.0
+## Playing 0.50.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
@@ -22,9 +22,12 @@ Hold **C** while walking to take quiet steps. Sprinting overrides it. The lamp a
 
 The host counts players in the mission. Each new player brings larger groups in response to noise, more reinforcements from callers and a higher peak during attacks. If someone disconnects, the host slows arrivals without removing the enemies you are fighting.
 
+For the standard crowd size, new packs aim for these numbers on Balanced. Existing groups in the landscape can add to the total.
+
 | Players | Peak outdoor target on Balanced | Target at the pickup point |
 | --- | ---: | ---: |
-| 1 | 144 | 104 |
+| 1, Normal | 112 | 81 |
+| 1, Story or Nightmare | 144 | 104 |
 | 2 | 192 | 140 |
 | 3 | 240 | 176 |
 | 4 | 288 | 212 |

@@ -5,6 +5,14 @@ enum Beat { Calm, Build, Surge, Relief };
 struct Director {
  Beat beat=Calm;
  int soldiers=1;
+ // A lone player needs a break between packs to reload and move.
+ bool soloNormal()const{return soldiers==1&&!gifts::client&&rules::now.hard==rules::Normal;}
+ int arrivalGoal()const{return soloNormal()?int(.78f*goal):goal;}
+ int packSize()const{return soloNormal()?(beat==Surge||hall?10:7):
+                         (beat==Surge||hall?scaled(14,8):scaled(9,5));}
+ float packInterval()const{return soloNormal()?(hall?.44f:beat==Surge?.47f:.75f):
+                               (hall?.34f:beat==Surge?.36f:.62f);}
+ float struckRest=0;
  int scaled(int solo,int perFriend)const{return solo+perFriend*(soldiers-1);}
  int ceiling(int quality)const{
   return quality==0?scaled(100,36):quality==1?scaled(144,48):scaled(160,56);

@@ -45,7 +45,9 @@ static bool read(const std::string&dir){
  }
  f=fopen((dir+"/moves.bin").c_str(),"rb");if(!f)return false;ok=fread(m,4,1,f)==1&&!memcmp(m,"MOV2",4)&&fread(n,12,1,f)==1&&n[0]==clipsN&&n[1]==kinds&&n[2]==steps_;
  for(int i=0;i<clipsN&&ok;i++){Clip c;char s[17]={};ok=fread(s,16,1,f)==1&&fread(&c.time,4,1,f)==1&&fread(&c.v,12,1,f)==1;c.name=s;c.d.resize(size_t(kinds)*steps_*wide);ok=ok&&fread(c.d.data(),4,c.d.size(),f)==c.d.size();clips.push_back(c);}
- fclose(f);return ok;}
+ fclose(f);
+ if(ok&&!armed::motion::load(dir))fprintf(stderr,"Veyra: using base gaits, motion.bin unavailable or invalid\n");
+ return ok;}
 struct Still_{V3 hip;float clear;Q q[bonesN];};
 static void at(const Clip&c,int kind,float phase,Still_&o){
  float f=(phase-fl(phase))*steps_;int i=int(f)%steps_;f-=int(f);const float*a=&c.d[(size_t(kind)*steps_+i)*wide],*b=&c.d[(size_t(kind)*steps_+(i+1)%steps_)*wide];

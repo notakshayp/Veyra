@@ -106,7 +106,7 @@ struct Driver{
 struct Actor{
  Signal sig;Reach sigHand;int ink=0; // the signal pistol, when it is out, and what the left hand does about it
  float claspIs=0;
- Plant plant[2];
+ Plant plant[2];motion::Stop stopLegs;
  V3 anchor,anchorWas,vel,lead;float hipYaw=0,moving=0,back_=0,ground_=0,sink=0,phaseNow=0,airborne_=0,eyeLow=0,farHand=0;bool backward=false,turning=false,placed=false;int kind=0;U arrival=~0u;
  Pose bone[Bones];float mats[Bones*12],matsWas[Bones*12],gunMats[8*12],gunWas[8*12];bool fresh_=true;Spring3 loose;RNG luck{77};V3 footAt[2];bool footDown[2];
  Carry legs_[2],knees_[2],wrists[2];CarryQ feet_[2],hands_[2];
@@ -239,6 +239,36 @@ void solve(float dt,const Driver& p){
  if(moving>0){Feat G;Q m2[4];V3 k2[2],a2[2];float l2[2];way(fw,5,turn_,G,m2,k2,a2,l2);
   if(back_>.01f){Feat H;Q m3[4];V3 k3[2],a3[2];float l3[2];way(bw,3,turn_,H,m3,k3,a3,l3);G=mix_(G,H,back_);for(int q=0;q<4;q++)m2[q]=slerp(m2[q],m3[q],back_);for(int s=0;s<2;s++){k2[s]=lerp(k2[s],k3[s],back_);a2[s]=lerp(a2[s],a3[s],back_);l2[s]=mix(l2[s],l3[s],back_);}}
   F=mix_(F,G,moving);for(int q=0;q<4;q++)mean[q]=slerp(mean[q],m2[q],moving);for(int s=0;s<2;s++){kn[s]=lerp(kn[s],k2[s],moving);an[s]=a2[s];lift[s]=l2[s]*moving;}}
+ // The imported knees guide the bend. Foot locking, floor refinement and
+ // weapon grips still solve on the actual soldier, including remote players.
+ float stop=stopLegs.update(v,dt,phaseNow,motion::available&&!fresh_&&!airborne&&
+     !backward&&absf(turn_)<.95f&&aim<.35f);
+ float strideMix=motion::available?sm(1.95f,3.3f,v)*(1-back_)*(1-airborne_)*
+     sm(1.12f,.35f,absf(turn_))*(1-stop):0;
+ if(strideMix>0||stop>0){
+  auto blend=[&](motion::Take track,float phase,float strength,bool flip){
+   if(strength<.001f)return;
+   motion::Sample take(track,phase);
+   V3 hip=take.hip();if(flip)hip.x=-hip.x;
+   hip.y-=.075f/.838f;
+   F.v[0]=lerp(F.v[0],hip,strength*.72f);
+   F.q[0]=slerp(F.q[0],take.joint(0,flip),strength*.65f);
+   F.q[2]=slerp(F.q[2],take.joint(2,flip),strength*(1-aim)*.38f);
+   for(int j=0;j<2;j++){
+    int i=2*(flip?1-j:j);
+    V3 knee=take.leg(i),ankle=take.leg(i+1);
+    if(flip){knee.x=-knee.x;ankle.x=-ankle.x;}
+    kn[j]=lerp(kn[j],knee,strength);
+    an[j]=lerp(an[j],ankle,strength);
+    lift[j]=mix(lift[j],mx(0,ankle.y),strength);
+    F.q[4+j]=slerp(F.q[4+j],take.joint(15+4*j,flip),strength*.58f);
+   }
+  };
+  float fast=sm(3.55f,5.35f,v);
+  blend(motion::Jog,phaseNow,.51f*strideMix*(1-fast),false);
+  blend(motion::Sprint,phaseNow,.57f*strideMix*fast,false);
+  blend(motion::Brake,stopLegs.phase(),.78f*stop,stopLegs.mirror);
+ }
  // ---- Trunk, first as if he stood at the anchor -----------------------------------
  Q aimQ=yawQ(p.yaw),hipQ=yawQ(hipYaw);float footH=bind[LegL+Foot_].y,a=aim*aim*(3-2*aim),r=run*run*(3-2*run);
  float rush=sm(3.4f,7.4f,v)*(1-back_)*(1-airborne_); // a sprint leans into itself
@@ -269,7 +299,7 @@ void solve(float dt,const Driver& p){
   if(f.t<1){f.t=mn(1,f.t+dt/f.last);float k=f.t*f.t*(3-2*f.t);f.p=lerp(f.from,f.to,k);f.yaw=f.yaw0+round_(f.yaw1-f.yaw0)*k;}
   else if(moving<.25f&&!airborne&&plant[1-s].t>=1){V3 d=want-f.p,o=under+hipQ.turn({rest_[1-s].x*legLong,0,rest_[1-s].z*legLong})-plant[1-s].p;float bad=len(d.x,d.z)/.13f+absf(round_(hipYaw-f.yaw))/.42f,other=len(o.x,o.z)/.13f+absf(round_(hipYaw-plant[1-s].yaw))/.42f;
    if(bad>1&&bad>=other){f.from=f.p;f.to=want;f.yaw0=f.yaw;f.yaw1=hipYaw;f.t=0;f.last=clamp(.36f-.05f*bad,.22f,.34f);}}
-  V3 g=under+hipQ.turn({an[s].x*legLong,0,an[s].z*legLong});{V3 o=legs_[s].go({g.x-under.x,lift[s]*legLong,g.z-under.z},dt,.075f+.014f*v,11,fresh_);g.x=under.x+o.x;g.z=under.z+o.z;lift[s]=mx(0,o.y)/legLong;}V3 w=lerp(f.p,g,moving);if(moving>.5f){f.p=w;f.yaw=hipYaw;f.t=1;}
+  V3 g=under+hipQ.turn({an[s].x*legLong,0,an[s].z*legLong});{V3 o=legs_[s].go({g.x-under.x,lift[s]*legLong,g.z-under.z},dt,.075f+.014f*v,11,fresh_);g.x=under.x+o.x;g.z=under.z+o.z;lift[s]=mx(0,o.y)/legLong;}V3 w=lerp(f.p,g,mx(moving,.74f*stop));if(moving>.5f){f.p=w;f.yaw=hipYaw;f.t=1;}
   float up=lift[s]*legLong+(f.t<1?.075f*(float)sin(PI*f.t)*(1-moving):0),h=mix(floorAt(w.x+anchor.x,w.z+anchor.z,ground_),ground_,airborne_);up+=airborne_*(s?.10f:.17f);
   if(fresh_)sole[s]=h;else sole[s]+=(h-sole[s])*(1-exp(-dt*(24+11*v)));h=sole[s];
   V3 abs_=w+anchor;{bool d_=up<.035f&&moving>.3f&&!airborne&&!fresh_;if(d_&&down_[s]){off_[s]=held_[s]-abs_;off_[s].y=0;float l=size(off_[s]);if(l>.16f)off_[s]=off_[s]*(.16f/l);}else off_[s]=off_[s]*(float)exp(-dt*11);if(!d_||!down_[s])held_[s]=abs_+off_[s];down_[s]=d_;if(fresh_)off_[s]={0,0,0};w=w+off_[s];}
