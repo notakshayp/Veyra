@@ -8,7 +8,7 @@ namespace raid{static bool raidLives();}
 #include "props.h"
 namespace raid{
 enum Phase{Off,Boat,Camp,Crossing,Heart,Breaking,Quiet_,Dead};static Phase phase=Off;static bool on=false,quick=false;static ::State before;static float clock_=0,black=0,rubyLeft=1,wave=-1,flicker=0,hurry=0,stepped=0,trailed=0;static int seamsLeft=3,pointed=-1;static V3 camp,ruby,above,beacon,landing;static float campYaw=0,shake_=0;static bool cine=false,lured=false;static U boltSeed=1;static float boltT=0;static float seamHp[3];
-static void (*askFlare)()=nullptr;static float flareSays=0;static char flareLine[48];
+static void (*askFlare)(V3)=nullptr;static float flareSays=0;static char flareLine[48];
 static void announceFlare(int left,bool none){flareSays=2.6f;if(none)snprintf(flareLine,48,"No flares left");else snprintf(flareLine,48,"%d flare%s left",left,left==1?"":"s");}
 static float nightfall=0,squall=0; // the hour and the weather this mission was given
 static bool hiddenOnWall[armed::gunsN];static bool holds(){for(int w=0;w<armed::gunsN;w++)if(armed::armed_have(w))return true;return false;}static int killedAt=0;
@@ -182,11 +182,18 @@ static void sweep(float dt){ // the ring that crosses the island, and what it le
  if(wave<0)return;float was=wave;wave+=dt*230;for(int i=0;i<int(300*dt*60/60+1)&&wave<4200;i++){for(int q=0;q<9;q++){float a=armed::any(0,TAU),x=above.x+wave*(float)cos(a),z=above.z+wave*(float)sin(a);if(absf(x)>4000||absf(z)>4000)continue;float g=mx(ground(x,z),waterAt(x,z)),d=len(x-player.x,z-player.z);if(d>2600)continue;armed::Bit&b=armed::bit(0,{x,g+4,z},{(float)cos(a)*60,armed::any(6,20),(float)sin(a)*60},armed::any(.7f,1.5f),armed::any(12,30)*(1+wave*.0006f));b.grow=16;b.drag=1.6f;b.r=.70f;b.g=.27f;b.b=.25f;b.a=.40f;b.glow=.0f;}}
  for(auto&z:zed)if(z.s!=horde::Gone){float d=len(z.p.x-above.x,z.p.z-above.z);if(d<wave&&d>=was-40){for(int i=0;i<18;i++){V3 q=z.b[int(armed::any(0,horde::bonesN-.01f))].p;armed::Bit&b=armed::bit(0,q,{armed::any(-1,3),armed::any(.2f,2.4f),armed::any(-1,3)},armed::any(1,3),armed::any(.04f,.14f));b.grow=.5f;b.drag=1.5f;b.r=b.g=b.b=.16f;b.a=.6f;}z.s=horde::Gone;}}
  if(wave>4300){wave=-1;dens.clear();}}
-static bool fireFlare(){ // yours to spend: three for each landing
- if(!raidLives()||gifts::down()||gifts::flareWait>0)return false;
- if(gifts::flaresLeft<=0){announceFlare(0,true);gifts::flareWait=1;return false;}
- --gifts::flaresLeft;gifts::flareWait=1.6f;armed::kickTurn.hit({-1.4f,.5f,.8f});announceFlare(gifts::flaresLeft,false);
- if(askFlare)askFlare();else gifts::sendFlare(me(),player.yaw,gifts::local);return true;}
+static bool fireFlare(V3 from,V3 along){ // yours to spend: three for each landing
+ if(!raidLives()||gifts::down())return false;
+ if(gifts::flaresLeft<=0){announceFlare(0,true);return false;}
+ --gifts::flaresLeft;announceFlare(gifts::flaresLeft,false);
+ if(askFlare)askFlare(along);else gifts::sendFlare(from,along,gifts::local);return true;}
+static void flareKey(){ // the signal pistol comes out, or goes back
+ if(!raidLives()||gifts::down()||cine)return;
+ if(armed::signalOut()){armed::signalAway();return;}
+ if(gifts::flaresLeft<=0){announceFlare(0,true);return;}
+ armed::signalShot=fireFlare;armed::signalInk=gifts::local;
+ if(armed::signalDraw(gifts::flaresLeft)){flareSays=2.6f;snprintf(flareLine,48,"%d flare%s. Click to fire",gifts::flaresLeft,gifts::flaresLeft==1?"":"s");return;}
+ if(!armed::signalReady&&gifts::flareWait<=0){gifts::flareWait=1.6f;fireFlare(armed::eyeAt(),gifts::flareUp(player.yaw));}} // a copy without the model still has its flares
 static int prompt(){ // what is within reach and looked at
  if(!on||cine)return -1;V3 e{player.x,eyeHeight,player.z},d{(float)(sin(player.yaw)*cos(player.pitch)),(float)sin(player.pitch),-(float)(cos(player.yaw)*cos(player.pitch))};int best=-1;float b=.93f;for(int w=0;w<armed::gunsN;w++)if(armed::there(w)&&!armed::have[w]){V3 t=pegPose(w).p-e;float l=size(t);if(l>3.0f)continue;float c=armed::dot(unit(t),d);if(c>b){b=c;best=w;}}return best;}
 static bool use(){

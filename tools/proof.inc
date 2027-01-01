@@ -135,9 +135,26 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
    turnTo(PageStart);menu=0;enter(0);
    trial::off="icon";for(int k=0;k<12;k++)step();save("icon");trial::off="";
   }
+  if(n=="hits"){ // the same four people after nothing, one, two, three and five rounds, and the nearest face close
+   enter(0);field();player.hour=12.6f;armed::curtain=true;Zed* who[5];for(int k=0;k<5;k++){who[k]=body(ahead(3.1f,(k-2)*1.02f),horde::Regular,k%3,true);who[k]->hp=who[k]->full=9000;}step();iris();
+   int n_[5]={0,1,2,3,5};for(int k=0;k<5;k++)for(int j=0;j<n_[k];j++){V3 o=armed::eyeAt(),at_=who[k]->b[j%2?horde::Spine:horde::Chest].p+V3{armed::any(-.10f,.10f),armed::any(-.08f,.10f),0};armed::now=0;armed::harmNow=54;horde::shot(o,unit(at_-o),40,true);}
+   for(int i=0;i<110;i++){for(auto& z:horde::zed)if(raid::lives(z)){z.yaw=atan2(player.x-z.p.x,z.p.z-player.z);z.v={};z.stun=1;}player.pitch=-.12f;cam::blood=0;frame(false);}save("hits");
+   player.pitch=.02f;V3 d=who[3]->b[horde::Head].p-me();player.x+=d.x*.55f;player.z+=d.z*.55f;resetMotion();look_(who[3]->b[horde::Chest].p+V3{0,.2f,0});for(int i=0;i<20;i++){for(auto& z:horde::zed)z.stun=1;cam::blood=0;frame(false);}save("hits-close");armed::curtain=false;}
+  if(n=="signal"){ // the whole of it: out, fired, broken open, fed, shut, and the rifle back
+   enter(getenv("WEAPON")?atoi(getenv("WEAPON")):0);field(9,9);player.pitch=.02f;g::local=getenv("INK")?atoi(getenv("INK")):0;step();iris();settle_(40);begin_();frame(true);
+   keyEvent('X',true);keyEvent('X',false);settle_(9);frame(true);settle_(14);frame(true);settle_(12);player.pitch=.16f;frame(true);armed::trigger(true);frame(true);armed::trigger(false);for(int i=0;i<3;i++){settle_(2);frame(true);}
+   settle_(20);int k=0;for(int i=0;i<130;i++){bool at=armed::signal_.u>=0&&armed::signal_.u>=k*.085f;frame(at);k+=at;}settle_(20);frame(true);out("signal",4);g::local=0;}
+  if(n=="reload"){ // only the reload, close
+   enter(0);field(9,9);player.pitch=.02f;step();iris();settle_(30);keyEvent('X',true);keyEvent('X',false);settle_(50);armed::trigger(true);frame(false);armed::trigger(false);begin_();int k=0;
+   for(int i=0;i<150;i++){bool at=armed::signal_.u>=0&&armed::signal_.u>=.04f+k*.0625f;frame(at);k+=at;}out("reload",getenv("WIDE")?atoi(getenv("WIDE")):4);}
+  if(n=="reel-signal"){ // every second frame, for a clip
+   enter(0);field(9,9);player.pitch=.02f;said[Ask1]=true;telling.told=~0u;step();iris();settle_(40);int k=0;char t[40];
+   for(int i=0;i<250;i++){if(i==8){keyEvent('X',true);keyEvent('X',false);}if(i==66)armed::trigger(true);if(i==69)armed::trigger(false);frame(false);if(i%2==0){snprintf(t,40,"r%03d",k++);save(t);}}}
+  if(n=="signal-land"){ // sent along the ground at night, and where it lies
+   enter(0);field(9,9);player.hour=21.7f;lampOn=false;player.pitch=-.06f;step();iris();settle_(20);keyEvent('X',true);keyEvent('X',false);settle_(40);armed::trigger(true);frame(false);armed::trigger(false);begin_();for(int i=0;i<4;i++){settle_(i?34:8);frame(true);}settle_(90);for(auto& f:g::lit)if(f.age<g::flareLife){V3 p=g::flareNow(f);printf("flare %.1f %.1f %.1f lies %d, ground %.1f water %.1f floor %.1f top %.1f to %.1f age %.1f\n",p.x,p.y,p.z,f.lies,ground(p.x,p.z),waterAt(p.x,p.z),armed::man::floorAt(p.x,p.z,p.y),solidTop?solidTop(p.x,p.z):-1,f.to.y,f.age);}out("signal-land",2);}
   if(n=="flares"){ // one of each colour over a night field, and a crowd under one of them
    for(int who=0;who<4;who++){enter(0);armed::curtain=who!=2;player.x=-355;player.z=1816.2f;player.yaw=-.06f;player.pitch=.12f;player.hour=21.7f;lampOn=false;resetMotion();field(9,9);step();iris();
-    g::sendFlare(me()+V3{sinf(player.yaw)*26,0,-cosf(player.yaw)*26},player.yaw,who);for(int i=0;i<150;i++){for(auto& z:horde::zed)if(raid::lives(z)&&z.away<6)z.stun=1;g::self().hp=horde::health=100;step();++frameNo;}save("flare-"+std::to_string(who));player.pitch=.62f;armed::curtain=true;for(int i=0;i<6;i++)step();save("flare-up-"+std::to_string(who));}armed::curtain=false;}
+    g::sendFlare(me()+V3{sinf(player.yaw)*26,1.7f,-cosf(player.yaw)*26},g::flareUp(player.yaw),who);for(int i=0;i<150;i++){for(auto& z:horde::zed)if(raid::lives(z)&&z.away<6)z.stun=1;g::self().hp=horde::health=100;step();++frameNo;}save("flare-"+std::to_string(who));player.pitch=.62f;armed::curtain=true;for(int i=0;i<6;i++)step();save("flare-up-"+std::to_string(who));}armed::curtain=false;}
   if(n=="torn"){ // what each gun leaves
    for(int t=0;t<4;t++){enter(0);player.hour=15.f;lampOn=false;field(4.5f,3);horde::goreLevel=3;int gun_=t==0?0:t==1?2:t==2?3:4;armed::take(gun_);armed::rest(.001f);auto* z=body(ahead(3.2f),horde::Regular,t*7+3);z->hp=z->full=t==2?60:150;player.pitch=-.05f;step();iris();settle_(24);armed::curtain=false;
     for(int k=0;k<(t==2?2:9);k++){int bone=k%3==0?horde::Chest:k%3==1?horde::RUp:horde::Spine;V3 o=armed::eyeAt(),at_=z->b[bone].p;armed::now=gun_;for(int p=0;p<(t==2?8:1);p++){V3 q=at_+V3{armed::any(-.09f,.09f),armed::any(-.09f,.09f),0};armed::harmNow=armed::guns[gun_].harm;horde::shot(o,unit(q-o),40,true);}for(int i=0;i<4;i++){step();++frameNo;}if(k==(t==2?0:3))save("torn-"+std::to_string(t)+"-a");}

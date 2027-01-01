@@ -24,7 +24,7 @@ static void carry(float dt){
  if(foot!=b.foot){int which=foot&1?1:-1;b.foot=foot;b.gust=.72f+.56f*(.5f+.5f*wander(foot*.77f+3,5));if(speed>.5f&&!airborne){float k=mix(.30f,1.f,sm(1.5f,7.f,speed))*b.gust*calm;b.y.v-=.34f*k;b.roll.v+=.44f*k*which;b.x.v+=.11f*k*which;b.lean.v+=.10f*k;}}
  if(airborne){b.air=true;b.fall=mn(b.fall,lift_);}else if(b.air){b.air=false;float k=clamp(-b.fall*.09f,0.f,1.1f);b.y.v-=1.5f*k;b.roll.v+=.9f*k*wander(elapsed*3,9);b.lean.v+=.5f*k;b.fall=0;}
  // The shot reaches the chest a moment after it has reached the hands.
- if(armed::sinceShot<b.wasSince-.001f){b.due=.018f;b.power=armed::now==3?1.9f:armed::now==2?1.15f:armed::now==1?.62f:armed::now==4?.55f:.85f;}b.wasSince=armed::sinceShot;
+ if(armed::sinceShot<b.wasSince-.001f){b.due=.018f;b.power=armed::now==3?1.9f:armed::now==2?1.15f:armed::now==1?armed::signal_.held?1.5f:.62f:armed::now==4?.55f:.85f;}b.wasSince=armed::sinceShot;
  if(b.due>=0&&(b.due-=dt)<0){float k=b.power*(1-.35f*aimed);b.shot.v+=.62f*k*(.8f+.4f*wander(elapsed*37,2));b.shotX.v+=.34f*k*wander(elapsed*53,3);b.roll.v+=.42f*k*wander(elapsed*41,4);b.lean.v-=.16f*k;}
  // Breath, faster and deeper after effort, and the small corrections nobody
  // knows they are making.

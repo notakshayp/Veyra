@@ -103,6 +103,29 @@ static void shoot(){
  p.yaw+=(side_*(.13f+.28f*ramp)+.23f*ramp*sinf(heat*8.f))*g.climb*.34f*mix(1.f,.46f,aim)*(mastery>=1?.77f:1.f);
  punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));impactSound(s);
 }
+// One flare, one pull. Then the barrel drops, the case jumps out and the next
+// goes in; when it is shut again, or there is none left, the old gun returns.
+static bool signalTick(float dt,bool pull){
+ auto&s=signal_;if(act==Hiding||act==Drawing)return false;
+ if(s.u>=0){
+  float was=s.u;s.u+=dt/signalTakes;auto past=[&](float t){return was<t&&s.u>=t;};
+  if(past(.10f))sound(10,.60f,1.15f);
+  if(past(.235f)){kickAt.hit({0,-.20f,.03f});kickTurn.hit({-.9f,0,.25f});sound(4,.55f,.8f);Case&c=cases[caseAt++%16];Pose w=root*pose[2];c.p=eyeAt()+toWorld(w.at({0,.055f,.006f}));c.v=toWorld(w.q.turn({-.15f,.35f,-1}))*1.1f+V3{vx,.1f,vz};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-16,16),any(-16,16),any(-16,16)};c.life=1.6f;c.pistol=false;c.lying=false;}
+  if(past(.36f))sound(2,.45f,.9f);if(past(.70f))kickTurn.hit({-.45f,0,0});if(past(.79f))kickTurn.hit({-2.6f,.2f,-.5f});
+  if(past(.69f)){sound(5,.70f,.85f);kickAt.hit({0,.03f,-.10f});}
+  if(past(.89f)){sound(10,.85f,.85f);kickAt.hit({0,.22f,.06f});kickTurn.hit({3.4f,-.2f,.4f});}
+  if(s.u>=1){s.u=-1;s.loaded=true;--s.spare;signalAfter=.30f;}
+  return false;}
+ if(pull&&s.loaded&&cool<=0&&!busy()&&run<.5f&&submerged<.4f){
+  V3 d=unit(aimed()),mz=onWeapon({0,.055f,.177f});if(!signalShot||!signalShot(mz,d)){signalAway();return true;}
+  s.loaded=false;signalAfter=.48f;cool=.3f;sinceShot=0;memcpy(from,pose,sizeof pose);queue_.assign({guns[1].fire});head_=guns[1].fire.a;act=Firing;fade=0;fadeFor=.018f;
+  // A fat slow push and a cough of white smoke, not a crack.
+  flashNow=.9f;flashPlace=mz;newFlash=false;
+  for(int i=0;i<9;i++){Bit&q=bit(0,mz+d*loosely(.02f,.30f),d*loosely(.8f,5.f)+V3{loosely(-.4f,.4f),loosely(.05f,.5f),loosely(-.4f,.4f)}+V3{vx,0,vz}*.8f,loosely(.8f,2.1f),loosely(.04f,.08f));q.grow=loosely(.35f,.7f);q.drag=3.6f;q.fall=-.2f;q.r=q.g=q.b=.62f;q.a=loosely(.12f,.22f)*(1-.5f*aim);q.spin=loosely(-1,1);}
+  {V3 c=signalPaint[signalInk&3];for(int i=0;i<14;i++){Bit&q=bit(1,mz,d*loosely(5.f,15.f)+V3{loosely(-1.6f,1.6f),loosely(-1.f,2.f),loosely(-1.6f,1.6f)},loosely(.12f,.35f),.006f);q.fall=6;q.glow=1;q.r=3+26*c.x;q.g=3+26*c.y;q.b=3+26*c.z;q.length=.06f;}}
+  float steady=mix(1.2f,.9f,aim);kickAt.hit(V3{any(-.05f,.05f),.20f,.70f}*steady);kickTurn.hit({5.2f*steady,any(-.5f,.5f),any(-.9f,.9f)});jolt.hit({.42f*(raid_soft()?.35f:1),any(-.12f,.12f),0});climbTo+=.030f;punch=1;sound(2,.35f,.8f);return true;}
+ if(signalAfter>0){signalAfter-=dt;if(signalAfter<=0){if(!s.loaded&&s.spare>0)s.u=0;else signalAway();}}
+ return false;}
 static void butt(){if(strike_)strike_();}
 static void fly(float dt){
  if(still)return;

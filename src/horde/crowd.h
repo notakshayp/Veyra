@@ -49,7 +49,7 @@ static float maxHealth(BuildType type){
  return type==Brute?245.f:type==Tall?140.f:type==Stout?165.f:100.f;
 }
 struct Zed{BuildType body=Regular;unsigned gen=0;float full=100,missed=0,char_=0,frost=0,venom=0,acid=0,cold=0;bool chilled=false,sick=false,eaten=false; /* what stands on the skin */ Misstep slip;int shirt=0;float bank=0,pivot=0,weightShift=0;Mood s=Gone;int who=0,kind=0,kindWas=0;float tall=1;V3 p,v;float yaw=0,lift=0,going=0,phase=0,pace=3,reachL=0,reachR=0,lean=0,tilt=0,crook=0,room=1,bump=0,hp=100,t=0,limp=0,call=3,age=0,stuck=0,away=99,grab=0,swim=0,stun=0;bool hitDone=false,seen=false,fresh=true;unsigned tint=0;int wounds=0;Wound w[4];armed::Spring3 flinch;Pose b[bonesN];V3 was[bonesN];int fall=-1;float rest=0;
- Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},torn=0,pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
+ Mind mind;Shape sh;Look_ skin;V3 J[bonesN];float leg=.8f,sole=.08f,toe=.02f,bias=1;Cut_ cut[3];int cuts=0,stains=0,keepA=0,keepB=0,pumpAt=0;Wound stain[4];float worn[bonesN]={},torn=0,soak=0,soaking=0,pump=0,crawl=0,crawlFor=0;V3 trail,turning;};
 constexpr int most=460;static float took[3];static Zed zed[most];static int alive=0,killed=0;
 // A remote soldier can be the nearest audible target on a hosted island.
 static V3 (*nearestSoldier)(V3)=nullptr;

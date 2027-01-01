@@ -143,7 +143,7 @@ static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWante
 static int subtitleSize=1; // the story is read as well as heard
 static float aimSpeed=1;static bool invertLook=false;static std::atomic<float> talkVolume{1};static int talkWanted=0;
 struct Bind{const char* name;unsigned char usual,key;};
-static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'},{"Fire a flare",'X','X'}};
+static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'},{"Flare pistol",'X','X'}};
 constexpr int bindsN=sizeof binds/sizeof *binds;static_assert(bindsN==RowBindEnd-RowBind+1);
 static int binding=-1; // the row that waits for a key
 static const char* keyName(int k){static char a[2]={};if(k==32)return "Space";if(k==9)return "Tab";a[0]=char(k);return a;}
@@ -617,12 +617,13 @@ void keyEvent(int k,bool down){
  if(raid::on&&k=='C')return;
  if(raid::on&&gifts::down())return;
  if(raid::on&&raid::handKey(k))return;
- if(raid::on&&k=='X'){raid::fireFlare();return;}
+ if(raid::on&&k=='X'){raid::flareKey();return;}
  if(raid::on&&k=='E'&&raid::use())return;
  if(k=='G'&&!hordeOn()){if(!armed::loaded)announce("The weapons are missing from this copy");else{armed::bring(!armed::on);if(armed::on&&armedHint-->0){announce("Click to fire. Right click to aim. R reloads, 1 and 2 switch");ttl=6;}}return;}
  if(armed::on){
   if(k=='R'){armed::reload();return;}
   if(k>='1'&&k<='6'){int w=armed::nth(k-'1');if(w>=0)armed::swap(w);return;}
+  if(k=='Q'&&armed::signalOut()){armed::signalAway();return;}
   if(k=='Q'){armed::swap(armed::armed_have(armed::lastHeld)&&armed::lastHeld!=armed::now?armed::lastHeld:armed::along_(1));return;}
   if(k=='E'){armed::strike();return;}
  }

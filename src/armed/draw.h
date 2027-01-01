@@ -55,7 +55,8 @@ static void drawActor(const Actor& actor,int now,int pass,bool all){
  glUniform4fv(glGetUniformLocation(prog,"body[0]"),Bones*3,actor.mats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),Bones*3,actor.matsWas);glBindVertexArray(va_);
  for(auto&p:pieces_){if(p.group>2?all||p.group!=3:p.group!=1&&!all)continue;glUniform4f(glGetUniformLocation(prog,"manIs"),p.mat==8?2:0,p.mat>=6&&p.mat<8,p.mat+1,all?0:1);if(pass!=2&&p.mat<8)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
  if(all){glUniform4fv(glGetUniformLocation(prog,"body[0]"),24,actor.gunMats);glUniform4fv(glGetUniformLocation(prog,"bodyWas[0]"),24,actor.gunWas);glBindVertexArray(va);glUniform4f(glGetUniformLocation(prog,"manIs"),1,0,0,0);
-  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||strncmp(p.name,guns[now].parts,strlen(guns[now].parts)))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
+  const V3 ink=signalPaint[actor.ink&3];glUniform4f(glGetUniformLocation(prog,"ownInk"),ink.x,ink.y,ink.z,0);
+  for(auto&p:parts){if(!strcmp(p.name,"rifle.arms")||!(actor.sig.held&&now==1?signalPart(p.name,actor.sig):!strncmp(p.name,guns[now].parts,strlen(guns[now].parts))))continue;if(pass!=2)for(int j=0;j<3;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}}
  glActiveTexture(GL_TEXTURE0);if(pass==1)glDisable(GL_CLIP_DISTANCE0);
 }
 static void draw(int pass){
@@ -123,7 +124,7 @@ static void pieces(){
  if(man::ready&&man::placed){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,man::viewMats);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),3);glBindVertexArray(man::va_);
   for(auto&p:man::pieces_)if(p.group==2||p.group==4){glUniform1i(glGetUniformLocation(armP,"cloth"),p.mat==5?4:3);if(passId!=2)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,man::own[p.mat][j]);}glDrawElements(GL_TRIANGLES,p.ni,GL_UNSIGNED_INT,(void*)(size_t(p.first)*4));}
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);glBindVertexArray(va);}
- if(!gunHidden_||!man::ready)for(auto&p:parts){bool arms=!strcmp(p.name,"rifle.arms"),own_=!strncmp(p.name,guns[now].parts,strlen(guns[now].parts));if(arms&&man::ready)continue;if(!arms&&!own_)continue;one(p.mat,p.first,p.ni,arms?rigs[now].find("L_arm")-6:0);}
+ if(!gunHidden_||!man::ready)for(auto&p:parts){bool arms=!strcmp(p.name,"rifle.arms"),own_=signal_.held&&now==1?signalPart(p.name,signal_):!strncmp(p.name,guns[now].parts,strlen(guns[now].parts));if(arms&&man::ready)continue;if(!arms&&!own_)continue;one(p.mat,p.first,p.ni,arms?rigs[now].find("L_arm")-6:0);}
 }
 static unsigned layersDrawn=0; // so that a test can tell the hands really reach the picture
 static void draw(){ // after the world is resolved, before it is developed
@@ -140,6 +141,7 @@ static void draw(){ // after the world is resolved, before it is developed
  auto common=[&]{use(armP);glUniform1f(glGetUniformLocation(armP,"canopyNear"),leaves);glUniform4f(glGetUniformLocation(armP,"marksOn"),stained,belief,runePower,now);
   // Project ink from the receiver bind frame, never from the screen.
   glUniform4fv(glGetUniformLocation(armP,"receiver[0]"),3,rigs[now].inv.data());
+  glUniform4f(glGetUniformLocation(armP,"ownInk"),signalPaint[signalInk&3].x,signalPaint[signalInk&3].y,signalPaint[signalInk&3].z,0);
   glUniform4f(glGetUniformLocation(armP,"runeState"),clamp(float(rounds[now])/guns[now].mag),refill,runeFlash,waveBlocked?0.f:float(charge)/fullCharge);
   glUniform4f(glGetUniformLocation(armP,"runeTime"),waveGlow,sinf(elapsed*5),float(mastery),sinceShot);
   glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);const char*nm[]={"sunX","sunY","sunZ"};for(int i=0;i<3;i++)glUniform4fv(glGetUniformLocation(armP,nm[i]),1,rows[i]);

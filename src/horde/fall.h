@@ -145,6 +145,7 @@ static Response response;
 static void (*bleed)(V3,V3,float)=nullptr;
 static void ruin(Zed&z,int bone,V3 at_,V3 d,float left); // gore.h
 static void wound(Zed&z,int bone,V3 at_,float r){V3 l=z.b[bone].q.back().turn(at_-z.b[bone].p)*(1/z.tall)+z.J[bone];
+ z.soak=mn(1,z.soak+(armed::now==3?.075f:armed::now==1||armed::now==4?.15f:.20f)); // every round leaves the clothes wetter
  // At the top level a round leaves a real hole, and the next one beside it a larger one.
  if(goreLevel>=3){bool trunk=bone<=Chest||bone==LClav||bone==RClav;float most_=trunk?.150f:bone==Head?.075f:.060f;r=(trunk?.074f:.050f)*(armed::now==3?1.25f:armed::now==1||armed::now==4?.86f:1.f)*any(.88f,1.12f);
   for(int k=0;k<z.wounds;k++){V3 o=z.w[k].at-l;if(size(o)<z.w[k].r*.75f+.02f){z.w[k].at=lerp(z.w[k].at,l,.30f);z.w[k].r=mn(most_,__builtin_sqrtf(z.w[k].r*z.w[k].r+r*r*.75f));return;}}

@@ -47,24 +47,30 @@ static int slot(int i){return i;} // every gun you find is yours to keep
 static int nth(int n){if(gifts::running){for(int i=0;i<gunsN;i++)if(armed_have(i)&&slot(i)==n)return i;return -1;}for(int i=0;i<gunsN;i++)if(armed_have(i)&&n--==0)return i;return -1;}static int along_(int by){int w=next_;for(int i=0;i<gunsN;i++){w=(w+by+gunsN)%gunsN;if(armed_have(w))return w;}return next_;}
 static void rest(float over=.16f){play({guns[now].idle},Rest,over);head_=mix(guns[now].idle.a,guns[now].idle.b,dice.next());}
 static void sound(int kind,float gain,float rate=1);static void report(float gain,float rate);static void butt();static void shoot();
-static bool grabbing();static void swap(int to){if(!armed_have(to)||grabbing())return;if(act==Hiding){next_=to;return;}if(to==now)return;lastHeld=now;next_=to;play({guns[now].hide},Hiding,.05f);sound(3,.30f);}
-static void reload(){auto&g=guns[now];if((now==flame&&rounds[now]>=g.mag)||endless||act==Reloading||act==Hiding||act==Drawing||rounds[now]>=g.mag+1||(rounds[now]>=g.mag&&locked[now]))return;
+static int signalLeft=0;static bool grabbing();static void swap(int to){if(!armed_have(to)||grabbing())return;if(act==Hiding){next_=to;signalNext=false;return;}if(to==now&&!signal_.held)return;if(!signal_.held)lastHeld=now;signalNext=false;signal_.u=-1;next_=to;play({guns[now].hide},Hiding,.05f);sound(3,.30f);}
+static void reload(){auto&g=guns[now];if(signal_.held||(now==flame&&rounds[now]>=g.mag)||endless||act==Reloading||act==Hiding||act==Drawing||rounds[now]>=g.mag+1||(rounds[now]>=g.mag&&locked[now]))return;
  if(g.shells){bool empty_=rounds[now]<=0;play({g.reload[0]},Reloading,.12f);for(int i=rounds[now];i<g.mag;i++)queue_.push_back(g.reload[1]);queue_.push_back(g.empty);if(empty_)queue_.push_back({14,34,34});return;}
  bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else if(g.reload[1].b>0)play({g.reload[0],g.reload[1]},Reloading,.12f);else play({g.reload[0]},Reloading,.12f);sound(4,.55f);}
-static void strike(){if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
+// The signal pistol, out and away. What was held comes back by itself.
+static void signalReset(){signal_=Signal();signalNext=false;signalAfter=0;}
+static bool signalOut(){return signalNext;}
+static void signalAway(){if(!signal_.held&&!signalNext)return;next_=signalBack;signalNext=false;signal_.u=-1;if(act!=Hiding){play({guns[now].hide},Hiding,.05f);sound(3,.30f);}}
+static bool signalDraw(int left){if(!on||!signalReady||!there(1)||left<1||grabbing())return false;
+ signalBack=act==Hiding?next_:now;next_=1;signalNext=true;signalAfter=0;wantFire=pulled=false;signalLeft=left;if(act!=Hiding){play({guns[now].hide},Hiding,.05f);sound(3,.30f);}return true;}
+static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
- if(yes==on)return;if(yes&&!loaded)return;on=yes;
+ if(yes==on)return;if(yes&&!loaded)return;on=yes;signalReset();
  brace=shouldered=0;heat=climbed=climbTo=punch=refill=runeFlash=waveGlow=0;charge=0;waveBlocked=false;sinceShot=9;cool=0;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
 static bool have[gunsN]={true,true,true,true,true,true};static float grabT=-1,checks=0;static int grabWhat=0;static Pose grabWhere;extern bool gunHidden_;static bool grabbing(){return grabT>=0||checks>0;}
 static void take(int w);
-static bool busy(){return act==Hiding||act==Drawing||act==Reloading||act==Striking||grabT>=0||checks>0;}
+static bool busy(){return act==Hiding||act==Drawing||act==Reloading||act==Striking||grabT>=0||checks>0||signal_.u>=0;}
 static bool armed_have(int w){return there(w)&&have[w];}
 static void take(int w){if(!there(w))return;
  if(gifts::running)for(int i=0;i<gunsN;i++)if(slot(i)==slot(w))have[i]=false;
  have[w]=true;rounds[w]=guns[w].mag;locked[w]=false;first[w]=false;if(!on){next_=w;bring(true);return;}swap(w);}bool gunHidden_=false;
-static void grab(int w,Pose where){if(grabbing())return;grabWhat=w;grabWhere=where;grabT=0;wantFire=wantAim=pulled=false;aim=0;if(!on)aimZoom=1;on=true;now=next_=w;rounds[w]=guns[w].mag;locked[w]=false;first[w]=true;gunHidden_=true;rigs[w].sample(guns[w].idle.a,pose);memcpy(from,pose,sizeof pose);queue_.assign({guns[w].idle});head_=guns[w].idle.a;act=Rest;fade=1;sound(3,.30f,.9f);}
+static void grab(int w,Pose where){if(grabbing())return;signalReset();grabWhat=w;grabWhere=where;grabT=0;wantFire=wantAim=pulled=false;aim=0;if(!on)aimZoom=1;on=true;now=next_=w;rounds[w]=guns[w].mag;locked[w]=false;first[w]=true;gunHidden_=true;rigs[w].sample(guns[w].idle.a,pose);memcpy(from,pose,sizeof pose);queue_.assign({guns[w].idle});head_=guns[w].idle.a;act=Rest;fade=1;sound(3,.30f,.9f);}
 // ---- One frame ------------------------------------------------------------------
 static void cue(float was,float is); // sounds that belong to moments of the recording
 static void advance(float dt){
@@ -73,14 +79,14 @@ static void advance(float dt){
   if(queue_.size()>1){bool again=act==Reloading;auto&s_=guns[now];if(again&&s_.shells){if(c.a==s_.reload[1].a){if(gifts::running)gifts::self().mag[now]=0;refill=1;rounds[now]=int(mn(s_.mag,rounds[now]+1));locked[now]=false;}bool joined=queue_[1].a==c.b||c.a==s_.reload[1].a;queue_.erase(queue_.begin());head_=queue_[0].a;if(!joined){memcpy(from,pose,sizeof pose);fade=0;fadeFor=.12f;}continue;}memcpy(from,pose,sizeof pose);fade=0;fadeFor=again?.14f:.1f;queue_.erase(queue_.begin());head_=queue_[0].a;continue;}
   switch(act){
   case Rest:head_=c.a;memcpy(from,pose,sizeof pose);fade=0;fadeFor=.25f;break;
-  case Hiding:{heat=refill=0;now=next_;auto&g=guns[now];rigs[now].sample(g.draw.a+6,pose);bool slow=first[now];first[now]=false;Cut quick{g.draw.a+3,g.draw.a+8.5f,30};if(slow)play({Cut{g.draw.a+3,g.draw.b,g.draw.rate*1.1f}},Drawing,.001f);else play({quick},Drawing,.001f);sound(3,.36f,1.1f);break;}
+  case Hiding:{heat=refill=0;now=next_;signal_.held=signalNext;if(signal_.held){signal_.loaded=true;signal_.spare=signalLeft-1;signal_.u=-1;rigs[now].sample(guns[now].draw.a+3,pose);play({Cut{guns[now].draw.a+3,guns[now].draw.a+10,24}},Drawing,.001f);sound(3,.42f,.86f);break;}auto&g=guns[now];rigs[now].sample(g.draw.a+6,pose);bool slow=first[now];first[now]=false;Cut quick{g.draw.a+3,g.draw.a+8.5f,30};if(slow)play({Cut{g.draw.a+3,g.draw.b,g.draw.rate*1.1f}},Drawing,.001f);else play({quick},Drawing,.001f);sound(3,.36f,1.1f);break;}
   case Reloading:if(gifts::running)gifts::self().mag[now]=0;if(!guns[now].shells){refill=1;rounds[now]=guns[now].mag+(now!=flame&&rounds[now]>0?1:0);}locked[now]=false;rest(.18f);break;
   default:rest(act==Drawing?.20f:act==Striking?.18f:.09f);}
  }
  fade=mn(1,fade+dt/fadeFor);
  static Pose p[52];rigs[now].sample(head_,p,queue_[0].a,queue_[0].b);float k=fade*fade*(3-2*fade);int nb=rigs[now].nb;for(int b=0;b<nb;b++)pose[b]=k>=1?p[b]:blend(from[b],p[b],k);
  // The part that locks back when the last round is gone, and does not otherwise.
- int bolt=2;{Pose shut=pose[0];bool open_=rounds[now]<=0&&act!=Firing&&!(act==Reloading&&head_>guns[now].lockAt);float back=guns[now].lockBack;if(back!=0)if(act==Rest||act==Firing||act==Striking||(act==Reloading&&rounds[now]>0))if(act!=Firing){pose[bolt]=shut;if(open_)pose[bolt].p=shut.at({0,0,back});}}
+ int bolt=2;{Pose shut=pose[0];bool open_=rounds[now]<=0&&act!=Firing&&!(act==Reloading&&head_>guns[now].lockAt);float back=guns[now].lockBack;if(signal_.held)signalPose(signal_,pose,sinceShot);else if(back!=0)if(act==Rest||act==Firing||act==Striking||(act==Reloading&&rounds[now]>0))if(act!=Firing){pose[bolt]=shut;if(open_)pose[bolt].p=shut.at({0,0,back});}}
 }
 static bool still=false; // held for a picture
 static float armZoom();static Pose reachFor(Pose D,Pose,float dt){ // the weapon's own place while it comes off the wall, seen from the eye
@@ -108,7 +114,7 @@ static float leaves=0; // how much of the sky the trees close by keep from the g
 static void underTrees(float dt){float q=0;int a=int(fl(player.x/8)),b=int(fl(player.z/8));for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=trunkHead[trunkCell(a+i,b+j)];k;k=trunks[k].next){auto&t=trunks[k];if(t.r>.09f)q+=.62f*(1-sm(1.2f,5.5f,len(t.x-player.x,t.z-player.z)));}leaves+=(mn(1.f,q)-leaves)*(1-expf(-dt*3));}
 // A gun has weight. It is slow to come up out of a run, and whoever is firing
 // one stands their ground: small guns let you move, long ones hardly do.
-static float burden=0;
+static float burden=0;static bool signalTick(float dt,bool pull=true); // shot.h
 static float tread_(){static const float hold_[gunsN]={.60f,.88f,.55f,.57f,.76f,.62f},sight_[gunsN]={.84f,.93f,.81f,.82f,.88f,.84f};
  return mix(1.32f,sight_[now],aim)*mix(1.f,hold_[now],burden);}
 static void tick(float dt){
@@ -117,16 +123,17 @@ static void tick(float dt){
  // Raise on a trigger press and retain the cheek weld through a short burst.
  bool firingStance=wantAim||wantFire||pulled||sinceShot<.38f;
  shouldered+=((firingStance&&!busy()?1.f:0.f)-shouldered)*(1-exp(-dt*(firingStance?20.f:6.f)));
- bool trying=wantAim&&act!=Reloading&&act!=Hiding&&act!=Drawing&&act!=Striking&&submerged<.4f;bool running=keys[16]&&len(vx,vz)>2.6f&&!wantFire&&!trying&&!airborne;
+ bool trying=wantAim&&signal_.u<0&&act!=Reloading&&act!=Hiding&&act!=Drawing&&act!=Striking&&submerged<.4f;bool running=keys[16]&&len(vx,vz)>2.6f&&!wantFire&&!trying&&!airborne;
  float raise=side()?.130f:now==4?.165f:now==3?.255f:now==2?.250f:.218f;
  {bool firing_=(wantFire||pulled||sinceShot<.26f)&&!busy()&&rounds[now]>0;burden+=((firing_?1.f:0.f)-burden)*(1-exp(-dt*(firing_?13.f:4.5f)));}
  aim=clamp(aim+(trying?dt/raise:-dt/.122f));{bool now_=wantFire||pulled||trying;run+=((running&&!busy()&&!now_?1.f:0.f)-run)*(1-exp(-dt*(now_?(side()?9.f:now==4?5.8f:now==2?3.3f:now==3?3.4f:3.7f):9)));} // a sprint ends when there is something to shoot, as fast as the gun comes up
  // Pulling the trigger. A click a moment too early still counts.
  static float early=0;early-=dt;if(pulled)early=.14f;bool pull=g.automatic?wantFire||pulled:early>0;pulled=false;
+ if(signal_.held){if(pull&&signalTick(dt))early=0;else if(!pull)signalTick(dt,false);pull=false;}
  if(pull&&g.shells&&act==Reloading&&rounds[now]>0&&cool<=0)rest(.10f);
  if(pull&&now==flame&&venting){if(sinceShot>.4f&&early>0){sound(7,.45f);early=0;}}
  else if(pull&&cool<=0&&!busy()&&run<.5f&&submerged<.4f){if(rounds[now]>0||endless){early=0;shoot();}else if(sinceShot>.12f){if(early>-1&&!locked[now]){sound(7,.5f);locked[now]=true;}early=0;reload();}}
- if(rounds[now]<=0&&!endless&&act==Rest&&sinceShot>.22f)reload();
+ if(rounds[now]<=0&&!endless&&act==Rest&&sinceShot>.22f)reload(); // never the signal pistol: see reload()
  advance(act==Reloading?dt*reloadRate:dt);
  {bool lit=now==flame&&sinceShot<.16f;boil=clamp(boil+(lit?dt/6.5f:-dt/(sinceShot>.3f?4.6f:9.f)));if(submerged>.4f)boil=mx(0,boil-dt);
   if(boil>=1&&!venting){venting=true;++vents;kickTurn.hit({.10f,.05f,.06f});}if(boil<.34f)venting=false;
@@ -154,7 +161,7 @@ static void tick(float dt){
  // when aiming, so the mark never leaves the middle.
  float a=aim*aim*(3-2*aim),r=run*run*(3-2*run);Pose G=pose[0];
  // Reloading lifts the work into view.
- lift.go(act==Reloading||(checks>0&&checks<1.25f)?1:0,checks>0?6.f:9.5f,.85f,dt);V3 hipAt=g.hip+g.show*lift.x,turnBy=g.hipTurn+g.showTurn*lift.x;
+ lift.go(act==Reloading||(signal_.u>=0&&signal_.u<.83f)||(checks>0&&checks<1.25f)?1:0,checks>0?6.f:9.5f,.85f,dt);V3 hipAt=g.hip+g.show*lift.x,turnBy=g.hipTurn+g.showTurn*lift.x;if(signal_.held){hipAt=hipAt+V3{-.030f,-.100f,-.095f}*lift.x;turnBy=turnBy+V3{.34f,.16f,.34f}*lift.x;}
  // Start low enough to see over the optic. Pivot up into the same firing
  // line as the sights. Keep the recorded reload, strike and draw tracks.
  float carry=(1-sm(.01f,.82f,lift.x))*(1-sm(.04f,.83f,run));

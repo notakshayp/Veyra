@@ -2,7 +2,7 @@
 // cave light, headlamp and muzzle flash as everything else on the island.
 uniform float canopyNear; // trees close by take most of the open sky
 in vec3 held,nrm,tng,sewn;in vec2 uv;in float flip_,sky_;out vec4 color;
-uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
+uniform sampler2D skinA,skinN,skinM,armSun;uniform vec4 armLens,sunX,sunY,sunZ;uniform int cloth;uniform vec4 ownInk;uniform vec4 kiln,marksOn,flashHeld,receiver[3],runeState,runeTime; // flash in the camera's space
 vec3 toWorld(vec3 v){return side*v.x+up*v.y-front*v.z;}
 float ownShade(vec3 p,vec3 n){
  vec4 q=vec4(p+n*.0022,1.);vec3 s=vec3(dot(sunX,q),dot(sunY,q),dot(sunZ,q))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;
@@ -20,6 +20,7 @@ void main(){
  vec3 base,N=normalize(nrm);float rough,metal,packed_=1.,blood=0.;
  if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
+  if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);
   // The needle is drawn where the pressure really is.
   vec3 q=(sewn-vec3(.064,.109,-.014))*1000.;vec3 d=vec3(dot(q,vec3(.9899,0.,.1415)),dot(q,vec3(-.0576,.9133,.4032)),dot(q,vec3(.1292,.4073,-.9041)));float r=length(d.xy);
   if(d.z>3.55&&r<18.6){float m=floor(uv.x)-10.;
@@ -88,7 +89,7 @@ void main(){
  if(blood<.5){
   float g1=lump(sewn*vec3(38.,44.,38.)),g2_=lump(sewn*vec3(151.,163.,151.)),g3=lump(sewn*vec3(610.,590.,610.)),l_=dot(base,vec3(.2126,.7152,.0722));
   float dust=smoothstep(.42,.78,g1*.6+g2_*.4)*(.35+.65*sat(toWorld(N).y*.7+.4));
-  base=mix(mix(vec3(l_),base,cloth==2?1.:.74),vec3(.115,.098,.074),dust*(cloth==2?.05:cloth>=3?.16:.13));metal*=1.-.35*dust;
+  base=mix(mix(vec3(l_),base,cloth==2||uv.x>21.9?1.:.74),vec3(.115,.098,.074),dust*(cloth==2?.05:cloth>=3?.16:.13));metal*=1.-.35*dust;
   if(cloth<2){rough=clamp(rough+.20*(g2_-.45)+.12*(g3-.5)+.16*dust+.05,.28,.97);base*=.82+.36*g3*(1.-metal*.6);}
   else if(cloth>=3){vec2 th=sewn.xy*1500.;float fade=1.-smoothstep(.35,1.2,max(fwidth(th.x),fwidth(th.y)));base*=1.+.26*fade*sin(th.x)*sin(th.y);rough=clamp(rough+.10,.62,1.);}
  }

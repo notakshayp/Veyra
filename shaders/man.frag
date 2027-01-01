@@ -1,6 +1,6 @@
 // Cloth, webbing, leather and skin in the light of the island.
 in vec3 world,nrm,tng,gone,cast_,sewn;in vec2 uv;in float flip_,shelter;out vec4 color;
-uniform sampler2D skinA,skinN,skinM;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: material slot + 1 for what is dyed; round the eyes the skin is left alone
+uniform sampler2D skinA,skinN,skinM;uniform vec4 ownInk;uniform vec4 manIs; // x: 0 the soldier's own pictures, 1 the weapon's, 2 dark glass. y: 1 for bare skin and eyes, z: material slot + 1 for what is dyed; round the eyes the skin is left alone
 vec3 sheen(vec3 R,float rough,vec3 dir,float open){
  float e=.06+rough*.9;vec3 zenith=ambient()*1.25,sky=mix(horizon(R),zenith,smoothstep(0.,.55,R.y)),ground=(dir*max(sun.y,0.)*.55*open+ambient())*vec3(.115,.110,.075);
  return mix(ground,mix(sky,ambient()*1.05,rough*.75),smoothstep(-e,e,R.y+.04));}
@@ -14,7 +14,7 @@ void main(){
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u); // resolve.frag follows him by this
  vec3 base,N=normalize(nrm);float rough,metal=0.,occ=1.;
  if(uv.x>9.5){
-  base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
+  base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);
  }else if(manIs.x>1.5){base=vec3(.012);rough=.09;}
  else{
   vec4 n4=texture(skinN,uv),a4=texture(skinA,uv);vec3 n;n.xy=n4.xy*2.-1.;n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=normalize(tng-N*dot(tng,N)),B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);

@@ -102,6 +102,19 @@ void main(){
    N=normalize(N+(d/max(length(d),.001))*(lip*.48-in_*.37));stain=max(stain,wet_);rough=mix(rough,.57+.22*fibers,wet_);}
  if(herdIs.y<.5)for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(59+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float r=length(d)/w.w,run=length(vec3(d.x,max(0.,d.y),d.z))/w.w+max(0.,-d.y)/w.w*.22,spot=lump(fit*vec3(88.,70.,88.)+float(i)*13.),drip=lump(fit*vec3(74.,7.,74.)+float(i)*3.);
    float a=sat(smoothstep(.30,.42,spot-.42*r+.24)+smoothstep(.52,.62,drip-.30*run+.16)*step(run,1.6)*step(d.y,.02))*(1.-smoothstep(1.2,1.9,min(r,run)));base=mix(base,vec3(.062,.0042,.0036),a*.93);stain=max(stain,a);rough=mix(rough,.73,a);} // what came from others
+ // Every round that went in has run down the cloth and spread: first round the
+ // holes, then the whole front of it, black where it is thick and red at the edge.
+ float soak=texelFetch(herd,ivec2(65,y),0).x;
+ if(soak>.01&&herdIs.x<.5){float body_=9.,run=0.;
+  for(int i=0;i<4;i++){vec4 w=texelFetch(herd,ivec2(43+i,y),0);if(w.w<=0.)break;vec3 d=fit-w.xyz;float side_=length(d.xz*vec2(1.,.66));
+   body_=min(body_,length(vec3(side_,max(0.,d.y)*1.5,max(0.,-d.y)*.72)));
+   run=max(run,smoothstep(.030+.13*soak,.01,side_)*step(d.y,.03)*smoothstep(-.14-1.05*soak,-.02-.50*soak,d.y));} // what runs down from each
+  float big=lump(fit*vec3(8.,6.,8.)+about.w*9.),mid_=lump(fit*vec3(27.,15.,27.)+about.z*5.),fine_=lump(fit*vec3(96.,31.,96.)),streak=lump(vec3(fit.x*58.,fit.y*3.4,fit.z*58.)+about.w*13.);
+  float reach=.045+.36*soak,edge=body_+.22*(big-.5)+.11*(mid_-.5)+.035*(fine_-.5);
+  float a=smoothstep(reach,reach*.80,edge),drip=run*smoothstep(.50,.60,streak*.72+mid_*.34),fleck=smoothstep(.70-.10*soak,.735-.10*soak,lump(fit*vec3(61.,52.,61.)+about.w*3.))*smoothstep(reach*2.6,reach,body_);
+  float all_=max(a,max(drip,fleck)),thick=sat(smoothstep(reach,0.,edge)*1.25+.45*(mid_-.5)+.30*drip);
+  vec3 red=mix(vec3(.098,.0052,.0042),vec3(.020,.0013,.0011),thick);
+  base=mix(base,red*(.72+.56*fine_),all_*(cloth?.965:.86));stain=max(stain,all_);rough=mix(rough,mix(.52,.24,thick),all_);}
  if(raw_>.01){float m=smoothstep(.02,.4,raw_);base=mix(base,mix(vec3(.085,.006,.006),vec3(.20,.075,.055),smoothstep(.60,.8,lump(fit*vec3(120.,55.,120.)))),m);float bone=smoothstep(.48,.75,raw_+.33*(lump(fit*68.)-.5));
   base=mix(base,vec3(.33,.205,.125),bone);rough=mix(rough,mix(.58,.74,bone),m);}
  // What the body is going through, read from the last column of its row.
@@ -142,7 +155,7 @@ void main(){
   }
   base*=mix(mix(.62,1.,cav),1.,hole_);
  }
- if(human_&&herdIs.x<.5){if(cloth){float y1=dot(base,vec3(.3,.59,.11));base=mix(mix(vec3(y1)*vec3(1.04,1.,.92),base,.60)*mix(.70,.50,smoothstep(.06,.30,y1)),base,hole_);}base*=1.;}
+ if(human_&&herdIs.x<.5){if(cloth){float y1=dot(base,vec3(.3,.59,.11));base=mix(mix(vec3(y1)*vec3(1.04,1.,.92),base,.60)*mix(.70,.50,smoothstep(.06,.30,y1)),base,max(hole_,.85*stain));}base*=1.;}
  if(human_){if(!cloth&&herdIs.x<.5)base*=mix(.74,1.,hole_);float top1=max(base.r,max(base.g,base.b)),most1=mix(cloth?.20:.30,.46,hole_);base*=min(1.,most1/max(top1,1e-4));}else base=min(base,vec3(.215));rough=clamp(rough,.15,1.);vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec3 dx=dFdx(N),dy=dFdy(N);rough=sqrt(sat(rough*rough+min(.18,.35*(dot(dx,dx)+dot(dy,dy)))));
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));w*=1.-stain;base*=mix(1.,cloth?.5:.78,w);rough=mix(rough,rough*(cloth?.82:.51)+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=dist>14.?3:5;

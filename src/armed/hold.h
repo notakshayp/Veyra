@@ -94,6 +94,19 @@ static void fit(int w){bar=&bars[w];Clasp&clasp=clasps[w];
  }
  if(getenv("CLASPSAY")){auto pt=[&](const char*n,V3 p){printf("clasp %d %-8s x %.3f y %.3f z %.3f off %.3f\n",w,n,p.x,p.y,p.z,guard(p));};pt("wrist",clasp.wrist);for(int k=0;k<5;k++){V3 a=clasp.wrist+q.turn((bind[F+k*3]-bind[H])*handSize);pt("root",a);for(int j=0;j<3;j++){V3 b=(j<2?bind[F+k*3+j+1]-bind[F+k*3+j]:(bind[F+k*3+2]-bind[F+k*3+1])*.85f)*handSize;a=a+clasp.finger[k*3+j].turn(b);pt("  joint",a);}}}
  clasp.ready=true;}
+// The left hand about something round, held by nothing but itself: see signal.h.
+static Clasp grasp(const Reach& h,const Clasp& rest_){
+ const int H=ArmL+Hand,F=ArmL+Finger;V3 f=unit(bind[F+6]-bind[H]),t=bind[F+3]-bind[F+12];t=unit(t-f*dot(t,f));V3 n=cross(f,t);
+ V3 T=unit(h.tip)*-1,D=unit(h.into-T*dot(h.into,T)),N=cross(D,T); // the thumb lies towards the near end
+ Clasp c;Q q=fromAxes(T,N,D)*fromAxes(t,n,f).back();c.hand=q;
+ c.wrist=h.at-N*(h.r+.011f)-D*.016f-q.turn((bind[F+6]-bind[H])*handSize);
+ const V3 thumb[]={h.at-D*(h.r+.017f)+T*.030f-N*.004f,h.at-D*(h.r+.011f)+T*.014f+N*.004f,h.at-D*(h.r+.002f)+T*.002f+N*(h.r+.004f)};
+ for(int k=0;k<5;k++){Q have=q;V3 joint=c.wrist+q.turn((bind[F+3*k]-bind[H])*handSize);
+  for(int j=0;j<3;j++){int b=F+3*k+j;V3 link=(j<2?bind[b+1]-bind[b]:(bind[b]-bind[b-1])*.85f)*handSize;
+   if(!k)have=arc(have.turn(link),thumb[j]-joint)*have;
+   else have=spin(T,-h.curl*(j==0?.60f+.06f*k:j==1?1.12f:.66f))*have;
+   c.finger[k*3+j]=have;joint=joint+have.turn(link);}}
+ float w=h.w;c.wrist=lerp(rest_.wrist,c.wrist,w);c.hand=slerp(rest_.hand,c.hand,w);for(int i=0;i<15;i++)c.finger[i]=slerp(rest_.finger[i],c.finger[i],w);c.ready=true;return c;}
 // ---- The two armholes, closed ---------------------------------------------------
 // Sleeves and trunk are drawn apart, in views of their own, and each was left
 // open where they part, as is the neck without its head. A shallow dome of cloth

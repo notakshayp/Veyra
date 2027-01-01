@@ -28,7 +28,7 @@ static int stageRows(){
   rowFor[i]={float(m),z.fresh?-1.f:float(lastRow[i]-1)};
   lastRow[i]=m+1;z.fresh=false;
   float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
-  {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];}
+  {float*w=o+64*4;for(int k=0;k<4;k++)w[k]=z.sh.fat[k];w[4]=goreLevel?z.soaking*(goreLevel==1?.5f:1.f):0;w[5]=w[6]=w[7]=0;}
   {float*w=o+63*4;bool ally=z.mind.friendId>=0;w[0]=z.frost;w[1]=z.char_;w[2]=z.venom;w[3]=z.acid+(ally?2:z.s==Piece||lost(z,Head)?4:z.s>=Falling?4:0);}
   float*x=o+bonesN*8;x[20]=z.tall;unsigned t=z.tint;x[0]=(z.shirt+.5f)/8.f;x[1]=(t>>8&255)/255.f;x[2]=(t>>16&255)/255.f;x[3]=float(i%17)/17;for(int k=0;k<4;k++){x[4+k*4]=goreLevel&&k<z.wounds?z.w[k].at.x:0;x[5+k*4]=goreLevel&&k<z.wounds?z.w[k].at.y:0;x[6+k*4]=goreLevel&&k<z.wounds?z.w[k].at.z:0;x[7+k*4]=goreLevel&&k<z.wounds?z.w[k].r+(goreLevel>=3?10:0):0;}
   {float*w=x+20;w[1]=z.skin.bald;w[2]=z.skin.hair;w[3]=z.skin.wear;const Shape&s=z.sh;const float v[28]={s.legs,s.trunk,s.neck,s.arms,s.shoulders,s.hips,s.head,s.deep,s.limb,s.belly,s.f[0],s.f[1],s.f[2],s.f[3],s.f[4],s.f[5],s.hipY,s.neckY,s.headY,s.shX,s.shY,s.shZ,s.thX,s.f[6],z.skin.tone[0],z.skin.tone[1],z.skin.tone[2],z.skin.rot};memcpy(x+24,v,sizeof v);w=x+52;w[0]=goreLevel?z.skin.mouth:0;w[1]=goreLevel?z.skin.hands:0;w[2]=z.skin.weave;w[3]=z.skin.dye;
@@ -70,4 +70,15 @@ static void draw(int list){
   glUniform4f(glGetUniformLocation(prog,"herdIs"),0,l>=2||list?1:0,w,human);glUniform4f(glGetUniformLocation(prog,"herdEye"),people[w].eye.x,people[w].eye.y,people[w].eye.z,0);if(L.ns)glDrawElementsInstanced(GL_TRIANGLES,L.ns,GL_UNSIGNED_INT,(void*)(size_t(L.first)*4),b.n);if(L.nh&&!(list>=2&&l==3)){glUniform4f(glGetUniformLocation(prog,"herdIs"),1,l>=2||list?1:0,w,human);glDrawElementsInstanced(GL_TRIANGLES,L.nh,GL_UNSIGNED_INT,(void*)(size_t(L.first+L.ns)*4),b.n);}}
  if(begun){glActiveTexture(GL_TEXTURE0);if(list==1)glDisable(GL_CLIP_DISTANCE0);}}
 static U program_(){return ready?prog:~0u;}
+// Their faces are kept from the picture, as in any footage that is given out.
+// The nearest heads, as the lens sees them: middle, half height, distance.
+constexpr int facesMost=20;float faces[facesMost*4];int facesN=0;
+void findFaces(){
+ facesN=0;if(!on||!foley::mission.load()||!shown_)return;auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),t=lensNow(),asp=width/float(height);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};
+ struct Seen{float d,x,y,r;};static Seen seen[most];int n=0;
+ for(auto&z:zed){if(z.s==Gone||z.s==Piece||z.mind.friendId>=0||lost(z,Head))continue;V3 c=z.b[Head].at({0,.045f*z.tall,.050f*z.tall})-eye;float d=dot(c,fr);if(d<.25f||d>42)continue;
+  float turned=dot(z.b[Head].q.turn({0,0,1}),unit(c))*-1,show=sm(-.62f,-.20f,turned);if(show<=0)continue; // the back of a head says nothing
+  float r=.168f*z.tall*mix(.6f,1.f,show)/(d*t),x=dot(c,sd)/(d*t*asp),y=dot(c,up_)/(d*t);if(absf(x)>1.2f||absf(y)>1.3f||r*height<5)continue;seen[n++]={d,x,y,r};}
+ int k=n<facesMost?n:facesMost;std::partial_sort(seen,seen+k,seen+n,[](const Seen&x,const Seen&y){return x.d<y.d;});
+ for(int i=0;i<k;i++){float*w=faces+i*4;w[0]=seen[i].x*.5f+.5f;w[1]=seen[i].y*.5f+.5f;w[2]=seen[i].r*.5f;w[3]=seen[i].d;}facesN=k;}
 }

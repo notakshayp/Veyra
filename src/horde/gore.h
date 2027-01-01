@@ -44,11 +44,12 @@ static void sever(Zed&z,int c,V3 d,float force){
  if(goreLevel>=3&&c!=Head){ // what the joint was made of
   for(int i=0;i<11;i++){Bit&q=bit(2,at_,d*any(.4f,4.2f)+V3{any(-2.f,2.f),any(.6f,3.6f),any(-2.f,2.f)}+z.v*.5f,any(.9f,1.9f),any(.007f,.022f));q.fall=9.8f;q.spin=any(-10,10);bool bone_=i%4==0;q.r=bone_?.36f:.105f;q.g=bone_?.28f:.009f;q.b=bone_?.20f:.008f;q.a=1;}
   armed::plume_(at_,unit(d+V3{any(-.4f,.4f),any(.1f,.7f),any(-.4f,.4f)}),any(.18f,.32f),any(.16f,.24f),{.055f,.005f,.004f},.72f);onGround(at_,.10f,any(.22f,.42f));}}
-static void burst(Zed&z,V3 d){if(goreLevel<2||lost(z,Head)||(goreLevel<3?armed::now!=3||dice.next()<.62f:armed::now==1&&dice.next()<.5f))return;V3 at_=headTop(z);sever(z,Head,d,0);spray(at_,d,2.2f,int(&z-zed));spray(at_,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.1f,int(&z-zed));
+static void burst(Zed&z,V3 d){if(goreLevel<2||lost(z,Head)||dice.next()>(goreLevel<3?armed::now==3?.38f:0.f:armed::now==3?z.away<9?.90f:.55f:armed::now==2?.45f:armed::now==1?.12f:armed::now==4?.18f:.32f))return;V3 at_=headTop(z);sever(z,Head,d,0);spray(at_,d,2.2f,int(&z-zed));spray(at_,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.1f,int(&z-zed));
  for(int i=0;i<16;i++){Bit&b=bit(2,at_,d*any(.5f,5)+V3{any(-3,3),any(.5f,4.5f),any(-3,3)},any(1,2.2f),any(.010f,.028f));b.fall=9.8f;b.spin=any(-11,11);bool bone_=i%3==0;b.r=bone_?.42f:.13f;b.g=bone_?.33f:.010f;b.b=bone_?.24f:.010f;b.a=1;}}
 static void hurt_(Zed&z,int b,V3 at_,V3 d,float left,bool){
  if(!goreLevel)return;
- stain(z,b,at_,any(.09f,.16f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));int c=b==LHand?LFore:b==RHand?RFore:b;bool limb=c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;if(!limb||goreLevel<2)return;z.worn[c]+=armed::harmNow*left*any(.8f,1.25f);if(z.worn[c]<(c>=LThigh?92.f:72.f)*(goreLevel>=3?.48f:1.f))return;sever(z,c,d,any(1.5f,4.f)*left);
+ stain(z,b,at_,any(.09f,.16f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));int c=b==LHand?LFore:b==RHand?RFore:b;bool limb=c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;if(!limb||goreLevel<2)return;z.worn[c]+=armed::harmNow*left*any(.8f,1.25f);if(z.worn[c]<(c>=LThigh?96.f:76.f)*(goreLevel>=3?1.75f:2.3f)*(z.body==Brute?1.6f:z.body==Stout?1.25f:1.f))return; // three or four rounds in the same place, or one shotgun close by
+ sever(z,c,d,any(1.5f,4.f)*left);
  if(c>=LThigh&&z.s>=Chase&&z.s<=Swipe&&z.crawl<=0){z.crawl=1;z.crawlFor=0;z.hp=mx(z.hp,70);z.pump=3;z.s=Chase;z.limp=0;}}
 // What enough rounds, or one shotgun close by, do to a trunk: it parts at the
 // waist, and the upper half goes where the shot sent it.
@@ -56,8 +57,8 @@ static void ruin(Zed&z,int b,V3 at_,V3 d,float left){
  if(goreLevel<3||b>=LThigh||b==Head||lost(z,Chest)||z.s==Piece)return;
  bool trunk=b<=Chest||b==LClav||b==RClav;if(!trunk)return;
  z.torn+=armed::harmNow*left*(armed::now==3&&z.away<9?3.0f:armed::now==2?1.25f:1.f);
- bool dead=z.hp<=0||z.s==Falling||z.s==Lying;if(!dead||z.torn<(z.body==Brute?430.f:z.body==Stout?250.f:168.f))return;
- V3 mid=z.b[Chest].p;if(z.cuts<2&&any(0,1)<.6f)sever(z,any(0,1)<.5f?LUp:RUp,unit(d+V3{any(-.8f,.8f),.4f,any(-.8f,.8f)}),any(2.f,4.5f));if(z.cuts>=3)z.cuts=2;
+ bool dead=z.hp<=0||z.s==Falling||z.s==Lying;if(!dead||z.torn<(z.body==Brute?980.f:z.body==Stout?620.f:430.f))return;
+ V3 mid=z.b[Chest].p;if(z.cuts<2&&any(0,1)<.3f)sever(z,any(0,1)<.5f?LUp:RUp,unit(d+V3{any(-.8f,.8f),.4f,any(-.8f,.8f)}),any(2.f,4.5f));if(z.cuts>=3)z.cuts=2;
  sound_(foley::Rip,mid,.85f,any(.70f,.88f));sound_(foley::Flesh,mid,.7f,.7f);
  loose_(z,Chest,RHand+1,d*(any(1.2f,2.4f)*(armed::now==3?1.7f:1.f))+V3{any(-.5f,.5f),any(.9f,2.0f),any(-.5f,.5f)}+z.v*.5f,V3{any(-1,1),any(-.4f,.4f),any(-1,1)}*any(1.5f,4.f));
  {int n=0;for(int i=0;i<z.cuts;i++)if(!(z.cut[i].from>Chest&&z.cut[i].to<=RHand+1))z.cut[n++]=z.cut[i];z.cuts=n;}
@@ -75,6 +76,7 @@ static void bled(float dt){ // necks and stumps go on for a while; what flew off
  
   if(z.s==Lying&&z.rest<dt*1.5f)onGround((z.b[Hips].p+z.b[Chest].p)*.5f,.12f,any(.24f,.47f));
   if(z.s>=Chase&&z.s<=Swipe&&(z.crawl>0||z.pump>0)&&size(z.b[Hips].p-z.trail)>(z.crawl>0?.18f:.55f)){z.trail=z.b[Hips].p;onGround(z.trail+V3{any(-.1f,.1f),0,any(-.1f,.1f)},z.crawl>0?any(.12f,.22f):any(.05f,.11f),z.crawl>0?.24f:0);}}
+ for(auto&z:zed)if(z.s!=Gone&&z.soaking<z.soak)z.soaking+=(z.soak-z.soaking+.03f)*mn(1,dt*1.5f);
  armed::stained=mx(0,armed::stained-dt/75);cam::blood=mx(0,cam::blood-dt/(9.f+14.f*cam::blood)*(1+2.5f*cam::wet));
  for(auto&q:pools){q.age+=dt;if(q.size<q.most)q.size+=(q.most-q.size+.02f)*dt*.22f;
   if(q.age<4&&q.n.y>.65f&&q.n.y<.995f&&q.size>.1f){

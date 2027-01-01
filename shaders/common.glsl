@@ -462,6 +462,11 @@ vec3 projectorFinish(vec3 p,float m,out float metal,out float rough){
  rough=clamp(rough+.27*(speck-.5)+.11*(patina-.5),.09,.96);
  return albedo;
 }
+// The signal pistol's enamel and its flares' caps, in the colour of their owner.
+vec3 ownFinish(vec3 p,float coat,vec3 ink,out float metal,out float rough){
+ float worn=.63*lump(p*62.)+.37*lump(p*119.+3.),grain=lump(p*485.),bare=coat*smoothstep(.73,.77,worn+.085*grain);
+ metal=.8*bare;rough=mix(mix(.58,.40,coat)+.16*(grain-.5),.45,bare);
+ return mix(ink*(.60+.40*smoothstep(.2,.6,worn)),vec3(.20,.19,.17),bare);}
 vec3 blackCamo(vec3 base,vec3 at){
  vec3 p=at+3.;p+=.030*(vec3(lump(p*26.),lump(p*26.+9.),lump(p*26.+21.))-.5);p*=vec3(.82,1.3,.82);
  float a=lump(p*8.5),b=lump(p*12.+17.),c=lump(p*19.+41.),w=.018;

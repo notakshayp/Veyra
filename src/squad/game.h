@@ -38,6 +38,10 @@ static bool point(V3 p){return within(p.x,4000)&&within(p.y,4096)&&within(p.z,40
 static bool rotation(Q q){return absf(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<.01f;}
 // Fixed-size wire records contain no pointers, native bools or model data.
 // The host selects the map, layout, objective, damage and infected state.
+// The signal pistol shares a byte with the quiet step: out, loaded, how many
+// spares, and how far the reload has come in sevenths.
+static Byte flareByte(const armed::Signal& s){return s.held?Byte(2|(s.loaded?4:0)|std::clamp(s.spare,0,3)<<3|(s.u<0?0:1+std::clamp(int(s.u*7),0,6))<<5):Byte(0);}
+static armed::Signal flareFrom(Byte b){armed::Signal s;s.held=b>>1&1;s.loaded=b>>2&1;s.spare=b>>3&3;int u=b>>5;s.u=u?(u-.5f)/7:-1;return s;}
 struct Soldier {
  V3 at;float yaw,pitch,eye,aim,run,shoulder,step,frame;
  Pose weapon;
@@ -123,7 +127,7 @@ struct Person{
    spark.r=21;spark.g=13;spark.b=6;spark.glow=1;}
   }
   if(present&&link.server&&s.footstep!=latest.footstep){
-   raid::footNoise(s.at,s.run>.3f,s.quiet);
+   raid::footNoise(s.at,s.run>.3f,s.quiet&1);
   }
   present=true;latest=s;updated=seconds();
  }
@@ -138,6 +142,7 @@ struct Person{
   if(old.gun==latest.gun)shown.weapon=armed::blend(old.weapon,latest.weapon,t);
   auto& s=shown;c.weapon=s.gun;
   Pose bones[52]{};armed::rigs[s.gun].sample(s.frame,bones);
+  {auto now_=flareFrom(latest.quiet);auto& a=c.actor;if(now_.u>=0&&a.sig.held&&a.sig.u>=0)now_.u=mn(now_.u+.07f,a.sig.u+dt/armed::signalTakes*(now_.u>a.sig.u?1.5f:.7f));a.sig=now_;a.ink=i;if(a.sig.held&&s.gun==1)a.sigHand=armed::signalPose(a.sig,bones,1);}
   c.actor.solve(dt,{s.gun,int(s.footstep&1),armed::Act(s.act),bool(s.air),true,
      s.at.x,s.at.z,s.yaw,s.pitch,s.at.y,s.eye,s.step,s.aim,s.run,s.shoulder,0,0,0,s.weapon,bones});
  }
@@ -151,7 +156,7 @@ static uint64_t stateSeq=0;
 static Soldier mine(){
  return {raid::me(),player.yaw,player.pitch,eyeHeight,armed::aim,armed::run,armed::shouldered,
   stride,armed::head_,armed::root,input.soldier.fire,U(foot),Byte(armed::now),Byte(armed::act),
-  Byte(airborne),Byte(keys['C']&&!keys[16])};
+  Byte(airborne),Byte(Byte(keys['C']&&!keys[16])|flareByte(armed::signal_))};
 }
 static V3 nearest(V3 at){
  V3 best=raid::me();float d=armed::dot(best-at,best-at);
@@ -257,7 +262,7 @@ static void command(int index,const Command& cmd,uint64_t seq){
   if(id>p.fired&&id==shot.id){p.fired=id;remoteShot(p,shot);}
  }
  if(p.signal!=cmd.signal){p.signal=cmd.signal;raid::signalPostAt(s.at);}
- if(p.flares!=cmd.flares){p.flares=cmd.flares;if(p.flaresSent<gifts::flaresEach){++p.flaresSent;gifts::sendFlare(s.at,s.yaw,index);}}
+ if(p.flares!=cmd.flares){p.flares=cmd.flares;if(p.flaresSent<gifts::flaresEach){++p.flaresSent;V3 d=gifts::flareWay(cmd.flares,s.yaw);gifts::sendFlare(V3{s.at.x,s.eye-.10f,s.at.z}+d*.6f,d,index);}}
 
 }
 static void broadcast(Type t,const void* data,int size){
@@ -429,7 +434,7 @@ static void enter(){
  gifts::fedElsewhere=link.server?[](int who,int gun,float share){auto& p=players[who&3];int full=armed::guns[gun].mag;p.ammo[gun]=std::max(p.ammo[gun],std::min(full,p.ammo[gun]+int(ceilf(full*share))));p.refed[gun]=seconds();}:nullptr;
  raid::visibleToGuest=link.server?guestCanSee:nullptr;
  raid::staredByGuest=link.server?[](V3 at){for(int i=1;i<4;i++)if(players[i].present&&gifts::party[i].hp>0){auto& s=players[i].latest;V3 d=at+V3{0,1.3f,0}-V3{s.at.x,s.eye,s.at.z};float l=armed::size(d);if(l<75&&armed::dot(d*(1/mx(.1f,l)),V3{sinf(s.yaw)*cosf(s.pitch),sinf(s.pitch),-cosf(s.yaw)*cosf(s.pitch)})>.77f)return true;}return false;}:nullptr;
- raid::askFlare=guest()?[]{++input.flares;}:nullptr;
+ raid::askFlare=guest()?[](V3 d){input.flares=gifts::flareCount(input.flares,d);}:nullptr;
  // Each player starts equipped so late arrivals can immediately defend themselves.
  for(bool& h:armed::have)h=true;
  armed::next_=0;armed::bring(true);armed::notifyShot=fire;

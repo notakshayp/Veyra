@@ -67,6 +67,18 @@ vec4 beads(vec2 a,float much,float seed,float slide,float t){
  return r;
 }
 uniform float comic; // a drawn look, for trying out
+uniform vec4 faces[20];uniform int facesN; // xy: where, z: half its height, w: how far off
+// A face is given back as a few coarse blocks that move with the head. Whatever
+// stands in front of it is left alone.
+float veiled(vec2 p,out vec3 hidden){
+ hidden=vec3(0.);float much=0.,mine=1e9,pz=-1.;
+ for(int i=0;i<facesN;i++){vec4 f=faces[i];vec2 d=(p-f.xy)*vec2(aspect,1.)/f.z;if(f.w>mine||abs(d.x)>1.15||abs(d.y)>1.15)continue;
+  float cells=mix(2.6,3.6,smoothstep(.02,.16,f.z)),inside_=0.;vec2 c=(floor(d*cells)+.5)/cells;c=clamp(c,-.9,.9);
+  inside_=step(dot(c*vec2(1.12,1.),c*vec2(1.12,1.)),1.);if(inside_<.5)continue;
+  if(pz<0.)pz=.150001/max(1.000015-(2.*texture(depthTex,p).r-1.),1e-7);if(pz<f.w-.42)continue;
+  float cell=f.z/cells,lod=max(0.,log2(cell/pixelY)*.96);vec2 q=f.xy+c*f.z*vec2(1./aspect,1.);
+  hidden=textureLod(sceneTex,clamp(q,.002,.998),lod).rgb;much=1.;mine=f.w;}
+ return much;}
 void main(){
  bool field=grade==5.,chest=body.w>.5;
  bool film=grade==6.,fuji=grade==8.,wide=grade==9.;
@@ -120,8 +132,10 @@ void main(){
  if(chest){ // good glass, but very wide: a thread of colour and a little softness, and only at the rim
   float k=r2*r2*lensIs.y;vec2 e=ray*k*.0036;if(k>.04){c.r+=world_(p+e).r-world_(p).r;c.b+=world_(p-e).b-world_(p).b;c=max(c,0.);}
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
+  if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
  }
+ else if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=over(h,p);}
  if(rain_.z>.01){ // a bead gathers the whole view upside down, bright at its foot
   vec3 in_=textureLod(sceneTex,clamp(.5-(p-.5)*.55+rain_.xy*.16,.002,.998),3.).rgb;c=mix(c,mix(c,in_,.42)*(1.+.55*sat(-rain_.y))+in_*.10,rain_.z*.75);c*=1.-.34*rain_.w*rain_.z*sat(.4+rain_.y);}
  if(field){

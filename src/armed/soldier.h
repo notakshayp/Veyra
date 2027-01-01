@@ -96,6 +96,7 @@ struct Driver{
  const Pose* pose;
 };
 struct Actor{
+ Signal sig;Reach sigHand;int ink=0; // the signal pistol, when it is out, and what the left hand does about it
  float claspIs=0;
  Plant plant[2];
  V3 anchor,anchorWas,vel,lead;float hipYaw=0,moving=0,back_=0,ground_=0,sink=0,phaseNow=0,airborne_=0,eyeLow=0,farHand=0;bool backward=false,turning=false,placed=false;int kind=0;U arrival=~0u;
@@ -124,7 +125,7 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
   float opening=sm(.17f,.48f,pickup);
   palm=palm+W.q.turn({.07f*opening,-.065f*opening,.045f*opening});cl*=1-opening;
  }
- Pose gun=W*pose[bars[now].bone];const Clasp&clasp=clasps[now];if(cl>0)hq=slerp(hq,gun.q*clasp.hand,cl);
+ Pose gun=W*pose[bars[now].bone];const bool feeding=!s&&sig.held&&now==1&&sigHand.w>0;const Clasp clasp=feeding?grasp(sigHand,clasps[now]):clasps[now];if(cl>0)hq=slerp(hq,gun.q*clasp.hand,cl);
  // Retarget the firing glove around the original knuckle anchor. The
  // source hand is longer and hangs across this model's bent wrist.
  if(s&&!side()&&now!=3&&claspIs>0){
@@ -370,6 +371,7 @@ static auto& airborne_=local.airborne_;
 static auto& fresh_=local.fresh_;
 static void step(float dt){
  if(!on)return;
+ local.sig=signal_;local.ink=signalInk;if(signal_.held){static Pose b[52];memcpy(b,pose,sizeof b);local.sigHand=signalPose(signal_,b,sinceShot);}
  local.solve(dt,{now,foot,act,airborne,false,player.x,player.z,player.yaw,player.pitch,feet,
   eyeHeight,stride,aim,run,shouldered,pickup,dip.x,lift.x,root,pose});
 }

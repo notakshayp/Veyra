@@ -189,7 +189,7 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
-namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
+namespace timber{static void plant();}namespace raid{static void draw(int);static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
  hollows::await();flight::survey();vault::rebuild();falls::rebuild();ridgeMap();waveMap();geologyMap();surf::chart();
@@ -513,6 +513,7 @@ auto&p=player;
   glUniform3f(glGetUniformLocation(post,"prevUp"),was[6],was[7],was[8]);
   glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?cam::open(opticalDT):easeTop<1?.20f:.5f));
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
+  horde::findFaces();glUniform1i(glGetUniformLocation(post,"facesN"),horde::facesN);if(horde::facesN)glUniform4fv(glGetUniformLocation(post,"faces[0]"),horde::facesN,horde::faces);
   if(worn())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
   quad(post);
   memcpy(prevCam,now,sizeof now);
