@@ -139,7 +139,14 @@ void use(U);
 static bool overCave(float x0,float z0,float x1,float z1){
  for(int i=0;i<2;i++){auto s=hollows::site[i];auto&e=hollows::extent[i];if(x1>s.x+e.u0-3&&x0<s.x+e.u1+3&&z1>s.z-e.t1-3&&z0<s.z-e.t0+3)return true;}return false;
 }
-static void shadowLand(float r){glBindVertexArray(landVA);use(overCave(player.x-r,player.z-r,player.x+r,player.z+r)?land:landSolid);glDrawElements(GL_TRIANGLES,shadowIndices,GL_UNSIGNED_INT,0);}
+// RAKT emits a Metal draw for each entry. Join adjacent index ranges
+// without changing triangle order or joining across a material boundary.
+static void terrainRun(std::vector<GLsizei>& counts,std::vector<const void*>& starts,const Block_& q){
+ size_t at=size_t(q.first)*sizeof(U);
+ if(!counts.empty()&&size_t(starts.back())+size_t(counts.back())*sizeof(U)==at)
+  counts.back()+=q.count;
+ else{starts.push_back((const void*)at);counts.push_back(q.count);}
+}
 // The part of the land a camera at the walker can see, near blocks first.
 static void drawLand(int pass){
  glBindVertexArray(landVA);
@@ -153,7 +160,7 @@ static void drawLand(int pass){
   if(len(cx,cz)>r+60&&(F<-r-(f>.5f?up:0)||S>mx(0,F)*hf/mx(.35f,e-f*vf)+r*(1+hf)))continue;
   if(surf::view[3]<.5f&&highest(p.x+ax+q.x0*s-s,p.z+az+q.z0*s-s,p.x+ax+q.x1*s+s,p.z+az+q.z1*s+s)<(pass==1?mirrorHeight-1.5f:-14.f))continue;
   bool holed=overCave(p.x+ax+(q.x0-2)*s,p.z+az+(q.z0-2)*s,p.x+ax+(q.x1+2)*s,p.z+az+(q.z1+2)*s);
-  (holed?holedN:drawN).push_back(q.count);(holed?holedAt:drawAt).push_back((const void*)(size_t(q.first)*4));
+  terrainRun(holed?holedN:drawN,holed?holedAt:drawAt,q);
  }
  if(drawN.size()){use(landSolid);glMultiDrawElements(GL_TRIANGLES,drawN.data(),GL_UNSIGNED_INT,drawAt.data(),(GLsizei)drawN.size());}
  if(holedN.size()){use(land);glMultiDrawElements(GL_TRIANGLES,holedN.data(),GL_UNSIGNED_INT,holedAt.data(),(GLsizei)holedN.size());}
@@ -216,6 +223,33 @@ void use(U id);
 #include "uplands.h"
 #include "flight.h"
 static int cascadeId;
+// Same indices and tessellation as the main view. Test whole terrain
+// blocks conservatively in XZ, even on overhangs and when looking down.
+static void shadowLand(float r){
+ glBindVertexArray(landVA);
+ use(overCave(player.x-r,player.z-r,player.x+r,player.z+r)?land:landSolid);
+ const bool lamp=cascadeId==3;
+ // The horizontal axis of shpos is independent of the height field.
+ const float *l=light::sunDir,*box=light::box[0];
+ float inv=1.f/mx(.0001f,len(l[2],l[0])),ax=l[2]*inv,az=-l[0]*inv;
+ drawN.clear();drawAt.clear();
+ for(const auto& q:blocks_){
+  if(q.first>=shadowIndices)break;
+  float s=.25f*(1<<q.level);
+  float x=(fl(player.x/s)+.5f*(q.x0+q.x1))*s;
+  float z=(fl(player.z/s)+.5f*(q.z0+q.z1))*s;
+  // One extra cell for the land.vert rim morph, plus rounding slack.
+  float halfX=(.5f*(q.x1-q.x0)+1)*s+.05f,halfZ=(.5f*(q.z1-q.z0)+1)*s+.05f;
+  if(lamp){
+   // torchOn stops at 38 m. Allow for the lamp offset and shadow filter.
+   float dx=mx(0,absf(x-player.x)-halfX),dz=mx(0,absf(z-player.z)-halfZ);
+   if(dx*dx+dz*dz>40.f*40.f)continue;
+  }else if(absf(ax*x+az*z-box[0])>box[3]+absf(ax)*halfX+absf(az)*halfZ)continue;
+  terrainRun(drawN,drawAt,q);
+ }
+ if(!drawN.empty())glMultiDrawElements(GL_TRIANGLES,drawN.data(),GL_UNSIGNED_INT,drawAt.data(),(GLsizei)drawN.size());
+}
+
 namespace timber{static void plant();}namespace raid{static void draw(int);static void dishes();static void prepare();static void hung(int);}namespace horde{static void draw(int);static void prepare();static U program_();extern float faces[];extern int facesN;void findFaces();extern float hurtNow[4],dreamNow[4],rakeNow[12];}namespace armed{namespace man{static void draw(int);static U program_();static bool casts();static bool whole=false;static float watch[3]={PI,2.6f,1.7f};}} // whole: he is watched from outside, from this angle, distance and height
 void replantCover();
 void uploadWorld(){
@@ -600,7 +634,7 @@ auto&p=player;
   glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?cam::open(opticalDT):easeTop<1?.20f:.5f));
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
   horde::findFaces();glUniform1i(glGetUniformLocation(post,"facesN"),horde::facesN);if(horde::facesN)glUniform4fv(glGetUniformLocation(post,"faces[0]"),horde::facesN,horde::faces);
-  if(worn()||views::active())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
+  if(worn()||views::active())cam::carry(opticalDT);cam::lens(post,cut);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
   float archive[4];archiveSettings(archive);glUniform4fv(glGetUniformLocation(post,"archive"),1,archive);
   quad(post);
   memcpy(prevCam,now,sizeof now);

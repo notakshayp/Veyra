@@ -286,6 +286,23 @@ static void tick(float dt){
   hip.p=hip.p+V3{-.21f*l.x*mount.weight*free,-.068f*turn,.026f*turn};
   hip.q=angles(-.175f*turn,.36f*l.x*free,-.85f*l.x*free)*hip.q;
   runP.p.y-=.052f*mount.motion;
+  // Carry across the chest. The wrists turn around the grip a little
+  // later than the shoulder. Let the existing run blend return to aim.
+  if(worn()&&!signal_.held&&r>.001f){
+   float travel=mn(1.25f,W)*mount.motion*(raid_soft()?.22f:1.f);
+   float swing=sinf(late-.34f)*w*travel;
+   float drift=clamp(l.x*2.8f,-.16f,.16f)*travel;
+   float impact=cosf(2*late-.48f)*w*travel;
+   float mass=side()?.73f:now==3?1.13f:1.f;
+   V3 pivot=runP.at({0,.028f,0});
+   Q rock=angles(.078f*mount.motion+.038f*impact,
+                 .106f*swing+.47f*drift,-.105f*swing-.66f*drift);
+   runP.p=pivot+rock.turn(runP.p-pivot)+
+    V3{(.026f*swing-.14f*drift)*mass,
+       (side()?.073f:.064f)*mount.motion+.013f*impact,
+       .023f*cosf(late)*travel*w};
+   runP.q=rock*runP.q;
+  }
  }
  hip=blend(hip,runP,r);
  Q face{0,1,0,0};Pose eyes;eyes.q=face;eyes.p=V3{0,0,-g.sightBack}-face.turn(g.sight);Pose D=blend(hip,eyes,a);D.p.y-=.007f*(float)sin(PI*a);D=Pose{{0,0,0},angles(0,0,(float)sin(PI*a)*-.025f)}*D;

@@ -25,7 +25,10 @@ static void carry(float dt){
  if(airborne){b.air=true;b.fall=mn(b.fall,lift_);}else if(b.air){b.air=false;float k=clamp(-b.fall*.09f,0.f,1.1f);b.y.v-=1.5f*k;b.roll.v+=.9f*k*wander(elapsed*3,9);b.lean.v+=.5f*k;b.fall=0;}
  // The shot reaches the chest a moment after it has reached the hands.
  if(armed::sinceShot<b.wasSince-.001f){b.due=.018f;b.power=armed::now==3?1.9f:armed::now==2?1.15f:armed::now==1?armed::signal_.held?1.5f:.62f:armed::now==4?.55f:.85f;}b.wasSince=armed::sinceShot;
- if(b.due>=0&&(b.due-=dt)<0){float k=b.power*(1-.35f*aimed);b.shot.v+=.62f*k*(.8f+.4f*wander(elapsed*37,2));b.shotX.v+=.34f*k*wander(elapsed*53,3);b.roll.v+=.42f*k*wander(elapsed*41,4);b.lean.v-=.16f*k;}
+ if(b.due>=0&&(b.due-=dt)<0){// The strap takes the kick after the hands. Attenuate it when braced.
+  float k=b.power*(1-.35f*aimed);
+  if(worn()&&!armed::raid_soft())k*=1.f+.54f*(1-aimed);
+  b.shot.v+=.62f*k*(.8f+.4f*wander(elapsed*37,2));b.shotX.v+=.34f*k*wander(elapsed*53,3);b.roll.v+=.42f*k*wander(elapsed*41,4);b.lean.v-=.16f*k;}
  // Breath, faster and deeper after effort, and the small corrections nobody
  // knows they are making.
  float work=armed::exertion;b.breath+=dt*(.24f+.34f*work)*(1+.14f*wander(elapsed*.21f,11));float lung=sinf(TAU*b.breath),lift=(lung+.28f*sinf(2*TAU*b.breath+.7f))*(.0021f+.0040f*work);
@@ -58,11 +61,21 @@ static void soil(){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,W,H,0,GL_RGBA,GL_UNSIGNED_BYTE,px.data());glActiveTexture(GL_TEXTURE0);
 }
-static void lens(U post){ // everything the last pass has to know about the glass
+static void lens(U post,bool cut){ // everything the last pass has to know about the glass
  bool on=worn();if(on&&!dirtT)soil();static armed::V3 was;armed::V3 at=armed::root.at({0,0,-.35f});armed::V3 d=at-was;was=at;if(armed::size(d)>.25f)d={};float z=armed::armZoom(),dep=.55f;
  auto u4=[&](const char*n,float a,float b,float c,float e){glUniform4f(glGetUniformLocation(post,n),a,b,c,e);};
  const bool rig=views::active()&&!on;
  u4("mount",rig?views::curve():0,rig?views::rig().soft:0,rig?1.f:0,rig?views::rig().motion:0);
+ // The world reprojection knows the eye rotation, but the sensor also
+ // travels relative to the eye. Integrate its own travel into that shutter.
+ static float lastX,lastY,lastRoll;
+ static bool active=false;
+ static U arrival=~0u;
+ float k=on&&active&&!cut&&arrival==cameraArrival&&!armed::raid_soft()?
+   (1-.72f*armed::aim)*mn(1,loose()):0.f;
+ u4("strapDelta",clamp(x-lastX,-.014f,.014f)*k,clamp(y-lastY,-.014f,.014f)*k,
+    clamp(roll-lastRoll,-.032f,.032f)*k,0);
+ active=on;arrival=cameraArrival;lastX=x;lastY=y;lastRoll=roll;
  u4("body",roll,x,y,on);u4("glass",blood,wet,seed,fmodf(elapsed,600));glUniform2f(glGetUniformLocation(post,"jelly"),clamp(b_.spin*.0085f,-.040f,.040f)*mn(1,loose()),shock*mn(1,loose()));
  {float a_,b_1,c_;bend(a_,b_1,c_);u4("bent",a_,b_1,c_,dial[Soft]);}u4("lensIs",dial[Flare],dial[Fringe],dial[Rim],zoom);u4("sensor",dial[Grease],dial[Glow],dial[Contrast],dial[Tone]);
  {float w=clamp((dial[White]-6500)/3000,-1.f,1.f);glUniform4f(glGetUniformLocation(post,"balance"),1+.135f*w,1+.012f*w,1-.150f*w,dial[Expose]);}

@@ -5,6 +5,7 @@ uniform vec3 prevFront,prevSide,prevUp;
 uniform float shutter,compensation;uniform vec4 rake[3];
 uniform vec4 archive;
 uniform vec4 dream; // x: the island is showing something, y: out of breath, z: running, w: seconds
+uniform vec4 strapDelta;
 uniform vec4 body;  // the camera on the chest. x: roll, y z: how far it has shifted, w: worn at all
 uniform vec4 bent;    // xyz: the curve of the lens from the middle outwards, w: soft edges
 uniform vec4 lensIs;  // x: flare, y: colour fringes, z: dark corners, w: how far the body leans in
@@ -137,7 +138,8 @@ void main(){
   p+=w*vec2(sin(q.y*5.+t*.9)+.6*sin(q.y*11.-t*1.3+q.x*4.),cos(q.x*4.+t*.7)+.5*sin(q.x*9.+t*1.1))*.0062;p=mix(p,.5+ray*(.965+.012*sin(t*.8)),w);p=clamp(p,.002,.998);
  }
  bool nearLens=mount.y>.001&&armOn>.5;
- vec3 base=chest?crisp(p):nearLens?world_(p):scene(p);vec4 gun_=vec4(0.);if(chest||nearLens)gun_=armNear(p); // laid over at the end, once
+ vec4 meterEV=texelFetch(exposureTex,ivec2(0),0);
+ vec4 gun_=vec4(0.);if(chest||nearLens)gun_=armNear(p); // laid over at the end, once
 
  // Camera motion blur. Re-project this pixel's view ray through last
  // frame's camera. Rotation alone needs no depth and moves everything.
@@ -146,11 +148,20 @@ void main(){
  float zf=dot(dir,prevFront);
  vec2 then=vec2(dot(dir,prevSide)/(aspect*lens),dot(dir,prevUp)/lens)/max(zf,.01);
  vec2 vel=(ndc-then)*.5*shutter;
+ if(chest){
+  vec2 travel=strapDelta.xy+strapDelta.z*vec2(-plane.y,plane.x);
+  vel-=shutter*travel/vec2(aspect,1.);
+ }
  // Running throws the edges of the view outward; the middle stays readable.
  vel+=ray*dot(ray,ray)*.014*dream.z;if(chest)vel*=.70+.95*r2; // what is at the rim crosses more of the glass
  float span=length(vel/px);
+ // Motion replaces the sharp sample completely. Only cave metering
+ // and the wide/field color offsets need both samples during a pan.
+ bool moving_=span>.75&&zf>.5&&comic<.5;
+ vec3 base=vec3(0.);
+ if(!moving_||field||wide||meterEV.a>1.)base=chest?crisp(p):nearLens?world_(p):scene(p);
  vec3 c=base;
- if(span>.75&&zf>.5&&comic<.5){
+ if(moving_){
   vel*=min(1.,34.*pixelX/max(length(vel),1e-6));
   // Only the world smears. The gun moves with the head and stays sharp.
   vec3 sum=world_(p);
@@ -211,7 +222,7 @@ void main(){
  if(!chest)c+=bloom*(film||wide?.16:.1)+veil*.018;
  else{ // Light spills over a small sensor: a tight glare, a soft halo, a breath of haze.
   // Only what is too bright for it spills, so shadows and middle tones stay clean.
-  float ex=exp2(texelFetch(exposureTex,ivec2(0),0).r+balance.w)*1.72,cut=mix(1.55,.80,1.-daylight());vec3 g1=textureLod(sceneTex,p,1.).rgb,g3=textureLod(sceneTex,p,3.).rgb,g5=textureLod(sceneTex,p,5.).rgb,g7=textureLod(sceneTex,p,7.).rgb;
+  float ex=exp2(meterEV.r+balance.w)*1.72,cut=mix(1.55,.80,1.-daylight());vec3 g1=textureLod(sceneTex,p,1.).rgb,g3=textureLod(sceneTex,p,3.).rgb,g5=textureLod(sceneTex,p,5.).rgb,g7=textureLod(sceneTex,p,7.).rgb;
   #define SPILL(v,t) max((v)*ex-(t),0.)
   vec3 tight=SPILL(g1,cut*1.3)*.07+SPILL(g2,cut*1.2)*.09,halo=SPILL(g3,cut)*.07+SPILL(g4,cut)*.07,haze=SPILL(g5,cut)*.04+SPILL(g6,cut)*.03;
   c+=min(tight+halo+haze,vec3(5.))*sensor.y/ex;
@@ -268,7 +279,7 @@ void main(){
   c+=vec3(.056,.024,.013)*min(shoulder,1.35)*smoothstep(.28,1.5,luminance(g2));
  }
  if(fuji)c+=vec3(1.,.36,.12)*luminance(max(g4-1.4,0.))*.045;
- vec4 meterEV=texelFetch(exposureTex,ivec2(0),0);
+
  float stops=meterEV.r+compensation+(chest?balance.w:0.);
  float cave=sat(meterEV.a-1.);
  if(cave>0.){
