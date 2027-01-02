@@ -66,7 +66,9 @@ static bool signalOut(){return signalNext;}
 static void signalAway(){if(!signal_.held&&!signalNext)return;next_=signalBack;signalNext=false;signal_.u=-1;if(act!=Hiding){play({guns[now].hide},Hiding,.05f);sound(3,.30f);}}
 static bool signalDraw(int left){if(!on||!signalReady||!there(1)||left<1||grabbing())return false;
  signalBack=act==Hiding?next_:now;next_=1;signalNext=true;signalAfter=0;wantFire=pulled=false;signalLeft=left;if(act!=Hiding){play({guns[now].hide},Hiding,.05f);sound(3,.30f);}return true;}
-static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
+// The support wrist travels farther on the pistol wind-up. Give it
+// two extra frames of blend at 60 Hz without delaying contact.
+static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,side()?.155f:.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
  if(yes==on)return;if(yes&&!loaded)return;on=yes;signalReset();
  workAt=workTurn=Spring3{};snag={};shoulderLag={};sideGuard=contact=closeTo=0;

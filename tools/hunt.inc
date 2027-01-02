@@ -133,6 +133,17 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  }
  memcpy(cam::dial,saved,sizeof saved);
  expect(ok,"all body camera presets round trip and preserve movement");
+ cam::resetDials();
+ expect(cam::lookNow()==cam::defaultLook && cam::dial[cam::Sway]==1.2f &&
+  cam::dial[cam::Free]==1.7f && cam::dial[cam::Weight]==2 && cam::dial[cam::Fov]==125,
+  "camera reset restores the 125 degree lens and all three handling dials");
+ memcpy(cam::dial,saved,sizeof saved);
+ int overlay=cam::overlay;cam::overlay=cam::Footage;
+ cycle(RowOverlay,-1);bool off=cam::overlay==cam::Off;
+ cycle(RowOverlay,1);
+ expect(off&&cam::overlay==cam::Footage&&memcmp(saved,cam::dial,sizeof saved)==0,
+  "recording overlay wraps independently of handling and optics");
+ cam::overlay=overlay;
 }
 {
  RNG audit{414};bool ok=true;

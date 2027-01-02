@@ -44,7 +44,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.65.0"
+#define VEYRA_VERSION "0.66.0"
 static bool denoise=true;
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
@@ -60,10 +60,13 @@ static const Knob knob[Dials]={{"Body movement",0,2,.1f,Percent},{"Free aim",0,2
  {"Field of view",80,125,1,Degrees},{"Fisheye",0,2,.05f,Percent},{"Lens flare",0,2,.1f,Percent},{"Glow",0,2,.1f,Percent},{"Colour fringes",0,2,.1f,Percent},{"Dark corners",0,2,.1f,Percent},{"Soft edges",0,2,.1f,Percent},{"Dirt on the glass",0,2,.1f,Percent},
  {"Resolution",.7f,1.4f,.05f,Percent},{"Sharpness",0,2,.1f,Percent},{"Exposure",-2,2,.1f,Stops},{"Slow auto exposure",0,2,.1f,Percent},{"Shutter speed",0,8,1,Speed},{"Film grain",0,2,.1f,Percent},{"Contrast",.5f,1.5f,.05f,Percent},{"Colour",0,2,.05f,Percent},{"White balance",3500,9500,100,Kelvin},{"Signal glitches",0,2,.1f,Percent},{"Static and blocks",0,2,.1f,Percent}};
 static const int speeds[9]={30,48,60,90,125,180,250,500,1000};
-constexpr int Looks=7, defaultLook=1;
-static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","Sprint 60","Clean","Cinema","Raw body camera","Your own"};
+constexpr int Looks=8, defaultLook=7;
+enum Overlay {Footage,Classic,Off,OverlayCount};
+static int overlay=Footage;
+static const char*const overlayName[OverlayCount]={"Footage","Classic","Off"};
+static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","Sprint 60","Clean","Cinema","Raw body camera","Veyra 125","Your own"};
 // The first three belong to the body and are left alone by a change of look.
-static const float look_[Looks][Dials]={
+static constexpr float look_[Looks][Dials]={
  {1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f}, // as the owner set it, 31 December 2026
  // Optical changes only. Preserve the player's control and comfort settings.
  {1,1,1, 109,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0},
@@ -71,15 +74,18 @@ static const float look_[Looks][Dials]={
  {1,1,1, 100,.65f,.3f,.4f,0,.5f,0,0, .85f,.9f,0,.6f,6,.6f,1.0f,.95f,6500,0,0},
  {1,1,1, 96,.4f,.4f,.5f,0,.3f,0,0, 1.05f,1,0,.5f,6,0,1,1,6500,0,0},
  {1,1,1, 95,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
- {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1}};
-static float dial[Dials]={1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f};
+ {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1},
+ {1.2f,1.7f,2, 125,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0}};
+static float dial[Dials];
+static void resetDials(){for(int i=0;i<Dials;i++)dial[i]=look_[defaultLook][i];}
+static const bool initialized=[](){resetDials();return true;}();
 static int lookNow(){for(int k=0;k<Looks;k++){bool same=true;for(int i=Fov;i<Dials;i++)same&=absf(dial[i]-look_[k][i])<knob[i].step*.3f;if(same)return k;}return Looks;}
 static void wear(int k){for(int i=Fov;i<Dials;i++)dial[i]=look_[k][i];}
 static float snap(int i,float v){auto&k=knob[i];return clamp(k.lo+fl((v-k.lo)/k.step+.5f)*k.step,k.lo,k.hi);}
 static void say(int i,char*a){auto&k=knob[i];float v=dial[i];if(k.unit==Percent)sprintf(a,"%d%%",int(v*100+.5f));else if(k.unit==Degrees)sprintf(a,"%d\xC2\xB0",int(v+.5f));else if(k.unit==Kelvin)sprintf(a,"%d K",int(v+.5f));else if(k.unit==Speed)sprintf(a,"1/%d",speeds[int(v+.5f)]);else sprintf(a,absf(v)<.05f?"0":"%+.1f",v);}
 static float open(float dt){return dt>1e-4f?mn(1.6f,1/(speeds[int(clamp(dial[Shutter],0,8)+.5f)]*dt)):0;} // the share of a frame the shutter stays open
 static float zoom=0,freeX=0,freeY=0; // how far the gun points away from where the chest does, in radians
-static bool wanted=false;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
+static bool wanted=true;static float blood=0,wet=0,fuzz=0,seed=3,roll=0,x=0,y=0,shock=0,haste=0;}
 inline float coveAt(float x,float z,float more=0){return seed==paleKey?sm(coveR+2.5f+more,coveR+more,len(x-coveX,z-coveZ)):0;}
 inline float noise(float x,float z,U k=0){
  int a=fl(x),b=fl(z);x-=a;z-=b;x=x*x*(3-2*x);z=z*z*(3-2*z);

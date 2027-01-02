@@ -18,14 +18,53 @@ static void drawStrip(){
  if(raid::beamUp>.02f){armed::V3 d=raid::pad-raid::me();tick(atan2(d.x,-d.z),9,1.8f,{.95f,.20f,.13f,1});}
  rule(cx,y-6,cx,y-.5f,2.9f,{0,0,0,.36f});rule(cx,y-5.4f,cx,y-1,1.3f,cream);
 }
+// A camera export carries a small device stamp. Keep each character on
+// its own cell so the digits stay still as the time rolls over.
+static void recorderStamp(){
+ if(!worn()||cam::overlay==cam::Off||raid::droneOn||raid::loose.on)return;
+ if(!raid::recordStart){
+  time_t now=time(nullptr);
+  raid::recordStart=now-now%86400+time_t(player.hour*3600+.5)-time_t(raid::recordSeconds);
+ }
+ time_t at=raid::recordStart+time_t(raid::recordSeconds);
+ auto utc=gmtime(&at);if(!utc)return;
+ char t[32];Color white={.99f,.99f,.97f,.97f};
+ if(cam::overlay==cam::Classic){
+  strftime(t,sizeof t,"%Y-%m-%d  %H:%M:%S",utc);
+  Type a=sans(1,.9f);a.halo=7;a.around={0,0,0,.88f};
+  type(ux-34,44,t,14,white,a);type(ux-34,63,"BODY 04   TIDE STATION",12,fade(white,.86f),a);
+  if(fmodf(elapsed,1.6f)<1.05f)disc(39,39,4.6f,{.92f,.13f,.10f,.88f});
+  a.align=0;type(51,44,"REC",14,white,a);return;
+ }
+ strftime(t,sizeof t,"%Y-%m-%d T%H:%M:%SZ",utc);
+ float scale=clamp(uy/768.f,.90f,1.22f);
+ float right=ux-22*scale,y=21*scale;
+ Type a=sans(.5f);a.halo=5.6f;a.around={0,0,0,.95f};
+ float cell=10.7f*scale,size=17*scale,end=right-40*scale;
+ float start=end-cell*strlen(t);
+ for(int i=0;t[i];i++){
+  if(t[i]==' ')continue;
+  char ch[2]={t[i],0};
+  type(start+(i+.5f)*cell,y+13*scale,ch,size,white,a);
+ }
+ // Fit the wider letters of the device name between the same margins.
+ char device[32];snprintf(device,sizeof device,"VEYRA BODY 4  V%06u",paleKey+U(gifts::local));
+ a.align=0;a.track=(end-start-measure(device,size))/(strlen(device)-1);
+ type(start,y+32*scale,device,size,white,a);
+ // Paired amber strokes form a split V beside the serial.
+ auto stroke=[&](float x,float h,float u,float v,float weight,Color c){
+  rule(right+x*scale,y+h*scale,right+u*scale,y+v*scale,weight*scale,c);
+ };
+ for(int i=0;i<2;i++){
+  Color c=i?Color{1,.79f,.12f,.97f}:Color{0,0,0,.82f};
+  float width=i?2.2f:3.5f;
+  stroke(-32,4,-17,30,width,c);stroke(-17,30,-2,4,width,c);
+  stroke(-22,4,-17,13,width,c);stroke(-17,13,-12,4,width,c);
+ }
+}
 static void drawCombat(){
  veilA=1;shiftX=shiftY=0;
- if(worn()){ // what such a camera writes over its own picture
-  static char day[16]={};if(!day[0]){time_t now=time(nullptr);strftime(day,sizeof day,"%Y-%m-%d",localtime(&now));}
-  static float began=-1;static int wasRun=0;if(began<0||horde::killed<wasRun)began=elapsed;wasRun=horde::killed;int s=(int(player.hour*60)*60+int(elapsed-began))%86400;char t[64];Type a=sans(1,.9f);a.halo=7;a.around={0,0,0,.88f};Color ink{.97f,.98f,.96f,.96f};
-  snprintf(t,sizeof t,"%s  %02d:%02d:%02d",day,s/3600,s/60%60,s%60);type(ux-34,44,t,14,ink,a);type(ux-34,63,"BODY 04   TIDE STATION",12,{ink.r,ink.g,ink.b,.86f},a);
-  if(fmodf(elapsed,1.6f)<1.05f)disc(39,39,4.6f,{.92f,.13f,.10f,.88f});Type b=sans(0,.9f);b.halo=7;b.around=a.around;type(51,44,"REC",14,ink,b);
- }
+ recorderStamp();
 #ifdef COUNTING
  if(!strcmp(trial::off,"icon")){box(-20,-20,ux+40,uy+40,0,{0,0,0,1});float s_=uy*.98f;auto&m=put(13,(ux-s_)*.5f,(uy-s_)*.5f,s_,s_,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=7.3f;m.a=.8f;return;}
  if(!strcmp(trial::off,"runes")){for(int o=0;o<gifts::Count+gifts::Fusions;o++){int c=o%11,r=o/11;drawMark(o,1,o>=gifts::Count?4:int(gifts::cards[o].gate),ux*(.055f+.089f*c),uy*(.075f+.163f*r),uy*.088f,1,1,0);}return;}

@@ -129,7 +129,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowDenoise,RowSpatial,RowWild,RowMount,RowWorn,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
+ RowMode,RowBlur,RowDenoise,RowSpatial,RowWild,RowMount,RowWorn,RowOverlay,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
  RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
  RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+12,rowCount};
 static bool hordeOn();
@@ -164,7 +164,7 @@ static void writePrefs(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".prefs",tmp=to+".new";FILE*f=fopen(tmp.c_str(),"wb");if(!f)return;
  fprintf(f,"veyra 1\nguns %.3f\nhorde %.3f\nradio %.3f\nplace %.3f\ntalk %.3f\nsubtitles %d\nstats %d\naim %.3f\ninvert %d\nmic %d\nhard %d\nsize %d\nsky %d\nfriendly %d\n",
   foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),talkVolume.load(),subtitleSize,stats,aimSpeed,int(invertLook),talkWanted,rules::wanted.hard,rules::wanted.size,rules::wanted.sky,rules::wanted.friendly);
- fprintf(f,"mount %d\n",views::selected);
+ fprintf(f,"mount %d\noverlay %d\n",views::selected,cam::overlay);
  fprintf(f,"quality %d\nmetalfx %d\ngrade %d\n",player.quality,int(wantSpatial),player.grade);
  for(int i=0;i<bindsN;i++)fprintf(f,"key%d %d\n",i,binds[i].key);
  bool ok=!ferror(f);if(!fclose(f)&&ok)rename(tmp.c_str(),to.c_str());
@@ -177,6 +177,7 @@ static void readPrefs(){
   if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
   else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
   else if(s=="metalfx")wantSpatial=k==1;
+  else if(s=="overlay"){if(k==v&&k>=0&&k<cam::OverlayCount)cam::overlay=k;}
   else if(s=="mount"){if(k==v&&k>=0&&k<views::count)views::selected=k;}
   else if(s=="grade"){if(v==k&&k>=0&&k<looks)player.grade=k;}
   else if(s=="quality"){if(k==v&&k>=0&&k<budgetCount)player.quality=k;}
@@ -192,13 +193,13 @@ static void writeChoices(){
 }
 // How the body camera is set up, apart from the rest: one number for each part.
 static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".lens").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
-static void readDials(){cam::wear(cam::defaultLook);if(!savePath||!*savePath)return;
+static void readDials(){cam::resetDials();if(!savePath||!*savePath)return;
  if(FILE*f=fopen((std::string(savePath)+".lens").c_str(),"rb")){float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=cam::knob[i].lo-.001f&&v[i]<=cam::knob[i].hi+.001f)cam::dial[i]=v[i];fclose(f);return;}
  // Set in 0.41: how it moves is kept, how it looked is not.
  if(FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb")){float v[4];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<3;i++)if(v[i+1]>=0&&v[i+1]<=2)cam::dial[i]=v[i+1];fclose(f);}}
 static void(*toClipboard)(const char*)=nullptr; // belongs to the platform
 static float dialsCopied=-9;
-static std::string dialsText(){std::string t=std::string("Veyra camera: ")+cam::lookName[cam::lookNow()]+"\n";char a[96],v[32];for(int i=0;i<cam::Dials;i++){cam::say(i,v);snprintf(a,sizeof a,"%s %s\n",cam::knob[i].name,v);t+=a;}return t;}
+static std::string dialsText(){std::string t=std::string("Veyra camera: ")+cam::lookName[cam::lookNow()]+"\n"+views::rig().name+"\nOverlay "+cam::overlayName[cam::overlay]+"\n";char a[96],v[32];for(int i=0;i<cam::Dials;i++){cam::say(i,v);snprintf(a,sizeof a,"%s %s\n",cam::knob[i].name,v);t+=a;}return t;}
 static void readChoices(){
  readPrefs();
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
@@ -274,7 +275,7 @@ static const std::vector<int>& rowsOf(int k){
   after={RowAgain,RowMission,RowHorde},fight={RowWalk,RowSettings,RowPhoto,RowHorde};
  static std::vector<int> list[worldsShown+1];
  if(k==PageCamera||k==PageLens||k==PagePicture){static std::vector<int> r[3];if(r[0].empty()){
-   r[0]={RowCamLook,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
+   r[0]={RowCamLook,RowOverlay,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
    for(int i=cam::Fov;i<cam::Detail;i++)r[1].push_back(RowTune+i);for(int i=cam::Detail;i<cam::Dials;i++)r[2].push_back(RowTune+i);r[1].push_back(RowBack);r[2].push_back(RowBack);}return r[k-PageCamera];}
  if(k==PageName)return naming;if(k==PageFallen)return after;if(k==PagePause)return hordeOn()?fight:pause;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
@@ -485,7 +486,7 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){views::selected=0;p.grade=0;p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=denoise=true;stats=0;writeDials();}
+ if(tab==TabPicture){views::selected=views::defaultMount;p.grade=0;p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=true;cam::overlay=cam::Footage;cam::resetDials();smear=denoise=true;stats=0;writeDials();}
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -515,6 +516,7 @@ void cycle(int i,int d){
   p.yaw+=cam::freeX;p.pitch=clamp(p.pitch+cam::freeY,-1.48f,1.48f);
   cam::freeX=cam::freeY=0;cam::b_={};light::fresh=true;writePrefs();
   if(!menu){if(raid::on)views::labelTime=1.65f;else{announce(views::rig().name);ttl=1.4f;}}return;}
+ case RowOverlay:cam::overlay=(cam::overlay+cam::OverlayCount+d)%cam::OverlayCount;writePrefs();return;
  case RowWorn:cam::wanted=!cam::wanted;writeChoices();if(!menu)announce(cam::wanted?"Body camera":"Clear view");break;
  case RowWild:wildWanted=!wildWanted;writeChoices();if(raid::on)announce("From the next landing on");break;
  case RowMotion:calmPaper=!calmPaper;raid::lowMotion=calmPaper;writeChoices();break;
@@ -546,7 +548,10 @@ void cycle(int i,int d){
  case RowAimSpeed:aimSpeed=mn(2,mx(.2f,aimSpeed+d*.05f));writePrefs();break;
  case RowInvert:invertLook=!invertLook;writePrefs();break;
  case RowResetTab:resetTab();return;
- case RowTuneReset:cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;writeDials();return;
+ case RowTuneReset:
+  cam::resetDials();cam::overlay=cam::Footage;cam::wanted=true;
+  if(views::selected!=views::defaultMount)cycle(RowMount,views::defaultMount-views::selected);
+  writeDials();writeChoices();return;
  case RowTuneCopy:if(toClipboard)toClipboard(dialsText().c_str());dialsCopied=elapsed;return;
  case RowCamLook:{int n=cam::lookNow();n=n==cam::Looks?(d>0?0:cam::Looks-1):(n+d+cam::Looks)%cam::Looks;cam::wear(n);if(!cam::wanted){cam::wanted=true;writeChoices();}writeDials();return;}
  case RowCamLens:turnTo(PageLens);return;

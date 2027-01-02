@@ -109,7 +109,8 @@ static const char* helpOf(int i){
  case RowColour:return cam::wanted?"Switch Lens mode to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
  case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
- case RowMount:return "Press [ from Field chest for Port glass. Views 17 to 24 follow you.";
+ case RowMount:return "Port glass is the default. Views 17 to 24 follow you.";
+ case RowOverlay:return "Footage stamps the time and camera ID. Classic adds a blinking REC light.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
  case RowTune+cam::Fov:return "Field of view for Body camera. Clear uses the selected camera position.";
@@ -181,6 +182,7 @@ static const char* valueOf(int i,char*a){
  case RowDenoise:return denoise?"On":"Off";
  case RowBlur:return smear?"On":"Off";
  case RowMount:return views::rig().name;
+ case RowOverlay:return cam::overlayName[cam::overlay];
  case RowWorn:return cam::wanted?"Body camera":"Clear";
  case RowComic:return comicWanted>0?"Anime":"Realistic";
  case RowRig:return "";
@@ -262,6 +264,7 @@ static const char* labelOf(int i,bool band){
  if(i==RowMount)return "Camera position";
  if(i==RowTune+cam::Fov&&page==PageSettings)return "Bodycam field of view";
  if(i==RowWorn)return "Lens mode";
+ if(i==RowOverlay)return "Recording overlay";
  if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";
  if(i==RowRig)return "Advanced camera";
  if(i==RowCamLook)return "Bodycam preset";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";

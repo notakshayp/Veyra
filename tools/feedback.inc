@@ -24,7 +24,18 @@
    { // every number of the camera, and what a look is
     bool fits=true;for(int k=0;k<cam::Looks;k++)for(int i=0;i<cam::Dials;i++)fits&=cam::look_[k][i]>=cam::knob[i].lo-1e-4f&&cam::look_[k][i]<=cam::knob[i].hi+1e-4f&&absf(cam::snap(i,cam::look_[k][i])-cam::look_[k][i])<cam::knob[i].step*.3f;say_(fits,"every look can be reached with its sliders");
     float keep[cam::Dials];memcpy(keep,cam::dial,sizeof keep);bool named=true;for(int k=0;k<cam::Looks;k++){cam::wear(k);named&=cam::lookNow()==k;}cam::dial[cam::Flare]=1.9f;named&=cam::lookNow()==cam::Looks;say_(named,"a look knows its name, and one changed is your own");
+    // Port adds up to five degrees when the sight is lowered. The field
+    // mount reports the unmodified dial value at every curvature.
+    int mount=views::selected;views::selected=0;
     bool wide_=true;for(float c:{0.f,1.f,2.f}){cam::dial[cam::Curve]=c;cam::dial[cam::Fov]=100;float a,b,d;bend(a,b,d);float r=float(width)/height,q=r*r/(1+r*r),seen=atanf(camLens()*r*(a+b*q+d*q*q))*360/PI;wide_&=absf(seen-100)<.6f;}say_(wide_,"the field of view is what it says at any curve");
+    views::selected=views::defaultMount;
+    cam::dial[cam::Fov]=100;cam::dial[cam::Curve]=.9f;
+    if(views::port()){
+     float a,b,c;bend(a,b,c);float r=float(width)/height,q=r*r/(1+r*r);
+     float seen=atanf(camLens()*r*(a+b*q+c*q*q))*360/PI;
+     say_(absf(seen-(105-5*views::iron))<.6f,"Port glass widens the field until sighted");
+    }
+    views::selected=mount;
     bool stable=true;
     for(int look=0;look<cam::Looks;look++){
      cam::wear(look);float a,b,c;bend(a,b,c);

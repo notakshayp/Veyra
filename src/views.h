@@ -38,7 +38,8 @@ static constexpr Rig rigs[]={
  {"25 Port glass",   113,.062f,-.133f,0,.053f,-.052f,1.00f,1.28f,1.10f,.95f,1.1f}
 };
 constexpr int count=sizeof rigs/sizeof *rigs;
-static int selected=0;
+constexpr int defaultMount=24;
+static int selected=defaultMount;
 static bool engaged=false, external=false;
 static float iron=0,labelTime=0;
 static const Rig& rig(){return rigs[selected];}

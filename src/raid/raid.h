@@ -1,5 +1,6 @@
 #pragma once
 #include <random>
+#include <ctime>
 // A lab, an island full of them, and a helicopter that will not wait for long.
 // From the moment you wake to the flight home. Included by game.h, which hands over the walk and gets it back unchanged.
 #include "script.h"
@@ -137,6 +138,10 @@ static void setSky(){
  if(sky==rules::Night){nightfall=22.2f;player.hour=21.7f;player.cloud=.42f;lampOn=true;}
  if(sky==rules::Storm){squall=1;player.hour=16.6f;player.cloud=.97f;player.rain=.82f;player.mist=.26f;player.wind=.92f;player.preset=3;}
 }
+// The recording clock advances with mission ticks, independently of
+// accelerated weather, phase transitions, camera changes and kills.
+static time_t recordStart=0;
+static double recordSeconds=0;
 static void begin(U sessionSeed=0){
  gifts::clearFlares();clearDead();nextStalk=armed::any(55,85);nextWake=24;dread=0;
  if(!on&&!sessionSeed){rules::now=rules::wanted;rules::now.wild=wildWanted;}
@@ -144,6 +149,7 @@ static void begin(U sessionSeed=0){
  RNG r{sessionSeed?sessionSeed:hash1(seed*13u+U(elapsed*1000)*7u+1+U(std::random_device{}()))};r.next();director.random.v=r.v;director.start(Calm,director.draw(8,14));director.storm=director.draw(90,135);RNG place_{layoutKey};place_.next();build();if(pinned()){camp={landingPlace.x,ground(landingPlace.x,landingPlace.z),landingPlace.z};campYaw=landingPlace.yaw;pad={standsAt[2].x+38,0,standsAt[2].z+46};if(nearPad)pad=atCamp({0,0,-9});pad.y=ground(pad.x,pad.z);}else choosePlaces(r);ways_();settle_(camp,pad,r,1);outposts(homeGround?place_:r);beamUp=0;aboard=0;boarding=0;wake_=Wake();flight_=Flight();droneOn=gone_=shownEnd=false;
  cine=false;killedAt=horde::killed;horde::health=100;horde::hurt=horde::sting=0;horde::sinceHurt=9;horde::humpX=1e9f;horde::chartAge=9;horde::todo_=0;armed::dice.v=hash1(U(elapsed*1000)+77u);hook();
  V3 p=lab?fromLab(standIn(gifts::local)):atCamp({.0f,0,1.2f});player.x=p.x;player.z=p.z;player.yaw=campYaw;player.pitch=.02f;player.fixed=1;player.hour=17.35f;player.preset=0;player.cloud=.66f;player.mist=.07f;player.wind=.45f;player.rain=0;lampOn=false;walkMode=0;memset(keys,0,sizeof keys);resetMotion();setSky();
+ recordStart=0;recordSeconds=0;
  gifts::self().at=me();phase=Camp;clock_=0;black=quick||sessionSeed?0:.92f;stepped=foot;
  if(!homeGround){for(int i=0;i<6;i++)horde::onGround(fromLab({armed::any(-1.5f,1.5f),.4f,armed::any(-4.2f,-.8f)}),armed::any(.14f,.38f));if(!quick)wakeUp();else beamUp=1;if(!quick)gap=1.18f;for(int k=Lab1;k<=Lab7&&!quick;k++)say(k);if(quick)said[Lab7]=true;}}
 static void leave(){armed::man::releaseWinches();wake_.t=-1;rotorWash[3]=0;droneOn=gone_=shownEnd=false;
@@ -203,6 +209,7 @@ static void tick(float dt,bool replica=false){
   if(!replica)gifts::simulate(dt);
   if(!replica&&!gifts::living())die();
  }
+ recordSeconds+=dt;
  clock_+=cine?0:dt;horde::fade=black;
  // Rain finds the glass, a swim fills it, a roof lets it dry. The link gives way
  // under a blow, near the stone, and for a blink now and then.

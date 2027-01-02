@@ -1,12 +1,14 @@
 # Veyra · The Pale Shore
 
-## Playing 0.65.0
+## Playing 0.66.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
-You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. Daylight and a clear view are the defaults on a fresh install. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
+You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. New players start in daylight with the body camera on. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
-Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **01 Field chest** is the default. Press **[** once from there for **25 Port glass**, a wide chest view with soft corners, a loose carry and brief autofocus shifts. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
+Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **25 Port glass** is the default. It gives you a wide view with soft corners, a loose carry and brief autofocus shifts. Press **]** once from there for **01 Field chest**. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
+
+**Veyra 125** starts at 125° with body movement at 120%, free aim at 170% and weapon weight at 200%. Changing a lens preset preserves your handling. Use **Settings → Picture → Advanced camera → Reset the camera** to restore the full setup, including Port glass. **Recording overlay** in the same menu switches between Footage, Classic and Off. The overlay is part of the game image. It does not record or save video.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 
@@ -14,7 +16,7 @@ To try upscaling, choose **Settings → Picture → Quality → Balanced**, then
 
 For the sharpest picture, select **Settings → Picture → Quality → Extreme**. The world and weapon render at the window’s pixel size up to the pixel count of 4K, even during a fight. Frame rate can drop substantially. **Shift + Q** cycles quality during play. Choose **Balanced** for smoother play.
 
-In clear view, **Settings → Picture → Noise reduction** reduces shimmer on leaves and clothing. Turn it off if you prefer stronger sharpening. Choose **Settings → Picture → Bodycam preset** for seven looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
+In clear view, **Settings → Picture → Noise reduction** reduces shimmer on leaves and clothing. Turn it off if you prefer stronger sharpening. Choose **Settings → Picture → Bodycam preset** for eight looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
 
 ### The crossing
 
