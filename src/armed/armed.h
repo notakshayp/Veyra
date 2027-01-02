@@ -254,8 +254,9 @@ static void tick(float dt){
  float carry=(1-sm(.01f,.82f,lift.x))*(1-sm(.04f,.83f,run));
  // Register the firing hand to the shoulder pocket. The stock comes
  // back and up before firing, and the off hand stays on its own rail.
+ // The short SMG rail needs more room for the support elbow at low ready.
  static const V3 offsets[]={{.004f,-.004f,.045f},{-.004f,.005f,.006f},
-   {.008f,.004f,.054f},{.010f,-.009f,.026f},{.005f,-.001f,.060f},{.006f,.005f,.023f}};
+   {.008f,.004f,.054f},{.010f,-.009f,.026f},{.005f,-.001f,0},{.006f,.005f,.023f}};
  const float press=shouldered*(1-a);
  hipAt=hipAt+(offsets[now]+V3{-.012f,.006f,.008f}*press)*carry;
  // Let the stock sit closer to the shoulder. The support wrist,

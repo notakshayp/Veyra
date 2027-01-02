@@ -115,7 +115,7 @@ static void show(Event e){
   cue(foley::Hollow_,p,1.05f,.86f);break;}
  case Arc:{flare(lerp(p,d,.72f)+V3{0,.25f,0},3.6f,.17f,true);streaks(d,unit(d-p)+V3{0,.35f,0},7,3.0f,{9.f,7.4f,5.2f},.30f,.9f);smoke(d,{0,.55f,0},2,.045f,{.20f,.195f,.19f},.30f,.8f);
   if(e.body<horde::most&&raid::lives(horde::zed[e.body])){auto& z=horde::zed[e.body];z.flinch.hit({-2.6f,1.9f*spread_(e.id),3.4f*spread_(e.id+3)});z.mind.jolt=mx(z.mind.jolt,.30f);}} cue(foley::Zap,d,.52f,1+.07f*e.step);break;
- case Rebound:if(wild)streaks(p,unit(d-p),7,8,{12,6,1.1f},.18f,.28f);cue(foley::Ping,lerp(p,d,.5f),.60f);break;
+ case Rebound:if(wild)streaks(p,unit(d-p),7,8,{12,6,1.1f},.18f,.28f);break; // the destination hit supplies the sound
  case Twin:cue(foley::Echo_,p,.34f,1.2f);break;
  case Rail:flare(lerp(p,d,.6f),2.f,.10f,true);cue(foley::RailCrack,p,.90f);break;
  case Frost:{ // lands at the seam that was hit, then travels; the skin itself is in horde.frag

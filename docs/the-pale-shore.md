@@ -46,7 +46,7 @@ When the squad has done enough, everything stops. The world swims and three mark
 
 Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. In solo play, the first vision costs six kills’ worth of progress. The next eleven cost sixteen each. At least 22 seconds of play separate choices. Extra progress carries over.
 
-The first hand always offers a shot path in the first slot. Piercing punches through two, three or four extra bodies. Ricochet bounces to one, two or three more targets. Double Tap echoes every fifth, third or second shot. Choose one path per run.
+A pistol round can hit two enemies in a line and a rifle round can hit four. Each body reduces the damage. The first hand always offers a shot path in the first slot. Piercing punches through two, three or four extra bodies. Ricochet bounces to one, two or three more targets. Double Tap echoes every fifth, third or second shot. Choose one path per run.
 
 Every four choices add 12% to base shot damage, up to 36%. The pause screen shows your bonus. Taking a mark again makes it stronger. Red marks combine two powers.
 

@@ -51,7 +51,7 @@ static void visionTick(float dt){
 }
 // True when the press was meant for the marks.
 static bool handKey(int key){
- if(!visionOpen()||menu)return false;auto& h=hand;int n=gifts::self().offered();
+ if(menu||(!visionOpen()&&!holding()))return false;auto& h=hand;int n=gifts::self().offered();
  if(key>='1'&&key<='3'){take(key-'1');return true;}
  if(key==37||key=='A'){h.lean=clamp((h.focus-1+.5f)*2/mx(1,n)-1,-1.f,1.f);return true;}
  if(key==39||key=='D'){h.lean=clamp((h.focus+1+.5f)*2/mx(1,n)-1,-1.f,1.f);return true;}

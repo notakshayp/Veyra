@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.68.0
+## Play · 0.69.0
 
-[Release notes](docs/releases/0.68.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.69.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -39,7 +39,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | Click, right click, R | fire, aim, reload |
 | 1–5, Q, or scroll | choose a gun, swap back, or cycle |
 | E | strike, or break a grab |
-| Mouse and click, or 1–3, when the runes appear | take a rune |
+| Click or 1–3 when runes appear, Space or Enter for the highlighted rune | take a rune |
 | N | body camera or clear view |
 | L, H, O | headlight, frame rate, photo mode |
 | Hold Tab in co-op | kills, damage and ping |

@@ -30,9 +30,6 @@ static void caseSound(){if(foley::mission.load()){
     }else sound(6,.10f,any(.9f,1.2f));}
 static void impactSound(const Strike&s){if(foley::mission.load()&&s.stuff!=Air&&s.far<145){
   const int material[]={0,foley::Mud,foley::HitRock,foley::HitWood,foley::HitWater,foley::HitSand,foley::Snow};
-  // A close ricochet passes the right or left ear before the reflection.
-  if(s.stuff==Stone&&s.far>1.8f&&s.far<7&&((shots*13u)%5u)==1)
-   foley::send(foley::FlyRight,.22f,1,shots%2?1.2f:-1.2f,-.1f,foley::Guns,2,s.far/343+.026f);
   // Keep the surface audible out to the crossing's longer sight lines.
   float range=mn(s.far,22+sqrtf(mx(0,s.far-22))*1.6f);
   foley::send(material[s.stuff],.52f,1.23f,0,range,foley::Guns,2,s.far/343);

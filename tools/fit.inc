@@ -3,6 +3,8 @@
   for(auto&p:pieces_){plate|=p.mat==0&&p.group==1;bulk|=webbing(p);}
   check(plate&&!bulk,"chest armor present, external webbing omitted");
   for(int gun=0;gun<armed::gunsN;gun++){
+   // Only the offline rig check can equip the retired projector.
+   gifts::wild=gun==armed::flame;
    base(1);armed::next_=gun;armed::bring(true);
    for(int ads=0;ads<2;ads++){
     armed::wantAim=ads;
@@ -151,4 +153,4 @@
    check(released&&filled&&claspIs>.99f&&armed::rounds[gun]>=armed::guns[gun].mag,
      "support hand frees during reload, returns after refill");
   }
-  armed::next_=0;
+  gifts::wild=false;armed::next_=0;

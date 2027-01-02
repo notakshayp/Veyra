@@ -60,8 +60,55 @@ each(g::StoppingPower,[&](int r){
 each(g::Frenzy,[&](int r){fresh({{g::Frenzy,r}});run(.1f);seen_[r]=b.fire;say(absf(b.fire-1-.20f*r)<.001f,"Frenzy %d rate %.2f",r,b.fire);});
 each(g::Executioner,[&](int r){fresh({{g::Executioner,r}});seen_[r]=pull(*place(9))/plain[0];say(absf(seen_[r]-1-.25f*r)<.04f,"Executioner %d x%.3f",r,seen_[r]);});
 each(g::HollowPoint,[&](int r){fresh();float p=pull(*place(9,0,5000,horde::Brute));fresh({{g::HollowPoint,r}});seen_[r]=pull(*place(9,0,5000,horde::Brute))/p;float light=pull(*place(9,3))/plain[0];say(absf(light-1)<.03f,"Hollow Point %d leaves others alone",r);});rises(g::HollowPoint,"against heavies");
-each(g::Piercing,[&](int r){fresh();for(int i=0;i<7;i++)place(5+i*1.4f);armed::now=1;auto line=[&]{int n=0;for(auto& z:zed)n+=lives(z)&&z.hp<z.full;return n;};V3 d=unit(V3{sinf(player.yaw),-.06f,-cosf(player.yaw)});
- fresh({{g::Piercing,r}});for(int i=0;i<7;i++){auto* z=place(5+i*1.4f);z->crook=z->tilt=z->lean=0;float lift_=eyeHeight-.35f-z->b[horde::Chest].p.y-.10f;for(auto& q:z->b)q.p.y+=lift_;z->p.y+=lift_;}armed::now=1;armed::harmNow=43;g::owner=0;g::start(armed::eyeAt()-V3{0,.35f,0},d,1);horde::shot(armed::eyeAt()-V3{0,.35f,0},unit(V3{sinf(player.yaw),0,-cosf(player.yaw)}),200,false);seen_[r]=line();float left_=0;for(auto& z:zed)if(lives(z))left_+=z.full-z.hp;g::finish(1,false);say(seen_[r]==r+2,"Piercing %d goes through %.0f",r,seen_[r]);seen_[r]=left_;});rises(g::Piercing,"total force");
+{
+ // Trace through an aligned crowd, with and without the upgrade.
+ auto lineShot=[&](int gun,int rank,float reach,int expected){
+  fresh();if(rank)b.set(g::Piercing,rank);
+  V3 start=armed::eyeAt()-V3{0,.35f,0},dir=unit(V3{sinf(player.yaw),0,-cosf(player.yaw)});
+  Zed* row[9];
+  for(int i=0;i<9;i++){
+   auto* z=row[i]=place(5+i*1.4f);
+   float lift=start.y-z->b[horde::Chest].p.y-.10f;
+   for(auto& q:z->b)q.p.y+=lift;
+   z->p.y+=lift;
+  }
+  auto* ally=place(4);ally->mind.friendId=0;
+  armed::now=gun;armed::harmNow=armed::guns[gun].harm;g::owner=0;
+  g::start(start,dir,gun);horde::shot(start,dir,reach,gun!=1);g::finish(gun,false);
+  bool correct=ally->hp==ally->full;float total=0,prev=0;
+  for(int i=0;i<9;i++){
+   float hit=row[i]->full-row[i]->hp;
+   correct&=(hit>0)==(i<expected);
+   if(!rank&&i>0&&i<expected)correct&=hit<prev;
+   total+=hit;prev=hit;
+  }
+  say(correct,"gun %d, Piercing %d hits the nearest %d at range %.0f and skips allies",gun,rank,expected,reach);
+  return total;
+ };
+ lineShot(1,0,200,2);lineShot(0,0,200,4);lineShot(0,0,7,2);
+ each(g::Piercing,[&](int r){seen_[r]=lineShot(1,r,200,r+3);lineShot(0,r,200,r+5);});
+ rises(g::Piercing,"total force");
+}
+{
+ fresh();closeMenu();showMap=0;leap=false;
+ auto press=[](int k){keyEvent(k,true);keyEvent(k,false);};
+ say(b.deal(),"offer powers");unsigned serial=b.serial;
+ for(int i=0;i<100;i++)visionTick(1.f/60);
+ press(27);press('O');
+ say(menu&&!photo&&b.pending,"pausing a choice cannot strand it in photo mode");
+ press(27);director.grab=.8f;
+ say(!menu&&choosing()&&hand.ready()&&b.serial==serial&&combatCue(),"resume the same hand while grabbed");
+ press(32);
+ say(!leap&&!b.pending&&b.level==1,"space chooses one mark without jumping");
+ director.grab=0;for(int i=0;i<70;i++)visionTick(1.f/60);
+ say(!visionOpen()&&flowing()==1,"resume combat after picking");
+ hand=Hand();
+}
+{
+ fresh();foley::tail.store(foley::head.load());
+ auto count=foley::head.load();g::emit(g::Rebound,me(),me()+V3{1,0,0},g::Ricochet);
+ say(foley::head.load()==count,"a rebound emits no synthetic bounce sound");
+}
 each(g::Ricochet,[&](int r){fresh({{g::Ricochet,r}});auto* a=place(8);auto* c=place(8,5);auto* d=place(8,r==1?9.5f:9);pull(*a);run(.6f);seen_[r]=(c->hp<c->full)+(d->hp<d->full);say(c->hp<c->full,"Ricochet %d reaches the next one",r);say(r<3||d->hp<d->full,"Ricochet III rebounds twice");});
 each(g::DoubleTap,[&](int r){fresh({{g::DoubleTap,r}});auto* z=place(9,0,1e6f);float h=z->hp;for(int i=0;i<24;i++)pull(*z);float direct=h-z->hp;run(.3f);seen_[r]=h-z->hp-direct;int n=int(b.val(g::DoubleTap));say(b.volleys==24&&seen_[r]>direct/n*.5f,"Double Tap %d echoes every %d",r,n);});rises(g::DoubleTap,"echo damage");
 // ---- Elements and modifiers

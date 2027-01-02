@@ -202,8 +202,8 @@ static CAMetalDisplayLink* glassLink;
  background=false;
 #endif
  if(background){cursor(false);last=CACurrentMediaTime();return;}
- {bool marks=raid::on&&raid::choosing();static bool were=false; // the marks are taken by hand: give the pointer back, in the middle
-  if(marks&&!were&&!menu){cursor(false);NSRect r=[mainWin convertRectToScreen:mainWin.contentView.frame];CGWarpMouseCursorPosition(CGPointMake(NSMidX(r),NSMaxY(NSScreen.screens[0].frame)-(NSMinY(r)+r.size.height*.30)));CGAssociateMouseAndMouseCursorPosition(true);[stonePointer() set];}
+ {bool marks=!menu&&raid::on&&raid::choosing();static bool were=false; // the marks are taken by hand: give the pointer back, in the middle
+  if(marks&&!were){cursor(false);NSRect r=[mainWin convertRectToScreen:mainWin.contentView.frame];CGWarpMouseCursorPosition(CGPointMake(NSMidX(r),NSMaxY(NSScreen.screens[0].frame)-(NSMinY(r)+r.size.height*.30)));CGAssociateMouseAndMouseCursorPosition(true);[stonePointer() set];}
   were=marks;cursor(!menu&&!showMap&&!marks);}fullScreen=mainWin.styleMask&NSWindowStyleMaskFullScreen;
 #endif
 #ifdef VEYRA_RAKT

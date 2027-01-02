@@ -777,6 +777,9 @@ void drawUI(){
  boardVisible=squad::scores.held&&squad::link.live()&&!islandAsked;
  deciding=boardVisible||squad::link.request()!=nullptr;
 #endif
+ // The pointer becomes live immediately on resume. Never leave a clickable
+ // hand behind the outgoing pause overlay, even for one frame.
+ if(!menu&&pickingPower())menuE.v=0;
  bool combat=combatCue()&&arriving<=0&&photoBlink<=0&&menuE.v<=0&&mapE.v<=0;
  if(!deciding&&!combat&&raid::on&&!menu&&!photo&&!showMap&&!islandAsked&&menuE.v<=0&&arriving<=0&&photoBlink<=0&&
     (subtitleSize<0||raid::saying<0)){wasMap=false;return;}

@@ -133,6 +133,7 @@ enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQui
  RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
  RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+12,rowCount};
 static bool hordeOn();
+static bool pickingPower();
 // Two ways to use one island. The choice is remembered apart from every save, and
 // touching it never ends anything: it is read when the next walk begins.
 enum Way_{QuietWalk,PaleShore};static int wayChosen=PaleShore;
@@ -284,12 +285,12 @@ static const std::vector<int>& rowsOf(int k){
  static const Rows door={RowWalk,RowSettings,RowQuit},dev={RowWalk,RowMode,RowWorlds,RowSettings,RowQuit};if(k==PageStart)return developer()?dev:door;
 #endif
  static const Rows pause={RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowQuit},naming={RowCreate,RowShuffle,RowBack},
-  after={RowAgain,RowMission,RowHorde},fight={RowWalk,RowSettings,RowPhoto,RowHorde};
+  after={RowAgain,RowMission,RowHorde},fight={RowWalk,RowSettings,RowPhoto,RowHorde},picking={RowWalk,RowSettings,RowHorde};
  static std::vector<int> list[worldsShown+1];
  if(k==PageCamera||k==PageLens||k==PagePicture){if(!developer())return back;static std::vector<int> r[3];if(r[0].empty()){
    r[0]={RowCamLook,RowOverlay,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
    for(int i=cam::Fov;i<cam::Detail;i++)r[1].push_back(RowTune+i);for(int i=cam::Detail;i<cam::Dials;i++)r[2].push_back(RowTune+i);r[1].push_back(RowBack);r[2].push_back(RowBack);}return r[k-PageCamera];}
- if(k==PageName)return naming;if(k==PageFallen)return after;if(k==PagePause)return hordeOn()?fight:pause;
+ if(k==PageName)return naming;if(k==PageFallen)return after;if(k==PagePause)return pickingPower()?picking:hordeOn()?fight:pause;
  if(k==PageWorlds){int n=int(mn(worldsShown,mx(0,int(worlds.size())-worldTop)));auto&l=list[n];if(l.empty()){for(int i=0;i<n;i++)l.push_back(RowWorld+i);if(n)l.push_back(RowRename);if(developer())l.push_back(RowNew);l.push_back(RowBack);}return l;}
  return back;
 }
@@ -464,6 +465,7 @@ static void archiveSettings(float* a){
  a[1]=raid::lowFlash?.22f:1.f;a[2]=raid::lowMotion||raid::lowShake?0.f:1.f;a[3]=raid::wake_.t;
 }
 static bool hordeOn(){return raid::on;}
+static bool pickingPower(){return raid::on&&(raid::holding()||raid::visionOpen());}
 // The stone belongs in the middle. If this island keeps its caves near its edge
 // another is raised that does not.
 static bool middling(U k){if(!(k>>31))return false;RNG q{hash1(k*11+77)};q.next();float x=8*fl(-20+345*q.next()),z=8*fl(-52+172*q.next());return x>40&&x<560&&z>-300&&z<260;}
@@ -624,6 +626,8 @@ void keyEvent(int k,bool down){
  if(keys[k])return;
  keys[k]=true;
  if(typing()&&k!=27&&k!=13&&k!=38&&k!=40)return; // letters are for the name
+ // Escape still pauses. A choice must consume Space before jump, and O before photo mode.
+ if(raid::on&&!photo&&!showMap&&raid::handKey(k))return;
  if(k=='L'&&!showMap&&!photoHold){cycle(RowLamp,1);return;}
  if(photo){photoKey(k);return;}
  if(k==27){if(showMap)showMap=0;else if(menu){if(page!=rootPage)cycle(RowBack,1);else if(page==PagePause)closeMenu();}else openMenu();walkMode=0;ttl=0;saveGame();return;}
@@ -638,7 +642,7 @@ void keyEvent(int k,bool down){
   {float s=wantStep();if(k==37)panChart(-s,0);if(k==39)panChart(s,0);if(k==38)panChart(0,-s);if(k==40)panChart(0,s);}
   return;
  }
- if(k=='O'&&!title){enterPhoto();return;}
+ if(k=='O'&&!title){if(!pickingPower())enterPhoto();return;}
  if(menu){
   bool turns=slider(sel)||stepper(sel);auto&r=rowsOf(page);int n=int(r.size()),at=0;for(int i=0;i<n;i++)if(r[i]==sel)at=i;
   if(page==PageWorlds){ // the list slides under the last row and the first
@@ -673,7 +677,6 @@ void keyEvent(int k,bool down){
  if(raid::on&&k=='F'){raid::signalPost();return;}
  if(raid::on&&k=='C')return;
  if(raid::on&&gifts::down())return;
- if(raid::on&&raid::handKey(k))return;
  if(raid::on&&raid::waking())return;
  if(raid::on&&k=='X'){raid::flareKey();return;}
  if(raid::on&&k=='E'&&raid::use())return;
@@ -751,7 +754,7 @@ void tick(float dt){
  seconds+=dt;++n;if(seconds>.6f){frameRate=n/seconds;n=0;seconds=0;}
  dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
  opticalDT=dt;elapsed+=dt;ttl-=dt;views::labelTime=mx(0,views::labelTime-dt);
- {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on?raid::still:0;d[1]=0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
+ {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on&&!menu?raid::still:0;d[1]=0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
  if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
  // The lamp is strapped to the head: it trails a quick look by a moment and
  // nods with each step. Its light swells over a tenth of a second.

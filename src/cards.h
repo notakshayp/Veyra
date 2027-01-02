@@ -32,7 +32,7 @@ static void spread_(float&size,float&gap,float&y){size=mn(uy*.40f,ux*.235f);gap=
 static int markAt(float px,float py){int n=gifts::self().offered();float s,g,y;spread_(s,g,y);if(py<y-s*.66f||py>y+s*1.02f)return -1;for(int i=0;i<n;i++)if(absf(px-ux*.5f-(i-(n-1)*.5f)*g)<mn(s*.62f,g*.5f))return i;return -1;}
 static void drawCards(){
  using namespace gifts;auto& b=self();auto& h=raid::hand;veilA=1;
- if(down()){
+ if(down()&&!b.pending){
   if(raid::phase==raid::Dead)return;
 #ifdef VEYRA_SQUAD
   if(raid::watching()){static squad::Scoreboard who;who=squad::standings(squad::seconds());char line[90];snprintf(line,sizeof line,"Watching %s",who.label(raid::loose.watching));type(ux*.5f,uy*.88f,line,17,cream,sans(.5f));if(gifts::living()>1)type(ux*.5f,uy*.88f+22,"Click for the next one",13,soft,sans(.5f));}

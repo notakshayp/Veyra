@@ -169,7 +169,13 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
   else{h[far]=q;for(int j=0;j<n;j++)if(h[j].far>h[far].far)far=j;}
  }
  if(!n)return reach_;
- std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(gifts::running?int(gifts::party[gifts::owner].val(gifts::Piercing)):0);
+ std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});
+ // Count the first body too. Only aligned hits before the traced surface qualify.
+ const auto& build=gifts::party[gifts::owner];
+ const bool upgraded=gifts::running&&build.has(gifts::Piercing);
+ const int pass=(rifle?4:2)+(upgraded?int(build.val(gifts::Piercing)):0);
+ const float retention=upgraded?build.alt(gifts::Piercing):(rifle?.70f:.62f);
+ float left=rifle?1:.80f;
  for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));
   float scale=(gifts::damage&&z.s<=Swipe)?gifts::damage(q.who):1.f;
   hurt_(z,q.bone,q.at,d,left,scale);
@@ -195,7 +201,7 @@ static float shot(V3 o,V3 d,float reach_,bool rifle){
   if(z.hp<=0){if(q.head)z.veil=elapsed,heads++,burst(z,d);drop(h[i].who,q.at,d,left*(z.mind.on&&armed::now==3?1.95f:1.f)*(rifle?q.head?3.4f:4.2f:q.head?2.2f:2.8f),q.head);if(speak&&dice.next()<.6f)speak(2,z,1);}
   if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);
   if(gifts::impact)gifts::impact(q.who,q.head,prior-z.hp,{q.at,q.n,q.bone});
-  left*=gifts::running&&gifts::party[gifts::owner].has(gifts::Piercing)?gifts::party[gifts::owner].alt(gifts::Piercing):.62f;}
+  left*=retention;}
  return h[(n<pass?n:pass)-1].far+(n<pass?1e9f:0);}
 static void swat(){ // the butt of the rifle: everyone close in front is thrown back
  if(!on)return;V3 f{(float)sin(player.yaw),0,-(float)cos(player.yaw)};int k=0;for(int i=0;i<most&&k<5;i++){auto&z=zed[i];if(z.s<Chase||z.s>Swipe||z.mind.friendId>=0)continue;V3 d=z.p-V3{player.x,feet,player.z};float l=len(d.x,d.z);if(l>2.2f||absf(d.y)>1.6f||(d.x*f.x+d.z*f.z)<l*.45f)continue;k++;float prior=z.hp;z.hp-=60;
