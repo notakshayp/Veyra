@@ -96,7 +96,8 @@ vec3 horizon(vec3 d){
 }
 // A narrow reflector and a much shorter flood. Distances are in metres.
 // Surfaces and particles share this profile, including the reflected pass.
-const float lampLimit=38.;
+uniform vec4 torchCast; // shadow enabled, reach, night power, shadow far plane
+#define lampLimit torchCast.y
 const vec3 torchTint=vec3(.995,.972,.946);
 float throwMetres(){
  float weatherLoss=max(.55*foggy,.36*rain);
@@ -104,10 +105,10 @@ float throwMetres(){
 }
 // The lamp sees the world from its own place on the brow, a hand above the
 // eyes. What it cannot see stays dark: the fourth square of the shadow map.
-uniform vec4 torchCast; // x: 1 when that square is drawn
 vec4 lampSpace(vec3 p){
  vec3 d=p-torchAt.xyz,f=torchDir,s=normalize(vec3(-f.z,0.,f.x)),u=cross(s,f);float z=dot(d,f);
- return vec4(dot(d,s)/1.32,dot(d,u)/1.32,1.0067*z-.2007,z); // near 0.1 m, far 30 m
+ float farZ=torchCast.w;
+ return vec4(dot(d,s)/1.32,dot(d,u)/1.32,((farZ+.1)*z-.2*farZ)/(farZ-.1),z);
 }
 float lampSees(vec3 p){
 #ifdef PIXELS
@@ -117,27 +118,34 @@ float lampSees(vec3 p){
  float slack=.1004*(.010+.012*z)/(z*z),texel=1./float(textureSize(shadows,0).y);
  for(int i=0;i<5;i++){float r=sqrt((float(i)+.5)/5.)*texel*2.1,t=a+float(i)*2.3999632;vec2 u=clamp(q*.5+.5+vec2(cos(t),sin(t))*r,1.5*texel,1.-1.5*texel);
   lit+=step(at-slack,textureLod(shadows,vec2((u.x+3.)*.25,u.y),0.).r);}
- return mix(lit*.2,1.,smoothstep(24.,30.,z));
+ return mix(lit*.2,1.,smoothstep(lampLimit*.83,lampLimit,z));
 #else
  return 1.;
 #endif
 }
-float torchBeam(float c,float r){
+float torchBeam(float c,float r,float boost){
  // A continuous reflector lobe with a broad, dim spill. Keep the distance
  // throw without a hard white disc on near faces and wet grass.
  float angle=max(0.,1.-c);
- float core=1.+32.*angle,skirt=1.+6.5*angle;
+ float core=1.+mix(32.,21.,boost)*angle;
+ float skirt=1.+mix(6.5,4.8,boost)*angle;
  float focus=mix(51.,88.,smoothstep(.10,.56,r))*(1.-smoothstep(.49,1.,r));
  float spill=26.*(1.-smoothstep(.24,.65,r));
+ // Put the extra output downrange. The close centre stays soft on
+ // the support glove, faces and wet ground. Air scatter gets no boost.
+ float drive=boost*smoothstep(.06,.36,r);
+ focus*=1.+1.52*drive;
+ spill*=1.+.60*drive;
  return (focus/(core*core)+spill/(skirt*skirt))*smoothstep(.55,.78,c);
 }
 vec3 torchOn(vec3 p,out vec3 l){
  l=torchAt.xyz-p;float d2=dot(l,l),reach=throwMetres();
  if(torchAt.w<.003||d2>=reach*reach){l=vec3(0.);return vec3(0.);}
  float d=sqrt(max(d2,1e-6));l/=d;
- float beam=torchBeam(dot(-l,torchDir),d/reach);
+ float beam=torchBeam(dot(-l,torchDir),d/reach,torchCast.z*(1.-step(.5,dive.w)));
+ if(beam<=.0001)return vec3(0.);
  float trans=exp(-d*(.006+.035*foggy+.017*rain+.12*dive.w));
- if(torchCast.x>.5&&pass<.5&&beam>.0001)trans*=lampSees(p);
+ if(torchCast.x>.5&&pass<.5)trans*=lampSees(p);
  // Ease the close-range peak before it reaches the exposure meter. Keep
  // the same falloff for terrain, people, droplets and the weapon.
  return torchTint*(torchAt.w*beam*trans*1.05/(d2+36.));
@@ -159,8 +167,8 @@ float roomAt_(vec3 p){
 // open sky, distant ridges or the virtual camera inside a reflection.
 vec3 torchHaze(vec3 d,float dist){
  if(torchAt.w<.003||pass>.5||dist>=lampLimit)return vec3(0.);
- float r=dist/throwMetres(),humidity=max(foggy-.04,0.)+.36*rain;
- float lit=humidity*(1.-exp(-dist*.31))*torchBeam(dot(d,torchDir),r);
+ float r=dist/min(38.,throwMetres()),humidity=max(foggy-.04,0.)+.36*rain;
+ float lit=humidity*(1.-exp(-dist*.31))*torchBeam(dot(d,torchDir),r,0.);
  return torchTint*(.00017*torchAt.w*lit);
 }
 // Mean density on a slanted ray through an exponential atmosphere.
@@ -599,7 +607,7 @@ vec3 murk(vec3 c,vec3 d,float dist,float y){
   c*=exp(-K*D*.85)*(1.+sunny*(1.35*caustic(q,D*.25)-.55));
  }
  vec3 T=exp(-(K+.028)*dist);
- vec3 beam=torchTint*vec3(.5,1.,.95)*torchAt.w*torchBeam(dot(d,torchDir),dist/8.)*.00045*atan(dist/.8)*(1.+.6*T);
+ vec3 beam=torchTint*vec3(.5,1.,.95)*torchAt.w*torchBeam(dot(d,torchDir),dist/8.,0.)*.00045*atan(dist/.8)*(1.+.6*T);
  return c*T+murkGlow(d)*(1.-T)+beam;
 }
 

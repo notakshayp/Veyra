@@ -56,6 +56,12 @@ namespace light{
  // Beside daylight a headlamp is a weak thing. Its power follows the scale the
  // eye has settled on, so it means the same in a cave at noon and at midnight.
  static float lampDay(){float s=.7846f*(float)sin((player.hour-6)*PI/12);float d=clamp((s+.115f)/.28f);return 1-.87f*d*d*(3-2*d);}
+ // Keep the daylight profile. Twilight widens the reflector and extends
+ // the throw continuously, including when the lamp was already switched on.
+ constexpr float lampRange=54.f;
+ static float nightPower(float dayGain){return clamp((dayGain-.13f)/.87f);}
+ static float lampReach(float power){return mix(38.f,lampRange,power);}
+ static float lampShadowRadius(){return lampReach(nightPower(lampDay()))+2.f;}
  static void uniforms(U id,int pass,int cascade){
   bool world=pass==0&&(
    id==birdProgram||id==vaultProgram||id==fallProgram||id==falls::rillProgram||id==life::prog||id==armed::man::program_()||id==horde::program_()||id==ware::program_()||id==land||id==timber::tree||id==timber::far_||id==timber::plain_||cover::owns(id)||id==sky||id==sea||id==under||id==spray||id==precipitation);
@@ -63,9 +69,10 @@ namespace light{
   glUniform4fv(glGetUniformLocation(id,"sunBox"),cascades,box[0]);
   glUniform3fv(glGetUniformLocation(id,"shadowSun"),1,sunDir);
   glUniform1i(glGetUniformLocation(id,"depthTex"),16);glUniform4fv(glGetUniformLocation(id,"rotorWash"),1,rotorWash);
-  float ly=lampYaw,lp=lampPitch+lampBob-.061f,le=cos(lp);
-  glUniform4f(glGetUniformLocation(id,"torchAt"),player.x+.05f*sin(player.yaw)+.07f*cos(player.yaw),eyeHeight+.17f,player.z-.05f*cos(player.yaw)+.07f*sin(player.yaw),lampGlow*lampDay());
-  glUniform4f(glGetUniformLocation(id,"torchCast"),lampGlow>.003f?1:0,0,0,0);
+  float gain=lampDay(),power=nightPower(gain);
+  float ly=lampYaw,lp=lampPitch+lampBob+mix(-.061f,-.037f,power),le=cos(lp);
+  glUniform4f(glGetUniformLocation(id,"torchAt"),player.x+.05f*sin(player.yaw)+.07f*cos(player.yaw),eyeHeight+.17f,player.z-.05f*cos(player.yaw)+.07f*sin(player.yaw),lampGlow*gain);
+  glUniform4f(glGetUniformLocation(id,"torchCast"),lampGlow>.003f?1:0,lampReach(power),power,lampRange+2.f);
   glUniform3f(glGetUniformLocation(id,"torchDir"),sin(ly)*le,sin(lp),-cos(ly)*le);
  }
  // Fit each cascade round the eye, snapped to whole texels so shadow

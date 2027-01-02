@@ -236,6 +236,7 @@ static void shadowLand(float r){
  glBindVertexArray(landVA);
  use(overCave(player.x-r,player.z-r,player.x+r,player.z+r)?land:landSolid);
  const bool lamp=cascadeId==3;
+ const float lampRadius=lamp?light::lampShadowRadius():0;
  // The horizontal axis of shpos is independent of the height field.
  const float *l=light::sunDir,*box=light::box[0];
  float inv=1.f/mx(.0001f,len(l[2],l[0])),ax=l[2]*inv,az=-l[0]*inv;
@@ -248,9 +249,9 @@ static void shadowLand(float r){
   // One extra cell for the land.vert rim morph, plus rounding slack.
   float halfX=(.5f*(q.x1-q.x0)+1)*s+.05f,halfZ=(.5f*(q.z1-q.z0)+1)*s+.05f;
   if(lamp){
-   // torchOn stops at 38 m. Allow for the lamp offset and shadow filter.
+   // Retain the extra two metres for the brow offset and shadow filter.
    float dx=mx(0,absf(x-player.x)-halfX),dz=mx(0,absf(z-player.z)-halfZ);
-   if(dx*dx+dz*dz>40.f*40.f)continue;
+   if(dx*dx+dz*dz>lampRadius*lampRadius)continue;
   }else if(absf(ax*x+az*z-box[0])>box[3]+absf(ax)*halfX+absf(az)*halfZ)continue;
   terrainRun(drawN,drawAt,q);
  }
@@ -408,7 +409,8 @@ void sunShadows(){
  if(lampGlow>.003f&&surf::view[3]<.5f){
   // The lamp moves with the head, so its square is drawn anew every frame.
   cascadeId=3;glViewport(3*light::sm,0,light::sm,light::sm);glScissor(3*light::sm,0,light::sm,light::sm);glClear(GL_DEPTH_BUFFER_BIT);
-  vault::draw(2,22);timber::lampCasters();cover::cast(0);
+  // vault::draw culls sites at 1.7 times its box size.
+  vault::draw(2,light::lampShadowRadius()/1.7f);timber::lampCasters();cover::cast(0);
 #ifdef __APPLE__
 #endif
   shadowLand(100);
