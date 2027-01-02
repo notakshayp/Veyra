@@ -76,6 +76,12 @@
       "tracer lights downrange and ends by the impact");
    }
    if(gun!=armed::flame){
+    int powder=0;bool pulse=false,thin=true;
+    for(const auto& b:armed::bits)if(b.localBore){
+     if(b.kind==4)pulse=b.size>.05f&&b.life>1.f/60&&b.life<.04f&&b.glow==1;
+     if(b.kind==0&&b.length<0){powder++;thin&=b.a<.1f&&b.life<.56f;}
+    }
+    check(pulse&&thin&&powder>0&&powder<=3,"short barrel pulse and bounded powder density");
     auto matches=[&](V3 tip){
      for(auto& b:armed::bits)if(b.localBore&&b.kind==4)
       return size(b.p-tip)<.001f&&size(b.p-armed::flashPlace)<.001f&&absf(size(b.n)-1)<.001f;
@@ -120,13 +126,28 @@
    }
    armed::wantAim=false;
    for(int i=0;i<80;i++)::tick(1.f/60);
+   if(gun!=armed::flame){
+    auto& g=armed::guns[gun];
+    for(bool dry:{false,true}){
+     auto track=armed::feedTrack(gun,dry);
+     auto clip=g.shells?g.reload[1]:dry?g.empty:g.reload[0];
+     check(track.in>clip.a&&track.in<=clip.b&&
+       (g.shells||(track.out>clip.a&&track.out<track.in))&&
+       (!track.release||(track.release>track.in&&track.release<=clip.b)),
+       "work and sound markers belong to the active reload cut");
+    }
+   }
    armed::reload();
+   float travel=0;
    bool released=false,filled=false;
    for(int i=0;i<240;i++){
     ::tick(1.f/60);
+    travel=mx(travel,size(armed::workAt.at()));
     released|=armed::act==armed::Reloading&&claspIs<.1f;
     filled|=armed::refill>.8f;
    }
+   if(gun!=armed::flame)check(travel>.012f&&travel<.105f&&size(armed::workAt.at())<.001f,
+     "magazine or shell motion settles back into the grip");
    check(released&&filled&&claspIs>.99f&&armed::rounds[gun]>=armed::guns[gun].mag,
      "support hand frees during reload, returns after refill");
   }

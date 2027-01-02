@@ -231,9 +231,11 @@ void main(){
      }}}
    // Anything else bright enough, a torch or a flare, throws two soft ghosts across the middle.
    vec2 m=1.-p;vec3 gh=max(textureLod(sceneTex,clamp(.5+(m-.5)*.62,.002,.998),4.).rgb*ex-5.,0.)*vec3(.35,.75,1.)+max(textureLod(sceneTex,clamp(.5+(m-.5)*1.35,.002,.998),5.).rgb*ex-5.,0.)*vec3(1.,.55,.30);f+=min(gh*.012,vec3(.10));
-   if(spark_.z>.02){vec2 A=vec2(aspect,1.),d=(p-spark_.xy)*A;float l=length(d),an=atan(d.y,d.x);vec3 w_=vec3(1.,.66,.34)*spark_.z;
-    f+=w_*(.30*exp(-l*7.5)+.11*pow(abs(cos(an*3.+.6+.35*sin(an))),26.)*exp(-l*11.)+.05*pow(abs(sin(an*8.+time*40.)),12.)*exp(-l*14.)+.07*exp(-abs(d.y)*95.)*exp(-abs(d.x)*4.5));
-    vec2 q=(p-.5)*A,c0=(spark_.xy-.5)*A;f+=vec3(.45,.60,1.)*spark_.z*.045*smoothstep(.060,.054,length(q+c0*.75))+vec3(1.,.55,.30)*spark_.z*.030*smoothstep(.105,.096,length(q+c0*1.35));}
+   // A short exposure bloom around the barrel without a star or lens ghosts.
+   if(spark_.z>.02){
+    vec2 d=(p-spark_.xy)*vec2(aspect,1.);
+    f+=vec3(1.,.61,.26)*spark_.z*.32*exp(-length(d)*15.);
+   }
    c+=f*lensIs.x/ex;
   }
   // Grease, scratches and dried drops do nothing until light comes through them.

@@ -29,6 +29,20 @@ for(auto&gun:foley::real)for(auto&take:gun){
  int peak=0;for(unsigned i=0;i<4800&&i<take.size();++i)peak=mx(peak,abs(int(take[i])));
  if(peak<9000||peak>=32767)fail("gun attack silent or clipped");
 }
+// Each family contains fewer than 20 distinct takes. A short bank must
+// never repeat a padded copy or restart with the last sound it played.
+for(int count:foley::uniqueReports){
+ if(count<2||count>foley::takes)fail("gun take count");
+ RNG random{711};foley::Bag bag;int previous=-1;
+ for(int cycle=0;cycle<40;cycle++){
+  unsigned used=0;
+  for(int i=0;i<count;i++){
+   int k=bag.draw(random,count);
+   if(k<0||k>=count||k==previous||(used&(1u<<k)))fail("gunshot rotation");
+   used|=1u<<k;previous=k;
+  }
+ }
+}
 if(getenv("MIXTEST")){
  foley::ready=true;foley::mission=true;soundscape::engine.c[soundscape::Gain]=.65f;
  FILE* mix=fopen((outDir+"/action.pcm").c_str(),"wb");if(!mix)fail("cannot open mix");

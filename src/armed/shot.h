@@ -85,31 +85,38 @@ static void shoot(){
  // consumed the entire flash before the first draw.
  static const float plume[]={.098f,.060f,.118f,.150f,.070f};
  float dim=any(.82f,1.14f);flashNow=dim;flashPlace=mz;boreLaunch=d;newFlash=true;
- // Powder still burning outside the barrel: solved gas, alight for two frames,
- // then the smoke it leaves, which drifts and is walked through.
- {float big[]={.056f,.034f,.072f,.110f,.040f};for(int i=0,m=now==3?3:2;i<m;i++){Bit&g_=fireball(mz+d*(.019f+big[now]*.88f*i)+V3{loosely(-.006f,.006f),loosely(-.006f,.006f),loosely(-.006f,.006f)},d*7.f+V3{vx,0,vz},big[now]*dim*(1-.3f*i)*(1-.35f*aim),.030f,.03f+.08f*i,1.18f);g_.fall=0;g_.turn=loosely(0,6.28f);g_.n=g_.p-mz;g_.length=-1;g_.localBore=true;}}
- {Bit&f=bit(4,mz+d*.006f,{0,0,0},.026f,plume[now]*.62f*dim*(1-.63f*aim));
-  f.localBore=true;f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
+ // One pulse anchored to the final barrel pose. Let the gas project past
+ // the front sight even at full aim, with a dimmer second exposure.
+ {Bit&f=bit(4,mz+d*.006f,{0,0,0},.034f,plume[now]*1.48f*dim*(1-.23f*aim));
+  f.localBore=true;f.glow=1;f.r=side()?12:16;f.g=f.r*.72f;f.b=f.r*.38f;}
  // A fast pressure jet and a slower rolling wisp. The latter hangs in
  // world space rather than tracking the weapon or filling the optic.
  // Negative length tags powder only, never impact dust or weather.
  int clouds=now==3?3:lightPilot||heat<.38f?2:1+(shots&1);
  for(int i=0;i<clouds;i++){
   bool jet=i==0;
-  float bore=plume[now]/.098f,age=jet?loosely(.20f,.33f):loosely(.48f,.81f);
+  float bore=plume[now]/.098f,age=jet?loosely(.16f,.26f):loosely(.35f,.54f);
   V3 offset=d*(jet?.09f:.025f);
   V3 drift={loosely(-.21f,.21f),loosely(.12f,.38f),loosely(-.21f,.21f)};
   Bit& q_=bit(0,mz+offset,d*(jet?loosely(4.5f,6.9f):loosely(.64f,1.22f))+drift+V3{vx,0,vz}*.25f,
-              age,(jet?.033f:.022f)*bore);
+              age,(jet?.056f:.041f)*bore);
   q_.localBore=true;q_.length=jet?-1.f:-2.f;q_.n=offset;
-  q_.grow=(jet?.43f:.22f)*bore;q_.drag=jet?7.6f:2.7f;q_.fall=jet?-.42f:-.90f;
+  q_.grow=(jet?.72f:.42f)*bore;q_.drag=jet?7.6f:2.7f;q_.fall=jet?-.42f:-.90f;
   q_.r=.38f;q_.g=.41f;q_.b=.44f;
-  q_.a=(jet?.15f:.095f)*loosely(.85f,1.1f)*(1-.55f*aim)*(1-.68f*player.rain)*(1-.29f*heat);
+  q_.a=(jet?.083f:.048f)*loosely(.85f,1.1f)*(1-.55f*aim)*(1-.68f*player.rain)*(1-.29f*heat);
   q_.spin=loosely(-1.6f,1.6f);
  }
  {freshCase=caseAt++%16;Case&c=cases[freshCase];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
- // The shove: straight back into the shoulder, muzzle up, a random twist.
- float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*(now==3?2.35f:2.65f)}*steady);kickTurn.hit({g.flip*(now==3?1.38f:1.62f)*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
+ // A short axial shove and a slower rotation about the firing hand.
+ // Each family keeps its own impulse, and long bursts settle into the stock.
+ static constexpr float push[]={1.94f,2.04f,1.86f,1.74f,1.93f};
+ static constexpr float rise[]={2.16f,1.91f,2.07f,1.59f,2.45f};
+ float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick();
+ float side_=any(-1,1),roll=any(-1,1),brace_=lightPilot?1.f:.81f+.09f*heat;
+ float torque=side_*.49f+.21f*sinf(float(shots)*1.78f);
+ kickAt.hit(V3{torque*.065f,.076f*(side()?1.45f:1),g.push*push[now]*brace_}*steady);
+ kickTurn.hit(V3{g.flip*rise[now]*brace_,torque*(side()?1.2f:.88f),
+                -.68f*torque+.44f*roll}*(steady*(raid_soft()?.65f:1.f)));
  // The head feels it too: a sharp nod and a tilt that are gone in a tenth of a second.
  jolt.hit({(now==3?.62f:now==2?.42f:side()?.30f:.29f)*(raid_soft()?.35f:1),any(-1,1)*(now==3?.30f:.13f)*(raid_soft()?.35f:1)*gifts::kick(),0});
  float ramp=sm(.10f,.80f,heat);
@@ -117,7 +124,8 @@ static void shoot(){
  float grow=side()||now==3?1.f:.58f+.63f*ramp;
  climbTo+=g.climb*1.12f*grow*mix(1.f,.51f,aim)*(mastery>=1?.77f:1.f)*any(.94f,1.06f);
  p.yaw+=(side_*(.13f+.28f*ramp)+.23f*ramp*sinf(heat*8.f))*g.climb*.34f*mix(1.f,.46f,aim)*(mastery>=1?.77f:1.f);
- punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));sound(2,.20f,any(.9f,1.1f));impactSound(s);
+ punch=1;report(side()?1.05f:now==3?1.30f:1.18f,any(.97f,1.03f));
+ cycleSound(any(.9f,1.1f)); impactSound(s);
 }
 // One flare, one pull. Then the barrel drops, the case jumps out and the next
 // goes in; when it is shut again, or there is none left, the old gun returns.
@@ -183,7 +191,7 @@ static void fly(float dt){
     b.n=unit(onWeapon(guns[now].muzzle+V3{0,0,.25f})-flashPlace);
     i++;continue;
    }
-   if(b.kind==8&&b.length<0){b.p=flashPlace+b.n;b.length=0;i++;continue;}
+
    if(b.kind==13){
     V3 path=b.n-flashPlace;float span=size(path),start=mn(span,8.f);
     b.v=unit(path)*780.f;b.life=mn(.12f,(span-start)/780.f);

@@ -155,6 +155,7 @@ static void load(){if(ready.load())return;static std::atomic<bool> once{false};i
 // Recorded takes for the kinds that are not struck here. Called once, before any is asked for.
 static bool voices(const std::string&file){FILE*f=fopen(file.c_str(),"rb");if(!f)return false;char m[4];unsigned n=0;bool ok=fread(m,4,1,f)==1&&!memcmp(m,"VOX1",4)&&fread(&n,4,1,f)==1&&n==3;for(unsigned s=0;s<n&&ok;s++){unsigned c=0;ok=fread(&c,4,1,f)==1&&c>0&&c<=takes;std::vector<Take> a(ok?c:0);for(auto&t:a){unsigned l=0;ok=ok&&fread(&l,4,1,f)==1&&l<480000;if(!ok)break;t.resize(l);ok=fread(t.data(),2,l,f)==l;}for(int i=0;i<takes&&ok;i++)bank[Groan+s][i]=a[i%c];}fclose(f);return ok;}
 // Real gunfire, when the game has it, in place of the shots made above.
+static int uniqueReports[5];
 static Take real[5][takes];static int realOf(int kind){return kind==ShotRifle?0:kind==ShotPistol?1:kind>=ShotAk&&kind<=ShotSmg?kind-ShotAk+2:-1;}static std::atomic<bool> armedReal{false};
 // Bake the outdoor crack into each unique take before publishing the bank.
 // The audio callback still plays one voice, even for full-auto bursts.
@@ -170,11 +171,22 @@ static bool attacks(const std::string& file,Take (&pair)[2]){
 static void layerAttack(Take&t,const Take&dry,unsigned gun,unsigned index){
  const float rates[]={1.06f,1.31f,.89f,.76f,1.19f},gains[]={.96f,.77f,1.03f,1.07f,.80f};
  float rate=rates[gun]*(.975f+.0125f*((index*3)%5));
+ // The source already contains a strong low-frequency thump. Leave
+ // room for the close mic's initial snap and a later reflection.
+ static constexpr float body[]={.67f,.58f,.75f,.90f,.53f};
+ static constexpr float bite[]={1.07f,1.16f,.97f,.89f,1.12f};
+ float low=0,mid=0,air=0;
  for(size_t i=0;i<t.size();++i){
   float p=i*rate;size_t j=size_t(p);if(j+1>=dry.size())break;
-  float x=t[i]*(1-.09f*mn(1,(dry.size()-p)/4320.f))+gains[gun]*mix(dry[j],dry[j+1],p-j);
-  if(absf(x)>25000)x=copysignf(25000+6400*tanhf((absf(x)-25000)/6400),x);
-  t[i]=short(x);
+  float x=t[i],mic=mix(dry[j],dry[j+1],p-j);
+  low+=.033f*(x-low);mid+=.21f*(x-mid);air+=.12f*(mic-air);
+  float snap=sm(.023f,.001f,float(i)/sr),env=sm(.145f,.045f,float(i)/sr);
+  float weight=sm(0,4320,dry.size()-p);
+  float close=low*body[gun]+(mid-low)*(.94f-.13f*env)+(x-mid)*bite[gun]*(1+.38f*snap);
+  float outdoor=(mic-air)*1.03f+air*(.64f-.21f*env);
+  float out=mix(x,close+gains[gun]*outdoor,weight);
+  if(absf(out)>23300)out=copysignf(23300+8300*tanhf((absf(out)-23300)/8300),out);
+  t[i]=short(out);
  }
 }
 static bool gunfire(const std::string&file){
@@ -189,6 +201,7 @@ static bool gunfire(const std::string&file){
    Take&t=a[j];t.resize(l);ok=fread(t.data(),2,l,f)==l;
    if(ok&&attackLoaded)layerAttack(t,pair[j%2],s,j);
   }
+  if(ok)uniqueReports[s]=int(c);
   for(int i=0;i<takes&&ok;i++)real[s][i]=a[i%c];
  }
  fclose(f);if(ok)armedReal.store(true,std::memory_order_release);return ok;
@@ -237,13 +250,15 @@ static void report(int kind,float gain,float rate,Room room){
   float distance=wall*(.96f+.08f*reflections.next());
   send(kind,gain*t.vol*(1.1f-.22f*reflections.next()),rate*(.954f+.035f*reflections.next()),
        (i%2?-1:1)*(1.1f+reflections.next()),i<2?.7f:-.7f,Guns,1,t.time*distance,t.tone);++i;}
- if(kind==ShotAk)send(Action,.26f,.78f,.2f,.2f,Guns,2,.054f);
+
 }
 static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the ground under the next step, and how much of it is this kind
 // ---- Audio thread ----------------------------------------------------------------
-struct Bag{unsigned char left[takes];int n,last;
- int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
-static Bag bags[Kinds];
+struct Bag{unsigned char left[takes];int n=0,last=-1,capacity=0;
+ int draw(RNG&r,int count=takes){
+  if(!n||capacity!=count){capacity=n=count;for(int i=0;i<count;i++)left[i]=i;}
+  int i=int(n*r.next())%n;if(n==count&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
+static Bag bags[Kinds],directReports[5];
 struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1,body=0,bass=0,floor_=0;bool shot=false;place::Spatial ear;float side,front;};
 // A projector's voice is made as it goes, so there is no sample to restart and
 // no seam to hear: pressure in the throat, turbulence outside it, and a slow
@@ -315,6 +330,11 @@ struct Player{
     for(auto&q:v)if(q.t&&q.shot)q.duckTo=.22f;
    }
    int take=e.kind>=Kinds?0:bags[e.kind].draw(r);
+   // Echoes and remote fire must not consume the local shooter's takes.
+   // Draw from the actual recording count, excluding padded copies.
+   if(b->shot&&armedReal.load(std::memory_order_acquire)){
+    int family=realOf(e.kind);take=directReports[family].draw(r,uniqueReports[family]);
+   }
    int own=e.kind>=PaleBreath&&e.kind<Kinds?ownN[e.kind-PaleBreath].load():0;
    if(e.kind>=Spoken){int i=e.kind-Spoken;if(spokenReady[i].load())b->t=&spoken[i];}
    else if(own)b->t=&own_[e.kind-PaleBreath][take%own];
@@ -338,7 +358,7 @@ struct Player{
    b->k=clamp(1.f/(1+.045f*e.far),.05f,1.f);b->room=clamp(.35f+.05f*e.far,0,1.2f);b->side=e.side;b->front=e.front;
    if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}
    else if(gun){b->k=e.filter;b->room=b->shot?.18f:.30f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());
-    if(active&&b->shot)b->gain*=1.18f;
+    if(active&&b->shot)b->gain*=1.09f;
     if(e.priority==3){
      b->gain*=.73f/(1+.14f*e.far);
      b->k*=clamp(1/(1+.10f*e.far),.09f,.88f);
@@ -374,8 +394,8 @@ struct Player{
      // Let the initial crack through, then the lower pressure wave.
      // Band-limit the extra body and keep it out of reflected voices.
      q.bass+=.032f*(x-q.bass);q.floor_+=.008f*(q.bass-q.floor_);
-     float strike=mx(0,1.f-float(k)/1056.f),tail=mx(0,1.f-float(k)/4800.f);
-     x+=(x-q.body)*(.13f+.48f*strike)+(q.bass-q.floor_)*tail*(q.kind==ShotPump?.92f:.71f);
+     float strike=mx(0,1.f-float(k)/660.f),tail=mx(0,1.f-float(k)/3400.f);
+     x+=(x-q.body)*(.17f+.42f*strike)+(q.bass-q.floor_)*tail*(q.kind==ShotPump?.48f:.23f);
     }
     q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
    if(ring>0&&active){angle+=.39f;if(angle>TAU)angle-=TAU;L+=.018f*ring*sinf(angle)*levels[Guns];R+=.015f*ring*sinf(angle)*levels[Guns];ring=mx(0,ring-1/(sr*1.5f));}

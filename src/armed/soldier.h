@@ -362,7 +362,8 @@ void solve(float dt,const Driver& p){
    V3 shift=eyeToSight-forward*dot(eyeToSight,forward);
    W.p=W.p+shift*(a*engaged);
    if(now==3){
-    V3 low=eye.q.turn({.004f,-.064f,0});
+    // Restore reach below the chest in the external rig as the camera grip rises.
+    V3 low=eye.q.turn({.039f,-.125f,-.030f});
     // Relax the barrel at rest, pivoting at the rear hand.
     float drop=.15f*(1-mx(a,shouldered))*engaged;
     Q lower=eye.q*spin({1,0,0},-drop)*eye.q.back();

@@ -223,14 +223,20 @@ void main(){
  }
  else{ // Incandescent gas follows the bore, with short lateral port flares.
   if(behind<-.035)discard;
-  float seed=fract(kind_.y*.317),ax=local.y,across=abs(local.x);
-  float along=smoothstep(-.18,.08,ax)*(1.-smoothstep(.48+.26*seed,1.,ax));
-  float narrow=abs(local.x+(.5-seed)*.23*ax)/max(.054,.135+.095*sin(4.2*ax)-.07*ax);
-  float jet=along*exp(-narrow*narrow*1.35);
-  float vents=exp(-pow(abs(ax-.21*across)/.055,2.))*(1.-smoothstep(.09,.40+.17*seed,across));
-  float heart=exp(-r*r*47.);
-  float halo=exp(-r*r*6.5)*.09*(1.-smoothstep(.6,1.,r));
-  c*=heart*vec3(1.,.94,.82)+jet*vec3(.75,.34,.073)+vents*vec3(.4,.14,.029)+halo*vec3(1.,.32,.06);
-  color=vec4(c*paint.a,0.);return;}
+  float seed=fract(kind_.y*.317),ax=local.y;
+  vec2 t=local*vec2(.039,.028)+vec2(seed,seed*.71);
+  vec3 eddy=textureLod(grain,t,0.).rgb-.5;
+  float x=local.x+eddy.x*.14+ax*(seed-.5)*.21;
+  float y=ax+.10*eddy.y;
+  float spread=.113+.075*seed+.085*eddy.z;
+  float flecks=smoothstep(-.33,.25,eddy.x+eddy.y+eddy.z);
+  float jet=exp(-x*x/(spread*spread)-8.3*(y-.33)*(y-.33));
+  float rim=y-.12-.34*abs(x)+eddy.y*.09;
+  float vents=exp(-rim*rim*230.-x*x*6.8)*(1.-smoothstep(.60,.96,abs(x)));
+  float heart=exp(-39.*x*x-34.*(y-.15)*(y-.15));
+  float edge=(1.-smoothstep(.89,1.25,ax))*smoothstep(-.53,-.14,ax);
+  float fire=(jet+.42*vents)*(.038+.58*flecks*flecks);
+  c*=heart*vec3(.82,.73,.52)+fire*vec3(.98,.29,.042);
+  color=vec4(c*edge*paint.a,0.);return;}
  a*=paint.a;if(a<.003)discard;color=vec4(c*a,a*(1.-add));
 }

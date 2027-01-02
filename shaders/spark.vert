@@ -86,14 +86,18 @@ void main(){
   float stretch=min(1.,length(d)*2.5);
   d=length(d)>.005?normalize(d):vec2(0.,1.);
   vec3 axis=side*d.x+up*d.y,crossAxis=up*d.x-side*d.y;
-  p+=axis*c.y*s*(.53+.78*stretch)+crossAxis*c.x*s;
+  // Spend more of the quad in front of the bore. When looking down
+  // the sight, keep the expanding gas visible above and around the post.
+  float axial=.84+.38*stretch;
+  p+=axis*(c.y+.32)*s*axial+crossAxis*c.x*s;
+  local.y+=.32;
  }
  else if(k<.5&&more.y<0.){
   // Stretch along projected velocity, then let the plume roll and rise.
   vec2 flow=vec2(dot(way.xyz,side),dot(way.xyz,up));
   vec2 dir=normalize(flow+vec2(.0001,.02));
   vec2 perp=vec2(dir.y,-dir.x);
-  float narrow=mix(more.y< -1.5?.42:.59,.97,dryFilm);
+  float narrow=mix(more.y< -1.5?.69:.84,1.,dryFilm);
   vec2 offset=s*(perp*c.x*narrow+dir*c.y*(1.28-.22*dryFilm));
   p+=side*offset.x+up*offset.y;
   float ca=cos(more.x),sa=sin(more.x);
@@ -105,6 +109,7 @@ void main(){
   float backlit=pow(max(0.,dot(normalize(p-eye),sun)),6.);
   lit+=solar()*backlit*.48*(1.-shelterAt(p));
  }
- if(k<.5&&more.y<0.)lit+=solar()*.27*pow(sat(dot(normalize(p-eye),sun)),5.)*(1.-shelterAt(p));
+ // Tiny particles scatter only a fraction of the close flashlight beam.
+ if(k<.5&&more.y<0.)lit=min(lit,ambient()*1.24+solar()*.60+vec3(.15))+solar()*.27*pow(sat(dot(normalize(p-eye),sun)),5.)*(1.-shelterAt(p));
  paint=vec4(tint.rgb*mix(lit,vec3(1.),more.w),tint.a);seen=p;kind_=vec4(k<.5&&more.y<0.?-1.:k,more.x*7.3+where_.w*3.,more.w,s);gl_Position=project(p);
 }

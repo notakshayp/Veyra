@@ -43,6 +43,7 @@ static bool raid_soft();
 static motion::Stop stopHands;
 static float crowding=0,retention=0,tuck=0; // space taken ahead, smoothed pull into the shoulder
 static float brace=0,shouldered=0;static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0;static int shots=0;static float punch=0;
+static Spring3 workAt,workTurn;
 static Spring3 jolt,kickAt,kickTurn,lag,step_,tilt;static Spring dip,lift,sunk;static V3 runAt[2]={{0,-.032f,-.060f},{-.02f,-.02f,.02f}},runTurn[2]={{-.31f,.41f,.14f},{-.10f,.22f,.10f}};/* across the chest at a run */static Pose root;static float bones[56*12];
 static RNG dice{0x2545F491};static float any(float a,float b){return a+(b-a)*dice.next();}
 static void play(std::initializer_list<Cut> c,Act a,float over){memcpy(from,pose,sizeof pose);fade=0;fadeFor=mx(.001f,over);queue_.assign(c);head_=queue_[0].a;act=a;}
@@ -50,11 +51,11 @@ static void play(std::initializer_list<Cut> c,Act a,float over){memcpy(from,pose
 static int slot(int i){return i;} // every gun you find is yours to keep
 static int nth(int n){if(gifts::running){for(int i=0;i<gunsN;i++)if(armed_have(i)&&slot(i)==n)return i;return -1;}for(int i=0;i<gunsN;i++)if(armed_have(i)&&n--==0)return i;return -1;}static int along_(int by){int w=next_;for(int i=0;i<gunsN;i++){w=(w+by+gunsN)%gunsN;if(armed_have(w))return w;}return next_;}
 static void rest(float over=.16f){play({guns[now].idle},Rest,over);head_=mix(guns[now].idle.a,guns[now].idle.b,dice.next());}
-static void sound(int kind,float gain,float rate=1);static void report(float gain,float rate);static void butt();static void shoot();
+static void sound(int kind,float gain,float rate=1);static void report(float gain,float rate);static void cycleSound(float rate);static void butt();static void shoot();
 static int signalLeft=0;static bool grabbing();static void swap(int to){if(!armed_have(to)||grabbing())return;if(act==Hiding){next_=to;signalNext=false;return;}if(to==now&&!signal_.held)return;if(!signal_.held)lastHeld=now;signalNext=false;signal_.u=-1;next_=to;play({guns[now].hide},Hiding,.05f);sound(3,.30f);}
 static void reload(){auto&g=guns[now];if(signal_.held||(now==flame&&rounds[now]>=g.mag)||endless||act==Reloading||act==Hiding||act==Drawing||rounds[now]>=g.mag+1||(rounds[now]>=g.mag&&locked[now]))return;
  if(g.shells){bool empty_=rounds[now]<=0;play({g.reload[0]},Reloading,.12f);for(int i=rounds[now];i<g.mag;i++)queue_.push_back(g.reload[1]);queue_.push_back(g.empty);if(empty_)queue_.push_back({14,34,34});return;}
- bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else if(g.reload[1].b>0)play({g.reload[0],g.reload[1]},Reloading,.12f);else play({g.reload[0]},Reloading,.12f);sound(4,.55f);}
+ bool dry=rounds[now]<=0;if(dry)play({g.empty},Reloading,.10f);else if(g.reload[1].b>0)play({g.reload[0],g.reload[1]},Reloading,.12f);else play({g.reload[0]},Reloading,.12f);sound(3,.24f,side()?1.21f:.94f);}
 // The signal pistol, out and away. What was held comes back by itself.
 static void signalReset(){signal_=Signal();signalNext=false;signalAfter=0;}
 static bool signalOut(){return signalNext;}
@@ -64,6 +65,7 @@ static bool signalDraw(int left){if(!on||!signalReady||!there(1)||left<1||grabbi
 static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
  if(yes==on)return;if(yes&&!loaded)return;on=yes;signalReset();
+ workAt=workTurn=Spring3{};
  crowding=retention=tuck=brace=shouldered=0;heat=climbed=climbTo=punch=refill=runeFlash=waveGlow=0;charge=0;waveBlocked=false;sinceShot=9;cool=0;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
@@ -77,6 +79,55 @@ static void take(int w){if(!there(w))return;stopHands={};
 static void grab(int w,Pose where){if(grabbing())return;signalReset();grabWhat=w;grabWhere=where;grabT=0;wantFire=wantAim=pulled=false;aim=0;if(!on)aimZoom=1;on=true;now=next_=w;rounds[w]=guns[w].mag;locked[w]=false;first[w]=true;gunHidden_=true;rigs[w].sample(guns[w].idle.a,pose);memcpy(from,pose,sizeof pose);queue_.assign({guns[w].idle});head_=guns[w].idle.a;act=Rest;fade=1;sound(3,.30f,.9f);}
 // ---- One frame ------------------------------------------------------------------
 static void cue(float was,float is); // sounds that belong to moments of the recording
+// Reload accents use authored frames, also used by the mechanism sounds.
+// Inserting the magazine and dropping the bolt happen at different times
+// on a tactical reload and an empty one. Shotgun shells repeat one cut.
+struct Feed {float out,in,release;};
+static Feed feedTrack(int gun,bool empty){
+ static constexpr Feed tracks[5][2]={
+  {{83,101,0},{22,43,54}},{{73,97,0},{16,43,50}},{{117,138,0},{27,48,68}},
+  {{0,57,0},{0,57,0}},{{95,112,0},{21,40,58}}
+ };
+ return tracks[gun==flame?0:gun][empty];
+}
+static void workPose(Pose& d,float dt){
+ V3 offset{},turn{};
+ if(act==Reloading&&!signal_.held&&now!=flame){
+  auto& g=guns[now];auto c=queue_.front();
+  const auto mark=feedTrack(now,rounds[now]==0);
+  float t=head_,speed=c.rate;
+  auto pulse=[&](float event,float before,float after){
+   return sm(event-before*speed,event,t)*sm(event+after*speed,event,t);
+  };
+  if(g.shells){
+   // Tuck the stock inside the elbow, then let the thumb press each round.
+   float thumb=c.a==g.reload[1].a?pulse(mark.in,.19f,.25f):0;
+   float cradle=c.a==g.reload[0].a?sm(c.a,c.b,t):c.a==g.reload[1].a?1.f:
+                c.a==g.empty.a?sm(c.b,c.a,t):0;
+   offset=V3{-.016f,.028f,-.022f}*cradle+V3{.005f,.009f,.008f}*thumb;
+   turn=V3{.018f,-.055f,-.12f}*cradle+V3{.026f,0,.051f}*thumb;
+  }else if(c.a==g.empty.a||c.a==g.reload[0].a){
+   float lift_=sm(c.a,mark.out,t)*sm(c.b,mark.in,t);
+   float strip=pulse(mark.out,.13f,.16f),seat=pulse(mark.in,.125f,.145f);
+   float rack=mark.release?pulse(mark.release,.19f,.12f):0;
+   // Roll the well into view, give under the pull, then catch the
+   // new magazine. All tracks pivot about the firing hand.
+   offset=V3{-.022f,.044f,-.026f}*lift_+V3{-.008f,-.015f,-.012f}*strip+
+          V3{.007f,.019f,.013f}*seat+V3{.011f,.008f,-.014f}*rack;
+   turn=V3{.033f,-.076f,-.176f}*lift_+V3{-.034f,.02f,-.041f}*strip+
+        V3{.042f,.03f,.066f}*seat+V3{-.044f,.049f,.082f}*rack;
+   if(side()){offset=offset*.72f;turn=turn*.68f;}
+  }
+ }
+ float speed=clamp(34.f*reloadRate,30.f,62.f);
+ workAt.go(offset,speed,.84f,dt);workTurn.go(turn,speed,.76f,dt);
+ V3 p=workAt.at(),r=workTurn.at();
+ if(dot(p,p)+dot(r,r)<1.e-10f)return;
+ float strength=raid_soft()?.54f:1.f;
+ V3 pivot=d.at({0,.023f,0});
+ Q q=angles(r.x*strength,r.y*strength,r.z*strength);
+ d.p=pivot+q.turn(d.p-pivot)+p*strength;d.q=q*d.q;
+}
 static void advance(float dt){
  float left=dt;int guard=0;
  while(left>0&&guard++<8){Cut&c=queue_[0];float was=head_,to=c.b,can=(to-head_)/c.rate,d=mn(can,left);head_+=d*c.rate;left-=d;if(act==Reloading||act==Drawing||act==Hiding||(act==Firing&&guns[now].shells))cue(was,head_);if(head_<to-1e-3f)break;
@@ -152,7 +203,8 @@ static void tick(float dt){
  // Sharper return to battery after a short burst. This is the hand rig
  // only. Spread, climb, shot timing and projectile direction stay unchanged.
  settle*=1.f+.12f*sm(.043f,.115f,sinceShot)*(1.f-.55f*heat);
- {float loose_=strapped()?mn(1.f,heft()):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.58f,.45f,loose_),dt);} // a little of every shot is left over
+ {float loose_=strapped()?mn(1.f,heft()):0;kickAt.go({0,0,0},settle*1.18f,mix(.76f,.68f,loose_),dt);
+  kickTurn.go({0,0,0},settle*mix(1.06f,.96f,loose_),mix(.66f,.55f,loose_),dt);} // a little of every shot is left over
  followHands(dt);const float W=strapped()?heft():0.f;static const float light_[gunsN]={1.f,1.34f,.92f,.84f,1.20f,.70f};
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(.64f,mix(.07f,.17f,mn(1.f,W)),aim)*(1+.55f*W/light_[now]);
@@ -201,6 +253,13 @@ static void tick(float dt){
    {.008f,.004f,.054f},{.010f,-.009f,.026f},{.005f,-.001f,.060f},{.006f,.005f,.023f}};
  const float press=shouldered*(1-a);
  hipAt=hipAt+(offsets[now]+V3{-.012f,.006f,.008f}*press)*carry;
+ // Let the stock sit closer to the shoulder. The support wrist,
+ // receiver and casings all use this placement. Never resize the world.
+ if(!signal_.held&&now!=flame&&grabT<0){
+  static constexpr V3 pocket[]={{-.037f,.032f,.036f},{-.039f,.049f,.070f},
+    {-.034f,.032f,.043f},{-.035f,.061f,.030f},{-.025f,.022f,.043f}};
+  hipAt=hipAt+pocket[now]*(carry*(1-.19f*press));
+ }
  float pitchDown=side()?.044f:now==3?.038f:.031f;
  turnBy=turnBy+V3{-pitchDown*(1-.97f*press),.046f-.033f*press,-.064f*(1-press)}*carry;
  Pose hip=Pose{hipAt,angles(turnBy.x,turnBy.y,turnBy.z)}*G;Pose runP=side()?Pose{g.hip+runAt[1],angles(runTurn[1].x,runTurn[1].y,runTurn[1].z)}*G:Pose{g.hip+runAt[0],angles(runTurn[0].x,runTurn[0].y,runTurn[0].z)}*G;// Align the actual barrel, including the recorded idle turn, with the
@@ -247,6 +306,7 @@ static void tick(float dt){
   D.q=q*D.q;
  }
  if(W>0){float mid=sinf(PI*a)*mn(1.4f,W)*(views::handheld()?.50f:1.f);D.p=D.p+V3{.020f,-.018f,.026f}*mid;static bool up=false;bool there_=aim>.96f;if(there_&&!up&&(!views::handheld()||!raid_soft())){kickAt.hit(V3{-.05f,.10f,.16f}*mn(1.4f,W));kickTurn.hit(V3{.10f,-.07f,.10f}*mn(1.4f,W));}up=there_;}
+ workPose(D,dt);
  // No room for the barrel: it comes back into the body and the muzzle goes up.
  {float want=strapped()&&!busy()?1-sm(.38f,1.10f,roomAhead()):0;closeTo+=(want-closeTo)*(1-expf(-dt*(want>closeTo?13.f:7.f)));}
  if(closeTo>.004f){float c=closeTo*(side()?.55f:1.f);D.p=D.p+V3{.018f*c,-.050f*c,.135f*c};D.q=angles(.62f*c,.10f*c,-.16f*c)*D.q;}
@@ -289,9 +349,13 @@ static V3 eyeAt(){return{player.x,eyeHeight,player.z};}
 static float armZoom(){
  static constexpr float lens[gunsN][2]={{.438f,.404f},{.417f,.389f},{.444f,.409f},{.407f,.366f},{.430f,.397f},{.465f,.435f}};
  float own=mix(lens[now][0],lens[now][1],aim*aim*(3-2*aim));
- // A modestly tighter ready view. Keep the sighted and pickup
- // projections calibrated, including brass, arms and muzzle attachment.
+ // Tighter ready framing eases out while the hands work below the
+ // magazine well. The sight and the wall pickup retain their calibration.
  own*=1.f-(side()?.03f:.065f)*(1-sm(0,1,aim))-(side()?.035f:.072f)*tuck;
+ if(now!=flame&&!signal_.held){
+  float ready=(1-sm(.0f,1.f,aim))*(1-sm(.02f,.84f,lift.x))*(1-sm(.08f,.92f,run));
+  own*=1-(side()?.176f:.126f)*ready*(1-.6f*tuck);
+ }
  if(views::handheld())own/=mix(views::rig().size,1.f,sm(0,1,aim));
  if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
 // A point on the weapon, moved to where the world's own lens would show it.
