@@ -102,7 +102,7 @@ static void draw(int pass){
  for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true,&winch[&c-squadmates]);
 #endif
  for(auto& c:corpses)if(c.here&&size(c.at-V3{player.x,c.at.y,player.z})<120){drawActor(c.body,-1,pass,true);drawActor(c.part,-1,pass,true);}
- if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||views::external||photo||(raid::droneOn&&!raid::riding),&winch[4]);
+ if(on&&placed&&(photo||wanted())&&(!raid::riding||pass>0))drawActor(local,now,pass,pass>0||whole||views::external||photo||(raid::droneOn&&!raid::riding),&winch[4]);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
 // rest of the time every second frame will do, as for everything else.
@@ -176,7 +176,8 @@ static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!views::
 namespace raid {static void buildCables();}
 namespace armed {
 static void pieces(){
- cable::render();
+ cable::drawBody();cable::render();
+ if(!shown())return;
  auto one=[&](int mat,int first,int n,int bone){glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,bone);glUniform1i(glGetUniformLocation(armP,"cloth"),mat==6?1:mat==7?2:0);
   if(passId!=2&&mat!=7)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};
  if(man::ready&&man::placed){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,man::viewMats);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),3);glBindVertexArray(man::va_);
@@ -192,7 +193,7 @@ static void draw(){ // after the world is resolved, before it is developed
 #endif
  if(!layered())return;if(shown()&&man::ready&&!man::placed)man::step(.016f);{int w_=player.quality==extremeQuality&&!photoHold?rw:mn(width,photoHold?2560:player.quality==2?(ease<.72f?1728:2048):player.quality==1?(ease<.72f?1680:1920):1600);size_(w_,w_==rw?rh:int(w_*float(height)/width));}place();
  if(!emptyVA)glGenVertexArrays(1,&emptyVA);
- cable::vertices.clear();cable::elements.clear();
+ cable::rider=false;cable::vertices.clear();cable::elements.clear();
  if(sparks){raid::buildCables();cable::upload();}
  ++layersDrawn;
  // The sun's look at the weapon.
@@ -236,7 +237,7 @@ static void draw(){ // after the world is resolved, before it is developed
  // Spent cases still in the air near the hands, then arms and weapon.
  {static float cb[56*12];memset(cb,0,sizeof cb);bool some=false;float k=armZoom()/lensNow();for(int i=0;i<16;i++){auto&s=cases[i];if(s.life<=0||s.lying)continue;V3 d=s.p-eyeAt();V3 v{dot(d,sd)*k,dot(d,u)*k,-dot(d,fr)};if(v.z>-.05f||v.z<-3.2f)continue;float hide=v.y<-1.1f?0:1,sc=(s.pistol?.36f:.47f)*hide;V3 ax[3]={s.q.turn({1,0,0}),s.q.turn({0,1,0}),s.q.turn({0,0,1})};for(int j=0;j<3;j++){V3 t=ax[j]*sc;if(j==2&&s.pistol)t=t*.62f;cb[i*12+j]=dot(t,sd);cb[i*12+4+j]=dot(t,u);cb[i*12+8+j]=-dot(t,fr);}cb[i*12+3]=v.x;cb[i*12+7]=v.y;cb[i*12+11]=v.z;some=true;}
   common();glBindVertexArray(va);if(some){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,cb);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),2);glDrawElements(GL_TRIANGLES,caseN,GL_UNSIGNED_INT,(void*)(size_t(caseFirst)*4));glUniform4fv(glGetUniformLocation(armP,"bones[0]"),56*3,bones);}
-  if(shown())pieces();}
+  if(shown()||cable::rider||!cable::elements.empty())pieces();}
  if(now==0&&shown()&&!gunHidden_){ // the lit ring in the window of the sight
   Pose g=root*pose[0];V3 m=g.at({.0008f,.1525f,.200f}),r=g.q.turn({-.0148f,0,0}),up_=g.q.turn({0,.0118f,0}),w=unit(lerp(g.q.turn({0,0,1}),V3{tanf(cam::freeX)*armZoom()/lensNow(),tanf(cam::freeY)*armZoom()/lensNow(),-1},sm(.5f,.94f,aim)));float v[16]={m.x,m.y,m.z,0,r.x,r.y,r.z,0,up_.x,up_.y,up_.z,0,w.x,w.y,w.z,0};
   float day=mx(0,(float)sin(h));glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);use(markP);glUniform1f(glGetUniformLocation(markP,"contactView"),mx(crowding,retention));glUniform4fv(glGetUniformLocation(markP,"glassAt[0]"),4,v);glUniform4f(glGetUniformLocation(markP,"armLens"),armZoom()*width/height,armZoom(),0,0);glUniform4f(glGetUniformLocation(markP,"markIs"),mix(.8f,2.4f,day)*sm(.68f,.97f,aim),0,0,0);glBindVertexArray(quadVA);glDrawArrays(GL_TRIANGLES,0,3);glDisable(GL_BLEND);}

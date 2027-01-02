@@ -700,9 +700,11 @@ void keyEvent(int k,bool down){
 void look(float dx,float dy){
  if(menu||showMap||photoHold||islandAsked||raid::loose.on||raid::waking())return;
  if(raid::cine){
-  if(raid::riding&&!raid::gone_){
+  if(raid::riding&&!raid::shownEnd){
    float k=player.sensitivity*mix(1.f,aimZoom*aimSpeed,armed::aim);
-   raid::ride.pan+=dx*k;raid::ride.tilt=clamp(raid::ride.tilt+(invertLook?dy:-dy)*k,-1.3f,1.55f);
+   raid::ride.pan+=dx*k;
+   if(raid::gone_)raid::ride.pan=clamp(raid::ride.pan,-1.27f,1.27f);
+   raid::ride.tilt=clamp(raid::ride.tilt+(invertLook?dy:-dy)*k,-1.3f,1.55f);
   }
   return;
  }

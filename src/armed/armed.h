@@ -415,7 +415,8 @@ static void tick(float dt){
  if(raid::riding){
   float down=raid::harnessGrip*(1-mx(a,shouldered))*(1-sm(.02f,.64f,lift.x));
   float sway=raid_soft()?0.f:down*sinf(elapsed*3.6f);
-  D.p=D.p+V3{.047f*down+.014f*sway,-.009f*down,-.028f*down};
+  D.p=D.p+V3{.14f,-.53f,-.055f}*raid::stow;
+  D.p=D.p+V3{.082f*down+.014f*sway,-.045f*down,-.028f*down};
   D.q=angles(-.29f*down,.08f*down,-.43f*down+.11f*sway)*D.q;
  }
  root=shake*D*G.back();

@@ -479,7 +479,7 @@ void main(){
   direct+=dir*vis*band*vec3(.022,.019,.016)*sat(nl+.22);
   soft+=amb*base*inside*(.11+.33*band)*(1.-nv);
  }
- if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);if(human_)e/=1.+.50*max(e.r,max(e.g,e.b));
+ if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);if(human_)e/=1.+mix(.50,.055,reflectorPower())*max(e.r,max(e.g,e.b));
   float wrap_=.15*headMask*(1.-throat);
   float spot_=sat((dot(N,l2)+wrap_)/(1.+wrap_));
   float wetSpot=max(tearFilm*.68,gored)*(1.-throat);
@@ -543,7 +543,7 @@ void main(){
   vec3 fill=ambient()*mix(vec3(.84,.85,1.10),vec3(1.22,1.17,1.08),t)*inside*mix(.80,1.,smoothstep(.0,.5,sewn.y));soft=b*fill;direct=b*dir*t*.92*step(.001,vis);
   soft+=b*ambient()*.75*smoothstep(.34,.26,nv)*smoothstep(-.1,.4,N.y)*inside;
   if(throat>.0)soft+=ambient()*inside*base*(.15+.29*enamel)*throat;
- if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e/(1.+.4*max(e.r,max(e.g,e.b)))*b*smoothstep(.02,.10,dot(N,l2));}
+ if(torchAt.w>.003){vec3 l2,e=torchOn(world,l2);soft+=e/(1.+mix(.4,.055,reflectorPower())*max(e.r,max(e.g,e.b)))*b*smoothstep(.02,.10,dot(N,l2));}
   if(abs(flashAt.w)>.001){vec3 l2,e=flashOn(world,l2);soft+=e*b*smoothstep(.02,.10,dot(N,l2));}
   soft*=1.-.88*mark;direct*=1.-.88*mark;
  }

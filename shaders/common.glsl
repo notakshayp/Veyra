@@ -123,32 +123,30 @@ float lampSees(vec3 p){
  return 1.;
 #endif
 }
+float reflectorPower(){return torchCast.z*(1.-step(.5,dive.w));}
 float torchBeam(float c,float r,float boost){
- // A continuous reflector lobe with a broad, dim spill. Keep the distance
- // throw without a hard white disc on near faces and wet grass.
+ // White central spot, wider reflector and diffuse spill. Drive the
+ // emitter after the first metre so it does not light up the rifle.
  float angle=max(0.,1.-c);
- float core=1.+mix(32.,21.,boost)*angle;
- float skirt=1.+mix(6.5,4.8,boost)*angle;
+ float core=1.+mix(32.,12.,boost)*angle;
+ float skirt=1.+mix(6.5,3.6,boost)*angle;
  float focus=mix(51.,88.,smoothstep(.10,.56,r))*(1.-smoothstep(.49,1.,r));
  float spill=26.*(1.-smoothstep(.24,.65,r));
- // Put the extra output downrange. The close centre stays soft on
- // the support glove, faces and wet ground. Air scatter gets no boost.
- float drive=boost*smoothstep(.06,.36,r);
- focus*=1.+1.52*drive;
- spill*=1.+.60*drive;
- return (focus/(core*core)+spill/(skirt*skirt))*smoothstep(.55,.78,c);
+ float drive=boost*smoothstep(.024,.07,r);
+ float spot=1.+48.*angle;
+ float reflector=(1.+6.5*drive)/(core*core)+drive*24./(spot*spot);
+ return (focus*reflector+spill*(1.+2.4*drive)/(skirt*skirt))*smoothstep(.55,.78,c);
 }
 vec3 torchOn(vec3 p,out vec3 l){
  l=torchAt.xyz-p;float d2=dot(l,l),reach=throwMetres();
  if(torchAt.w<.003||d2>=reach*reach){l=vec3(0.);return vec3(0.);}
  float d=sqrt(max(d2,1e-6));l/=d;
- float beam=torchBeam(dot(-l,torchDir),d/reach,torchCast.z*(1.-step(.5,dive.w)));
+ float beam=torchBeam(dot(-l,torchDir),d/reach,reflectorPower());
  if(beam<=.0001)return vec3(0.);
  float trans=exp(-d*(.006+.035*foggy+.017*rain+.12*dive.w));
  if(torchCast.x>.5&&pass<.5)trans*=lampSees(p);
- // Ease the close-range peak before it reaches the exposure meter. Keep
- // the same falloff for terrain, people, droplets and the weapon.
- return torchTint*(torchAt.w*beam*trans*1.05/(d2+36.));
+ vec3 tint=mix(torchTint,vec3(.94,.978,1.),reflectorPower());
+ return tint*(torchAt.w*beam*trans*1.05/(d2+36.));
 }
 // One flash of burning powder: position and strength. It reaches a few metres
 // and is gone in two frames, so it never lights the hillside.

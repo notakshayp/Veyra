@@ -51,6 +51,13 @@ void main(){
    metal=.86;rough=.30+.08*ridges;
    N=normalize(N+T*ridges*.16);
   }else{base=vec3(.022,.026,.030);rough=.69;metal=.08;}
+  if(uv.x>6.){
+   // Scuffed cabin paint. Coordinates stay on the sill as the head turns.
+   float wear=lump(vec3(uv*49.,1.)),grain=lump(vec3(uv*220.,2.));
+   base*=.50+.40*wear+.16*grain;
+   base+=vec3(.14)*smoothstep(.76,.93,wear)*smoothstep(.5,.8,grain);
+   rough=.58+.27*grain;
+  }
  }else if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
   if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);

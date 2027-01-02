@@ -91,7 +91,7 @@ static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.
 struct Winch {
  static constexpr int links=18;
  V3 offset{},previous{},hook{},chest{},harness{},pull{},swing{},velocity{},node[links+1]{};
- float grip=0,load=0,time=0;
+ float grip=0,load=0,time=0,lockTime=.89f;
  bool attached=false,inside=false;
 };
 static Winch winch[5]; // four remote slots and the local view
@@ -173,7 +173,12 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     if(!clasps[1].ready)fit(1);
     cable=spin({0,1,0},-player.yaw)*spin({1,0,0},player.pitch)*spin({0,1,0},PI-.28f);
     hq=slerp(hq,cable*clasps[1].hand,catch_);
-    V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld({-.178f,.017f,-.535f});
+    // Draw the connector to the sternum and take a higher grip as it loads.
+    float t=winch[4].time,clip=winch[4].lockTime;
+    float seat=sm(.38f,clip,t)-sm(clip+.15f,clip+.78f,t);
+    V3 hand=lerp({-.198f,.044f,-.49f},{-.148f,.028f,-.341f},seat);
+    hand.x-=.21f*sm(4.55f,5.2f,t);
+    V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld(hand);
     wrist=lerp(wrist,target,catch_);
    }
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
@@ -204,7 +209,7 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     // Let the elbow lead the grip. Share the wrist correction with all
     // fifteen finger joints so closing the hand never breaks its pose.
     V3 along=hq.turn(bind[b+Finger+6]-bind[b+Hand]);
-    Q align=slerp(Q(),arc(along,A.end-A.mid),.61f*catch_);
+    Q align=slerp(Q(),arc(along,A.end-A.mid),.75f*catch_);
     hq=align*hq;cable=align*cable;
    }
    Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;

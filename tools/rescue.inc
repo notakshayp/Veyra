@@ -50,12 +50,23 @@
   constexpr int stride=Tube::sides+1;
   meshOk&=vertices.size()>=stride*(sling.links+1)&&!elements.empty();
   for(unsigned index:elements)meshOk&=index<vertices.size();
-  for(const auto& v:vertices)meshOk&=v.z<-.10f&&v.z>-2.f;
-  // Every ring above the clip must advance up the line, even at the door.
-  for(int j=1;j<=sling.links&&meshOk;j++){
-   const auto& v=vertices[j*stride];const auto& a=vertices[(j-1)*stride];
-   const auto& opposite=vertices[j*stride+Tube::sides/2];
-   meshOk&=v.y>a.y&&size(V3{v.x-opposite.x,v.y-opposite.y,v.z-opposite.z})>.014f;
+  for(const auto& v:vertices)meshOk&=std::isfinite(v.x+v.y+v.z);
+  // The upper end is in world space and can pass behind us. Check the
+  // actual ferrule centre against the socket on the moving airframe.
+  if(meshOk){
+   Q view=(viewQ(player.yaw,player.pitch)*armed::spin({0,0,1},viewRoll)).back();
+   V3 socket=view.turn(pulley(flight_,gifts::local)-armed::eyeAt());
+   // Braid is a distinct vertex finish. Find the cable without assuming
+   // a particular tessellation of the carabiner or the cabin floor.
+   size_t first=0;
+   while(first<vertices.size()&&vertices[first].t[3]!=Braid*40)++first;
+   if(first+stride*(sling.links+1)>vertices.size())meshOk=false;
+   else for(int j=0;j<=sling.links;j++,first+=stride){
+    const auto& v=vertices[first];const auto& o=vertices[first+Tube::sides/2];
+    V3 a{v.x,v.y,v.z},b{o.x,o.y,o.z};
+    meshOk&=absf(size(a-b)-.021f)<.0005f;
+    if(j==sling.links)meshOk&=size((a+b)*.5f-socket)<.002f;
+   }
   }
   if(armed::man::cableHold()>.99f){
    using namespace armed::man;
@@ -78,13 +89,18 @@
  int n=0;for(auto& z:horde::zed)n+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<14;close_=mx(close_,n);}
  sprintf(t,"support wrist stays aligned through %d grip frames (peak %.1f degrees)",grips,bentMost);
  say_(grips>90&&bentMost<25,t);
- say_(meshOk&&inspected>180,"the round line clears the lens and never folds back through the hand");
+ say_(meshOk&&inspected>180,"round cable terminates at the moving hoist throughout the lift");
  say_(put_&&drawn_,"the ground actor stays anchored while the rider sees the weapon");
  say_(tilted&&matched&&ride.clipped,"look and fire from the rising harness after the clip engages");
  say_(taut&&liftHeight>6,"the harness takes the load and rises into the aircraft");
  say_(largestStep<.15f,"no sudden jump from the hover height at takeoff");
  say_(over&&highShot-lowShot>6,"the camera tracks the ascent and clears the terrain");say_(gifts::self().hp>=hp_-.1f,"and nothing can hurt you now");sprintf(t,"%d of them get within reach",close_);say_(close_>=10,t);
- run(1);say_(gone_&&!armed::on&&cine,"then you are gone");for(int i=0;i<60*12&&phase==Breaking;i++)::tick(1/60.f);say_(phase==Quiet_&&cine&&menu&&page==PageFallen&&black<.01f,"the result comes up over the island, not over black");
+ run(1);say_(gone_&&!armed::on&&cine,"the rifle is stowed after boarding");
+ {using namespace armed::cable;
+  float old=ride.tilt;::look(0,10);rider=false;vertices.clear();elements.clear();buildCables();
+  say_(rider&&ride.tilt!=old&&!elements.empty(),"the seated rider can look down at the vest after boarding");
+  ride.tilt=old;
+ }for(int i=0;i<60*12&&phase==Breaking;i++)::tick(1/60.f);say_(phase==Quiet_&&cine&&menu&&page==PageFallen&&black<.01f,"the result comes up over the island, not over black");
  V3 was_=flight_.p,eye0=armed::eyeAt();run(6);int left_=0;for(auto& z:horde::zed)left_+=lives(z)&&len(z.p.x-pad.x,z.p.z-pad.z)<90;sprintf(t,"the camera stays aboard (%.0f m away) and %d of the dead are left there",size(flight_.p-pad),left_);say_(size(flight_.p-was_)>100&&size(armed::eyeAt()-eye0)>100&&size(armed::eyeAt()-flight_.p)<3&&!thing[HullT].here&&left_>=60,t);
  menu=0;raid::leave();say_(!droneOn&&!cine&&!riding&&harnessGrip==0&&viewRoll==0&&!armed::man::winch[4].inside&&armed::man::winch[4].grip==0,"and the camera comes back to you");
  // Dead is dead.
