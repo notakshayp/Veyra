@@ -43,8 +43,12 @@ vec3 crisp(vec2 p){
  vec3 v=(m*(w12.x*w12.y)+a*(w12.x*w0.y)+b*(w0.x*w12.y)+d*(w3.x*w12.y)+e*(w12.x*w3.y))/(w12.x*w12.y+w12.x*w0.y+w0.x*w12.y+w3.x*w12.y+w12.x*w3.y);
  return clamp(v,min(m,min(min(a,b),min(d,e))),max(m,max(max(a,b),max(d,e)))); // no rings round the sun
 }
-vec3 over(vec3 c,vec2 p){if(armOn>.5){vec4 a=textureLod(armTex,p,0.);c=c*(1.-a.a)+min(a.rgb,vec3(64.));}return c;}
-vec3 scene(vec2 p){return over(world_(p),p);}
+vec3 over(vec3 c,vec4 a){return c*(1.-a.a)+min(a.rgb,vec3(64.));}
+vec3 scene(vec2 p){
+ vec3 c=world_(p);
+ if(armOn>.5)c=over(c,textureLod(armTex,p,0.));
+ return c;
+}
 // The gun as a lens this close sees it: the stock and the hands too near to be
 // sharp, the sight clear when an eye is behind it, all of it smeared by its own speed.
 vec4 armNear(vec2 p){
@@ -170,7 +174,12 @@ void main(){
  }
  bool nearLens=mount.y>.001&&armOn>.5;
  vec4 meterEV=texelFetch(exposureTex,ivec2(0),0);
- vec4 gun_=vec4(0.);if(chest||nearLens)gun_=armNear(p); // laid over at the end, once
+ vec4 gun_=vec4(0.);
+ if(chest||nearLens)gun_=armNear(p);
+ else if(armOn>.5)gun_=textureLod(armTex,p,0.);
+ // The scene mip chain contains only the world. Use the same coverage as
+ // the weapon composite so a bright beam cannot shine through solid metal.
+ float worldVisible=1.-sat(gun_.a);
 
  // Camera motion blur. Re-project this pixel's view ray through last
  // frame's camera. Rotation alone needs no depth and moves everything.
@@ -190,7 +199,7 @@ void main(){
  // and the wide/field color offsets need both samples during a pan.
  bool moving_=span>.75&&zf>.5&&comic<.5;
  vec3 base=vec3(0.);
- if(!moving_||field||wide||meterEV.a>1.)base=chest?crisp(p):nearLens?world_(p):scene(p);
+ if(!moving_||field||wide||meterEV.a>1.)base=chest?crisp(p):nearLens?world_(p):over(world_(p),gun_);
  vec3 c=base;
  if(moving_){
   vel*=min(1.,34.*pixelX/max(length(vel),1e-6));
@@ -201,7 +210,7 @@ void main(){
   int pairs=quality<.5?2:quality<1.5?4:6;
   for(int i=1;i<=pairs;i++){float o=float(i)*.5/float(pairs);sum+=world_(p+vel*o)+world_(p-vel*o);}
   sum/=float(2*pairs+1);
-  c=chest||nearLens?sum:over(sum,p);
+  c=chest||nearLens?sum:over(sum,gun_);
  }
  {float soft=max(dream.x*.95,dream.y*(.35+.65*smoothstep(.05,.45,dot(ray,ray)*2.2)));
   if(soft>.01){ // two pictures that do not quite meet, and focus lost towards the edge
@@ -233,13 +242,11 @@ void main(){
  if(chest){ // good glass, but very wide: a thread of colour and a little softness, and only at the rim
   float k=r2*r2*lensIs.y*(1.+.53*portLens.x+portLens.z*.85);vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
-  if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
-  c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
  }
- else if(nearLens){
+ if(chest||nearLens){
   if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
-  c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
- }else if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=over(h,p);}
+  c=over(c,gun_);base=over(base,gun_);
+ }else if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=over(h,gun_);}
  if(rain_.z>.01){ // a bead gathers the whole view upside down, bright at its foot
   vec3 in_=textureLod(sceneTex,clamp(.5-(p-.5)*.55+rain_.xy*.16,.002,.998),3.).rgb;c=mix(c,mix(c,in_,.42)*(1.+.55*sat(-rain_.y))+in_*.10,rain_.z*.75);c*=1.-.34*rain_.w*rain_.z*sat(.4+rain_.y);}
  if(field){
@@ -256,13 +263,13 @@ void main(){
  vec3 g2=textureLod(sceneTex,p,2.).rgb,g4=textureLod(sceneTex,p,4.).rgb,g6=textureLod(sceneTex,p,6.).rgb;
  vec3 bloom=max(g2-1.1,0.)*.5+max(g4-.9,0.)*.32+max(g6-.7,0.)*.22;
  vec3 veil=(g4*.4+g6*.6);
- if(!chest)c+=bloom*(film||wide?.16:.1)+veil*.018;
+ if(!chest)c+=worldVisible*(bloom*(film||wide?.16:.1)+veil*.018);
  else{ // Light spills over a small sensor: a tight glare, a soft halo, a breath of haze.
   // Only what is too bright for it spills, so shadows and middle tones stay clean.
   float ex=exp2(meterEV.r+balance.w)*1.72,cut=mix(1.55,.80,1.-daylight());vec3 g1=textureLod(sceneTex,p,1.).rgb,g3=textureLod(sceneTex,p,3.).rgb,g5=textureLod(sceneTex,p,5.).rgb,g7=textureLod(sceneTex,p,7.).rgb;
   #define SPILL(v,t) max((v)*ex-(t),0.)
   vec3 tight=SPILL(g1,cut*1.3)*.07+SPILL(g2,cut*1.2)*.09,halo=SPILL(g3,cut)*.07+SPILL(g4,cut)*.07,haze=SPILL(g5,cut)*.04+SPILL(g6,cut)*.03;
-  c+=min(tight+halo+haze,vec3(5.))*sensor.y/ex;
+  c+=worldVisible*min(tight+halo+haze,vec3(5.))*sensor.y/ex;
   if(lensIs.x>.01){vec3 f=vec3(0.);
    // The sun, when it is really seen: a star with uneven points, a ring, and a
    // row of discs through the middle, each the colour of its own coating.
@@ -290,7 +297,7 @@ void main(){
   // It stays where it is on the glass while the world moves behind it.
   if(sensor.x>.01){vec4 dirt=textureLod(dirtTex,uv+ray*0.,0.);float toSun=dot(front,sun),shine=pow(sat(toSun),5.)*smoothstep(-.02,.10,sun.y)*(1.-.80*clouds);
    vec3 lit_=max(g6*ex*.55+g7*ex*.45-.34,vec3(0.))+max(g4*ex-.95,vec3(0.))*.55+vec3(1.,.86,.66)*shine*.75;float gate=1.-exp(-luminance(lit_)*1.5);lit_*=gate;
-   vec3 stain_=dirt.r*vec3(.47,.455,.42)+dirt.g*vec3(.85)+dirt.b*vec3(.55,.57,.59);c+=lit_*stain_*sensor.x*.42/ex;
+   vec3 stain_=dirt.r*vec3(.47,.455,.42)+dirt.g*vec3(.85)+dirt.b*vec3(.55,.57,.59);c+=worldVisible*lit_*stain_*sensor.x*.42/ex;
   }
  }
  if(wide){
@@ -313,9 +320,9 @@ void main(){
  if(film&&!chest){
   // Diffusion follows only bright boundaries, using the existing mips.
   float shoulder=luminance(max(g2-c,0.))+.42*luminance(max(g4-c,0.));
-  c+=vec3(.056,.024,.013)*min(shoulder,1.35)*smoothstep(.28,1.5,luminance(g2));
+  c+=worldVisible*vec3(.056,.024,.013)*min(shoulder,1.35)*smoothstep(.28,1.5,luminance(g2));
  }
- if(fuji)c+=vec3(1.,.36,.12)*luminance(max(g4-1.4,0.))*.045;
+ if(fuji)c+=worldVisible*vec3(1.,.36,.12)*luminance(max(g4-1.4,0.))*.045;
 
  float stops=meterEV.r+compensation+(chest?balance.w:0.);
  float cave=sat(meterEV.a-1.);
