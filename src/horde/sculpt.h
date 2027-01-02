@@ -40,6 +40,11 @@ static V3 sculpt(V3 r,Profile a,V3 eye){
  // The exposed side of the face carries the stronger arch. Hollow the
  // temples behind it, vary the brow plane and pull in the alar crease.
  float bias=a.twist*.25f*side;
+ // Keep a continuous soft-tissue envelope along the malar arch.
+ // Hard creases belong under the lid and beside the nose, not across
+ // the entire width of the cheek.
+ hollow*=.73f;
+ arch*=.77f;
  float plane=mound(ax-.061f,.027f)*mound(y-eye.y-.014f,.047f);
  float wing=mound(ax-.015f,.015f)*mound(y-eye.y+.046f,.019f)*sm(.08f,.109f,z);
  float fold=mound(ax-.022f+.34f*(y-eye.y+.054f),.013f)*mound(y-eye.y+.059f,.027f)*sm(.072f,.108f,z);
@@ -63,6 +68,12 @@ static V3 sculpt(V3 r,Profile a,V3 eye){
  delta.x+=.001f*side*(1.4f*plane-(1.65f+.78f*bias)*masseter);
  delta.y+=.001f*(bias*lip*2.5f-1.2f*masseter);
  delta.z+=.001f*(1.9f*lid-(1.35f+.76f*bias)*lip+1.4f*hollow);
+ float alar=mound(ax-.012f,.009f)*mound(y-eye.y+.043f,.014f)*sm(.086f,.113f,z);
+ float bag=mound(ax-eye.x,.025f)*mound(y-eye.y+.013f,.010f);
+ float chinPad=mound(ax,.027f)*mound(y+.009f,.022f)*sm(.086f,.110f,z);
+ delta.x+=side*.0013f*alar;
+ delta.z+=.001f*(alar*(1.5f+.44f*bias)+bag*(1.1f-.6f*bias)+2.1f*chinPad);
+ delta.y+=.001f*(.87f*bias*bag-.8f*alar);
  return r+delta*face;
 }
 static void sculptCast(){

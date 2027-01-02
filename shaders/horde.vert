@@ -23,7 +23,7 @@ vec3 warp(int y_,vec3 p){
 // Hinge at the ear, retract a single side of the lip and lower the brow.
 // Use the same displacement for velocity history so the mouth stays sharp.
 vec3 expressionMove(vec3 p,vec3 drive,float headY,vec4 strain,vec3 zones){
- float angle=drive.x*muscle.x,halfSq=.5*angle*angle;
+ float angle=.88*drive.x*muscle.x,halfSq=.5*angle*angle;
  vec2 h=vec2(p.y-headY-.056,p.z-herdEye.w-.019);
  vec2 delta=vec2(-angle*h.y,angle*h.x)-halfSq*h;
  float curl=muscle.y*drive.y,press=muscle.z*drive.z,hollow=muscle.w*drive.z;
@@ -62,7 +62,7 @@ void main(){
   float jawSide=1.-smoothstep(.006,.029,length(vec2(rel.x-.053,rel.y+.071)));
   vec3 zones=vec3(eyelid*lidTravel,wing,jawSide)*smoothstep(.047,.091,at.z-herdEye.w)*step(.001,dot(muscle.yzw,vec3(1.)));
   v+=expressionMove(at,act,headY,texelFetch(herd,ivec2(66,y),0),zones)*about.x;
-  normal_.yz+=vec2(-normal_.z,normal_.y)*act.x*muscle.x;
+  normal_.yz+=vec2(-normal_.z,normal_.y)*.88*act.x*muscle.x;
   if(pass<.5&&row.y>=0.)oldV+=expressionMove(at,texelFetch(herdWas,ivec2(65,int(row.y+.5)),0).yzw,headY,texelFetch(herdWas,ivec2(66,int(row.y+.5)),0),zones)*about.x;
  }
  bool off_=false;vec3 stump=vec3(0.);int by=0,b0=int(boneIn.x*255.+.5);for(int k=0;k<3;k++){vec4 c=texelFetch(herd,ivec2(56+k,y),0);if(c.w==0.)break;int code=int(abs(c.w)+.5)-1,a=code%32,e=(code/32)%32,p=code/1024;bool in_=b0>=a&&b0<e;if(c.w<0.?!in_:in_){off_=true;stump=c.xyz;by=p;break;}}vec4 r,d;carryNow(y,r,d);if(off_){r=texelFetch(herd,ivec2(by*2,y),0);d=texelFetch(herd,ivec2(by*2+1,y),0);v=stump*about.x;raw_=1.;}vec3 p=moved(r,d,v),o=p;nrm=turned(r,normal_);tng=turned(r,tangentIn.xyz);

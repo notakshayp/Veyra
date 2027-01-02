@@ -244,7 +244,7 @@ horde::clear();dens.clear();
  expect(stable&&goal[Interceptor].z<goal[Flanker].z-1.f&&size(goal[Rusher]-me())<.1f&&size(goal[Drifter]-me())>.5f,
    "five stable temperaments with distinct direct, leading, wide and wandering targets");
  if(human){
-  bool connected=true,rigid=true;int nearTris=0,otherTris=0,globes=0;
+  bool connected=true,rigid=true,portrait=true;int nearTris=0,otherTris=0,globes=0;
   for(int i=0;i<castN;i++){
    const auto& p=people[i];
    for(auto& l:p.lod){
@@ -254,13 +254,28 @@ horde::clear();dens.clear();
     (&l==p.lod?nearTris:otherTris)+=(l.ns+l.nh)/3;
    }
    auto& l=p.lod[0];
+   int upper=0,lower=0,locks=0;
+   portrait&=p.lipY>.012f&&p.lipY<.039f;
    for(int k=l.base;k<l.base+l.nv;k++){
     const auto& v=vtx[k];
+    if(v.u>=2){
+     auto m=weightsFor(v,p);
+     portrait&=v.bone[0]==Head&&v.share[0]==255&&std::isfinite(v.x+v.y+v.z);
+     if(v.u<3){lower++;portrait&=m.jaw==255;}
+     else if(v.u<4){upper++;portrait&=m.jaw==0;}
+     else if(v.u<5){locks++;portrait&=m.jaw==0;}
+    }
     if(v.u>.58f&&v.u<.74f&&v.v>.37f&&v.v<.52f&&absf(v.y-p.J[Head].y-p.eye.y)<.021f){
      auto w=weightsFor(v,p);rigid&=!(w.jaw||w.lip||w.brow||w.cheek);globes++;
     }
    }
+   portrait&=upper>0&&lower>0&&locks>0;
+   for(int j=1;j<4;j++){
+    auto &far=p.lod[j];
+    for(int k=far.base;k<far.base+far.nv;k++)portrait&=vtx[k].u<2;
+   }
   }
+  expect(portrait,"all 21 close models have rooted locks and independent dental arches only at the nearest level");
   printf("Cast %d, close triangles %d, remaining levels %d, eye vertices %d\n",castN,nearTris,otherTris,globes);
   expect(connected&&nearTris>0,"body and hair indices stay within each LOD after refining skulls");
   expect(rigid&&globes>castN,"eyelid muscles leave the corneal surface rigid");

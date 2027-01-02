@@ -7,16 +7,21 @@ struct Expression { unsigned char jaw, lip, brow, cheek; };
 static Expression weightsFor(const Vert&v,const Person&p){
  float y=v.y-p.J[Head].y,x=absf(v.x),z=v.z-p.J[Head].z;
  if(x>.090f||y<-.113f||y>.17f||z<.012f)return {};
- bool small=p.J[Head].z<0;
- float centre=small?.025f:.021f;
+ // Separate crowns and recessed gum beds in the close mesh.
+ // They rotate as rigid groups, independent of lip, brow and cheek.
+ if(v.u>=2.f){
+  bool lower=(v.u<3.f)||(v.u>=6.f&&v.u<7.f);
+  return {(unsigned char)(lower?255:0),0,0,0};
+ }
+ float centre=p.lipY;
  float upper=centre+.002f,lower=centre-.002f;
  float front=sm(.030f,.105f,z),side=sm(.078f,.019f,x);
  float jaw=sm(upper+.016f*(1-side),lower-.018f*(1-side),y)*sm(.015f,.090f,z)*sm(-.112f,-.038f,y);
  // Never tug the globe, teeth or gums with lid or lip muscles.
  if(v.u>.58f&&v.u<.74f&&v.v>.37f&&v.v<.52f&&absf(y-p.eye.y)<.026f)return {};
- if(v.u<.61f&&v.u>.498f&&v.v>.32f&&v.v<.50f&&x<.036f&&y>0&&y<.043f)
-  return {(unsigned char)(y<centre?255:0),0,0,0};
- float lip=sm(lower,upper,y)*sm(centre+.024f,upper,y)*sm(.048f,.018f,x)*sm(.108f,.122f,z);
+ // Inner and outer lip vertices share positions but use different
+ // texture islands. Both must receive the same weights at the seam.
+ float lip=sm(lower,upper,y)*sm(centre+.024f,upper,y)*sm(.048f,.018f,x)*sm(.096f,.114f,z);
  float brow=sm(.039f,0.f,absf(y-p.eye.y-.021f))*sm(.060f,.018f,x)*front;
  float hollow=sm(.031f,.006f,absf(y-p.eye.y+.053f))*sm(.028f,.008f,absf(x-.047f))*front;
  auto pack=[](float k){return (unsigned char)(clamp(k)*255+.5f);};

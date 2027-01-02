@@ -8,7 +8,7 @@ using armed::V3;using armed::Q;using armed::Pose;using armed::Vert;using armed::
 enum Bone{Hips,Spine,Chest,Neck,Head,LClav,LUp,LFore,LHand,RClav,RUp,RFore,RHand,LThigh,LCalf,LFoot,LToe,RThigh,RCalf,RFoot,RToe,bonesN};
 static const int parent[bonesN]={-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,15,0,17,18,19};
 struct Lod{int nv,ns,nh,first,base;};
-struct Person{char name[17];V3 J[bonesN];Lod lod[4];float leg,sole,toe;V3 eye;};
+struct Person{char name[17];V3 J[bonesN];Lod lod[4];float leg,sole,toe;V3 eye;float lipY;};
 constexpr int peopleN=32;static Person people[peopleN];static int castN=7;
 static bool human=false; // real people, each whole and different; otherwise the older seven, reshaped by numbers
 static std::vector<Vert> vtx;static std::vector<unsigned> idx;static bool ready=false;
@@ -26,7 +26,21 @@ static bool read(const std::string&dir){
   if(l.ns<0||l.nh<0||l.ns%3||l.nh%3||l.nv<0||l.nv>100000||l.ns>400000||l.nh>400000-l.ns){ok=false;break;}
   int ni=l.ns+l.nh;vtx.resize(vtx.size()+l.nv);idx.resize(idx.size()+ni);ok=fread(&vtx[l.base],36,l.nv,f)==(size_t)l.nv&&fread(&idx[l.first],4,ni,f)==(size_t)ni;for(int i=0;i<ni;i++){if(idx[l.first+i]>=unsigned(l.nv)){ok=false;break;}idx[l.first+i]+=l.base;}}
  fclose(f);if(!ok)return false;
- if(human){roundSkulls();sculptCast();}
+ if(human){
+  // Measure the seam on the source face before refining or sculpting.
+  // Both dental arches and the facial masks share this local height.
+  for(int i=0;i<castN;i++){
+   auto &p=people[i];const auto &l=p.lod[0];float sum=0;int count=0;
+   for(int j=l.base;j<l.base+l.nv;j++){
+    const auto &v=vtx[j];
+    if(v.u>.70f&&v.v>.2013f&&v.v<.2027f&&absf(v.x)<.001f&&v.z-p.J[Head].z>.092f){
+     sum+=v.y-p.J[Head].y;count++;
+    }
+   }
+   p.lipY=count==2?.5f*sum:(p.J[Head].z<0?.025f:.021f);
+  }
+  roundSkulls();sculptCast();
+ }
  // This pair of wide trousers has isolated pelvis influences at the
  // shins. Bind each cuff to its own leg at every LOD before GPU upload.
  if(!human)for(auto& l:people[1].lod)for(int i=l.base;i<l.base+l.nv;i++){

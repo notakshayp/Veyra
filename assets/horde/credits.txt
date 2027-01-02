@@ -25,3 +25,8 @@ as it is drawn, and its pictures were made smaller and packed again.
 Changed for Veyra: the people were given one skeleton and lighter versions for the
 distance, their pictures were packed together, their clothes are dyed anew as they
 appear, and the voices were trimmed and evened out.
+
+0.58 close models
+Veyra adds individual dental crowns, rooted hair ribbons, shaped fabric
+and loose threads to the Rocketbox meshes. See tools/portrait for the
+offline conversion. The skeletons and source motion clips are unchanged.

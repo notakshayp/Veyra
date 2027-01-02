@@ -17,6 +17,7 @@ static void roundSkulls(){
    auto midpoint=[&](unsigned i,unsigned j)->unsigned{
     if(i>j)std::swap(i,j);
     const Vert &a=vtx[i],&b=vtx[j];
+    if(a.u>=2||b.u>=2)return 0; // Finished crowns and tapered hair strips.
     if(a.bone[0]!=Head||b.bone[0]!=Head||a.share[0]!=255||b.share[0]!=255)return 0;
     V3 u{a.x,a.y,a.z},v{b.x,b.y,b.z},c=(u+v)*.5f;
     float h=c.y-p.J[Head].y-p.eye.y;
