@@ -674,13 +674,18 @@ static void pose(Zed&z,float dt,bool remote=false){
   float hitch=role==Drifter?sm(.55f,.98f,sinf(z.age*4.7f+own*13)*.7f+sinf(z.age*8.1f)*.3f):0;
   float roll=role==Flanker?z.mind.flank*.13f:role==Drifter?lead*(.13f+.13f*hitch):lead*.034f;
   float arch=role==Rusher?.14f:role==Interceptor?.20f:role==Stalker?.05f:.09f;
-  float tuck=near*(arch+.26f*gather+.11f*flight+.23f*drive-.11f*load_+.15f*hitch);
-  Q chest=spin({0,1,0},lead*near*(.30f*load_-.32f*drive))*
+  // The last planted step loads one shoulder. Counter-rotate the neck
+  // to keep the gaze on the target, then let the ribs lead the hand.
+  float closing=sm(7.f,2.f,z.away)*sm(1.6f,4.f,v)*(1-gather)*(1-flight);
+  float plant=closing*sm(.06f,.94f,sinf(beat+own*5.f));
+  float coil=lead*closing*(.10f+.09f*own2)+lead*.12f*plant;
+  float tuck=near*(arch+.095f*plant+.26f*gather+.11f*flight+.23f*drive-.11f*load_+.15f*hitch);
+  Q chest=spin({0,1,0},near*(lead*(.30f*load_-.32f*drive)+coil*(1-drive)))*
           spin({0,0,1},(roll+.08f*lead*attack)*near)*spin({1,0,0},tuck);
   A.q[Spine]=near_(Q(),chest,.62f)*A.q[Spine];
   for(int i:{int(Chest),int(LClav),int(RClav)})A.q[i]=chest*A.q[i];
   A.q[Neck]=near_(Q(),chest,.44f)*A.q[Neck];
-  A.q[Head]=spin({0,0,1},near*(roll*.55f-lead*.11f*attack))*
+  A.q[Head]=spin({0,1,0},-.36f*coil*near)*spin({0,0,1},near*(roll*.55f-lead*.11f*attack))*
             spin({1,0,0},near*(.075f-.19f*drive+.18f*hitch))*A.q[Head];
   // Flex both knees on the plant, then let the trailing shin fold back.
   for(int i:{int(LThigh),int(RThigh)}){
@@ -695,7 +700,8 @@ static void pose(Zed&z,float dt,bool remote=false){
  float closing=z.s==Chase&&z.mind.on&&z.mind.sees&&z.mind.mood==Hunt&&
     z.mind.friendId<0&&z.mind.leap<0&&z.slip.weight==0&&z.stun<=0?
     sm(4.6f,1.8f,z.away)*sm(1.4f,3.8f,v)*z.room*(1-z.swim):0.f;
- float guard=mx(z.grab*.52f,closing*.72f);
+ float grasp=sm(-.76f,.92f,sinf(beat+own*5.f-.52f));
+ float guard=mx(z.grab*.52f,closing*(.58f+.31f*grasp));
  float want=mx(guard,mx(reachIn,mx(gather,flight)));
  if(want>.01f||z.s==Climb){
   V3 target=targetAt(z.p);target.y=clamp(target.y+1.47f,z.p.y+.75f,z.p.y+2.f);
@@ -708,7 +714,8 @@ static void pose(Zed&z,float dt,bool remote=false){
    V3 d=unit(aim_-sh);
    float back=load_*(first?1.f:.26f)+gather;
    float swing=first?.34f:.15f;
-   V3 upper=unit(d+V3{side*(.42f+.45f*back-swing*hit),-.30f+.54f*hit+.17f*flight-.37f*gather,-.99f*back});
+   float hook=first?closing*grasp:0;
+   V3 upper=unit(d+V3{side*(.42f+.45f*back-swing*hit),-.30f+.18f*hook+.54f*hit+.17f*flight-.37f*gather,-.99f*back});
    V3 fore=unit(d+V3{-side*(.14f+swing*hit),.39f+.36f*back-.55f*hit+.14f*flight,.20f});
    float amount=want*(first?1.f:.78f+.22f*hit);
    // In a grapple, flex the elbow and reach around the shoulders.

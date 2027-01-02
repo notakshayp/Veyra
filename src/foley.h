@@ -229,8 +229,14 @@ static void report(int kind,float gain,float rate,Room room){
   {{.035f,.15f,.19f},{.087f,.095f,.14f},{.135f,.06f,.11f}},
   {{.178f,.27f,.38f},{.324f,.18f,.23f},{.57f,.11f,.14f}},
   {{.022f,.29f,.56f},{.048f,.24f,.37f},{.093f,.19f,.31f},{.162f,.17f,.24f}}};
+ // Scatter the early returns so automatic fire does not impose a
+ // second mechanical rhythm on the valley. Never advance gameplay RNG.
+ static RNG reflections{0x748c2d01u};
+ float wall=.89f+.22f*reflections.next();
  int i=0;for(auto t:tap[room]){if(!t.vol)break;
-  send(kind,gain*t.vol,rate*.975f,(i%2?-1:1)*1.8f,i<2?.7f:-.7f,Guns,1,t.time,t.tone);++i;}
+  float distance=wall*(.96f+.08f*reflections.next());
+  send(kind,gain*t.vol*(1.1f-.22f*reflections.next()),rate*(.954f+.035f*reflections.next()),
+       (i%2?-1:1)*(1.1f+reflections.next()),i<2?.7f:-.7f,Guns,1,t.time*distance,t.tone);++i;}
  if(kind==ShotAk)send(Action,.26f,.78f,.2f,.2f,Guns,2,.054f);
 }
 static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the ground under the next step, and how much of it is this kind
@@ -238,7 +244,7 @@ static std::atomic<int> under{-1};static std::atomic<float> share{0}; // the gro
 struct Bag{unsigned char left[takes];int n,last;
  int draw(RNG&r){if(!n){for(int i=0;i<takes;i++)left[i]=i;n=takes;last=last?last:0;}int i=int(n*r.next())%n;if(n==takes&&left[i]==last)i=(i+1)%n;last=left[i];left[i]=left[--n];return last;}};
 static Bag bags[Kinds];
-struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1,body=0;bool shot=false;place::Spatial ear;float side,front;};
+struct Voice{unsigned epoch=0;int kind=0,bus=0,priority=0,delay=0;const Take*t;double p;float rate,gain,k,z,zz,room;float duck=1,duckTo=1,body=0,bass=0,floor_=0;bool shot=false;place::Spatial ear;float side,front;};
 // A projector's voice is made as it goes, so there is no sample to restart and
 // no seam to hear: pressure in the throat, turbulence outside it, and a slow
 // flutter that never quite repeats. The game thread moves the targets.
@@ -263,7 +269,7 @@ struct Burning{float level=0,push=0,lo=0,lo2=0,mid=0,mid2=0,hi=0,flut=0,flutTo=0
 };
 struct Player{
  Burning fires[4];
- Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0;unsigned shots=0;
+ Voice v[48]{};RNG r{};bool seeded=false;float g=0,pressure=0,ring=0,angle=0,radioMix=1;unsigned shots=0;
  // Give the closest vocalisations room to finish. A large simultaneous wake
  // should not cut off the last syllable on every adjacent frame.
  // A bag for each behaviour, with a two-take exclusion across refills.
@@ -333,6 +339,10 @@ struct Player{
    if(e.kind>=Kinds){b->rate=1;b->gain=e.gain;b->k=1;b->room=0;b->front=.4f;}
    else if(gun){b->k=e.filter;b->room=b->shot?.18f:.30f;b->gain=e.gain*(.94f+.10f*r.next());b->rate=e.rate*(.985f+.03f*r.next());
     if(active&&b->shot)b->gain*=1.18f;
+    if(e.priority==3){
+     b->gain*=.73f/(1+.14f*e.far);
+     b->k*=clamp(1/(1+.10f*e.far),.09f,.88f);
+    }
     if(e.kind==ShotPump&&e.delay>0&&e.delay<1300)ring=.55f;
    }else if(e.kind>=PaleBreath&&e.kind<ShotAk){
     b->gain=e.gain*(.88f+.2f*r.next())/(1+.042f*e.far);b->k=clamp(1.f/(1+.012f*e.far),.12f,1.f);
@@ -343,9 +353,11 @@ struct Player{
   // legible while preserving the terrain reflections.
   if(active)levels[Dead]*=1-.17f*pressure;
   tail.store(t,std::memory_order_release);
+  bool talking=false;
   for(auto&q:v)if(q.t){
    if(q.bus==Speech){
     if(q.epoch!=radioEpoch.load()){q.t=nullptr;continue;}
+    talking|=q.kind>=Spoken&&q.delay<n&&levels[Speech]>.001f;
     q.duckTo=q.kind>=Spoken&&!direct[q.kind-Spoken]&&r.next()<radioLoss.load()*.21f?.035f:1;
    }
    q.ear.aim(q.side,q.front,1,n);
@@ -353,11 +365,17 @@ struct Player{
   float G=soundscape::engine.c[soundscape::Gain],dg=(G-g)/n;
   for(int i=0;i<4;i++)fires[i].add(burners[i],G*levels[Guns],dst,n);
   for(int i=0;i<n;i++){g+=dg;float L=0,R=0,s_=0;
+   radioMix+=((talking?.53f:1.f)-radioMix)*(talking?.003f:.00017f);
    for(auto&q:v){if(!q.t)continue;if(q.delay>0){--q.delay;continue;}size_t k=size_t(q.p);if(k+1>=q.t->size()){q.t=nullptr;continue;}float f=float(q.p-k),x=((*q.t)[k]*(1-f)+(*q.t)[k+1]*f)*(q.gain*q.duck*levels[q.bus]/32768.f);q.duck+=(q.duckTo-q.duck)*.0011f;q.p+=q.rate;
+    if(q.bus==Guns)x*=q.shot?.32f+.68f*radioMix:radioMix;
     if(active&&q.shot){
      // A short high shelf on the attack of the real sample only.
      q.body+=.17f*(x-q.body);
-     x+=(x-q.body)*(.22f+.40f*mx(0,1.f-float(k)/1056.f));
+     // Let the initial crack through, then the lower pressure wave.
+     // Band-limit the extra body and keep it out of reflected voices.
+     q.bass+=.032f*(x-q.bass);q.floor_+=.008f*(q.bass-q.floor_);
+     float strike=mx(0,1.f-float(k)/1056.f),tail=mx(0,1.f-float(k)/4800.f);
+     x+=(x-q.body)*(.13f+.48f*strike)+(q.bass-q.floor_)*tail*(q.kind==ShotPump?.92f:.71f);
     }
     q.z+=q.k*(x-q.z);q.zz+=q.k*(q.z-q.zz);q.ear.add(q.zz,L,R);s_+=q.room*q.zz;}
    if(ring>0&&active){angle+=.39f;if(angle>TAU)angle-=TAU;L+=.018f*ring*sinf(angle)*levels[Guns];R+=.015f*ring*sinf(angle)*levels[Guns];ring=mx(0,ring-1/(sr*1.5f));}

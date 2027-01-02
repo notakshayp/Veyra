@@ -10,7 +10,7 @@ struct Pair {
  Pair operator*(float x)const{return {l*x,r*x};}
  Pair pan(float b)const{return {l*(1-b),r*(1+b)};}
 };
-static short bank[13000000];
+static short bank[16000000]; // 15,393,200 samples across the nine PCM recordings
 static int used;
 struct Tape {
  const short* data;
@@ -42,7 +42,7 @@ struct Tape {
   return {l/32768.f,r/32768.f};
  }
 };
-static Tape tape[4];
+static Tape tape[9];
 struct Head {
  Tape* clip;
  double cursor,other,step;
@@ -110,7 +110,50 @@ struct Wash {
   return p;
  }
 };
+// Sparse, world-anchored bird phrases. The two populations use independent
+// clocks and avoid the last cut. A gunshot scatters them for several seconds.
+struct Flock {
+ place::Spatial location;
+ double pos,end,step;
+ float wait,level,angle,fade;
+ int last=-1;
+ void plan(Tape& t,bool sea,float amount,float s,float c,int frames,RNG& rng){
+  if(!t.frames)return;
+  wait-=frames/48000.f;
+  if(foley::mission.load()&&foley::duck.load()<.82f)wait=mx(wait,sea?10.f:6.f);
+  if(wait<=0&&amount>.065f&&pos>=end){
+   struct Cut{float start,end,gain;};
+   static constexpr Cut gull[]={{.05f,1.8f,3.1f},{7.8f,9.48f,.29f},{10.5f,11.98f,.32f},{12.75f,14.54f,.24f}};
+   static constexpr Cut song[]={{2.42f,4.95f,.69f},{5.63f,6.94f,.48f},{7.56f,9.5f,.58f},{9.61f,12.26f,1.23f},{12.85f,15.28f,.36f},{15.32f,17.94f,.28f}};
+   int count=sea?4:6,k=int(rng.next()*count)%count;
+   if(k==last)k=(k+1+int(rng.next()*(count-1))%(count-1))%count;
+   last=k;auto cut=sea?gull[k]:song[k];
+   float pan=angle;
+   angle=TAU*rng.next();if(absf(pan-angle)<.75f)angle+=1.6f;
+   level=cut.gain*(.62f+.48f*rng.next());
+   pos=cut.start*t.rate;end=mn(float(t.frames-2),cut.end*t.rate);
+   step=(.86f+.28f*rng.next())*t.rate/48000.;fade=0;
+   wait=sea?9+19*rng.next():4+10*rng.next();
+  }
+  float ca=cos(angle),sa=sin(angle);
+  location.aim(ca*c+sa*s,ca*s-sa*c,1,frames);
+ }
+ void mixIn(Tape& t,Pair& out,float amount){
+  float value=0;
+  if(pos<end){
+   fade=mn(1,fade+.001f);
+   value=t.sample(pos).l*level*amount*fade*clamp(float(end-pos)*.001f);
+   pos+=step;
+  }
+  location.add(value,out.l,out.r);
+ }
+};
 struct Mixer {
+ Head brook,pine,insects;
+ place::Spatial creek;
+ Flock landBirds,seaBirds;
+ RNG birds;
+ float quiet=1;
  Head beach,offshore,shore,shower,canopy,air,needles[4];
  place::Spatial seaL,seaR,swell,lapL,lapR,wood[4];
  Pair smooth1,smooth2,windLow,windBody,rainBody;float hush[4],sough[4],soft[4];
@@ -120,6 +163,11 @@ struct Mixer {
  int side,lastTake,voice;
  float prev[soundscape::NumControls];
  void start(){
+  birds.v=hash1(seed+49173);
+  landBirds.wait=1.7f+birds.next()*2;seaBirds.wait=3.7f+birds.next()*3;
+  brook.start(tape[4],275517,.975f,.24f);
+  pine.start(tape[5],82031,1.f,.08f);
+  insects.start(tape[8],73217,1.012f,.14f);
   random.v=hash1(seed+19951);side=1;lastTake=-1;
   beach.start(tape[0],347821,1.f,.037f);
   offshore.start(tape[0],87427,.792f,.486f);
@@ -140,6 +188,11 @@ struct Mixer {
   const float* c=engine.c;
   float side=c[Bearing],front=c[Front],m=len(side,front);
   front+=mx(0,.35f-m);m=mx(.001f,len(side,front));side/=m;front/=m;
+  creek.aim(c[BrookPan],c[BrookFront],1,n);
+  float birdLevel=foley::mission.load()?foley::hushed.load():1;
+  if(foley::mission.load()&&foley::duck.load()<.82f)birdLevel=0;
+  landBirds.plan(tape[6],false,c[DayBird]*birdLevel,c[HeadS],c[HeadC],n,birds);
+  seaBirds.plan(tape[7],true,c[SeaBird]*birdLevel,c[HeadS],c[HeadC],n,birds);
   float spread=.38f+.92f*clamp(c[Width]);
   auto stand=[&](place::Spatial& s,float turn){float a=cos(turn),b=sin(turn);s.aim(side*a+front*b,front*a-side*b,1,n);};
   stand(seaL,-spread);stand(seaR,spread);stand(lapL,-spread*1.1f);stand(lapR,spread*1.1f);stand(swell,0);
@@ -205,6 +258,14 @@ struct Mixer {
     sough[k]+=dull*(x-hush[k]-sough[k]);soft[k]+=dull*(sough[k]-soft[k]);
     wood[k].add(soft[k]*(.30f*w*amount),weather.l,weather.r);
    }
+   float rush=brook.next().l*prev[Brook];
+   creek.add(.87f*rush,water.l,water.r);
+   float canopyWind=(.057f+.22f*w+.15f*canopied)*gusting*prev[Outside];
+   weather=weather+pine.next().pan(.31f*prev[WindPan])*canopyWind;
+   weather=weather+insects.next().pan(-.28f*prev[WindPan])*(.14f*prev[NightField]);
+   quiet+=(birdLevel-quiet)*.0012f;
+   landBirds.mixIn(tape[6],weather,prev[DayBird]*quiet);
+   seaBirds.mixIn(tape[7],weather,prev[SeaBird]*quiet);
    if(g<.000015f)continue;
    Pair sum=(water+weather)*g;
    dst[2*j]=engine.quantize(dst[2*j]/32767.f+sum.l);
@@ -217,9 +278,9 @@ static Mixer mixer;
 }
 static void loadField(const char* folder){
  using namespace fieldaudio;
- const char* files[]={"ocean.wav","lake.wav","rain.wav","wind.wav"};
+ const char* files[]={"ocean.wav","lake.wav","rain.wav","wind.wav","brook.wav","pines.wav","birds.wav","gulls.wav","night.wav"};
  soundscape::fieldMask=0;used=0;
- for(int k=0;k<4;k++){
+ for(int k=0;k<9;k++){
   tape[k]={};
   if(tape[k].read(folder,files[k]))soundscape::fieldMask|=1u<<k;
  }

@@ -156,8 +156,13 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
   hq=pivot*hq;
   palm=palm+tip-pivot.turn(tip)+receiver.q.turn({-.004f,-.004f,-.005f})*claspIs;
  }
- if(bone_==bone)hq=hands_[s].go(hq,dtNow,.45f,12,fresh_);
- wrist=palm-hq.turn(h.his*handSize);if(cl>0)wrist=lerp(wrist,gun.at(clasp.wrist),cl);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_);}
+ if(bone_==bone){
+  // Smooth the free hand, then lock to the animated rail as it closes.
+  // Filtering after the constraint lets the glove trail the moving pump.
+  Q smooth=hands_[s].go(hq,dtNow,.45f,12,fresh_);
+  hq=slerp(smooth,hq,cl);
+ }
+ wrist=palm-hq.turn(h.his*handSize);if(cl>0)wrist=lerp(wrist,gun.at(clasp.wrist),cl);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=lerp(c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_),wrist,cl);}
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
    // The support shoulder protracts as the stock comes into the pocket.
    if(!s&&cl>0&&!side())sh=sh+chest.turn({-.019f,.002f,.049f+aim*.016f})*cl;
@@ -208,7 +213,7 @@ void solve(float dt,const Driver& p){
   if(queue_.size()==1)target=1-sm(.015f,.17f,remaining);
  }
  claspIs+=(target-claspIs)*(1-exp(-dt*(hold_?19:23)));if(claspIs<.004f)claspIs=0;if(claspIs>.997f)claspIs=1;}
- const float own=p.other||whole||raid::droneOn||photo?0:sm(.55f,1.25f,-p.pitch);V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
+ const float own=p.other||whole||views::chase()||raid::droneOn||photo?0:sm(.55f,1.25f,-p.pitch);V3 mv{(p.x-lx)/mx(dt,1e-4f),0,(p.z-lz)/mx(dt,1e-4f)};lx=p.x;lz=p.z;
  if(arrival!=cameraArrival||!placed||size(mv)>40){arrival=cameraArrival;placed=true;vel=mv={0,0,0};hipYaw=p.yaw;moving=back_=sink=0;ground_=feet;for(auto&f:plant)f.t=2;fresh_=true;lead={0,0,-.10f};eyeLow=0;backward=turning=false;}
  V3 was=anchor;anchor={fl(p.x*4)*.25f,0,fl(p.z*4)*.25f};V3 shift=was-anchor;for(auto&f:plant){f.p=f.p+shift;f.from=f.from+shift;f.to=f.to+shift;} // the feet stay where they are in the world
  vel=lerp(vel,mv,1-exp(-dt*13));float v=len(vel.x,vel.z);airborne_+=((airborne?1.f:0.f)-airborne_)*(1-exp(-dt*(airborne?9:16)));

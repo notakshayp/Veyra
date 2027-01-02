@@ -106,9 +106,10 @@ static V3 toWorld(V3 v);static V3 eyeAt();static float armZoom();static float ro
 // Hands and chest are two things. The mouse moves the gun at once and the body
 // comes round after it, so where a round goes follows the hand exactly, and
 // only the picture arrives a little later.
-static bool strapped(){return ::worn()&&on;}
+static bool strapped(){return (::worn()||views::handheld())&&on;}
+static float heft(){return cam::dial[cam::Weight]*(views::handheld()?views::rig().weight*(1-.86f*sm(.36f,1,aim)):1.f);}
 static void turnHands(float&dx,float&dy){ // takes its share of a movement of the mouse
- if(!strapped()||busy()||cam::dial[cam::Free]<.01f)return;float k=mn(1.5f,cam::dial[cam::Free]),share_=mix(.46f,.20f,aim)*mn(1.f,k),X=mix(.082f,.0085f,aim)*k,Y=mix(.056f,.0070f,aim)*k;
+ if(!strapped()||(!::worn()&&views::handheld())||busy()||cam::dial[cam::Free]<.01f)return;float k=mn(1.5f,cam::dial[cam::Free]),share_=mix(.46f,.20f,aim)*mn(1.f,k),X=mix(.082f,.0085f,aim)*k,Y=mix(.056f,.0070f,aim)*k;
  float nx=clamp(cam::freeX+dx*share_,-X,X),ny=clamp(cam::freeY+dy*share_,-Y,Y);dx-=nx-cam::freeX;dy-=ny-cam::freeY;cam::freeX=nx;cam::freeY=ny;}
 static void followHands(float dt){auto&p=player;float t=strapped()&&!busy()?1-expf(-dt*mix(3.6f,8.f,aim)):1;float x=cam::freeX*t,y=cam::freeY*t;p.yaw+=x;p.pitch=clamp(p.pitch+y,-1.48f,1.48f);cam::freeX-=x;cam::freeY-=y;}
 static V3 aimed(float x=0,float y=0){return toWorld({x+tanf(cam::freeX),y+tanf(cam::freeY),-1});} // where the barrel points, and a little off it
@@ -151,8 +152,8 @@ static void tick(float dt){
  // Sharper return to battery after a short burst. This is the hand rig
  // only. Spread, climb, shot timing and projectile direction stay unchanged.
  settle*=1.f+.12f*sm(.043f,.115f,sinceShot)*(1.f-.55f*heat);
- {float loose_=strapped()?mn(1.f,cam::dial[cam::Weight]):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.58f,.45f,loose_),dt);} // a little of every shot is left over
- followHands(dt);const float W=strapped()?cam::dial[cam::Weight]:0.f;static const float light_[gunsN]={1.f,1.34f,.92f,.84f,1.20f,.70f};
+ {float loose_=strapped()?mn(1.f,heft()):0;kickAt.go({0,0,0},settle,mix(.61f,.45f,loose_),dt);kickTurn.go({0,0,0},settle*mix(.90f,.80f,loose_),mix(.58f,.45f,loose_),dt);} // a little of every shot is left over
+ followHands(dt);const float W=strapped()?heft():0.f;static const float light_[gunsN]={1.f,1.34f,.92f,.84f,1.20f,.70f};
  // The weapon is heavy: it trails the eye when the eye turns, then catches up.
  float dy=p.yaw-wasYaw,dp=p.pitch-wasPitch;wasYaw=p.yaw;wasPitch=p.pitch;if(absf(dy)>1)dy=0;float loose=mix(.64f,mix(.07f,.17f,mn(1.f,W)),aim)*(1+.55f*W/light_[now]);
  lag.go({clamp(dy/mx(dt,.004f)*.020f,-.11f,.11f)*loose,clamp(dp/mx(dt,.004f)*.018f,-.09f,.09f)*loose,0},mix(13.f,10.5f*light_[now],mn(1.f,W)),mix(.72f,.43f,mn(1.f,W)),dt);
@@ -216,10 +217,36 @@ static void tick(float dt){
  }
  // On a chest camera the gun stays in the bottom of the picture at a run, lower than ready and swung across.
  if(strapped()&&!side())runP=Pose{g.hip+V3{-.012f,.004f-.012f*W,-.012f},angles(-.13f,.30f,.12f-.05f*W)}*G;
+ if(views::handheld()&&grabT<0){
+  // Move the common grip, forearms and weapon as one. During a hard turn
+  // the stock stays against the chest and the muzzle dips out of view.
+  const auto& mount=views::rig();
+  const float free=carry*(1-press)*(raid_soft()?.32f:1.f);
+  float turn=sm(.029f,.132f,absf(l.x))*mount.weight*free;
+  hip.p=hip.p+V3{mount.carryX,mount.carryY,0}*(carry*(1-.72f*press));
+  hip.p=hip.p+V3{-.21f*l.x*mount.weight*free,-.068f*turn,.026f*turn};
+  hip.q=angles(-.175f*turn,.36f*l.x*free,-.85f*l.x*free)*hip.q;
+  runP.p.y-=.052f*mount.motion;
+ }
  hip=blend(hip,runP,r);
  Q face{0,1,0,0};Pose eyes;eyes.q=face;eyes.p=V3{0,0,-g.sightBack}-face.turn(g.sight);Pose D=blend(hip,eyes,a);D.p.y-=.007f*(float)sin(PI*a);D=Pose{{0,0,0},angles(0,0,(float)sin(PI*a)*-.025f)}*D;
  // Up to the eye by the way arms go: out, up and in, and a touch too far.
- if(W>0){float mid=sinf(PI*a)*mn(1.4f,W);D.p=D.p+V3{.020f,-.018f,.026f}*mid;static bool up=false;bool there_=aim>.96f;if(there_&&!up){kickAt.hit(V3{-.05f,.10f,.16f}*mn(1.4f,W));kickTurn.hit(V3{.10f,-.07f,.10f}*mn(1.4f,W));}up=there_;}
+ if(views::handheld()&&grabT<0&&!signal_.held){
+  // Set the butt first. Then bring the front sight up and roll it level.
+  // Offset the common root around the wrist, leaving every grip intact.
+  const float mass=side()?.68f:now==3||now==2?1.12f:1.f;
+  const float work=mn(1.35f,W)*mass*(raid_soft()?.35f:1.f);
+  const float mid=4*a*(1-a)*work;
+  const float stow=(1-a)*carry*(1-press)*work;
+  float service=sm(.03f,.96f,lift.x)*(1-a)*work;
+  V3 grip=D.at({0,.024f,0});
+  Q q=angles(-.072f*mid-.023f*stow,.045f*mid+.035f*service,
+             -.15f*mid-.041f*stow+.075f*service);
+  D.p=grip+q.turn(D.p-grip)+V3{-.013f*mid-.018f*service,
+        -.012f*mid+.009f*service,.052f*mid*(1-a)+.017f*service};
+  D.q=q*D.q;
+ }
+ if(W>0){float mid=sinf(PI*a)*mn(1.4f,W)*(views::handheld()?.50f:1.f);D.p=D.p+V3{.020f,-.018f,.026f}*mid;static bool up=false;bool there_=aim>.96f;if(there_&&!up&&(!views::handheld()||!raid_soft())){kickAt.hit(V3{-.05f,.10f,.16f}*mn(1.4f,W));kickTurn.hit(V3{.10f,-.07f,.10f}*mn(1.4f,W));}up=there_;}
  // No room for the barrel: it comes back into the body and the muzzle goes up.
  {float want=strapped()&&!busy()?1-sm(.38f,1.10f,roomAhead()):0;closeTo+=(want-closeTo)*(1-expf(-dt*(want>closeTo?13.f:7.f)));}
  if(closeTo>.004f){float c=closeTo*(side()?.55f:1.f);D.p=D.p+V3{.018f*c,-.050f*c,.135f*c};D.q=angles(.62f*c,.10f*c,-.16f*c)*D.q;}
@@ -265,6 +292,7 @@ static float armZoom(){
  // A modestly tighter ready view. Keep the sighted and pickup
  // projections calibrated, including brass, arms and muzzle attachment.
  own*=1.f-(side()?.03f:.065f)*(1-sm(0,1,aim))-(side()?.035f:.072f)*tuck;
+ if(views::handheld())own/=mix(views::rig().size,1.f,sm(0,1,aim));
  if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
 // A point on the weapon, moved to where the world's own lens would show it.
 static V3 onWeapon(V3 local){V3 v=(root*pose[0]).at(local);float k=lensNow()/armZoom();return eyeAt()+toWorld({v.x*k,v.y*k,v.z});}

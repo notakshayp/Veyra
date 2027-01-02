@@ -3,6 +3,7 @@
 using namespace raid;namespace g=gifts;int bad=0;
 foley::voices("assets/horde/voices.bin");foley::gunfire("assets/armed/shots.bin");loadField("assets/field");loadBoots("assets/field");while(!foley::ready.load())usleep(10000);
 raid::loadStudio(@"assets/horde");raid::loadCast(@"assets/horde",nil);raid::lengthOf=[](int id){return foley::spokenReady[id].load()?foley::spoken[id].size()/48000.f:0.f;};
+if(soundscape::fieldMask!=511u){printf("Missing outdoor recording, mask %u\n",soundscape::fieldMask);bad++;}
 std::string dir=outDir+"/sound";mkdir(dir.c_str(),0755);
 base(1);printf("ids: Tumble %d PaleBreath %d Boom %d Shell %d Rush %d Distant %d Clap %d Creak %d ShotRifle %d Brass %d\n",foley::Tumble,foley::PaleBreath,foley::Boom,foley::Shell,foley::Rush,foley::Distant,foley::Clap,foley::Creak,foley::ShotRifle,foley::Brass);player.volume=.8f;quick=true;raid::begin(7021);quick=false;raid::hush();phase=Crossing;for(auto& d:dens)d.n=0;for(int w=0;w<armed::gunsN;w++)armed::have[w]=true;armed::take(0);armed::rest(.01f);director.start(Calm,900);
 std::vector<short> tape;int most_=0;double busy=0,worstBlock=0;int blocks=0;

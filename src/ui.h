@@ -106,12 +106,13 @@ static const char* helpOf(int i){
  case RowFlash:return "Soften lightning and muzzle flashes.";
  case RowMotion:return "Calm holds the runes still while you read them.";
  case RowScreen:return "Cmd F works anywhere.";
- case RowColour:return cam::wanted?"Switch View to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
+ case RowColour:return cam::wanted?"Switch Lens mode to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
  case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
+ case RowMount:return "Use [ and ] while armed. Views 17 to 24 follow you. Aim for first person.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
- case RowTune+cam::Fov:return "How wide the camera sees.";
+ case RowTune+cam::Fov:return "Field of view for Body camera. Clear uses the selected camera position.";
  case RowSpatial:return !supportsSpatial()?"MetalFX is unavailable on this device.":player.quality==extremeQuality?"Extreme uses native rendering. Choose another quality to upscale.":wantSpatial&&!usedSpatial?"Uses MetalFX when the output is larger than the input.":"Upscales the picture before the HUD. Try Balanced for faster play.";
  case RowDenoise:return "Calms fine shimmer in clear view. Body camera grain has its own control.";
  case RowBlur:return "Smears the picture a little when you run.";
@@ -179,6 +180,7 @@ static const char* valueOf(int i,char*a){
  case RowSpatial:return !supportsSpatial()?"Unavailable":p.quality==extremeQuality?"Native":!wantSpatial?"Off":usedSpatial?"On":"On (idle)";
  case RowDenoise:return denoise?"On":"Off";
  case RowBlur:return smear?"On":"Off";
+ case RowMount:return views::rig().name;
  case RowWorn:return cam::wanted?"Body camera":"Clear";
  case RowComic:return comicWanted>0?"Anime":"Realistic";
  case RowRig:return "";
@@ -257,7 +259,9 @@ static const char* labelOf(int i,bool band){
  if(i==RowSpatial)return "MetalFX upscaling";
  if(i==RowDenoise)return "Noise reduction";
  if(i==RowBlur)return "Motion blur";
- if(i==RowWorn)return "View";
+ if(i==RowMount)return "Camera position";
+ if(i==RowTune+cam::Fov&&page==PageSettings)return "Bodycam field of view";
+ if(i==RowWorn)return "Lens mode";
  if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";
  if(i==RowRig)return "Advanced camera";
  if(i==RowCamLook)return "Bodycam preset";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
@@ -782,6 +786,11 @@ void drawUI(){
  countM=0;
  if(deciding||menuE.v+mapE.v+toastE.v+hintE.v+barE.v+statE.v>0||islandAsked)softenScene();
  if(combat)drawCombat();
+ if(combat&&views::labelTime>0){
+  veilA=sm(0,.32f,views::labelTime);shiftX=shiftY=0;
+  Type label=sans(0,.35f);label.halo=5;label.around={0,0,0,.86f};
+  type(32,worn()?96:65,views::rig().name,15,cream,label);veilA=1;
+ }
  // H previously changed the preference but showed nothing in a mission.
  // Plain text avoids blurring a second copy of the world behind a counter.
  if(combat&&stats&&!raid::waking()){
@@ -809,8 +818,12 @@ void drawUI(){
   veilA=1;shiftX=shiftY=0;put(9,0,0,ux,uy,{.50f,.52f,.51f,.90f});float x=ux*.5f,y=uy*.5f;
   {char m[60];snprintf(m,sizeof m,freshWorld?"Making %s":"Sailing to %s",comingName);float size=mn(36.f,36*(ux-120)/measure(m,36,1));type(x,y-6,m,size,cream,serif(-.3f,.5f));}
   type(x,y+24,freshWorld?"Raising mountains, cutting rivers, planting woods":"Back in a moment",14.5f,soft,sans(.5f));
-  // A light going to and fro says it is alive. How long is left cannot be known.
-  const float half=92;rule(x-half,y+54,x+half,y+54,.9f,fade(cream,.22f));float at=uiCalm?0:-(float)cos(worldSince*1.7f)*(half-20);rule(x+at-20,y+54,x+at+20,y+54,1.2f,accent);
+  // An uncalibrated film leader. Never imply a percentage for world generation.
+  for(int i=-15;i<=15;i++){
+   float dx=i*6.f,h=i%5?3.f:8.f;
+   float sweep=uiCalm?0:sm(.62f,1.f,cosf(worldSince*3.4f-i*.18f));
+   rule(x+dx,y+57,x+dx,y+57-h-4*sweep,1.2f,fade(cream,.32f+.62f*sweep));
+  }
  }
  if(arriving>0){veilA=1;shiftX=shiftY=0;float d=mn(1.f,arriving*1.35f);box(0,0,ux,uy,0,{.012f,.014f,.013f,d*d*(3-2*d)});}
 #ifdef VEYRA_SQUAD

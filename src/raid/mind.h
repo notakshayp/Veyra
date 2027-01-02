@@ -24,7 +24,11 @@ static void broadcast(V3 at,float radius){
 static bool lives(const Zed&z){return z.s>=horde::Chase&&z.s<=horde::Swipe;}
 static bool meGone=false;static V3 meLay; // where he lies, once the camera is no longer on him
 static V3 me(){return meGone?meLay:V3{player.x,feet,player.z};}
-static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)<180)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
+static void voice(int kind,V3 p,float gain,float rate=1){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);if(len(x,y)>=180)return;
+ // Remote shots are world sources. Reserve the dry foreground transient
+ // and weapon ducking for the weapon in the listener's own hands.
+ if(foley::realOf(kind)>=0)foley::send(kind,gain,rate,c*x+s*y,s*x-c*y,foley::Guns,3);
+ else foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
 static void seize(const Zed&);static bool (*staredByGuest)(V3)=nullptr;
 static bool stared(const Zed&z){ // whether anybody has it in view
  V3 d=z.p+V3{0,1.3f,0}-V3{player.x,eyeHeight,player.z};float l=size(d);

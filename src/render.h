@@ -376,8 +376,10 @@ static float worldSince=0;
 void drawUI();
 static bool worn();static void bend(float&,float&,float&);
 #include "chest.h"
+#include "mount.h"
 void display(){
 auto&p=player;
+ views::Camera camera;
  struct Outside{State p;float eye;bool on;~Outside(){if(on){player.x=p.x;player.z=p.z;player.yaw=p.yaw;player.pitch=p.pitch;eyeHeight=eye;}}}outside{p,eyeHeight,((armed::man::whole&&!menu)||raid::droneOn)&&!photo&&!showMap&&!worldBusy};
  if(outside.on&&raid::droneOn){auto d=raid::drone;p.x=d[0];eyeHeight=d[1];p.z=d[2];p.yaw=d[3];p.pitch=d[4];}
  else if(outside.on){auto&w=armed::man::watch;float y=p.yaw+w[0],g=feet;p.x+=w[1]*sin(y);p.z-=w[1]*cos(y);eyeHeight=mx(g+w[2],mx(ground(p.x,p.z),waterAt(p.x,p.z))+.3f);p.yaw=y+PI;p.pitch=atan2(g+1.05f-eyeHeight,w[1]);}
@@ -597,7 +599,7 @@ auto&p=player;
   glUniform1f(glGetUniformLocation(post,"shutter"),horde::dreamNow[3]<=0?0.f:p.grade==8?.38f:(worn()?cam::open(opticalDT):easeTop<1?.20f:.5f));
   glUniform4fv(glGetUniformLocation(post,"rake"),3,horde::rakeNow);{const float*d=horde::dreamNow;glUniform4f(glGetUniformLocation(post,"dream"),d[0],d[1],d[2],fmodf(elapsed,600));}
   horde::findFaces();glUniform1i(glGetUniformLocation(post,"facesN"),horde::facesN);if(horde::facesN)glUniform4fv(glGetUniformLocation(post,"faces[0]"),horde::facesN,horde::faces);
-  if(worn())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
+  if(worn()||views::active())cam::carry(opticalDT);cam::lens(post);glUniform1f(glGetUniformLocation(post,"comic"),comicWanted);
   float archive[4];archiveSettings(archive);glUniform4fv(glGetUniformLocation(post,"archive"),1,archive);
   quad(post);
   memcpy(prevCam,now,sizeof now);
@@ -614,7 +616,7 @@ auto&p=player;
  quad(present);
 #ifdef __APPLE__
 #endif
- eyeHeight=rest;armed::man::after();
+ eyeHeight=rest;armed::man::after();camera.restore();
 #ifdef __APPLE__
 #endif
 

@@ -27,7 +27,15 @@ int main(int argc,char**argv){
  const char* folder=argc>1?argv[1]:"assets/field";
  loadField("/veyratest/does-not-exist/");if(fieldMask)return 2;
  loadField(folder);printf("Field mask %u, %d bytes\n",fieldMask,fieldaudio::used*2);
- if((fieldMask&7)!=7)return 3;
+ if(fieldMask!=511)return 3;
+ // Confirm the stream follows its bed and disappears below ground.
+ auto &origin=hollows::site[0];
+ hollows::creek[0].push_back({10,20,1,3});
+ streamBed.survey(origin.x+4,origin.base+3,origin.z-20);
+ if(streamBed.gain<.7f||streamBed.x<.9f)return 4;
+ streamBed.survey(origin.x+4,origin.base-55,origin.z-20);
+ if(streamBed.gain!=0)return 5;
+ hollows::creek[0].clear();
  bool ok=true;
  static const Scenario cases[]={
  {"Beach",1,1,0,0,0,.48f,87},
@@ -38,12 +46,21 @@ int main(int argc,char**argv){
  {"Turn right",1,1,0,0,.9f,.48f,15},
  {"Storm",1,1,0,1,.41f,1,60},
  {"Muted",1,1,0,1,0,0,4},
- {"Inland",0,0,0,0,0,.48f,15}
+ {"Inland",0,0,0,0,0,.48f,15},
+ {"Night",0,0,0,0,0,.65f,20},
+ {"Forest",0,0,0,0,0,.65f,24},
+ {"Stream",0,0,0,0,.92f,.65f,18},
+ {"Gulls",.55f,.24f,0,0,0,.65f,30}
  };
  int sec=0;
  auto start=std::chrono::steady_clock::now();
  for(const auto& t:cases){
   Meter wet,field;
+  bool woods=!strcmp(t.label,"Forest"),sea=!strcmp(t.label,"Gulls"),brook=!strcmp(t.label,"Stream");
+  publish(NightField,!strcmp(t.label,"Night"));
+  publish(Outside,woods||sea||brook||!strcmp(t.label,"Night"));publish(Trees,woods);publish(HeadC,1);
+  publish(DayBird,woods);publish(SeaBird,sea);publish(Brook,brook);
+  publish(BrookPan,t.pan);publish(BrookFront,.2f);
   publish(Surf,t.surf);publish(Shore,t.shore);publish(Tarn,t.tarn);
   publish(Rain,t.rain);publish(Air,t.rain>.01f?.95f:.51f);publish(Bearing,t.pan);publish(Gain,t.volume);
   int total=t.seconds*48000;

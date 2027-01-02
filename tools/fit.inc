@@ -88,11 +88,15 @@
      slide=mx(slide,absf(relative.z-offset));
      V3 target=(armed::root*fore).at(clasps[gun].wrist);
      V3 hand=near__[ArmL+Hand].p+anchor-V3{player.x,eyeHeight,player.z};
-     worst=mx(worst,size(armed::toWorld(target)-hand));
+     float nearError=size(armed::toWorld(target)-hand);
+     if(nearError>.006f)printf("Pump near frame %d, %.2f mm\n",frame,nearError*1000);
+     worst=mx(worst,nearError);
      auto*m=gunMats+12*bars[gun].bone;
      V3 w=clasps[gun].wrist;
      auto point=[&](int k){return m[k]*w.x+m[k+1]*w.y+m[k+2]*w.z+m[k+3];};
-     worst=mx(worst,size(bone[ArmL+Hand].p-V3{point(0),point(4),point(8)}));
+     float farError=size(bone[ArmL+Hand].p-V3{point(0),point(4),point(8)});
+     if(farError>.006f)printf("Pump external frame %d, %.2f mm\n",frame,farError*1000);
+     worst=mx(worst,farError);
     }
     snprintf(say,sizeof say,"shotgun slide %.1f mm, worst wrist separation in both views %.2f mm",slide*1000,worst*1000);
     check(slide>.07f&&worst<.006f,say);

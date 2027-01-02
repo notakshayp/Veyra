@@ -13,7 +13,7 @@ struct Body{armed::Spring roll,x,y,lean,shot,shotX;float breath=0,fwd=0,side=0,y
 static Body b_;
 static float wander(float t,float seed){ // slow, smooth and never the same twice
  float i=fl(t),f=t-i;f=f*f*(3-2*f);auto h=[&](float k){return float(hash1(U(int(k))*2654435761u+U(seed*977))&0xffff)/32767.5f-1;};return mix(h(i),h(i+1),f);}
-static float loose(){return dial[Sway]*(armed::raid_soft()?.35f:1.f);}
+static float loose(){return (views::active()?views::rig().motion:1.f)*dial[Sway]*(armed::raid_soft()?.35f:1.f);}
 static void carry(float dt){
  auto&p=player;auto&b=b_;dt=mn(dt,.1f);if(dt<=0)return;
  float a=cosf(p.yaw),s=sinf(p.yaw),fwd=vx*s-vz*a,side=vx*a+vz*s,speed=len(vx,vz),go=clamp(speed/7.f),aimed=armed::aim*armed::aim,calm=1-.70f*aimed;
@@ -61,6 +61,8 @@ static void soil(){
 static void lens(U post){ // everything the last pass has to know about the glass
  bool on=worn();if(on&&!dirtT)soil();static armed::V3 was;armed::V3 at=armed::root.at({0,0,-.35f});armed::V3 d=at-was;was=at;if(armed::size(d)>.25f)d={};float z=armed::armZoom(),dep=.55f;
  auto u4=[&](const char*n,float a,float b,float c,float e){glUniform4f(glGetUniformLocation(post,n),a,b,c,e);};
+ const bool rig=views::active()&&!on;
+ u4("mount",rig?views::curve():0,rig?views::rig().soft:0,rig?1.f:0,rig?views::rig().motion:0);
  u4("body",roll,x,y,on);u4("glass",blood,wet,seed,fmodf(elapsed,600));glUniform2f(glGetUniformLocation(post,"jelly"),clamp(b_.spin*.0085f,-.040f,.040f)*mn(1,loose()),shock*mn(1,loose()));
  {float a_,b_1,c_;bend(a_,b_1,c_);u4("bent",a_,b_1,c_,dial[Soft]);}u4("lensIs",dial[Flare],dial[Fringe],dial[Rim],zoom);u4("sensor",dial[Grease],dial[Glow],dial[Contrast],dial[Tone]);
  {float w=clamp((dial[White]-6500)/3000,-1.f,1.f);glUniform4f(glGetUniformLocation(post,"balance"),1+.135f*w,1+.012f*w,1-.150f*w,dial[Expose]);}

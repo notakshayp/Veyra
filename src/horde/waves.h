@@ -38,7 +38,7 @@ static void voice(int kind,const Zed&z,float gain){ // where it is, seen from th
    last=elapsed;
   }
   float rate=clamp((.94f+((z.tint>>12)%8)*.018f)/z.tall,.89f,1.14f);
-  foley::send(which,gain*(kind==1?.52f:kind==6?.48f:kind==3?.32f:.36f),rate,side_,front,foley::Dead,kind==1?4:kind==6?2:1,0,1,int(((z.tint>>3)+(kind==0?unsigned(z.age*.34f):0))%8));
+  foley::send(which,gain*(kind==1?.53f+.18f*sm(5,1,d):kind==6?.48f:kind==3?.32f:.36f),rate,side_,front,foley::Dead,kind==1?4:kind==6?2:1,0,1,int(((z.tint>>3)+(kind==0?unsigned(z.age*.34f):0))%8));
   if(kind==3&&d<10&&z.tint%4==0)foley::send(foley::Choke,.23f,rate,side_,front,foley::Dead,1,.19f,1,int(z.tint%8));
   return;
  }

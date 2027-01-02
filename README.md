@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.58.0
+## Play · 0.59.0
 
-[Release notes](docs/releases/0.58.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.59.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -40,6 +40,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | 1–5, Q, or scroll | choose a gun, swap back, or cycle |
 | E | strike, or break a grab |
 | Mouse and click, or 1–3, when the runes appear | take a rune |
+| [ / ] | previous / next camera position |
 | N | body camera or clear view |
 | L, H, O | headlight, frame rate, photo mode |
 | Hold Tab in co-op | kills, damage and ping |
@@ -47,6 +48,8 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | Esc | menu |
 
 To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
+
+Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 24 positions as you walk. **01 Field chest** is the default. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
 
 For higher resolution choose **Settings → Picture → Quality → Extreme**. This holds the world and gun at the window's pixel size up to a 4K pixel budget, even in combat. Expect lower frame rates. Balanced remains the default.
 

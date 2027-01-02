@@ -14,6 +14,14 @@ void main(){
   vec3 dye=look.z<.34?vec3(.62,.60,.50):look.z<.72?vec3(.52,.20,.035):vec3(.055,.105,.27);dye*=mix(1.,.16,smoothstep(.66,.95,w));if(look.z>=.34&&look.z<.72)dye*=mix(1.,.2,smoothstep(.55,.9,sin(x*21.)*sin(y*19.+2.)));if(w>1.)dye=vec3(.03);
   c=dye*(amb*1.1+sunny*lit*(.55+.8*to)+e*.5);color=vec4(air(c,v,dist,world.y)*look.x,look.x);return;}
  if(look.y>5.5&&look.y<6.5){if(r>1.)discard;a=look.x*look.w*(1.-r)*(.35+.65*(1.-r));c=amb*.8+sunny*lit*(.35+1.6*to)+e*.4;a*=.62;color=vec4(air(c,v,dist,world.y)*a,a);return;}
+ if(look.y>7.5){
+  float span=abs(local.x),chord=.22-.16*span;
+  float wing=abs(local.y+.24*span*span-.08*sin(span*3.))-chord;
+  float breast=length(vec2(local.x*6.8,local.y*1.9))-1.;
+  if(min(wing,breast)>0.)discard;
+  c=mix(vec3(.54,.52,.49),vec3(.062,.066,.071),smoothstep(.68,.88,span))*(amb+sunny*lit*.23);
+  color=vec4(air(c,v,dist,world.y)*look.x,look.x);return;
+ }
  if(look.y>6.5){float q=sqrt(r);if(q>1.)discard;
   // Two or three low swells, each tilting the sky toward the eye and away.
   float wave=sin((q-.93)*look.z*17.)*exp(-(1.-q)*look.z*3.2)*smoothstep(1.,.90,q);vec2 tilt=local/max(q,.05)*wave*.55*look.x;vec3 n=normalize(vec3(tilt.x,1.,tilt.y)),R=reflect(v,n),R0=reflect(v,vec3(0.,1.,0.));

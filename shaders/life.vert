@@ -3,14 +3,14 @@
 // against the light. 1: midges over still water and glades. 2: leaves let go.
 // 3: drops falling from boughs after rain. 4: bats leaving at dusk.
 // 5: a butterfly or two over the flowers. 6: seed down on the wind.
-// 7: rings where a fish has risen.
+// 7: rings where a fish has risen. 8: gulls over open water.
 uniform float mark;uniform int kind;uniform vec4 lifeAt; // bats: the mouth they leave. x,y,z, strength
 out vec2 local;out vec3 world;out vec4 look;
 vec3 wrap(vec3 seed,vec3 drift,float box){return (fract(seed+drift/box-eye/box)-.5)*box+eye;}
 void hide(){gl_Position=vec4(2.,2.,2.,1.);local=vec2(0.);world=vec3(0.);look=vec4(0.);}
 void main(){
  int v=gl_VertexID%6;vec2 c=vec2(v==1||v==3||v==4?1.:-1.,v==2||v==4||v==5?1.:-1.);
- if(kind==4||kind==5)c.x=(gl_VertexID<6?1.:-1.)*(.5+.5*c.x); // two wings, hinged at the body
+ if(kind==4||kind==5||kind==8)c.x=(gl_VertexID<6?1.:-1.)*(.5+.5*c.x); // two wings, hinged at the body
  local=c;float lift=0.;
  float id=float(gl_InstanceID);vec3 r=vec3(rnd(vec2(id,3.7)),rnd(vec2(id,19.3)),rnd(vec2(id,47.1)));float s=rnd(vec2(id,83.));
  vec2 way=vec2(.86,.51)*(.12+.9*wind);vec3 ax=side,ay=up;float size=.01;look=vec4(1.);
@@ -56,6 +56,26 @@ void main(){
   float per=7.+11.*s,run=floor(time/per+r.y),age=fract(time/per+r.y)*per;vec2 k=vec2(rnd(vec2(run,id)),rnd(vec2(id,run+5.))),at=(fract(k-eye.xz/70.)-.5)*70.+eye.xz;float L=wetLevel(at);
   if(age>4.2||L<1.||L-ground(at)<1.1){hide();return;}
   size=.25+.52*age;world=vec3(at.x,L+.035,at.y);ax=vec3(1.,0.,0.);ay=vec3(0.,0.,1.);float l=distance(world,eye);look=vec4(smoothstep(4.2,1.2,age)*smoothstep(36.,24.,l),7.,size,age);
+ }else if(kind==8){
+  // Each bird banks through a broad arc. Flapping comes in short groups
+  // between glides. World-space wrapping only takes place beyond the fade.
+  float flock=floor(id/3.),rank=mod(id,3.);
+  vec2 seedAt=vec2(rnd(vec2(flock,8.)),rnd(vec2(flock,31.)));
+  vec2 centre=(fract(seedAt-eye.xz/292.)-.5)*292.+eye.xz;
+  float water=wetLevel(centre);
+  if(water-ground(centre)<.48){hide();return;}
+  float a=time*(.21+seedAt.x*.08)+6.28*seedAt.y+rank*.18;
+  vec2 radial=vec2(cos(a),sin(a));
+  vec2 point=centre+radial*(28.+6.*r.x+rank*3.);
+  float gullY=water+9.+seedAt.y*13.+2.5*sin(a*1.7+rank)+rank;
+  world=vec3(point.x,gullY,point.y);
+  float range_=distance(world,eye);
+  float visible=(1.-smoothstep(81.,102.,range_))*smoothstep(2.,7.,gullY-ground(point));
+  float flap=smoothstep(.28,.72,sin(time*1.12+8.*r.z));
+  lift=.16+.53*flap*sin(time*(17.+r.y*3.)+id*5.);
+  ax=normalize(vec3(radial.x,.24+.12*sin(a+id),radial.y));
+  ay=vec3(-radial.y,0.,radial.x);
+  size=.60+.13*s;look=vec4(visible*lifeAt.w,8.,s,1.);
  }else{
   // They come out in a loose string, climb, and scatter over the slope.
   float t=time*.115+id*.071+s*.05,age=fract(t)*22.,run=floor(t);float a=rnd(vec2(run,id))*6.283;

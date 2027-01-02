@@ -20,7 +20,7 @@ static void draw(){
   if(only&&n<9)n=kind==6?70:kind==7?19:n;
   if(only){static int told;if(told++<3)printf("life %d: %d of them, wind %.2f cloud %.2f sun %.2f daylight %.2f basin %.2f eye %.0f\n",kind,n,p.wind,p.cloud,s,light,basin(p.x,p.z),eyeHeight);}
 #endif
-  if(n>0){glUniform1i(k,kind);glDrawArraysInstanced(GL_TRIANGLES,0,kind==4||kind==5?12:6,n);}};
+  if(n>0){glUniform1i(k,kind);glDrawArraysInstanced(GL_TRIANGLES,0,kind==4||kind==5||kind==8?12:6,n);}};
  float still=sm(-1.0f,-.5f,spell(97,1.3f)); // one spell in five or so is dead calm
  bool woods=forest(p.x,p.z)>.35f&&light>.8f&&relief(p.x,p.z)<240;
  some(0,int((light<.6f?520:260)*sm(.02f,.12f,s)*dry*(.4f+.6f*still)*(p.quality?1:.5f)));
@@ -30,6 +30,12 @@ static void draw(){
  if(light>.9f&&p.wind<.5f&&eyeHeight<175)some(5,int(9.99f*sm(.28f,.42f,s)*dry*sm(.75f,.45f,p.cloud)*unease::ease(p.x,p.z)));
  if(light>.9f&&p.wind>.08f)some(6,int(70*sm(.10f,.35f,forest(p.x+20,p.z)+forest(p.x-20,p.z+9))*sm(.05f,.2f,s)*dry*sm(-.2f,.9f,spell(63,.9f))));
  if(light>.9f&&p.wind<.6f&&basin(p.x,p.z)<3.1f)some(7,int((7+12*sm(.35f,.10f,s))*sm(-.08f,.02f,s)*dry*still));
+ // Three loose formations on stable water cells. At most 96 triangles,
+ // in one instanced draw, with no simulation or additional assets.
+ float birds=sm(-.08f,.14f,s)*dry*sm(.89f,.60f,p.wind)*sm(110,65,eyeHeight);
+ if(light>.85f&&birds>.01f){
+  glUniform4f(at,0,0,0,birds);some(8,24);
+ }
  // Dusk, and not every dusk: a few leave the mouths of the caves.
  float dusk=sm(.13f,.02f,s)*sm(-.16f,-.06f,s)*(p.hour>12?1:.35f)*dry;batsOut+=((dusk>.2f&&spell(53,2.1f)>.1f?1.f:0.f)-batsOut)*mn(1,opticalDT*.4f);
 #ifdef FIELD_TEST

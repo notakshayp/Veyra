@@ -11,6 +11,7 @@ uniform vec4 lensIs;  // x: flare, y: colour fringes, z: dark corners, w: how fa
 uniform vec4 sensor;  // x: dirt on the glass, y: glow, z: contrast, w: colour
 uniform vec4 balance; // rgb: white balance, w: exposure in stops
 uniform vec4 spark_;  // the muzzle flash. xy: where, z: how bright
+uniform vec4 mount; // curvature, near focus, active, movement
 uniform vec4 armMove; // xy: how far the gun crossed the picture this frame, z: aiming, w: blur
 uniform sampler2D dirtTex;
 uniform vec2 jelly; // the sensor is read from the top down: a turn leans the picture, a shot makes it quiver
@@ -46,7 +47,15 @@ vec3 scene(vec2 p){return over(world_(p),p);}
 // sharp, the sight clear when an eye is behind it, all of it smeared by its own speed.
 vec4 armNear(vec2 p){
  if(armOn<.5)return vec4(0.);vec2 q=(p-.5)*vec2(aspect,1.);
- float soft=mix(smoothstep(.22,.0,p.y),smoothstep(.20,.46,length(q)),armMove.z)*.0026*min(1.5,armMove.w);vec2 v=armMove.xy;if(soft<.0004&&dot(v,v)<1e-7)return textureLod(armTex,p,0.);
+ float soft=mix(smoothstep(.22,.0,p.y),smoothstep(.20,.46,length(q)),armMove.z)*.0026*min(1.5,armMove.w);if(mount.y>0.){
+  soft=mount.y*mix(.0019+.0018*(1.-smoothstep(.10,.56,p.y)),.002*smoothstep(.14,.48,length(q)),armMove.z);
+ }
+ vec2 v=armMove.xy;if(soft<.0004&&dot(v,v)<1e-7)return textureLod(armTex,p,0.);
+ if(mount.y>0.){
+  vec2 d=soft*vec2(.67/aspect,.67);
+  vec2 a=d+v*.34,b=vec2(-d.x,d.y)+v*.16;
+  return .25*(textureLod(armTex,p+a,0.)+textureLod(armTex,p-a,0.)+textureLod(armTex,p+b,0.)+textureLod(armTex,p-b,0.));
+ }
  float j_=rnd(gl_FragCoord.xy+fract(time*7.3)*61.);vec4 sum=vec4(0.);for(int i=0;i<8;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/8.);sum+=textureLod(armTex,p+vec2(cos(a)/aspect,sin(a))*soft*r+v*((float(i)+j_)/8.-.5),0.);}return sum*.125;
 }
 // The alpha lattice in grain is white noise. Keep the quintic curve
@@ -103,6 +112,14 @@ void main(){
   q.x+=ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.);
   q*=1.-lensIs.w;p=.5+q*(bent.x+bent.y*d2+bent.z*d2*d2)/vec2(aspect,1.);p=clamp(p,.0015,.9985);
  }
+ if(mount.z>.5){
+  float cr=cos(body.x),sr=sin(body.x);
+  vec2 q=mat2(cr,sr,-sr,cr)*plane+body.yz;
+  // A little margin absorbs roll without smearing the edge of the image.
+  float margin=min(.12,abs(body.x)*aspect+2.*length(body.yz));
+  q*=1.-margin-lensIs.w;
+  p=clamp(.5+q*(1.-.16*mount.x*(1.-r2))/vec2(aspect,1.),.0015,.9985);
+ }
  if(archive.x>.001){
   float scan=floor(archive.w*24.),band=floor(uv.y*132.);
   float line=(rnd(vec2(band,scan))-.5)*.0014;
@@ -119,7 +136,8 @@ void main(){
   vec2 q=ray*vec2(aspect,1.);float t=dream.w,w=dream.x*dream.x;
   p+=w*vec2(sin(q.y*5.+t*.9)+.6*sin(q.y*11.-t*1.3+q.x*4.),cos(q.x*4.+t*.7)+.5*sin(q.x*9.+t*1.1))*.0062;p=mix(p,.5+ray*(.965+.012*sin(t*.8)),w);p=clamp(p,.002,.998);
  }
- vec3 base=chest?crisp(p):scene(p);vec4 gun_=vec4(0.);if(chest)gun_=armNear(p); // laid over at the end, once
+ bool nearLens=mount.y>.001&&armOn>.5;
+ vec3 base=chest?crisp(p):nearLens?world_(p):scene(p);vec4 gun_=vec4(0.);if(chest||nearLens)gun_=armNear(p); // laid over at the end, once
 
  // Camera motion blur. Re-project this pixel's view ray through last
  // frame's camera. Rotation alone needs no depth and moves everything.
@@ -141,7 +159,7 @@ void main(){
   int pairs=quality<.5?2:quality<1.5?4:6;
   for(int i=1;i<=pairs;i++){float o=float(i)*.5/float(pairs);sum+=world_(p+vel*o)+world_(p-vel*o);}
   sum/=float(2*pairs+1);
-  c=chest?sum:over(sum,p);
+  c=chest||nearLens?sum:over(sum,p);
  }
  {float soft=max(dream.x*.95,dream.y*(.35+.65*smoothstep(.05,.45,dot(ray,ray)*2.2)));
   if(soft>.01){ // two pictures that do not quite meet, and focus lost towards the edge
@@ -170,7 +188,10 @@ void main(){
   if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
  }
- else if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=over(h,p);}
+ else if(nearLens){
+  if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
+  c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
+ }else if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=over(h,p);}
  if(rain_.z>.01){ // a bead gathers the whole view upside down, bright at its foot
   vec3 in_=textureLod(sceneTex,clamp(.5-(p-.5)*.55+rain_.xy*.16,.002,.998),3.).rgb;c=mix(c,mix(c,in_,.42)*(1.+.55*sat(-rain_.y))+in_*.10,rain_.z*.75);c*=1.-.34*rain_.w*rain_.z*sat(.4+rain_.y);}
  if(field){

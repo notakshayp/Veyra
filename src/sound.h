@@ -6,13 +6,13 @@
 namespace soundscape {
 enum Control { Gain, Air, Trees, Grass, Surf, Shore, Tarn, Bearing, Rain,
                Wading, Grit, Rock, Speed, Damp, WindPan, Stems, Swim, WaterMotion,
-               Front, Width, High, HeadS, HeadC, Gust, Wood0, Wood1, Wood2, Wood3, Fall, FallPan, InRock, NumControls };
+               Front, Width, High, HeadS, HeadC, Gust, Wood0, Wood1, Wood2, Wood3, Fall, FallPan, InRock, Brook, BrookPan, BrookFront, DayBird, SeaBird, Outside, NightField, NumControls };
 static int mailbox[NumControls], latestStep;
 // Optional recording stems. Set before starting the device, then read-only.
 // Keep physical close-up cues but thin out layers already in the recordings.
 static bool hasBoots;
 static int bootOnset; // Offset within the just-rendered audio block, or -1.
-static unsigned fieldMask; // 1 ocean, 2 lake, 4 rain, 8 wind
+static unsigned fieldMask; // 1 ocean, 2 lake, 4 rain, 8 wind, 16 brook, 32 canopy, 64 birds, 128 gulls, 256 insects
 inline float overlay(unsigned bit){return (fieldMask&bit)?.2f:1.f;}
 // Synthetic droplets and pebble ticks only stand in for a missing
 // recording. Over real water or rain they read as a dripping tap.
@@ -48,6 +48,23 @@ struct Coast {
  }
 };
 static Coast coast;
+// Measure the two authored creek beds in world space. Include height so
+// the cave below a river doesn't sound like the bank above it.
+struct Stream {
+ float x=0,z=0,gain=0;
+ void survey(float px,float py,float pz){
+  auto origin=hollows::site[0];gain=x=z=0;
+  float u=px-origin.x,t=origin.z-pz;
+  if(absf(u)>200||absf(t)>340)return;
+  for(auto &course:hollows::creek)for(auto &node:course){
+   float dx=node.u-u,dz=t-node.t,r=len(dx,dz);
+   float d=len(mx(0,r-node.w),py-origin.base-node.y);
+   float weight=sm(44,3,d)/(1+sq(d/15));
+   if(weight>gain){gain=weight;float span=mx(r,2.f);x=dx/span;z=dz/span;}
+  }
+ }
+};
+static Stream streamBed;
 struct Band {
  float lo,bp;
  // Stable state-variable bandpass. Pole frequency k = 2sin(pi*f/48000).
@@ -402,7 +419,7 @@ void syncSound(float dt,bool paused){
  using namespace soundscape;
  float x=player.x,z=player.z,level=underfoot(x,z),onStone=mx(0,feet-level),y=level+onStone,above=y-waterAt(x,z);
  coast.age+=dt;
- if(coast.age>.13f||len(x-coast.prevX,z-coast.prevZ)>2.5f||!coast.valid)coast.survey(x,z,y);
+ if(coast.age>.13f||len(x-coast.prevX,z-coast.prevZ)>2.5f||!coast.valid){coast.survey(x,z,y);streamBed.survey(x,y,z);}
  float quiet=unease::ease(x,z),tree=quiet*forest(x,z)*sm(220,100,y)*sm(3,9,above);
  float rock=mx(sm(.26f,.77f,slopeAt(x,z)),sm(172,309,y));
  float path=sm(3.7f,1.7f,gravel(x,z));
@@ -414,6 +431,17 @@ void syncSound(float dt,bool paused){
  float cave=1-sm(.02f,.42f,hollows::daylight(x,eyeHeight,z)),openAir=1-.93f*cave;
  publish(Fall,0);publish(FallPan,0); // the falls have a voice of their own in echoes.h
  publish(InRock,cave);
+ float sun=sin((player.hour-6)*PI/12),day=sm(-.09f,.15f,sun);
+ float outside=openAir*(1-clamp(submerged));
+ float wildlife=day*outside*quiet*(1-clamp(player.rain*1.46f))*(1-.68f*player.wind);
+ publish(Outside,outside);
+ publish(NightField,(1-day)*outside*sm(385,145,y)*clamp(.33f+.6f*grass+.48f*tree+.4f*coast.lake)*
+         (1-clamp(player.rain*1.3f))*(1-.8f*coast.sea));
+ publish(DayBird,wildlife*sm(470,170,y)*clamp(.27f*grass+1.6f*tree+.12f)*(1-.6f*coast.sea));
+ publish(SeaBird,wildlife*clamp(coast.sea*1.55f+.5f*coast.lake));
+ publish(Brook,streamBed.gain*outside*(1+.25f*player.rain));
+ publish(BrookPan,streamBed.x*cos(player.yaw)+streamBed.z*sin(player.yaw));
+ publish(BrookFront,streamBed.x*sin(player.yaw)-streamBed.z*cos(player.yaw));
  publish(Stems,openAir*grass*sm(.28f,1.05f,patch)*(1-.48f*tree));
  // Calculate motion from actual displacement so pausing, hitting an
  // obstacle or choosing another starting point cannot trigger a stroke.

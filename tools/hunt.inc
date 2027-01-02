@@ -54,6 +54,23 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  tab=TabPicture;auto& options=rowsOf(PageSettings);
  player.grade=5;cycle(RowColour,1);
  expect(std::count(options.begin(),options.end(),RowColour)==1&&player.grade==6&&cam::wanted==cameraWas,"Cinema available in Picture independently of body camera");
+ {
+  int original=views::selected;float iron=views::iron;
+  bool active=views::engaged;views::engaged=true;
+  views::selected=0;cycle(RowMount,-1);
+  bool ok=views::selected==views::count-1;int external=0;
+  for(int i=0;i<views::count;i++){
+   cycle(RowMount,1);ok&=views::selected==i;
+   if(views::rig().back>0)++external;
+   if(views::rig().degrees>0)for(float ratio:{1.33f,1.78f,2.4f}){
+    views::iron=0;float f=views::lens(ratio);ok&=f>=.37f&&f<=1.32f;
+    views::iron=1;ok&=absf(views::lens(ratio)-.568f)<1e-5f;
+   }
+  }
+  expect(ok&&external==8&&views::count==24&&std::count(options.begin(),options.end(),RowMount)==1,
+         "24 camera mounts wrap both ways and converge on the sight lens");
+  views::engaged=active;views::selected=original;views::iron=iron;
+ }
  player.grade=gradeWas;tab=tabWas;
  bool spatialWas=wantSpatial;wantSpatial=true;cycle(RowSpatial,1);
  expect(wantSpatial,"Extreme retains the previous MetalFX choice");

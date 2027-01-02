@@ -30,3 +30,8 @@ https://bigsoundbank.com/wind-in-tall-grass-s0908.html
 CC0 https://creativecommons.org/publicdomain/zero/1.0/
 Stereo field recording. Trimmed to 74 s from 5.3 s, rumble reduced, levelled
 and resampled to 32 kHz. In-game gain, pan and filtering change with terrain.
+
+Veyra 0.59.0
+brook.wav, pines.wav, birds.wav, gulls.wav and night.wav are original
+synthetic location effects generated with OpenAI Sound for Veyra.
+High-pass filtered and converted to mono PCM at 32 kHz for the spatial mixer.
