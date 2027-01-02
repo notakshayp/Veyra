@@ -1,15 +1,15 @@
 #pragma once
-// Receiver-space front glass centre, housing scale and rail contact.
-// Mounts stay clear of the pump, slide, optic, support hand and flare hinge.
-struct RailLight {const char* part;V3 glass;float scale;V3 rail;};
+// Receiver-space lens centre and underside of the fixed rail, in metres.
+// Keep the clamp ahead of the shotgun pump and behind the flare hinge.
+struct RailLight {const char* part;V3 glass;float scale;float railY;};
 static constexpr RailLight railLights[gunsN+1]={
- {"m4.light",     {.047f,.093f,.462f},1.f,  {.015f,.084f,.394f}},
- {"pistol.light", {0,.011f,.157f},     .64f, {0,.037f,.113f}},
- {"ak.light",     {.044f,.081f,.518f}, .94f, {.009f,.069f,.454f}},
- {"shotgun.light",{.039f,.072f,.622f}, .88f, {.006f,.078f,.562f}},
- {"smg.light",    {.041f,.077f,.316f}, .80f, {.011f,.071f,.262f}},
- {"flame.light",  {.063f,.113f,.490f},1.f,  {.016f,.091f,.422f}},
- {"flare.light",  {.031f,.039f,.105f}, .55f, {.009f,.038f,.068f}}
+ {"m4.light",     {0,.048f,.462f}, .475f,.062f},
+ {"pistol.light", {0,.023f,.157f}, .350f,.034f},
+ {"ak.light",     {0,.036f,.508f}, .475f,.053f},
+ {"shotgun.light",{0,.031f,.622f}, .460f,.045f},
+ {"smg.light",    {0,.013f,.317f}, .400f,.026f},
+ {"flame.light",  {0,.019f,.490f}, .475f,.033f},
+ {"flare.light",  {0,.012f,.102f}, .235f,.022f}
 };
 // Build once into the existing skinned kit, including world and shadow passes.
 // UV band 30..34 selects anodised alloy, wear rings, rubber, glass and brass.
@@ -50,8 +50,8 @@ static void fitRailLights(){
    band(z,.014f,z+.001f,.016f,1);band(z+.001f,.016f,z+.004f,.016f,0);
    band(z+.004f,.016f,z+.005f,.014f,0);
   }
-  V3 mid=l.glass+V3{0,0,-.068f*s},ax=unit(mid-l.rail);
-  turn(l.rail,ax,unit(cross(ax,{0,0,1})),0,.012f*s,size(mid-l.rail),.012f*s,0);
+  V3 mid=l.glass+V3{0,0,-.068f*s};
+  turn(mid,{0,1,0},{1,0,0},0,.012f*s,l.railY-mid.y,.012f*s,0);
   band(-.029f,.014f,-.021f,.020f,0);band(-.021f,.020f,-.006f,.020f,0);
   band(-.006f,.020f,-.004f,.020f,4);band(-.004f,.020f,0,.019f,1);
   band(0,.019f,0,.016f,0);band(0,.016f,-.002f,.015f,1);

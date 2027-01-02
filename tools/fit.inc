@@ -2,6 +2,21 @@
   bool plate=false,bulk=false;
   for(auto&p:pieces_){plate|=p.mat==0&&p.group==1;bulk|=webbing(p);}
   check(plate&&!bulk,"chest armor present, external webbing omitted");
+  // Include the flare gun. Measure the generated mesh, including its clamp.
+  for(int gun=0;gun<=armed::gunsN;gun++){
+   const auto& lamp=armed::railLights[gun];
+   V3 muzzle=gun==armed::gunsN?V3{0,.055f,.177f}:armed::guns[gun].muzzle;
+   bool compact=false;
+   for(auto& part:armed::parts)if(!strcmp(part.name,lamp.part)){
+    compact=part.nv>0&&part.ni>0&&lamp.glass.x==0&&lamp.railY>lamp.glass.y;
+    for(int i=0;i<part.nv;i++){
+     auto& v=armed::verts[part.base+i];
+     compact&=fabsf(v.x)<=.010f&&v.y<muzzle.y&&v.z<muzzle.z;
+    }
+   }
+   sprintf(say,"%s centred below bore, at most 20 mm wide and behind muzzle",lamp.part);
+   check(compact,say);
+  }
   for(int gun=0;gun<armed::gunsN;gun++){
    // Only the offline rig check can equip the retired projector.
    gifts::wild=gun==armed::flame;
