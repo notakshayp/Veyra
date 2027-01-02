@@ -378,6 +378,34 @@ horde::clear();dens.clear();
  rules::now.hard=rules::Story;expect(rules::bite()==.55f,"Story damage stays fixed");
  rules::now.hard=rules::Nightmare;expect(rules::bite()==1.5f,"Nightmare damage stays fixed");
  horde::dice=before_;
+ {
+  auto collide=[](float speed,BuildType type){
+   Zed a{},b{};a.mind.on=b.mind.on=true;a.s=b.s=Chase;a.away=5;
+   a.body=type;a.phase=.23f;b.v={0,0,-speed};
+   shoulderCheck(a,b,{0,0,-1},speed);
+   return a.slip;
+  };
+  auto slow=collide(1,Regular),brush=collide(3,Regular),slam=collide(6,Regular);
+  expect(slow.time<0&&brush.time==0&&!brush.down&&slam.down&&slam.shove.z<0&&
+         collide(6,Brute).time<0,"shoulder checks distinguish passing, stumbling, falling and a braced brute");
+  float worst=0,least=10;
+  for(int i=0;i<castN;i++)for(int hand:{-1,1}){
+   Zed z{};z.who=i;z.tint=hand>0?4:6;z.mind.on=z.mind.sees=true;z.mind.mood=Hunt;
+   z.s=Swipe;z.p=me()+V3{0,0,1.04f};z.away=1.04f;z.yaw=0;z.grab=.9f;vary(z);
+   int h=hand>0?LHand:RHand;V3 last;float start=0,end=0;
+   for(int k=0;k<=52;k++){
+    z.t=k/60.f;z.age=3+z.t;pose(z,1.f/60);z.fresh=false;
+    V3 wrist=z.b[h].p;
+    if(k==11)start=wrist.x;
+    if(k==29)end=wrist.x;
+    if(k>0)worst=mx(worst,size(wrist-last));last=wrist;
+   }
+   least=mn(least,absf(start-end));
+  }
+  printf("Wrist travel %.3f m min, %.3f m worst frame at 60 Hz\n",least,worst);
+  expect(least>.22f&&worst<.25f,"both leading hands sweep across the target without a one-frame snap");
+ }
+ horde::dice=before_;
  bool valid=true;float peakMotion=0,clearance=100;int heads=0;
  for(int i=0;i<castN;i++){
   Zed z{};z.who=i;z.tint=i+123;z.mind.on=true;z.mind.mood=Hunt;z.p=me()+V3{0,0,-1.3f};z.away=1.3f;z.s=Swipe;

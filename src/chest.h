@@ -67,6 +67,14 @@ static void carry(float dt){
  float swing=sinf(gait)*b.gust*(airborne?0.f:1.f);
  float roll=(.030f*go*swing-.0135f*b.spin*(.35f+.65f*sm(.3f,3.f,absf(b.spin)))+.0048f*side+.0024f*shove*.25f+rx)*calm;
  float x=(.0085f*go*swing-.0016f*b.spin+.0007f*shove+wx)*calm,y=(-.0060f*go*(1-absf(cosf(gait)))+lift+wy-.0009f*push*.4f)*calm;
+ if(armed::chestRig()&&!armed::raid_soft()){
+  // A torso settles after a change of bearing. Keep it independent
+  // from the hand springs, and reduce the response when braced.
+  float free=(1-aimed)*(views::port()?1.f:.68f);
+  roll+=free*(.016f*swing*go-.0065f*b.spin+.0012f*shove);
+  x+=free*(.006f*go*swing-.0018f*b.spin);
+  y+=free*(.0045f*go*cosf(2*gait-.45f)-.00034f*push);
+ }
  b.roll.go(roll,15.5f,.44f,dt);b.x.go(x,14,.46f,dt);b.y.go(y,17,.40f,dt);b.lean.go(clamp(.0032f*fwd+.0011f*push,-.05f,.055f)*calm,8.5f,.42f,dt);b.shot.go(0,34,.30f,dt);b.shotX.go(0,30,.30f,dt);
  float k=loose();cam::roll=clamp(b.roll.x*k,-.24f,.24f);cam::x=clamp((b.x.x+b.shotX.x*.35f)*k,-.05f,.05f);cam::y=clamp((b.y.x+b.shot.x*.35f)*k,-.06f,.06f);cam::zoom=clamp(b.lean.x*k,-.06f,.08f);
  cam::shock=mn(1,absf(b.shot.x)*42);cam::haste+=(mn(1,absf(b.spin)*.30f+go*.45f+cam::shock*.5f)-cam::haste)*(1-expf(-dt*10));

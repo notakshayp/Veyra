@@ -20,7 +20,8 @@ static void chooseTake(Zed& z,float dt){
   a.take=motion::Jog;a.phase=0;return;
  }
  if(m.leap>=0&&m.leap<1.46f){
-  a.take=motion::Jump;a.phase=pouncePhase(m.leap);a.flip=(z.tint&2)!=0;
+  a.take=motion::Jump;float t=m.leap<.36f?m.leap:.36f+.64f*(m.leap-.36f)/m.airTime;
+  a.phase=pouncePhase(t);a.flip=(z.tint&2)!=0;
   return;
  }
  if(a.take==motion::Jump&&a.phase<.67f)a.phase=.67f;

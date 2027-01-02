@@ -16,7 +16,22 @@ auto hunter=[&](V3 p){auto*z=raid::spawn(p.x,p.z);z->mind.mood=horde::Hunt;z->mi
  printf("  stood still: caught %d of 7. stepped aside: missed %d of 7. no leap %d\n",hit,past,none);expect(none==0&&hit>=5,"a runner throws itself at you");expect(past>=5,"and misses whoever steps aside");}
 // ---- the one that stands still
 {fresh();auto*z=hunter(front(22));z->mind.stalk=true;z->mind.memory=99;V3 was=z->p;run(3,[&]{rest_();z->mind.since=0;});float held=len(z->p.x-was.x,z->p.z-was.z);player.yaw+=PI;run(3,[&]{rest_();z->mind.since=0;});float came=len(z->p.x-was.x,z->p.z-was.z);printf("  watched: %.2f m, unwatched: %.1f m\n",held,came);expect(held<.8f&&z->mind.stalk,"it does not move while you look");expect(came>7,"and comes when you do not");run(6,[&]{rest_();z->mind.since=0;});expect(!z->mind.stalk,"close behind you it is done waiting");}
-{fresh();director.armed=true;int n=0;for(int t=0;t<12&&!n;t++){nextStalk=0;director.beat=Calm;director.left=9;run(.2f,rest_);for(auto&z:horde::zed)if(lives(z)&&z.mind.stalk){n++;V3 d=z.p-me();expect((sinf(player.yaw)*d.x-cosf(player.yaw)*d.z)<0&&z.away>30,"it appears far behind you, never in view");}}expect(n==1,"in the quiet, one of them");}
+// Flanks and tree cover are valid. Check concealment at the spawn tick,
+ // before the approaching stalker has walked clear of the cover.
+{fresh();director.armed=true;int n=0;
+ for(int t=0;t<12&&!n;t++){
+  nextStalk=0;director.beat=Calm;director.left=9;
+  rest_();::tick(1/60.f);
+  for(auto&z:horde::zed)if(lives(z)&&z.mind.stalk){
+   n++;V3 d=z.p-me();float y=0;
+   auto state=z.s;z.s=horde::Gone; // exclude itself from the occupancy test
+   bool concealed=raid::hidden(z.p.x,z.p.z,false,y);
+   z.s=state;
+   expect(len(d.x,d.z)>35&&concealed,"the stalker starts at distance on a concealed approach");
+  }
+ }
+ expect(n==1,"in the quiet, one of them");
+}
 // ---- not dead
 {fresh();auto*z=hunter(front(1.9f));z->hp=1;horde::shot(armed::eyeAt(),unit(z->b[horde::Chest].p-armed::eyeAt()),40,true);run(4,[&]{rest_();for(auto&q:horde::zed)if(&q!=z)q.s=horde::Gone;});bool down=z->s==horde::Lying;z->rest=9;z->torn=0;z->cuts=0;V3 at=front(1.7f);player.x+=z->p.x-at.x;player.z+=z->p.z-at.z;nextWake=0;bool up=false;run(8,[&]{rest_();up|=z->s==horde::Chase&&z->crawl>0;});expect(down&&up,"one of the dead takes hold of you");expect(nextWake>10,"and it is a while before another does");}
 // ---- flares

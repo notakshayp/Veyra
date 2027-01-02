@@ -42,6 +42,8 @@ static float boil=0,needle=0,needleV=0;static bool venting=false;static int vent
 static bool raid_soft();
 static motion::Stop stopHands;
 static Spring snag;
+static Spring3 shoulderLag;
+static bool chestRig(){return views::port()||(worn()&&views::selected==0&&views::handheld());}
 static float sideGuard=0,contact=0,closeTo=0;
 static float crowding=0,retention=0,tuck=0; // space taken ahead, smoothed pull into the shoulder
 static float brace=0,shouldered=0;static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0;static int shots=0;static float punch=0;
@@ -67,7 +69,7 @@ static bool signalDraw(int left){if(!on||!signalReady||!there(1)||left<1||grabbi
 static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
  if(yes==on)return;if(yes&&!loaded)return;on=yes;signalReset();
- workAt=workTurn=Spring3{};snag={};sideGuard=contact=closeTo=0;
+ workAt=workTurn=Spring3{};snag={};shoulderLag={};sideGuard=contact=closeTo=0;
  crowding=retention=tuck=brace=shouldered=0;heat=climbed=climbTo=punch=refill=runeFlash=waveGlow=0;charge=0;waveBlocked=false;sinceShot=9;cool=0;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
@@ -289,10 +291,16 @@ static void tick(float dt){
   // Show the length of the rail by canting around the optic. The
   // authored sight pose still takes over as the stock comes up.
   if(views::port()&&!signal_.held&&now!=flame){
-   float k=carry*(1-.62f*press)*(side()?.52f:1.f);
+   float k=carry*(1-.91f*press)*(side()?.52f:1.f);
    V3 centre=hip.at(g.sight);
-   Q lean=angles(.105f*k,.145f*k,-.11f*k);
+   Q lean=angles(.133f*k,.171f*k,-.10f*k);
    hip.p=centre+lean.turn(hip.p-centre);hip.q=lean*hip.q;
+  }
+  // Bring the receiver closer to the lens. The wider projection retains
+  // the size of the near sight but gives the fore-end real depth.
+  if(chestRig()&&!signal_.held&&now!=flame&&!side()){
+   float amount=views::port()?1.f:.64f;
+   hip.p=hip.p+V3{-.017f,.011f,.047f}*(carry*amount);
   }
   runP.p.y-=.052f*mount.motion;
   // Carry across the chest. The wrists turn around the grip a little
@@ -333,6 +341,24 @@ static void tick(float dt){
   D.q=q*D.q;
  }
  if(W>0){float mid=sinf(PI*a)*mn(1.4f,W)*(views::handheld()?.50f:1.f);D.p=D.p+V3{.020f,-.018f,.026f}*mid;static bool up=false;bool there_=aim>.96f;if(there_&&!up&&(!views::handheld()||!raid_soft())){kickAt.hit(V3{-.05f,.10f,.16f}*mn(1.4f,W));kickTurn.hit(V3{.10f,-.07f,.10f}*mn(1.4f,W));}up=there_;}
+ // The fore-end follows the shoulder with its own inertia. Keep the
+ // root rigid so that the support hand, magazine and muzzle stay joined.
+ if(chestRig()&&grabT<0&&!signal_.held){
+  float stride=sm(1.1f,6.f,speed)*(airborne?0.f:1.f);
+  float pace=late-.26f-.16f*wander_(gait*.32f,49);
+  float drive=stride*(.52f+.48f*r);
+  V3 target={.042f*sinf(pace)*drive-.49f*l.x+.14f*t.x,
+    .016f*cosf(2*pace-.45f)*drive+.37f*l.y+.41f*dip.x,
+    .026f*sinf(pace-.5f)*drive+.18f*t.z};
+  shoulderLag.go(target,side()?16.f:12.8f, .63f,dt);
+  float weight=(1-a)*(1-sm(.05f,.91f,lift.x))*(1-.76f*press)*
+    (raid_soft()?.16f:1.f)*mn(1,cam::dial[cam::Sway])*(views::port()?1.f:.72f);
+  V3 follow=shoulderLag.at()*weight;
+  Q roll=angles(follow.y*1.3f,-follow.x*1.58f,-follow.x*.98f+follow.z);
+  V3 stock=D.at({0,.015f,-.124f});
+  D.p=stock+roll.turn(D.p-stock)+V3{follow.x,follow.y,follow.z*.68f};
+  D.q=roll*D.q;
+ }else shoulderLag={};
  workPose(D,dt);
  // No room for the barrel: it comes back into the body and the muzzle goes up.
  {float want=strapped()&&!busy()?1-sm(.38f,1.10f,roomAhead()):0;closeTo+=(want-closeTo)*(1-expf(-dt*(want>closeTo?13.f:7.f)));}
@@ -401,6 +427,10 @@ static float armZoom(){
   own*=1-(side()?.176f:.126f)*ready*(1-.6f*tuck);
  }
  if(views::handheld())own/=mix(views::rig().size,1.f,sm(0,1,aim));
+ if(chestRig()&&!side()&&now!=flame&&!signal_.held){
+  float carry=(1-sm(.01f,.82f,lift.x))*(1-sm(.04f,.83f,run))*(1-sm(0,1,aim));
+  own*=1+carry*(views::port()?.154f:.10f);
+ }
  if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
 // A point on the weapon, moved to where the world's own lens would show it.
 static V3 onWeapon(V3 local){V3 v=(root*pose[0]).at(local);float k=lensNow()/armZoom();return eyeAt()+toWorld({v.x*k,v.y*k,v.z});}

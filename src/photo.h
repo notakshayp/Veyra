@@ -15,7 +15,7 @@ static bool worn(){return !views::chase()&&cam::wanted&&easeTop<1&&!photo&&!phot
 // The field of view asked for is the one seen across the middle of the bent
 // picture, so more fisheye never shows less of the world.
 static void bend(float&a,float&b,float&c){float k=cam::dial[cam::Curve]*(raid::droneOn?.35f:1.f);if(views::port())k=mn(1.75f,k*(1.40f-.26f*views::iron));a=1-.285f*k;b=.165f*k;c=.120f*k;}
-static float camLens(){float a,b,c;bend(a,b,c);float r=float(width)/height,d=r*r/(1+r*r);return clamp(tanf(cam::dial[cam::Fov]*PI/360)/(r*(a+b*d+c*d*d)),.35f,1.30f);}
+static float camLens(){float a,b,c;bend(a,b,c);float r=float(width)/height,d=r*r/(1+r*r);float field=cam::dial[cam::Fov]+(views::port()?5.f*(1-views::iron):0.f);return clamp(tanf(field*PI/360)/(r*(a+b*d+c*d*d)),.35f,1.30f);}
 static float lensNow(){return photoLens>0?photoLens:raid::droneOn?raid::droneLens:aimZoom*(worn()&&!keys['Z']?camLens():keys['Z']?.244f:views::active()?views::lens(float(width)/height):player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
 namespace optic{
  static U shader,shots[3],frames[3];static int w[3],h[3],stills;

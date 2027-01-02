@@ -40,3 +40,22 @@ test "the leap plant and flight cannot run through the landing" {
     assert pounce_phase(0.55) > 0.35
     assert pounce_phase(1.4) == 0.67
 }
+
+// The wrist starts outside the shoulder, crosses the target at contact
+// and keeps moving across the chest after the damage check.
+@export("veyra_sweep")
+pub fn sweep(t: f32) -> f32 {
+    let wind = ramp_attack(0.0, 0.16, t)
+    let cross = ramp_attack(0.16, 0.52, t)
+    (wind - 2.0 * cross) * (1.0 - ramp_attack(0.53, 0.81, t))
+}
+
+test "hand passes the target at 340 ms without stopping there" {
+    assert sweep(0.16) == 1.0
+    assert sweep(0.32) > 0.0
+    assert sweep(0.34) < 0.001
+    assert sweep(0.34) > -0.001
+    assert sweep(0.36) < 0.0
+    assert sweep(0.52) == -1.0
+    assert sweep(0.82) == 0.0
+}
