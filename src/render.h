@@ -172,6 +172,13 @@ namespace timber{void prepare(U);void loadBark(const char*); }namespace falls{vo
 void initUI();void initCover();void initOptics();void initSea();void meterScene(float);static float opticalDT=.016f;
 void initRenderer(){
  glGenTextures(14,tex);glGenVertexArrays(1,&quadVA);
+ // Reuse both shared corners of each streak and splash. The full-screen
+ // triangle uses DrawArrays and ignores this index buffer.
+ const unsigned short rainCorners[]={0,1,2,2,1,3};
+ U rainIx;glBindVertexArray(quadVA);glGenBuffers(1,&rainIx);
+ glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,rainIx);
+ glBufferData(GL_ELEMENT_ARRAY_BUFFER,sizeof rainCorners,rainCorners,GL_STATIC_DRAW);
+ glBindVertexArray(0);
  glGenFramebuffers(1,&worldF);glGenFramebuffers(1,&reflectF);glGenFramebuffers(1,&shadowF);
  glGenRenderbuffers(1,&depth1);glGenRenderbuffers(1,&depth2);
  birdProgram=program(bird_vert,bird_frag);
@@ -602,7 +609,7 @@ auto&p=player;
  if(p.rain>.013f&&surf::view[3]<.5f){
   glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   glDepthMask(GL_FALSE);use(precipitation);glBindVertexArray(quadVA);
-  glDrawArraysInstanced(GL_TRIANGLES,0,6,p.quality==0?4900:p.quality==1?9500:13900);
+  glDrawElementsInstanced(GL_TRIANGLES,6,GL_UNSIGNED_SHORT,0,p.quality==0?4900:p.quality==1?9500:13900);
   glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  }
  STAGE(6);

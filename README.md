@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.64.0
+## Play · 0.65.0
 
-[Release notes](docs/releases/0.64.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.65.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -49,7 +49,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 
 To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
 
-Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **01 Field chest** is the default. Press **[** once from there for **25 Port glass**, a wide chest view with a dark lens rim, a loose carry and brief autofocus shifts. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
+Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **01 Field chest** is the default. Press **[** once from there for **25 Port glass**, a wide chest view with soft corners, a loose carry and brief autofocus shifts. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
 
 For higher resolution choose **Settings → Picture → Quality → Extreme**. This holds the world and gun at the window's pixel size up to a 4K pixel budget, even in combat. Expect lower frame rates. Balanced remains the default.
 

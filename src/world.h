@@ -44,7 +44,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.64.0"
+#define VEYRA_VERSION "0.65.0"
 static bool denoise=true;
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
@@ -66,11 +66,11 @@ static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","S
 static const float look_[Looks][Dials]={
  {1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f}, // as the owner set it, 31 December 2026
  // Optical changes only. Preserve the player's control and comfort settings.
- {1,1,1, 104,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0},
+ {1,1,1, 109,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0},
  {1,1,1, 99,.75f,.9f,1.1f,.5f,1.1f,.7f,.8f, .90f,.7f,.1f,1.4f,2,1.2f,1.f,.75f,6000,.6f,.2f},
  {1,1,1, 100,.65f,.3f,.4f,0,.5f,0,0, .85f,.9f,0,.6f,6,.6f,1.0f,.95f,6500,0,0},
  {1,1,1, 96,.4f,.4f,.5f,0,.3f,0,0, 1.05f,1,0,.5f,6,0,1,1,6500,0,0},
- {1,1,1, 90,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
+ {1,1,1, 95,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
  {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1}};
 static float dial[Dials]={1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f};
 static int lookNow(){for(int k=0;k<Looks;k++){bool same=true;for(int i=Fov;i<Dials;i++)same&=absf(dial[i]-look_[k][i])<knob[i].step*.3f;if(same)return k;}return Looks;}

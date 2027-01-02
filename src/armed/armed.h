@@ -429,7 +429,8 @@ static float armZoom(){
  if(views::handheld())own/=mix(views::rig().size,1.f,sm(0,1,aim));
  if(chestRig()&&!side()&&now!=flame&&!signal_.held){
   float carry=(1-sm(.01f,.82f,lift.x))*(1-sm(.04f,.83f,run))*(1-sm(0,1,aim));
-  own*=1+carry*(views::port()?.154f:.10f);
+  // Compensate the flatter body lens at the handguard.
+  own*=1+carry*(worn()?(views::port()?.046f:.028f):(views::port()?.154f:.10f));
  }
  if(grabT<0)return own;float k=grabT<.66f?1:1-(grabT-.66f)/.69f;k=k*k*(3-2*k);return mix(own,lensNow(),k);} // at the wall his hands are seen through the same lens as the wall
 // A point on the weapon, moved to where the world's own lens would show it.

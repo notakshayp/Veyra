@@ -126,10 +126,12 @@ void main(){
  float frame=wide?smoothstep(.0,1.5,(.5*aspect/2.39-abs(ray.y))/pixelY):1.;if(frame<=0.){color=vec4(0.,0.,0.,1.);return;}
  // Its cylinder bends upright lines towards the sides and leaves the middle.
  vec2 p=field?.5+ray*(.929+.07*r2):wide?.5+ray*vec2(.952+.19*ray.x*ray.x,.966+.10*ray.x*ray.x):uv;
- if(chest){ // a small wide lens: the middle comes forward and the edges bend away
-  float cr=cos(body.x),sr=sin(body.x);vec2 q=mat2(cr,sr,-sr,cr)*plane+body.yz;float d2=4.*dot(q,q)/(1.+aspect*aspect);
-  q.x+=ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.);
-  q*=1.-lensIs.w;p=.5+q*(bent.x+bent.y*d2+bent.z*d2*d2)/vec2(aspect,1.);p=clamp(p,.0015,.9985);
+ if(chest){ // Apply the radial map around the optical axis before strap travel.
+  float cr=cos(body.x),sr=sin(body.x);vec2 q=mat2(cr,sr,-sr,cr)*plane;
+  q*=bent.x+bent.y*r2+bent.z*r2*r2;
+  q+=body.yz;
+  q.x+=smoothstep(.025,.65,r2)*(ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.));
+  q*=1.-lensIs.w;p=.5+q/vec2(aspect,1.);p=clamp(p,.0015,.9985);
  }
  if(mount.z>.5){
   float cr=cos(body.x),sr=sin(body.x);
@@ -149,7 +151,7 @@ void main(){
   p=clamp(p,.001,.999);
  }
  // Small focal length change as the motor moves. Both planes breathe together.
- p=.5+(p-.5)*(1.-.012*portLens.y);
+ p=.5+(p-.5)*(1.-.004*portLens.y);
  vec4 rain_=vec4(0.),gore_=vec4(0.);vec2 on_=ray*vec2(aspect,1.);
  if(glass.y>.01){rain_=beads(on_,glass.y,5.,1.,glass.w);p=clamp(p-rain_.xy*rain_.z*vec2(.050/aspect,.050),.0015,.9985);}
  if(glass.x>.01){gore_=beads(on_*1.08+.31,glass.x,glass.z,.35,glass.w);p=clamp(p-gore_.xy*gore_.z*vec2(.020/aspect,.020),.0015,.9985);}
@@ -394,7 +396,7 @@ void main(){
   c+=vec3(.004,.008,.011)*(1.-smoothstep(.06,.39,l));
   c=clamp(.40+(c-.40)*sensor.z,0.,1.);
   // The barrel of the lens, seen only in the far corners.
-  float rr=sqrt(r2);c*=1.-min(1.,.80*lensIs.z)*smoothstep(mix(.90,.78,sat(lensIs.z-1.)),1.10,rr);
+  c*=1.-min(.26,.17*lensIs.z)*smoothstep(.28,1.02,r2);
  }
  if(comic>.5){l=luminance(c);c=clamp(mix(vec3(l),c,1.10),0.,1.);c=mix(c,c*c*(3.-2.*c),.18);
   if(armOn>.5){float a0=textureLod(armTex,p,0.).a;vec2 o=px*1.7;float ax=.25*(textureLod(armTex,p+vec2(o.x,0.),0.).a+textureLod(armTex,p-vec2(o.x,0.),0.).a+textureLod(armTex,p+vec2(0.,o.y),0.).a+textureLod(armTex,p-vec2(0.,o.y),0.).a);c=mix(c,vec3(.030,.026,.042),smoothstep(.12,.45,abs(ax-a0))*step(.02,max(a0,ax))*.94);}
@@ -419,8 +421,12 @@ void main(){
   float pool=border+.30*(sx*ray.x-.12)+.12*deep-.30*age-.10*float(i);
   if(pool<-.981)continue;
   float keep=smoothstep(0.,.8,r.z);vec2 w=a_+.16*vec2(soak(a_*2.3+seed*3.1),soak(a_*2.3+seed*3.1+17.))-.08;
-  float big=soak(w*3.1+seed),mid=soak(w*7.3+seed*1.7),bead=soak(w*17.+seed*2.3);
-  pool+=.72*(big-.50)+.44*(mid-.5)+.20*(bead-.5);
+  // Remaining noise can add at most .32, then .10.
+  pool+=.72*(soak(w*3.1+seed)-.50);
+  if(pool<-.621)continue;
+  pool+=.44*(soak(w*7.3+seed*1.7)-.50);
+  if(pool<-.401)continue;
+  pool+=.20*(soak(w*17.+seed*2.3)-.50);
   float film=smoothstep(-.30,.12,pool)*keep,body=smoothstep(.0,.13,pool)*keep,thick=smoothstep(.05,.45,pool);
   c=mix(c,c*vec3(.86,.36,.32),film*.27);
   vec3 gore=mix(vec3(.225,.011,.008),vec3(.050,.0025,.0025),thick)+vec3(.10,.045,.04)*smoothstep(.0,.05,pool)*(1.-smoothstep(.05,.14,pool))*.6;
@@ -443,14 +449,7 @@ void main(){
   mono=mono*(1.-.52*r2*r2)+.012+archive.y*(grain_*.14+scan_*.045);
   c=mix(c,vec3(mono),archive.x);
  }
- if(portLens.x>.5){
-  // A slightly off-axis rubber hood, with a faint reflection on its inner lip.
-  vec2 rim=ray*vec2(1.84,1.53)+vec2(.012,-.008);
-  float d=length(rim);
-  float glint=1.-smoothstep(.002,.014,abs(d-1.034));
-  c*=1.-.31*smoothstep(.76,1.055,d);
-  c+=vec3(.018,.030,.042)*glint*(.52+.48*rim.y);
-  c=mix(c,vec3(.003,.004,.006),smoothstep(1.04,1.094,d));
- }
+ // Clear glass also gets the gentle edge falloff of the mounted lens.
+ if(!chest&&portLens.x>.5)c*=1.-.12*smoothstep(.28,1.02,r2);
  color=vec4(clamp(c,0.,1.),1.);
 }

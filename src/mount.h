@@ -28,6 +28,11 @@ struct Camera {
    V3 move={shift,heave,-.031f*gaitWeight+.25f*cam::b_.lean.x};
    offset=offset+toWorld(V3{-.024f,-.076f,-.046f}+move*comfort);
   }
+  // Looking at the boots must not rotate the lowered camera behind the sternum.
+  if(!chase()){
+   float down=sm(.25f,1.18f,-pitch);
+   offset=lerp(offset,V3{r.lateral*cosf(yaw),r.height,r.lateral*sinf(yaw)},down);
+  }
   float distance=size(offset),fraction=1;
   if(chase()){
    // Sweep the spring arm, compress immediately, ease back out of cover.

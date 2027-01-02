@@ -11,7 +11,7 @@ out vec4 tint; // colour, sun past the hills. Solids: height above ground, size,
 out vec2 uv;out float sway;
 flat out int kind;
 uniform int mesh;
-// The walker's recent footfalls: x, z, time, weight.
+// The walker's recent footfalls: x, z, unused, recovered weight.
 uniform vec4 tread[8];
 mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
@@ -22,10 +22,9 @@ vec3 parting(vec2 q){
  vec2 push=vec2(0.);float pressed=0.;
  if(distance(q,eye.xz)>14.)return vec3(0.);
  for(int i=0;i<8;i++){
-  vec4 w=tread[i];float age=time-w.z;if(w.w<.01||age>3.4)continue;
+  vec4 w=tread[i];if(w.w==0.)break;
   vec2 d=q-w.xy;float r=length(d);if(r>.62)continue;
-  float hold=age<.45?1.:exp(-(age-.45)*1.35)*(1.-.12*sin((age-.45)*7.));
-  float k=w.w*hold*(1.-smoothstep(.10,.60,r));
+  float k=w.w*(1.-smoothstep(.10,.60,r));
   push+=d/max(r,.04)*k;pressed=max(pressed,k);
  }
  return vec3(push,pressed);
@@ -48,7 +47,7 @@ vec3 swardColour(vec2 p,float y,out float lush){
 }
 void hide(){sway=0.;gl_Position=vec4(2.,2.,2.,1.);world=N=vec3(0.,1.,0.);attr=tint=vec4(0.);uv=vec2(0.);kind=0;}
 void main(){
- vec2 dif=inst.xz-eye.xz;float dist=length(dif),reach=data.w;
+ vec2 dif=inst.xz-eye.xz;float dist=length(dif),reach=abs(data.w); // negative reach skips the footfall loop for blades
  if(dist>=reach||pass>1.5&&dist>(jitter.w<.5?44.:150.)){hide();return;}
  float leave=1.-smoothstep(.72,1.,dist/reach);
  float id=fract(data.z);kind=int(floor(data.z));
@@ -92,7 +91,7 @@ void main(){
   float up=H*u-dot(off,off)/max(H,.02)*.55;
   vec2 along=lean*arch*2.*u+bend*2.*u;float rise=1.-.6*arch*u;
   if(broken&&t>tb){float over=(t-tb)*H;off+=lean*over*.82;up-=over*(.25+.5*r.x);along=lean;rise=-.4;}
-  vec3 step_=parting(spot);float crush=sat(step_.z*1.2);
+  vec3 step_=data.w<0.?vec3(0.):parting(spot);float crush=sat(step_.z*1.2);
   off+=step_.xy*H*(.25+.75*t)*.85*t;up*=1.-.80*crush;
   // Real blades are 2 to 6 mm wide. The temporal resolve can follow most of
   // a pixel; below that, widen and give the contrast back to the ground.

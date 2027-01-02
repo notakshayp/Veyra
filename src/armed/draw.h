@@ -77,6 +77,14 @@ static void load(const std::string&dir){
 static void drawActor(const Actor& actor,int now,int pass,bool all,const Winch* lift_=nullptr){
  if(lift_&&lift_->inside)return;
  V3 anchor_=actor.anchor,was_=actor.anchorWas;
+ // Leave room for the lens in the first-person proxy. Move both samples
+ // for the velocity buffer, leaving the shadow, reflection and real feet alone.
+ if(!all){
+  static V3 lastRoom{};
+  float room=.30f+.09f*sm(.05f,1.02f,-player.pitch);
+  V3 back={-sinf(player.yaw)*room,0,cosf(player.yaw)*room};
+  anchor_=anchor_+back;was_=was_+(light::fresh?back:lastRoom);lastRoom=back;
+ }
  if(lift_){anchor_=anchor_+lift_->offset;was_=was_+lift_->previous;}
  use(prog);glUniform1i(glGetUniformLocation(prog,"skinA"),unitA);glUniform1i(glGetUniformLocation(prog,"skinN"),unitN);glUniform4f(glGetUniformLocation(prog,"stood"),anchor_.x,anchor_.y,anchor_.z,shadeLate);glUniform4f(glGetUniformLocation(prog,"stoodWas"),was_.x,was_.y,was_.z,0);
  if(pass==1)glEnable(GL_CLIP_DISTANCE0);

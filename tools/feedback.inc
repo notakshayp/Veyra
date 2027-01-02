@@ -25,6 +25,14 @@
     bool fits=true;for(int k=0;k<cam::Looks;k++)for(int i=0;i<cam::Dials;i++)fits&=cam::look_[k][i]>=cam::knob[i].lo-1e-4f&&cam::look_[k][i]<=cam::knob[i].hi+1e-4f&&absf(cam::snap(i,cam::look_[k][i])-cam::look_[k][i])<cam::knob[i].step*.3f;say_(fits,"every look can be reached with its sliders");
     float keep[cam::Dials];memcpy(keep,cam::dial,sizeof keep);bool named=true;for(int k=0;k<cam::Looks;k++){cam::wear(k);named&=cam::lookNow()==k;}cam::dial[cam::Flare]=1.9f;named&=cam::lookNow()==cam::Looks;say_(named,"a look knows its name, and one changed is your own");
     bool wide_=true;for(float c:{0.f,1.f,2.f}){cam::dial[cam::Curve]=c;cam::dial[cam::Fov]=100;float a,b,d;bend(a,b,d);float r=float(width)/height,q=r*r/(1+r*r),seen=atanf(camLens()*r*(a+b*q+d*q*q))*360/PI;wide_&=absf(seen-100)<.6f;}say_(wide_,"the field of view is what it says at any curve");
+    bool stable=true;
+    for(int look=0;look<cam::Looks;look++){
+     cam::wear(look);float a,b,c;bend(a,b,c);
+     // At 40% of the diagonal radius, central magnification changes by <3%.
+     stable&=a>0&&b>=0&&c>=0&&absf(a+b+c-1)<.0001f;
+     stable&=(b*.16f+c*.0256f)<.03f*a;
+    }
+    say_(stable,"all camera presets keep a stable centre and reach the full corner");
     float s60,s120;cam::dial[cam::Shutter]=4;s60=cam::open(1/60.f)/60;s120=cam::open(1/120.f)/120;say_(absf(s60-1/125.f)<1e-5f&&absf(s120-1/125.f)<1e-5f,"the shutter stays open as long at any frame rate");
     say_(dialsText().find("Shutter speed 1/125")!=std::string::npos&&dialsText().find("Film grain")!=std::string::npos,"the numbers can be copied out");memcpy(cam::dial,keep,sizeof keep);
    }

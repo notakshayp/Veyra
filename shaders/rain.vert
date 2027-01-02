@@ -5,8 +5,8 @@ out float alpha,kind_;out vec3 lit;
 void main(){
  float id=float(gl_InstanceID);
  vec3 r=vec3(rnd(vec2(id,54.1)),rnd(vec2(id,83.45)),rnd(vec2(id,16.4)));
- float x=gl_VertexID==0||gl_VertexID==2||gl_VertexID==3?-1.:1.;
- float y=gl_VertexID==0||gl_VertexID==1||gl_VertexID==4?0.:1.;
+ float x=(gl_VertexID&1)==0?-1.:1.;
+ float y=gl_VertexID<2?0.:1.;
  coords=vec2(x,y);kind_=0.;lit=vec3(0.);vec3 away;
  // Reject a whole instance before ground textures or lighting. The
  // original rain thresholds still control how many drops are visible.
