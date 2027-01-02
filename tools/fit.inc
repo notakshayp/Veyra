@@ -10,6 +10,20 @@
     armed::wantAim=ads;
     for(int i=0;i<(ads?42:120);i++)::tick(1/60.f);
     auto G=armed::root*armed::pose[0];
+    {
+     auto beam=armed::weaponLight(false);
+     auto mount=armed::railLights[gun];
+     bool housing=false;
+     for(auto& part:armed::parts)if(!strcmp(part.name,mount.part))housing=part.nv>0&&part.ni>0;
+     V3 end=armed::onWeapon(armed::boreTip());
+     auto roll=armed::spin(armed::toWorld({0,0,1}),viewRoll);
+     V3 forward=roll.turn(armed::unit(end-armed::onWeapon(armed::boreTip()-V3{0,0,1})));
+     V3 lens=armed::eyeAt()+roll.turn(armed::onWeapon(mount.glass)-armed::eyeAt());
+     check(housing&&size(beam.p-lens)<.001f&&dot(beam.axis,forward)>.999f,
+           "lamp is on the rail and parallel to the rendered barrel");
+     auto other=armed::weaponLight(true);
+     check(dot(other.axis,armed::unit({gunMats[2],gunMats[6],gunMats[10]}))>.999f,"world light follows the actor weapon");
+    }
     if(ads){
      // Project the actual skinned triangles, including the support thumb.
      // A correctly aligned sight transform alone can still hide a target.

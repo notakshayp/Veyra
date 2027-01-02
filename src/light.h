@@ -53,7 +53,8 @@ namespace light{
   }
   glActiveTexture(GL_TEXTURE0);
  }
- // Beside daylight a headlamp is a weak thing. Its power follows the scale the
+ static float emitter[3],beam[3];
+ // Beside daylight a lamp is a weak thing. Its power follows the scale the
  // eye has settled on, so it means the same in a cave at noon and at midnight.
  static float lampDay(){float s=.7846f*(float)sin((player.hour-6)*PI/12);float d=clamp((s+.115f)/.28f);return 1-.87f*d*d*(3-2*d);}
  // Keep the daylight profile. Twilight widens the reflector and extends
@@ -70,10 +71,9 @@ namespace light{
   glUniform3fv(glGetUniformLocation(id,"shadowSun"),1,sunDir);
   glUniform1i(glGetUniformLocation(id,"depthTex"),16);glUniform4fv(glGetUniformLocation(id,"rotorWash"),1,rotorWash);
   float gain=lampDay(),power=nightPower(gain);
-  float ly=lampYaw,lp=lampPitch+lampBob+mix(-.061f,-.037f,power),le=cos(lp);
-  glUniform4f(glGetUniformLocation(id,"torchAt"),player.x+.05f*sin(player.yaw)+.07f*cos(player.yaw),eyeHeight+.17f,player.z-.05f*cos(player.yaw)+.07f*sin(player.yaw),lampGlow*gain);
+  glUniform4f(glGetUniformLocation(id,"torchAt"),emitter[0],emitter[1],emitter[2],lampGlow*gain);
   glUniform4f(glGetUniformLocation(id,"torchCast"),lampGlow>.003f?1:0,lampReach(power),power,lampRange+2.f);
-  glUniform3f(glGetUniformLocation(id,"torchDir"),sin(ly)*le,sin(lp),-cos(ly)*le);
+  glUniform3fv(glGetUniformLocation(id,"torchDir"),1,beam);
  }
  // Fit each cascade round the eye, snapped to whole texels so shadow
  // edges stay put while walking.

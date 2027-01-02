@@ -431,7 +431,15 @@ auto&p=player;
  struct Outside{State p;float eye;bool on;~Outside(){if(on){player.x=p.x;player.z=p.z;player.yaw=p.yaw;player.pitch=p.pitch;eyeHeight=eye;}}}outside{p,eyeHeight,((armed::man::whole&&!menu)||raid::droneOn)&&!photo&&!showMap&&!worldBusy};
  if(outside.on&&raid::droneOn){auto d=raid::drone;p.x=d[0];eyeHeight=d[1];p.z=d[2];p.yaw=d[3];p.pitch=d[4];}
  else if(outside.on){auto&w=armed::man::watch;float y=p.yaw+w[0],g=feet;p.x+=w[1]*sin(y);p.z-=w[1]*cos(y);eyeHeight=mx(g+w[2],mx(ground(p.x,p.z),waterAt(p.x,p.z))+.3f);p.yaw=y+PI;p.pitch=atan2(g+1.05f-eyeHeight,w[1]);}
- armed::seatFlash(views::external||outside.on||photo);
+ bool exterior=views::external||(outside.on&&!raid::riding)||photo;
+ armed::seatFlash(exterior);
+ // All passes use the same emitter, including the shadow atlas and lake.
+ if(lampGlow>.003f){
+  // Retain a torch on the peaceful, unarmed island walk.
+  auto at=armed::on?armed::weaponLight(exterior):armed::Emitter{armed::eyeAt(),armed::toWorld({0,0,-1})};
+  light::emitter[0]=at.p.x;light::emitter[1]=at.p.y;light::emitter[2]=at.p.z;
+  light::beam[0]=at.axis.x;light::beam[1]=at.axis.y;light::beam[2]=at.axis.z;
+ }
  // Between two worlds the last picture of the old one stays, dimmed and soft.
  if(worldBusy){
   glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);

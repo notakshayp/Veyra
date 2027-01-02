@@ -92,17 +92,27 @@
  say_(meshOk&&inspected>180,"round cable terminates at the moving hoist throughout the lift");
  say_(put_&&drawn_,"the ground actor stays anchored while the rider sees the weapon");
  say_(tilted&&matched&&ride.clipped,"look and fire from the rising harness after the clip engages");
- say_(taut&&liftHeight>6,"the harness takes the load and rises into the aircraft");
+ say_(taut&&liftHeight>6,"the harness takes the load and rises clear of the island");
  say_(largestStep<.15f,"no sudden jump from the hover height at takeoff");
  say_(over&&highShot-lowShot>6,"the camera tracks the ascent and clears the terrain");say_(gifts::self().hp>=hp_-.1f,"and nothing can hurt you now");sprintf(t,"%d of them get within reach",close_);say_(close_>=10,t);
- run(1);say_(gone_&&!armed::on&&cine,"the rifle is stowed after boarding");
+ run(1);auto& carried=armed::man::winch[4];
+ say_(gone_&&armed::on&&cine&&carried.attached&&size(carried.hook-carried.harness)>4.f,
+      "the loaded line and weapon stay in place as the aircraft accelerates");
  {using namespace armed::cable;
   float old=ride.tilt;::look(0,10);rider=false;vertices.clear();elements.clear();buildCables();
-  say_(rider&&ride.tilt!=old&&!elements.empty(),"the seated rider can look down at the vest after boarding");
+  say_(rider&&ride.tilt!=old&&!elements.empty(),"the suspended rider can look down at the vest in flight");
   ride.tilt=old;
- }for(int i=0;i<60*12&&phase==Breaking;i++)::tick(1/60.f);say_(phase==Quiet_&&cine&&menu&&page==PageFallen&&black<.01f,"the result comes up over the island, not over black");
- V3 was_=flight_.p,eye0=armed::eyeAt();run(6);int left_=0;for(auto& z:horde::zed)left_+=lives(z)&&len(z.p.x-pad.x,z.p.z-pad.z)<90;sprintf(t,"the camera stays aboard (%.0f m away) and %d of the dead are left there",size(flight_.p-pad),left_);say_(size(flight_.p-was_)>100&&size(armed::eyeAt()-eye0)>100&&size(armed::eyeAt()-flight_.p)<3&&!thing[HullT].here&&left_>=60,t);
- menu=0;raid::leave();say_(!droneOn&&!cine&&!riding&&harnessGrip==0&&viewRoll==0&&!armed::man::winch[4].inside&&armed::man::winch[4].grip==0,"and the camera comes back to you");
+ }
+ bool suspended=true;
+ for(int i=0;i<60*12&&phase==Breaking;i++){
+  ::tick(1/60.f);
+  suspended&=carried.attached&&absf(size(carried.hook-carried.harness)-slingLength)<.01f&&
+    size(carried.hook-pulley(flight_,0))<.01f&&drone[1]<carried.hook.y-3.f;
+ }
+ say_(suspended,"the rider remains under the moving pulley at constant cable length");
+ say_(phase==Quiet_&&cine&&menu&&page==PageFallen&&black<.01f,"the result comes up over the island, not over black");
+ V3 was_=flight_.p,eye0=armed::eyeAt();run(6);int left_=0;for(auto& z:horde::zed)left_+=lives(z)&&len(z.p.x-pad.x,z.p.z-pad.z)<90;sprintf(t,"the camera stays under the aircraft (%.0f m away) and %d of the dead are left there",size(flight_.p-pad),left_);say_(size(flight_.p-was_)>100&&size(armed::eyeAt()-eye0)>100&&size(armed::eyeAt()-carried.hook)<5.6f&&thing[HullT].here&&carried.attached&&left_>=60,t);
+ menu=0;raid::leave();say_(!droneOn&&!cine&&!riding&&harnessGrip==0&&viewRoll==0&&!armed::man::winch[4].attached&&armed::man::winch[4].grip==0,"and the camera comes back to you");
  // Dead is dead.
  raid::leave();homeGround=true;raid::quick=true;raid::begin();raid::quick=false;run(.5f);V3 stood=me();gifts::self().grace=0;harm(500,me()+V3{1,0,0});run(.05f);say_(phase==raid::Dead&&loose.on&&armed::man::corpses[0].here&&!armed::on,"a killing blow drops the body and looses the camera");run(5);sprintf(t,"the camera comes to rest %.1f m from him",size(loose.p-stood));say_(loose.still&&size(loose.p-stood)<14&&loose.p.y-ground(loose.p.x,loose.p.z)>.33f&&loose.p.y-ground(loose.p.x,loose.p.z)<1.1f&&viewRoll!=0,t);say_(size(me()-stood)<.5f&&gifts::self().hp<=0,"he does not get up");run(6);say_(menu&&page==PageFallen,"and that is the end of it");menu=0;
  raid::again();run(.3f);say_(!loose.on&&!armed::man::corpses[0].here&&viewRoll==0&&gifts::self().hp>0,"a new try starts clean");}

@@ -14,7 +14,7 @@ constexpr float restingEyeHeight=1.765f;
 static float elapsed,eyeHeight,vx,vz,gait,pace,stride,previousX,previousZ;
 // Diving: metres below the floating height, and 0 to 1 once the eye is under.
 static float dive,submerged;
-static bool lampOn;static float lampGlow,lampYaw,lampPitch,lampBob; // headlight
+static bool lampOn;static float lampGlow; // weapon light
 static float surfPulse=1; // loudness of the surf now, set as waves break
 // Stones and dead wood. The renderer's plant code supplies the hook, so the
 // terrain tests can run without it. feet: height the boots stand at.

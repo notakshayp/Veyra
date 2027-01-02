@@ -243,7 +243,7 @@ static const char* valueOf(int i,char*a){
  return "";
 }
 static const char* labelOf(int i,bool band){
- static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Headlight","Full screen","Colour","Quality","Frame rate","Master volume","Mouse speed","The Pale Shore","Play again","Mission settings","Guns","Zombies","Radio story","Surroundings","Gore","Subtitles"};
+ static const char*names[]={"Continue","New game","Map","Photo mode","Worlds","Settings","Controls","Quit","Time","Daylight","Weather","Weapon light","Full screen","Colour","Quality","Frame rate","Master volume","Mouse speed","The Pale Shore","Play again","Mission settings","Guns","Zombies","Radio story","Surroundings","Gore","Subtitles"};
 #ifdef VEYRA_SQUAD
  if(i>=RowSquad&&i<RowTune)return squad::label(i);
  if(i==RowHorde&&squad::inMission)return squad::guest()?"Disconnect":"End co-op";

@@ -133,7 +133,7 @@ struct Person{
  }
  void animate(int i,float dt){
   auto& c=armed::man::squadmates[i];c.visible=present&&i!=link.slot&&gifts::party[i].hp>0&&
-   !raid::gone_&&armed::size(latest.at-raid::me())<230;
+   (!raid::gone_||(raid::aboard&(1<<i)))&&armed::size(latest.at-raid::me())<230;
   poured=mx(0,poured-dt);c.poured=poured;if(!c.visible){c.actor.placed=false;c.poured=0;return;}
   float t=1-expf(-dt*19);auto old=shown;shown=latest;
   if(armed::size(latest.at-old.at)<4)shown.at=armed::lerp(old.at,latest.at,t);
@@ -196,7 +196,7 @@ static void fire(V3 o,V3 d,int gun){
 }
 static void remoteShot(Person& p,const Round& shot){
  int idx=int(&p-players);
- bool lifted=raid::cine&&!raid::gone_&&(raid::aboard&(1<<idx));
+ bool lifted=raid::cine&&(raid::aboard&(1<<idx));
  auto at=p.latest.at;
  if(lifted)at=at+armed::man::winch[idx].offset;
  if((!raid::raidLives()&&!lifted)||shot.gun<0||shot.gun>=armed::gunsN||!armed::there(shot.gun)||!point(shot.origin)||

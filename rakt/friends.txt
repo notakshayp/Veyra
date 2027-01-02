@@ -35,7 +35,7 @@ Play co-op
 Keys
   W A S D      move              Mouse        look around
   Shift        run               Space        jump
-  Hold C       quiet steps       L            headlight
+  Hold C       quiet steps       L            weapon light
   Click        fire              Right click  aim
   R            reload            E            take, hit, break a grab
   1 to 5       choose a gun      Q            back to the last gun

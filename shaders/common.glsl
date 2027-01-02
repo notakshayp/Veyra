@@ -17,7 +17,7 @@ uniform sampler2D depthTex;
 // xy: sub-pixel offset of this frame. z: frame count. w: shadow cascade.
 uniform vec4 jitter,sunBox[3];uniform vec3 shadowSun;
 #define frameId jitter.z
-// The walker's headlight: position and strength, and where it points.
+// Position, strength and axis of the active lamp.
 uniform vec4 torchAt;uniform vec3 torchDir;
 // Share of the last shaded pixel's light that came straight from the sun.
 float sunShare=0.;
@@ -106,7 +106,7 @@ float throwMetres(){
 // The lamp sees the world from its own place on the brow, a hand above the
 // eyes. What it cannot see stays dark: the fourth square of the shadow map.
 vec4 lampSpace(vec3 p){
- vec3 d=p-torchAt.xyz,f=torchDir,s=normalize(vec3(-f.z,0.,f.x)),u=cross(s,f);float z=dot(d,f);
+ vec3 d=p-torchAt.xyz,f=torchDir,s=normalize(cross(f,abs(f.y)>.999?vec3(0.,0.,1.):vec3(0.,1.,0.))),u=cross(s,f);float z=dot(d,f);
  float farZ=torchCast.w;
  return vec4(dot(d,s)/1.32,dot(d,u)/1.32,((farZ+.1)*z-.2*farZ)/(farZ-.1),z);
 }
@@ -484,6 +484,21 @@ float lump(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 a;float r[2];
  for(int k=0;k<2;k++){vec3 j=i+vec3(0.,0.,float(k));a=vec4(rnd(j.xy+37.17*j.z),rnd(j.xy+vec2(1.,0.)+37.17*j.z),rnd(j.xy+vec2(0.,1.)+37.17*j.z),rnd(j.xy+vec2(1.,1.)+37.17*j.z));r[k]=mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y);}
  return mix(r[0],r[1],f.z);}
 // Material ids from tools/forge.py. Wear follows each part through a reload.
+#ifdef PIXELS
+vec3 railFinish(vec2 st,out float metal,out float rough){
+ float m=floor(st.x)-30.;
+ float flutes=fract(st.x)*6.2831853*32.;
+ float cuts=st.y*1700.;
+ float detail=1.-smoothstep(.8,3.1,fwidth(cuts)+fwidth(flutes));
+ float knurl=sin(flutes)*sin(cuts)*detail;
+ metal=.82;rough=.39+.07*knurl;
+ if(m<.5)return vec3(.046,.053,.059)*(1.+.42*knurl);
+ if(m<1.5){rough=.29;return vec3(.139,.152,.16);}
+ if(m<2.5){metal=.01;rough=.84;return vec3(.020,.022,.023)*(1.+.16*knurl);}
+ if(m<3.5){rough=.12;metal=.46;return vec3(.12,.20,.23);}
+ return vec3(.48,.261,.072);
+}
+#endif
 vec3 projectorFinish(vec3 p,float m,out float metal,out float rough){
  vec3 albedo=m<.5?vec3(.027,.032,.035):m<1.5?vec3(.24,.109,.033):
   m<2.5?vec3(.139,.147,.134):m<3.5?vec3(.010,.012,.012):

@@ -75,7 +75,6 @@ static void load(const std::string&dir){
 // pass 0 is the world, 1 its mirror, 2 a shadow. In the player's own view only
 // the trunk and legs are drawn here: the arms and the weapon have their layer.
 static void drawActor(const Actor& actor,int now,int pass,bool all,const Winch* lift_=nullptr){
- if(lift_&&lift_->inside)return;
  V3 anchor_=actor.anchor,was_=actor.anchorWas;
  // Leave room for the lens in the first-person proxy. Move both samples
  // for the velocity buffer, leaving the shadow, reflection and real feet alone.

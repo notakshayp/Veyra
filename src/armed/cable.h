@@ -52,7 +52,13 @@ static void clasp(V3 top,V3 down,float open=0,float lock=0){
  V3 a=point(.93f),b=point(2.27f);
  V3 latch=lerp(a,b+(a-b)*.69f-right*.042f,open);
  V3 axis=unit(latch-b);barrel(b,axis,size(latch-b),.0056f,Steel);
- barrel(b+axis*(.006f+.019f*lock),axis,.033f,.009f,Gate);
+ // Lock collar slides across the seam. Leave a gap
+ // exposed while the gate is open, then seat against the steel stop.
+ barrel(a+axis*.001f,axis,.009f,.007f,Steel);
+ V3 sleeve=b+axis*(.005f+.024f*lock);
+ barrel(sleeve,axis,.040f,.011f,Gate);
+ for(int i=0;i<4;i++)barrel(sleeve+axis*(.005f+.008f*i),axis,.003f,.012f,Gate);
+ barrel(b,axis,.004f,.008f,Steel);
 }
 static void line(const V3* points,int count,float radius){
  Tube rope;
@@ -69,66 +75,31 @@ static V3 palm(){
  auto row=[&](int k){const float* a=viewMats+(ArmL+Hand)*12+k;return a[0]*centre.x+a[1]*centre.y+a[2]*centre.z+a[3];};
  return {row(0),row(4),row(8)};
 }
-// The rider's own vest and boots share the hand depth buffer, even once
-// the weapon is stowed. Articulate around the imported hip and knee joints.
-static float seatedPose[man::Bones*12];
+// Free legs hang under the load. Opposite knees tuck on different
+// beats, with the boots trailing the acceleration of the harness.
+static float slingPose[man::Bones*12];
 static bool rider=false;
-static void body(Q facing,V3 eye,float load,float sit,float t){
+static void body(Q facing,V3 eye,float load,float lean,float t){
  using namespace man;
  rider=true;
- for(int b=0;b<Bones;b++)put(seatedPose+12*b,facing,facing.turn(bind[b]-eye),bind[b]);
+ for(int b=0;b<Bones;b++)put(slingPose+12*b,facing,facing.turn(bind[b]-eye),bind[b]);
  for(int j=0;j<2;j++){
   int thigh=j?LegR:LegL,knee=thigh+Calf1;
-  float beat=sinf(3.5f*t+j*PI)*.14f*load*(1-.83f*sit);
-  float angle=mix(.51f+.19f*j+beat,1.53f+beat,sit);
-  Q upper=spin({0,1,0},(j?-1:1)*(.11f+.10f*sit))*spin({1,0,0},-angle);
-  Q lower=upper*spin({1,0,0},mix(.72f+.23f*j-beat,1.46f+.13f*j,sit));
+  float beat=.13f*sinf((j?2.37f:2.14f)*t+j*PI)+.048f*cosf(4.02f*t+j);
+  float angle=.08f+load*(.78f+.14f*j+beat)-lean*.7f;
+  Q upper=spin({0,1,0},(j?-1:1)*(.16f+.14f*load))*spin({1,0,0},-angle);
+  Q lower=upper*spin({1,0,0},.13f+load*(.55f+.18f*j-.42f*beat)+lean);
   V3 joint=bind[thigh]+upper.turn(bind[knee]-bind[thigh]);
   for(int b=thigh;b<thigh+6;b++){
    Q q=b<knee?upper:lower;V3 p=b<knee?bind[thigh]:joint;
    p=p+q.turn(bind[b]-bind[b<knee?thigh:knee]);
-   put(seatedPose+12*b,facing*q,facing.turn(p-eye),bind[b]);
+   put(slingPose+12*b,facing*q,facing.turn(p-eye),bind[b]);
   }
- }
-}
-// Short section of the open door in the passenger's frame. The ribbed
-// deck, sill and door jambs move together as the rider settles onto it.
-static void cabin(Q basis,V3 eye,float sit){
- auto local=[&](V3 p){return basis.turn(p-eye);};
- auto box=[&](V3 p,V3 half,Finish finish){
-  V3 axis[3]={{half.x,0,0},{0,half.y,0},{0,0,half.z}};
-  for(int i=0;i<3;i++)for(float s:{-1.f,1.f}){
-   V3 a=axis[(i+1)%3],b=axis[(i+2)%3]*s,c=p+axis[i]*s;
-   V3 n=basis.turn(unit(axis[i])*s),t=basis.turn(unit(a));
-   unsigned base=unsigned(vertices.size());
-   for(V3 point:{c-a-b,c+a-b,c+a+b,c-a+b}){
-    V3 v=local(point);Vert r{};
-    r.x=v.x;r.y=v.y;r.z=v.z;r.n[0]=127*n.x;r.n[1]=127*n.y;r.n[2]=127*n.z;r.n[3]=92;
-    r.t[0]=127*t.x;r.t[1]=127*t.y;r.t[2]=127*t.z;r.t[3]=finish*40;
-    r.u=10.f+point.x+point.y;r.v=point.z+point.y;vertices.push_back(r);
-   }
-   for(unsigned j:{0,1,2,0,2,3})elements.push_back(base+j);
-  }
- };
- float edge=.255f-.26f*(1-sit);
- box({0,.84f,edge-.78f},{1.95f,.078f,.78f},Rubber);
- box({0,.91f,edge-.062f},{1.95f,.022f,.065f},Steel);
- box({0,.915f,edge-.065f},{1.95f,.021f,.048f},Rubber);
- for(int i=-18;i<=18;i++){
-  float x=i*.083f;
-  box({x,.918f,edge-.55f},{.012f,.006f,.407f},Rubber);
-  if(i%2==0)barrel(local({x,.935f,edge-.056f}),basis.turn({0,1,0}),.007f,.009f,Steel);
- }
- for(float s:{-1.f,1.f}){
-  box({s*1.30f,1.76f,edge-.18f},{.66f,.89f,.12f},Rubber);
-  box({s*.641f,1.76f,edge-.146f},{.043f,.87f,.108f},Rubber);
-  for(int j=0;j<5;j++)box({s*.625f,1.02f+j*.10f,edge-.116f},{.03f,.021f,.068f},Gate);
-  barrel(local({s*.607f,.944f,edge-.031f}),basis.turn({0,1,0}),1.52f,.016f,Steel);
  }
 }
 static void drawBody(){
  if(!rider||!man::ready)return;
- glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,seatedPose);
+ glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,slingPose);
  glUniform4f(glGetUniformLocation(armP,"armLens"),lensNow()*width/height,lensNow(),passId==2?1:0,0);
  glBindVertexArray(man::va_);
  for(auto&p:man::pieces_)if(p.group==1||p.group==3){

@@ -135,7 +135,11 @@ static void shipTick(float dt){
  float coast=clock_-cutAt;
  float endTime=clamp((coast-17.f)/6.f);
  float flightTime=mn(17.f,coast)+6.f*(endTime-endTime*endTime*endTime+.5f*endTime*endTime*endTime*endTime);
- flight_=phase==Heart?flightAt(route.limit,false,0):cine?flightAt(0,gone_,flightTime+1.5f):Flight();auto& f=flight_;for(int k:{HullT,RotorT,TailT,HoistT})thing[k].here=f.here;{float w=f.here?1-sm(14,44,size(f.p-pad)):0;washed+=(w-washed)*mn(1,dt*(w>washed?1.6f:.10f));}{float w=f.here?1-sm(7,24,f.p.y-mx(ground(f.p.x,f.p.z),waterAt(f.p.x,f.p.z))):0;rotorWash[0]=f.p.x;rotorWash[1]=f.p.z;rotorWash[2]=27;rotorWash[3]=w*1.25f;}if(!f.here)return;
+ flight_=phase==Heart?flightAt(route.limit,false,0):cine?flightAt(0,gone_,flightTime+1.5f):Flight();auto& f=flight_;
+ // Climb with the passenger still outside. Keep the hover and outbound
+ // trajectories continuous at the instant the aircraft starts to travel.
+ if(cine)f.p.y+=4.8f*sm(1.65f,5.6f,clock_);
+ for(int k:{HullT,RotorT,TailT,HoistT})thing[k].here=f.here;{float w=f.here?1-sm(14,44,size(f.p-pad)):0;washed+=(w-washed)*mn(1,dt*(w>washed?1.6f:.10f));}{float w=f.here?1-sm(7,24,f.p.y-mx(ground(f.p.x,f.p.z),waterAt(f.p.x,f.p.z))):0;rotorWash[0]=f.p.x;rotorWash[1]=f.p.z;rotorWash[2]=27;rotorWash[3]=w*1.25f;}if(!f.here)return;
  rotor=fmodf(rotor+dt*27,TAU*5);Q q=shipQ(f);auto set=[&](int k,V3 p,Q r){thing[k].p=p;thing[k].q=r;};
  set(HullT,f.p,q);set(HoistT,f.p,q);set(RotorT,f.p+q.turn({-.005f,3.40f,.08f}),q*armed::spin({0,1,0},rotor));set(TailT,f.p+q.turn({-.50f,2.92f,10.62f}),q*armed::spin({1,0,0},rotor*4.2f));
  static float beat=0;if((beat-=dt)<=0){beat=.96f;V3 d=f.p-armed::eyeAt();float l=size(d),c=cosf(player.yaw),s=sinf(player.yaw);foley::send(foley::Chop,mn(.95f,26/(14+l*.55f)),1,7*(c*d.x+s*d.z)/mx(1,l),7*(s*d.x-c*d.z)/mx(1,l),foley::Ambience,6,mn(2.f,l/343));}
@@ -146,7 +150,7 @@ static void shipTick(float dt){
 static V3 stoodAt;
 struct Ride {
  float heading=0,startPitch=0,pan=0,tilt=0;
- float doorHeading=0;
+
  bool clipped=false;
 };
 static Ride ride;
@@ -162,9 +166,9 @@ static void gather(){ // the whole horde, close enough to matter and far enough 
  for(auto& z:zed)if(lives(z)&&z.mind.on&&z.mind.friendId<0){float d=len(z.p.x-stoodAt.x,z.p.z-stoodAt.z);if(d>150)continue;float x,z_;if(d<15&&place(x,z_)){z.p={x,horde::floorOf(x,z_,1e6f),z_};z.v={};z.grab=0;z.s=horde::Chase;z.yaw=atan2f(stoodAt.x-x,z_-stoodAt.z);}hunt(z);}
  for(int k=0;k<220&&horde::alive<want;k++){float x,z_;if(!place(x,z_))continue;if(auto* b=spawn(x,z_)){b->yaw=atan2f(stoodAt.x-x,z_-stoodAt.z);hunt(*b);}}}
 static void depart(int who){
- ride={player.yaw,player.pitch};ride.doorHeading=player.yaw;riding=(who&(1<<gifts::local))!=0;harnessGrip=0;
+ ride={player.yaw,player.pitch};riding=(who&(1<<gifts::local))!=0;harnessGrip=0;
  armed::pulled=false;
- aboard=who;phase=Breaking;unease::danger=0;cine=true;gone_=shownEnd=false;clock_=0;hush();armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);loose.on=false;viewRoll=0;lampOn=false;director.grab=0;vx=vz=0;
+ aboard=who;phase=Breaking;unease::danger=0;cine=true;gone_=shownEnd=false;clock_=0;hush();armed::wantFire=armed::wantAim=false;memset(keys,0,sizeof keys);loose.on=false;viewRoll=0;director.grab=0;vx=vz=0;
  stoodAt={};int n=0;for(int i=0;i<4;i++)if(who>>i&1){V3 p=i==gifts::local?me():gifts::party[i].at;stoodAt=stoodAt+p;++n;}stoodAt=n?stoodAt*(1.f/n):pad;
  if(!gifts::client)gather();say(Out1);}
 static void fromAbove(V3 p,V3 way,float roll){ // the walker keeps his place: only the picture is taken from here
@@ -172,9 +176,10 @@ static void fromAbove(V3 p,V3 way,float roll){ // the walker keeps his place: on
  drone[0]=player.x;drone[1]=eyeHeight;drone[2]=player.z;drone[3]=player.yaw;drone[4]=player.pitch;player=keep;eyeHeight=eye_;feet=feet_;droneOn=true;}
 // A short slack phase, then a damped pendulum with a shortening radius.
 // Integrate in seconds so a slow frame cannot kick the load across the hull.
+constexpr float slingLength=4.65f;
 static void reel(armed::man::Winch& line,V3 belt,V3 hook,V3 along,int i,float t){
- line.lockTime=.89f+.085f*i;
- const float start=line.lockTime+.04f;
+ line.lockTime=1.18f+.085f*i;
+ const float start=line.lockTime+.16f;
  float u=sm(start,5.48f,t),lower=.51f+.49f*sm(-.05f,start,t);
  V3 side{-along.z,0,along.x},up{0,1,0},drop=hook-belt;
  float sign=(i&1)?-1.f:1.f;
@@ -182,19 +187,22 @@ static void reel(armed::man::Winch& line,V3 belt,V3 hook,V3 along,int i,float t)
  float remaining=mx(0,t-mx(start,line.time));
  while(remaining>.00001f){
   float dt=mn(remaining,1.f/120),at=t-remaining;
-  float length=mx(1.3f,size(drop)*(1-sm(start,5.48f,at)));
+  float length=mix(size(drop),slingLength,sm(start,5.48f,at));
   V3 gust=side*(.78f*sinf(3.2f*at+i))+along*(.34f*cosf(4.6f*at+i));
-  line.velocity=line.velocity+(gust-line.swing*(9.81f/length)-line.velocity*.48f)*dt;
+  // The suspended load trails the initial acceleration, then swings back.
+  float accel=sm(cutAt+1.65f,cutAt+2.45f,at)*(1-sm(cutAt+6,cutAt+8,at));
+  gust=gust-goesTo()*(1.65f*accel);
+  line.velocity=line.velocity+(gust-line.swing*(9.81f/length)-line.velocity*.53f)*dt;
   line.swing=line.swing+line.velocity*dt;remaining-=dt;
  }
- line.time=t;line.grip=sm(.04f,start-.38f,t);line.load=sm(start,start+.55f,t);
- V3 axis=unit(drop);
- // Remove motion along the cable. The arc raises the rider slightly at its ends.
- V3 transverse=line.swing-axis*dot(line.swing,axis);
- transverse=transverse*(line.load*(1-sm(.72f,.995f,u)));
- float reach=mx(.01f,size(drop)*(1-u));
- float arcRise=dot(transverse,transverse)/mx(.2f,reach+__builtin_sqrtf(mx(0,reach*reach-dot(transverse,transverse))));
- line.offset=drop*u+transverse+axis*arcRise;
+ line.time=t;line.grip=sm(.04f,.50f,t);line.load=sm(start,start+.55f,t);
+ // Transfer the rider from the pad to a fixed length of paid-out
+ // cable. Project the horizontal swing back onto the suspension sphere.
+ V3 axis=unit(lerp(unit(drop),up,u));
+ V3 transverse=(line.swing-axis*dot(line.swing,axis))*line.load;
+ float reach=mix(size(drop),slingLength,u);
+ float vertical=__builtin_sqrtf(mx(0,reach*reach-dot(transverse,transverse)));
+ line.offset=drop-axis*vertical+transverse;
  line.hook=hook;
  float slack=1-sm(start-.10f,start+.50f,t);
  line.harness=lerp(hook,belt+line.offset,lower)+along*(sign*1.35f*sinf(PI*lower))+side*(slack*.46f*sinf(t*7.5f+i));
@@ -216,7 +224,7 @@ static void retrieve(const Flight& f,float t){
   const bool own=i==gifts::local;
   auto& line=armed::man::winch[own?4:i];
   line.previous=line.offset;line.attached=false;
-  if(gone_){line.inside=true;continue;}
+
   const auto* actor=&armed::man::local;
 #ifdef VEYRA_SQUAD
   if(!own)actor=&armed::man::squadmates[i].actor;
@@ -265,11 +273,13 @@ static void buildCables(){
  }
  if(!riding||!armed::man::ready)return;
  const auto& w=armed::man::winch[4];
- float t=clock_,sit=sm(4.32f,5.82f,t),clip=w.lockTime;
- float pan=clamp(ride.pan,-1.27f,1.27f)*sm(3.7f,5.55f,t);
- Q body=view*armed::man::yawQ(player.yaw-pan);
- V3 lens{0,1.79f+.004f*sinf(t*4),.158f+.095f*sit};
- rope::body(body,lens,w.load,sit,t);
+ float t=clock_,clip=w.lockTime;
+ float pan=clamp(ride.pan,-1.f,1.f)*sm(clip,clip+1.f,t);
+ float lean=w.load*clamp(.065f*dot(w.velocity,goesTo()),-.14f,.14f);
+ Q body=view*armed::man::yawQ(player.yaw-pan)*armed::spin({1,0,0},lean);
+ float tuck=sm(.32f,clip-.08f,t)-sm(clip+.25f,clip+.85f,t);
+ V3 lens{.028f*tuck,1.79f+.004f*sinf(t*4)-.044f*tuck,.164f-.027f*tuck+.064f*w.load};
+ rope::body(body,lens,w.load,lean,t);
  auto vest=[&](V3 p){return body.turn(p-lens);};
  V3 plate{.085f,1.421f,.212f};
  V3 ring=vest(plate);
@@ -285,10 +295,9 @@ static void buildCables(){
   eyelet.ring(vest(plate+V3{.034f*cosf(a),.017f*sinf(a),.019f*sinf(a)}),
               body.turn({-.034f*sinf(a),.017f*cosf(a),.019f*cosf(a)}),.005f,rope::Steel);
  }
- if(sit>.001f)rope::cabin(body,lens+V3{0,0,1.38f*(1-sit)},sit);
- if(gone_||!w.attached)return;
+ if(!w.attached)return;
  // Catch the weight, bring its open gate over the chest ring, then lift.
- float take=sm(.015f,.44f,t),seat=sm(.46f,clip,t),release=sm(4.72f,5.08f,t);
+ float take=sm(.015f,.48f,t),seat=sm(.50f,clip-.05f,t);
  float hold=sm(.33f,.94f,armed::man::cableHold());
  float scale=lensNow()/armed::armZoom();
  V3 palm=rope::palm();palm.x*=scale;palm.y*=scale;
@@ -296,14 +305,11 @@ static void buildCables(){
  V3 down=unit(lerp(view.turn({0,-1,0}),up*-1,seat));
  V3 locked=ring-down*.141f;
  V3 clasp=lerp(palm+down*.081f,locked,seat);
- // Haul the freed clasp straight up to the drum. The guide follows
- // the actual grip centre in the weapon lens, including during recoil.
+ // The retaining loop stays loaded. Aim and reload let the hand
+ // leave the line without taking the hook off the vest.
  V3 end=project(w.hook);
  V3 shoulder=body.turn({.39f,.12f,.32f});
- float windIn=sm(5.08f,5.39f,t);
- clasp=lerp(lerp(clasp,shoulder,release),end,windIn);
  V3 support=lerp(shoulder,palm,hold);
- support=lerp(support,lerp(clasp,end,.25f),release);
  for(int i=0;i<=links;i++){
   float v=float(i)/links;
   V3 free=project(freeCable(w.hook,1,1-v));
@@ -317,59 +323,48 @@ static void buildCables(){
  }
  path[links]=end;
  rope::line(path,links+1,.0105f);
- float gate=sm(clip-.37f,clip-.16f,t)-sm(clip-.085f,clip+.012f,t);
- rope::clasp(path[0],down,gate+sm(4.68f,4.82f,t)-sm(4.86f,5.03f,t),
-             sm(clip,clip+.12f,t)*(1-sm(4.56f,4.68f,t)));
+ float gate=sm(clip-.51f,clip-.27f,t)-sm(clip-.11f,clip,t);
+ rope::clasp(path[0],down,gate,sm(clip,clip+.13f,t));
 }
 static void film(float dt){
  clock_=mn(cutAt+23.f,clock_+dt);float t=mn(clock_,cutAt+9.6f);horde::hurt=horde::sting=0;cam::blood=mx(0,cam::blood-dt*2);horde::health=100;director.grab=0;
- if(!gone_&&t>=cutAt){gone_=true;if(armed::on)armed::bring(false);foley::send(foley::Whump,.55f,.7f);}
+ if(!gone_&&t>=cutAt)gone_=true;
  if(!gifts::client)for(auto& z:zed)if(lives(z)&&!gone_){V3 d{z.p.x-stoodAt.x,0,z.p.z-stoodAt.z};float l=size(d);if(l<5.5f&&l>.1f){z.v=z.v*expf(-dt*6);z.p=z.p+d*(dt*3*(5.5f-l)/l);}} // the wind of it holds them off, just
- shipTick(dt);auto& f=flight_;retrieve(f,t);
- // Follow the winch, then keep looking out of the open door as the shore recedes.
+ shipTick(dt);retrieve(flight_,clock_);
+ // The pilot leaves with us suspended beneath the winch.
  // Neither the ground actor nor the simulation origin follows the camera.
  int slot=gifts::local;
  if(!(aboard&(1<<slot))){slot=0;while(slot<3&&!(aboard&(1<<slot)))++slot;}
  auto& line=armed::man::winch[slot==gifts::local?4:slot];
  const float clip=line.lockTime,soft=lowShake?.24f:1.f;
- float load=sm(clip,clip+.48f,t),lift=sm(clip,5.48f,t);
+ float load=line.load;
  if(!ride.clipped&&t>=clip){
   ride.clipped=true;
   foley::send(foley::Cloth,.48f,.90f,-.2f,.24f,foley::Guns,4);
   foley::send(foley::Latch,.96f,1.12f,-.22f,.16f,foley::Guns,6,.032f);
   foley::send(foley::Bolt,.49f,.78f,-.18f,.22f,foley::Guns,5,.104f);
  }
- harnessGrip=riding&&!gone_?line.grip*(1-sm(4.84f,5.40f,t)):0;
- stow=riding?sm(4.95f,cutAt,t):0;
+ harnessGrip=riding?line.grip:0;
  float since=mx(0,t-clip),jerk=.62f*soft*expf(-since*5.3f)*sinf(23*since);
  float shake=soft*(lowMotion?.19f:.56f);
  float motor=shake*(.003f+.004f*load)*sinf(31*t);
  V3 up{0,1,0},side{cosf(ride.heading),0,sinf(ride.heading)};
- float swing=dot(line.swing,side)*line.load*(1-lift);
+ float swing=dot(line.swing,side)*line.load;
  V3 origin=slot==gifts::local?me():gifts::party[slot].at;
  V3 eye=origin+up*(eyeHeight-feet)+line.offset;
- V3 door=pulley(f,slot)+shipQ(f).turn({(slot&1)?-.21f:.21f,-.24f,0});
- eye=lerp(eye,door,sm(4.08f,5.45f,t));
  eye=eye+side*(shake*.038f*sinf(3.3f*t)*load)+up*(motor+.053f*jerk);
  eye.y=mx(eye.y,mx(ground(eye.x,eye.z),waterAt(eye.x,eye.z))+1.15f);
- // Follow the clip into the chest ring, glance out under load, then sit.
- float pitch=mix(ride.startPitch,-1.15f,sm(.12f,clip-.03f,t))
-             +.51f*sm(clip+.23f,1.95f,t)-.44f*sm(1.95f,3.14f,t)
-             -.13f*sm(3.4f,5.6f,t)+.40f*sm(6.3f,13.f,t);
- float doorYaw=f.yaw+((slot&1)?-.5f:.5f)*PI;
- // Unwrap the cabin heading before interpolation across the +/- pi boundary.
- ride.doorHeading+=armed::man::round_(doorYaw-ride.doorHeading);
- if(t>4.42f)ride.pan=mix(ride.pan,clamp(ride.pan,-1.27f,1.27f),1-expf(-dt*5.f));
- float settle=sm(4.42f,6.35f,t);
- float yaw=mix(ride.heading,ride.doorHeading,settle)+ride.pan+shake*(.11f*swing+.052f*sinf(2.9f*t)*load);
+ // Give the closure and lock their own beat before looking out.
+ float pitch=mix(ride.startPitch,-1.21f,sm(.11f,clip-.18f,t))
+             +.58f*sm(clip+.29f,clip+1.12f,t)-.52f*sm(2.33f,3.86f,t)
+             +.40f*sm(6.3f,13.f,t);
+ float yaw=ride.heading+ride.pan+shake*(.09f*swing+.038f*sinf(2.9f*t)*load);
  pitch=clamp(pitch+ride.tilt-.087f*jerk+motor+.036f*shake*load*sinf(3.7f*t),-1.48f,.82f);
  float roll=shake*(.078f*swing+.042f*sinf(3.4f*t)*load+.068f*jerk)+motor*.55f;
- // The winch carries us. Do not draw the outside of the cabin around the lens.
- if(t>4.45f)for(int k:{HullT,RotorT,TailT,HoistT})thing[k].here=false;
  player.yaw=yaw;player.pitch=pitch;
  droneLens=.78f;fromAbove(eye,viewQ(yaw,pitch).turn({0,0,-1}),roll);
  cam::fuzz=0;black=0;
- if(t>cutAt-.75f)say(Out2);if(t>cutAt+2.84f)say(Out3);if(t>cutAt+7.12f)say(Out4);
+ if(t>cutAt+2.84f)say(Out3);if(t>cutAt+7.12f)say(Out4);
  horde::fade=black;
  if(t>=cutAt+9.6f&&!shownEnd){shownEnd=true;phase=Quiet_;if(!menu){menu=1;showMap=0;turnTo(PageFallen);}}}
 }

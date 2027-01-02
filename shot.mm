@@ -85,7 +85,7 @@ static void iris(){ // settle auto exposure at once on a hard cut
 }
 static int quality=1;
 static void base(int place){if(raid::on)raid::leave();if(horde::on)horde::leave();armed::man::whole=false;armed::on=armed::still=false;armed::bits.clear();armed::marks.clear();worldBusy=0;islandAsked=0;firstWalk=false;hintLater=false;leavePhoto();player=State();player.quality=quality;player.fixed=1;menu=showMap=0;page=rootPage=PagePause;sel=RowWalk;pin.on=false;pointX=pointY=-1;zoomMap=false;lampOn=false;lampGlow=0;lampKnown=true;ttl=0;walkMode=0;memset(keys,0,sizeof keys);arrive(place);}
-static void lamp(){lampOn=true;lampGlow=1;lampYaw=player.yaw;lampPitch=player.pitch;}
+static void lamp(){lampOn=true;lampGlow=1;}
 static raid::V3 hallFloor(){const auto&h=hollows::halls[0][0];auto&s=hollows::site[0];float x=s.x+h.u,z=s.z-h.t;return{x,hollows::stand(x,z,s.base+h.y+2).floor,z};} // the great hall behind the falls
 static void weather(int preset,float cloud,float rain,float wet,float mist){auto&p=player;if(getenv("WIND"))p.wind=atof(getenv("WIND"));p.preset=preset;p.cloud=cloud;p.rain=rain;p.wet=wet;p.mist=mist;}
 static float heldDive=0;

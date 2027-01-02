@@ -10,7 +10,8 @@ vec3 lobe(vec3 N,vec3 V,vec3 L,vec3 f0,vec3 a,float rough,float metal){
 void main(){
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u); // resolve.frag follows him by this
  vec3 base,N=normalize(nrm);float rough,metal=0.,occ=1.;
- if(uv.x>9.5){
+ if(uv.x>=30.)base=railFinish(uv,metal,rough);
+ else if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);
  }else if(manIs.x>1.5){base=vec3(.012);rough=.09;}
  else{
@@ -43,5 +44,6 @@ void main(){
  if(torchAt.w>.003){vec3 l,e=torchOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ);}
  if(abs(flashAt.w)>.001){vec3 l,e=flashOn(world,l);soft+=lobe(N,V,l,f0,base,rough,metal)*e*(.4+.6*occ)*.5;}
  const vec3 Y=vec3(.2126,.7152,.0722);sunShare=dot(direct,Y)/max(dot(direct+soft,Y),1e-5);
+ if(floor(uv.x)==33.&&distance(world,torchAt.xyz)<.035)soft+=torchAt.w*vec3(5.,5.4,5.6);
  color=vec4(air(min(soft+direct,vec3(40.)),v,dist,world.y),sunShare);
 }

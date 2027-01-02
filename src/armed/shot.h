@@ -171,16 +171,32 @@ static bool signalTick(float dt,bool pull){
  return false;}
 static void butt(){if(strike_)strike_();}
 static V3 boreTip(){return guns[now].muzzle+V3{0,0,.006f};}
+// Resolve the point on the weapon that is actually visible. The world
+// actor and the close first-person mesh have different projections.
+static V3 weaponPoint(V3 v,bool exterior){
+ if(!exterior||!man::placed)return onWeapon(v);
+ const auto& a=man::local;const float* m=a.gunMats;
+ auto row=[&](int i){return m[i]*v.x+m[i+1]*v.y+m[i+2]*v.z+m[i+3];};
+ return a.anchor+man::winch[4].offset+V3{row(0),row(4),row(8)};
+}
+struct Emitter{V3 p,axis;};
+static Emitter weaponLight(bool exterior){
+ V3 glass=railLights[signal_.held&&now==1?gunsN:now].glass;
+ V3 origin=weaponPoint(glass,exterior);
+ V3 ahead=weaponPoint(glass+V3{0,0,1},exterior);
+ // The body camera can roll independently of the player, while the
+ // first-person layer remains fixed within the image.
+ if(!exterior&&viewRoll!=0){
+  Q roll=spin(toWorld({0,0,1}),viewRoll);
+  return {eyeAt()+roll.turn(origin-eyeAt()),unit(roll.turn(ahead-origin))};
+ }
+ return {origin,unit(ahead-origin)};
+}
 // World particles draw in the final camera, while first-person meshes use
 // the arm lens. Resolve only our own shot, after the camera has settled.
 static void seatFlash(bool exterior){
  if(!on||now==flame||signal_.held||sinceShot>.035f)return;
- auto point=[&](V3 v){
-  if(!exterior||!man::placed)return onWeapon(v);
-  const auto& a=man::local;const float* m=a.gunMats;
-  auto row=[&](int i){return m[i]*v.x+m[i+1]*v.y+m[i+2]*v.z+m[i+3];};
-  return a.anchor+man::winch[4].offset+V3{row(0),row(4),row(8)};
- };
+ auto point=[&](V3 v){return weaponPoint(v,exterior);};
  V3 start=flashPlace,tip=point(boreTip()),axis=unit(point(boreTip()+V3{0,0,.25f})-tip);
  if(freshCase>=0){
   auto& c=cases[freshCase];

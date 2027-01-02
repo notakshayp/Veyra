@@ -146,7 +146,7 @@ static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true; // smear
 static int subtitleSize=1; // the story is read as well as heard
 static float aimSpeed=1;static bool invertLook=false;static std::atomic<float> talkVolume{1};static int talkWanted=0;
 struct Bind{const char* name;unsigned char usual,key;};
-static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Headlight",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'},{"Flare pistol",'X','X'}};
+static Bind binds[]={{"Forward",'W','W'},{"Back",'S','S'},{"Left",'A','A'},{"Right",'D','D'},{"Jump",32,32},{"Reload",'R','R'},{"Strike or pick up",'E','E'},{"Sound the alarm",'F','F'},{"Quiet steps",'C','C'},{"Weapon light",'L','L'},{"Last weapon",'Q','Q'},{"Talk to squad",'V','V'},{"Flare pistol",'X','X'}};
 constexpr int bindsN=sizeof binds/sizeof *binds;static_assert(bindsN==RowBindEnd-RowBind+1);
 static int binding=-1; // the row that waits for a key
 static const char* keyName(int k){static char a[2]={};if(k==32)return "Space";if(k==9)return "Tab";a[0]=char(k);return a;}
@@ -542,7 +542,7 @@ void cycle(int i,int d){
  case RowHour:p.hour+=d*1.5f;if(p.hour>=24)p.hour-=24;if(p.hour<0)p.hour+=24;break;
  case RowDay:p.fixed=!p.fixed;break;
  case RowWeather:p.preset=(p.preset+5+d)%5;if(!menu)announce(climates[p.preset]);break;
- case RowLamp:lampKnown=true;lampOn=!lampOn;if(!menu&&!photo)announce(lampOn?"Headlight on":"Headlight off");break;
+ case RowLamp:lampKnown=true;lampOn=!lampOn;if(!menu&&!photo)announce(lampOn?"Weapon light on":"Weapon light off");break;
  case RowMap:showMap=true;menu=0;break;
  case RowPhoto:enterPhoto();break;
  case RowColour:p.grade=(p.grade+looks+d)%looks;writePrefs();if(!menu)announce(grades[p.grade]);break;
@@ -703,7 +703,6 @@ void look(float dx,float dy){
   if(raid::riding&&!raid::shownEnd){
    float k=player.sensitivity*mix(1.f,aimZoom*aimSpeed,armed::aim);
    raid::ride.pan+=dx*k;
-   if(raid::gone_)raid::ride.pan=clamp(raid::ride.pan,-1.27f,1.27f);
    raid::ride.tilt=clamp(raid::ride.tilt+(invertLook?dy:-dy)*k,-1.3f,1.55f);
   }
   return;
@@ -765,13 +764,10 @@ void tick(float dt){
  opticalDT=dt;elapsed+=dt;ttl-=dt;views::labelTime=mx(0,views::labelTime-dt);
  {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on&&!menu?raid::still:0;d[1]=0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
  if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
- // The lamp is strapped to the head: it trails a quick look by a moment and
- // nods with each step. Its light swells over a tenth of a second.
- {float k=1-exp(-dt*13);float turn=player.yaw-lampYaw;turn-=TAU*fl(turn/TAU+.5f);
-  lampYaw=absf(turn)>1.2f?player.yaw:lampYaw+turn*k;lampPitch=mix(lampPitch,player.pitch,k);
-  lampBob=.011f*pace*sin(2*gait);lampGlow=mix(lampGlow,lampOn?1.f:0.f,1-exp(-dt*(lampOn?22:34)));if(raid::on&&raid::dread>.05f&&!raid::lowFlash){float q=sinf(elapsed*41)*sinf(elapsed*17.3f)+sinf(elapsed*7.1f);if(q>1.5f-raid::dread)lampGlow*=1-.65f*raid::dread;}if(lampGlow<.002f)lampGlow=0;
+ // The switch controls power. The renderer follows the final receiver pose.
+ {bool powered=lampOn&&(!raid::on||armed::on);lampGlow=mix(lampGlow,powered?1.f:0.f,1-exp(-dt*(lampOn?22:34)));if(raid::on&&raid::dread>.05f&&!raid::lowFlash){float q=sinf(elapsed*41)*sinf(elapsed*17.3f)+sinf(elapsed*7.1f);if(q>1.5f-raid::dread)lampGlow*=1-.65f*raid::dread;}if(lampGlow<.002f)lampGlow=0;
   // Once, on the first dark evening, say that it exists.
-  if(!lampKnown&&!lampOn&&!menu&&!showMap&&!photo&&ttl<=0&&sin((player.hour-6)*PI/12)<-.10f){lampKnown=true;announce("L turns on your headlight");ttl=4.5f;}}
+  if(!lampKnown&&!lampOn&&!menu&&!showMap&&!photo&&ttl<=0&&sin((player.hour-6)*PI/12)<-.10f){lampKnown=true;announce("L turns on your weapon light");ttl=4.5f;}}
  if(photo)photoTick(dt);
  else if((!menu||(raid::on&&raid::cine))&&!showMap){ // behind the result the island goes on
   if(!player.fixed)player.hour+=dt/100;

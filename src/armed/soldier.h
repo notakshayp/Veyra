@@ -91,8 +91,8 @@ static bool wanted(){return on&&ready&&submerged<.35f&&swimBlend(waterAt(player.
 struct Winch {
  static constexpr int links=18;
  V3 offset{},previous{},hook{},chest{},harness{},pull{},swing{},velocity{},node[links+1]{};
- float grip=0,load=0,time=0,lockTime=.89f;
- bool attached=false,inside=false;
+ float grip=0,load=0,time=0,lockTime=1.18f;
+ bool attached=false;
 };
 static Winch winch[5]; // four remote slots and the local view
 struct Driver{
@@ -176,8 +176,7 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     // Draw the connector to the sternum and take a higher grip as it loads.
     float t=winch[4].time,clip=winch[4].lockTime;
     float seat=sm(.38f,clip,t)-sm(clip+.15f,clip+.78f,t);
-    V3 hand=lerp({-.198f,.044f,-.49f},{-.148f,.028f,-.341f},seat);
-    hand.x-=.21f*sm(4.55f,5.2f,t);
+    V3 hand=lerp({-.198f,.044f,-.49f},{-.115f,-.012f,-.353f},seat);
     V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld(hand);
     wrist=lerp(wrist,target,catch_);
    }
@@ -412,7 +411,7 @@ void solve(float dt,const Driver& p){
   for(int k=0;k<4;k++){Q q=bone[Hip].q*spin({1,0,0},clamp(l.x,-.35f,.35f)*(k==1||k==2?.45f:1))*spin({0,0,1},clamp(l.z,-.35f,.35f));V3 at_=bone[Hip].at(bind[Pouch+k*2]-bind[Hip]);bone[Pouch+k*2]={at_,slerp(bone[Hip].q,q,.5f)};bone[Pouch+k*2+1]={bone[Pouch+k*2].at(bind[Pouch+k*2+1]-bind[Pouch+k*2]),q};}}
  // Release the foregrip, catch the cable and let the legs trail under load.
  const auto& w=winch[p.slot];
- if(w.grip>0&&!w.inside){
+ if(w.grip>0){
   auto swivel=[&](int first,int end,V3 pivot,Q q){
    for(int b=first;b<end;b++){auto& j=bone[b];j.p=pivot+q.turn(j.p-pivot);j.q=q*j.q;}
   };

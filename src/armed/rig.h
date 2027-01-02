@@ -29,6 +29,7 @@ struct Rig{std::vector<std::string> bone;int nb=0,nf=0;std::vector<float> inv,fr
 static std::vector<Part> parts;static std::vector<Vert> verts;static std::vector<unsigned> index_;constexpr int flame=5,gunsN=6;static const char*const rigNames[gunsN]={"rifle","pistol","ak","shotgun","smg","flame"};static Rig rigs[gunsN];static bool loaded=false;
 #include "projector.h"
 #include "signal.h"
+#include "rail.h"
 static bool loadKit(const std::string&dir){
  FILE*f=fopen((dir+"/kit.bin").c_str(),"rb");if(!f)return false;char m[4];unsigned n[2];bool ok=fread(m,4,1,f)==1&&!memcmp(m,"KIT2",4)&&fread(n,8,1,f)==1&&n[0]<64&&n[1]>=2&&n[1]<=gunsN;
  parts.assign(ok?n[0]:0,Part());for(auto&p:parts){unsigned c[3];char s[16];ok=ok&&fread(s,16,1,f)==1&&fread(c,12,1,f)==1;memcpy(p.name,s,16);p.name[16]=0;p.mat=c[0];p.nv=c[1];p.ni=c[2];}
@@ -36,7 +37,7 @@ static bool loadKit(const std::string&dir){
  for(auto&p:parts){if(!ok)break;p.base=(int)verts.size();p.first=(int)index_.size();verts.resize(verts.size()+p.nv);index_.resize(index_.size()+p.ni);ok=fread(&verts[p.base],36,p.nv,f)==(size_t)p.nv&&fread(&index_[p.first],4,p.ni,f)==(size_t)p.ni;for(int i=0;i<p.ni;i++)index_[p.first+i]+=p.base;}
  for(int k=0;k<many&&ok;k++){auto&g=rigs[slot[k]];g.nb=r[k][0];g.nf=r[k][1];ok=g.nb<=52;for(int b=0;b<g.nb&&ok;b++){char s[17]={};ok=fread(s,16,1,f)==1;g.bone.push_back(s);}
   g.inv.resize(g.nb*12);g.frames.resize(size_t(g.nb)*g.nf*7);ok=ok&&fread(g.inv.data(),4,g.inv.size(),f)==g.inv.size()&&fread(g.frames.data(),4,g.frames.size(),f)==g.frames.size();}
- fclose(f);if(ok)signalPistol(dir);return ok&&projector(dir);}
+ fclose(f);if(!ok)return false;signalPistol(dir);if(!projector(dir))return false;fitRailLights();return true;}
 // A weight on a spring. How fast it swings and how soon it settles are given
 // in plain terms, and long frames are cut up, so it can never blow up.
 struct Spring{float x=0,v=0;void go(float to,float speed,float settle,float dt){for(int n=1+int(dt*240),i=0;i<n;i++){float h=dt/n;v+=(speed*speed*(to-x)-2*settle*speed*v)*h;x+=v*h;}}};

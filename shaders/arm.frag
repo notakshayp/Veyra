@@ -51,14 +51,8 @@ void main(){
    metal=.86;rough=.30+.08*ridges;
    N=normalize(N+T*ridges*.16);
   }else{base=vec3(.022,.026,.030);rough=.69;metal=.08;}
-  if(uv.x>6.){
-   // Scuffed cabin paint. Coordinates stay on the sill as the head turns.
-   float wear=lump(vec3(uv*49.,1.)),grain=lump(vec3(uv*220.,2.));
-   base*=.50+.40*wear+.16*grain;
-   base+=vec3(.14)*smoothstep(.76,.93,wear)*smoothstep(.5,.8,grain);
-   rough=.58+.27*grain;
-  }
- }else if(uv.x>9.5){
+ }else if(uv.x>=30.)base=railFinish(uv,metal,rough);
+ else if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
   if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);
   // The needle is drawn where the pressure really is.
@@ -166,7 +160,7 @@ void main(){
  // Cloth keeps a pale edge where its fibres catch the sky.
  if(cloth==1||cloth==3)c+=base*ambient()*pow(1.-nv,3.)*.55*occ*inside;
  if(flashAt.w<0.){vec3 l,e=flashOn(p+front*.3,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*(.25+.75*occ)+base*e*.10*occ;}
- if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=normalize(vec3(.05,.16,.02)-held);c+=lobe(N,V,lh,f0,base,rough,metal)*e*.07*(.3+.7*occ);}
+ if(torchAt.w>.003){vec3 l,e=torchOn(p+front*.55,l);vec3 lh=vec3(dot(l,side),dot(l,up),-dot(l,front));c+=lobe(N,V,lh,f0,base,rough,metal)*e*.07*(.3+.7*occ);}
  if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=lobe(N,V,l,f0,base,rough,metal)*vec3(1.,.66,.33)*flashHeld.w*.010/(d2+.006)*(.4+.6*occ);}
  if(drawn>.5){
   float t=smoothstep(.0,.05,dot(N,Ls)+.04)*mix(1.,smoothstep(.2,.5,vis),1.-.85*clouds);vec3 b=flatPaint(mix(base,vec3(dot(base,vec3(.333))),.35)*mix(1.25,.85,metal)+.006);
@@ -177,6 +171,7 @@ void main(){
   if(flashHeld.w>.001){vec3 l=flashHeld.xyz-held;float d2=dot(l,l);l/=sqrt(d2);c+=b*vec3(1.,.62,.28)*flashHeld.w*.016/(d2+.006)*smoothstep(.05,.15,dot(N,l));}
   c*=1.-.9*smoothstep(.24,.14,nv);
  }
- if(uv.x>9.5&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
+ if(uv.x>9.5&&uv.x<22.&&kiln.y>.3)c+=vec3(1.,.17,.025)*pow(kiln.y,4.)*1.7*smoothstep(.52,.67,sewn.z)*(.55+.45*lump(sewn*130.));
+ if(cloth==0&&floor(uv.x)==33.)c+=torchAt.w*vec3(5.,5.4,5.6);
  color=vec4(min(c*contactShade,vec3(40.)),1.);
 }
