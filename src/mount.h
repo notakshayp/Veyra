@@ -22,7 +22,7 @@ struct Camera {
    // The strap sits on the ribcage. Translate the actual rendering eye
    // with the sternum for parallax against close objects and faces.
    float gaitWeight=sm(.5f,6.5f,len(vx,vz))*(airborne?0.f:1.f);
-   float comfort=mn(1,cam::dial[cam::Sway])*(raid_soft()?.15f:1.f);
+   float comfort=mn(1,cam::dial[cam::Sway])*(raid_soft()?.12f:.63f);
    float shift=.029f*sinf(gait-.42f)*gaitWeight-.12f*cam::b_.roll.x;
    float heave=.019f*cosf(2*gait-.72f)*gaitWeight+.003f*sinf(cam::b_.breath*TAU);
    V3 move={shift,heave,-.031f*gaitWeight+.25f*cam::b_.lean.x};

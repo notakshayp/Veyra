@@ -317,7 +317,12 @@ static float lastYaw=10000,lastPitch=10000;
 void cullPlants(bool refresh){
  auto &p=player;timber::sunrise();
  if(refresh)timber::gatherCasters();
- if(!refresh&&absf(p.yaw-lastYaw)<.11f&&absf(p.pitch-lastPitch)<.11f)return;
+ // The sight can change FOV without turning. Reuse a wider list on
+ // the way in, but always replenish it before revealing more at the edges.
+ static float coverage=0;
+ float extent=timber::horizontalExtent();
+ if(!refresh&&extent<=coverage&&extent>.72f*coverage&&absf(p.yaw-lastYaw)<.085f&&absf(p.pitch-lastPitch)<.085f)return;
+ coverage=extent;
  lastYaw=p.yaw;lastPitch=p.pitch;timber::gather();
 }
 #ifdef FIELD_TEST

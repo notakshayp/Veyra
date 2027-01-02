@@ -171,7 +171,12 @@ static void uniforms(U id){
  glUniform4f(glGetUniformLocation(id,"stormEye"),storm.x,storm.y,storm.z,storm.w);bool shot_=on&&flashNow>.02f&&glowW<700; /* under the landing light a muzzle flash adds nothing */bool fire_=!shot_&&fireW>.06f,bolt_=!shot_&&!fire_&&stormNow.x>.02f&&len(stormNow.y-player.x,stormNow.w-player.z)<90&&glowW<=0,sky_=!shot_&&!fire_&&!bolt_&&flareW>.02f;V3 f=shot_?flashPlace:fire_?firePlace:bolt_?V3{stormNow.y,stormNow.z+9,stormNow.w}:sky_?flarePlace:glowPlace;glUniform4f(glGetUniformLocation(id,"stormNow"),stormNow.x,stormNow.y,stormNow.z,stormNow.w);glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,shot_?flashNow*(now==3?8.4f:side()?4.6f:now==flame?5.f+12.f*sm(17.6f,19.4f,player.hour):6.5f):fire_?-((fireCold?200:100)+fireW*1.6f):bolt_?-stormNow.x*26:sky_?-(300+100*flareHue+mn(99.f,flareW*92)):-glowW);}
 static bool curtain=false,layered_=false; // curtain: nobody's hands belong in this picture
 static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!views::external&&(!raid::droneOn||raid::riding)&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
+} // armed
+#include "cable.h"
+namespace raid {static void buildCables();}
+namespace armed {
 static void pieces(){
+ cable::render();
  auto one=[&](int mat,int first,int n,int bone){glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,bone);glUniform1i(glGetUniformLocation(armP,"cloth"),mat==6?1:mat==7?2:0);
   if(passId!=2&&mat!=7)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};
  if(man::ready&&man::placed){glUniform4fv(glGetUniformLocation(armP,"bones[0]"),man::Bones*3,man::viewMats);glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,0);glUniform1i(glGetUniformLocation(armP,"cloth"),3);glBindVertexArray(man::va_);
@@ -187,6 +192,8 @@ static void draw(){ // after the world is resolved, before it is developed
 #endif
  if(!layered())return;if(shown()&&man::ready&&!man::placed)man::step(.016f);{int w_=player.quality==extremeQuality&&!photoHold?rw:mn(width,photoHold?2560:player.quality==2?(ease<.72f?1728:2048):player.quality==1?(ease<.72f?1680:1920):1600);size_(w_,w_==rw?rh:int(w_*float(height)/width));}place();
  if(!emptyVA)glGenVertexArrays(1,&emptyVA);
+ cable::vertices.clear();cable::elements.clear();
+ if(sparks){raid::buildCables();cable::upload();}
  ++layersDrawn;
  // The sun's look at the weapon.
  auto&p=player;float h=(p.hour-6)*PI/12;V3 L{(float)cos(h),.7846f*(float)sin(h),.62f*(float)sin(h)};if(L.y<=-.06f)L=L*-1;L=unit(L);float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};V3 l=unit({dot(L,sd),dot(L,u),-dot(L,fr)}),x=unit(cross(absf(l.y)<.9f?V3{0,1,0}:V3{1,0,0},l)),y=cross(l,x),c{.05f,-.16f,-.34f};const float R=.60f;

@@ -34,6 +34,7 @@
  player.x=pad.x+1.5f;player.z=pad.z;resetMotion();gifts::self().hp=horde::health=100;for(int i=0;i<60*3&&!cine;i++){gifts::self().hp=horde::health=100;gifts::self().grace=1;::tick(1/60.f);}say_(cine&&aboard==1&&phase==Breaking,"and takes you when you do");
  V3 here_=me();int ring=0;for(auto& z:horde::zed)ring+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<75;sprintf(t,"with %d of them closing in",ring);say_(ring>=80,t);
  bool put_=true,over=true,drawn_=true,taut=false;
+ bool meshOk=true;int inspected=0,grips=0;float bentMost=0;
  unsigned initialShots=armed::shots;bool matched=false,tilted=false;
  armed::rounds[armed::now]=armed::guns[armed::now].mag;
  float liftHeight=0,lowShot=1e5f,highShot=-1e5f,largestStep=0;V3 previousShip=flight_.p;
@@ -43,6 +44,30 @@
  ::tick(1/60.f);largestStep=mx(largestStep,size(flight_.p-previousShip));previousShip=flight_.p;
  if(gone_)break;
  auto& sling=armed::man::winch[4];
+ if(ride.clipped&&sling.attached){
+  using namespace armed::cable;
+  vertices.clear();elements.clear();buildCables();
+  constexpr int stride=Tube::sides+1;
+  meshOk&=vertices.size()>=stride*(sling.links+1)&&!elements.empty();
+  for(unsigned index:elements)meshOk&=index<vertices.size();
+  for(const auto& v:vertices)meshOk&=v.z<-.10f&&v.z>-2.f;
+  // Every ring above the clip must advance up the line, even at the door.
+  for(int j=1;j<=sling.links&&meshOk;j++){
+   const auto& v=vertices[j*stride];const auto& a=vertices[(j-1)*stride];
+   const auto& opposite=vertices[j*stride+Tube::sides/2];
+   meshOk&=v.y>a.y&&size(V3{v.x-opposite.x,v.y-opposite.y,v.z-opposite.z})>.014f;
+  }
+  if(armed::man::cableHold()>.99f){
+   using namespace armed::man;
+   auto* joints=armed::man::local.near__;
+   V3 wrist=joints[ArmL+armed::man::Hand].p;
+   V3 forearm=unit(wrist-joints[ArmL+Fore1].p);
+   V3 palmAxis=unit(joints[ArmL+Finger+6].p-wrist);
+   float angle=acosf(clamp(dot(forearm,palmAxis),-1,1))*180/PI;
+   bentMost=mx(bentMost,angle);++grips;
+  }
+  ++inspected;
+ }
  taut|=sling.attached&&sling.grip>.95f&&sling.load>.8f;
  liftHeight=mx(liftHeight,sling.offset.y);
  lowShot=mn(lowShot,drone[1]);highShot=mx(highShot,drone[1]);
@@ -51,6 +76,9 @@
  if(sling.offset.y>2&&armed::shots>initialShots)
   matched|=size(armed::eyeAt()-V3{drone[0],drone[1],drone[2]})<.01f;
  int n=0;for(auto& z:horde::zed)n+=lives(z)&&len(z.p.x-here_.x,z.p.z-here_.z)<14;close_=mx(close_,n);}
+ sprintf(t,"support wrist stays aligned through %d grip frames (peak %.1f degrees)",grips,bentMost);
+ say_(grips>90&&bentMost<25,t);
+ say_(meshOk&&inspected>180,"the round line clears the lens and never folds back through the hand");
  say_(put_&&drawn_,"the ground actor stays anchored while the rider sees the weapon");
  say_(tilted&&matched&&ride.clipped,"look and fire from the rising harness after the clip engages");
  say_(taut&&liftHeight>6,"the harness takes the load and rises into the aircraft");

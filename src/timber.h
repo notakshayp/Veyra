@@ -219,17 +219,23 @@ static void sunrise(){
 }
 // Sort visible trees by model and distance. Shadow lists stay independent
 // of the view, so crowns behind the eye still cast into the picture.
+// Use the projection sent to tree.vert, including the wider mirror pass.
+// A rolled camera can expose a corner as far out as the diagonal.
+static float horizontalExtent(){
+ float v=lensNow()*1.14f,h=v*float(width)/height;
+ return viewRoll!=0?len(h,v):h;
+}
 static void gather(){
  static int pick[3][2*forms][6000];static Site packed[30000];
  auto&p=player;int count[3][2*forms]={};
  static int where[130000];static unsigned char bin[130000];int far_n=0,fill_[257]={};
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=(viewRoll!=0?1.4f:.72f)*width/height,d1=detailEnd(p.quality),d2=modelEnd(p.quality);
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),hf=horizontalExtent(),plane=len(1,hf),d1=detailEnd(p.quality),d2=modelEnd(p.quality);
  auto put=[&](int list,int kind,int i){int&n=count[list][kind];if(n<6000)pick[list][kind][n++]=i;};
  for(int i=0;i<planted;i++){
   auto&t=site[i];float x=t.x-p.x,z=t.z-p.z,q=x*x+z*z,d=__builtin_sqrtf(q);int k=int(t.form);
   if(d<26)put(1,d<9?k:forms+k,i);if(d<42)put(2,forms+k,i);
   float F=b*x-a*z,S=absf(a*x+b*z),slack=5+t.s*1.1f+.14f*d+.3f*absf(t.y-eyeHeight),depth=mx(F*e+f*(t.y+.5f*t.s-eyeHeight),F*e-f*(t.y+.5f*t.s+eyeHeight-2*mirrorHeight));
-  if(depth+slack<0||S>mx(0,depth)*hf+slack)continue;
+  if(depth+slack<0||S>mx(0,depth)*hf+slack*plane)continue;
   if(t.s<.0042f*d)continue; // a seedling half a kilometre off is less than a pixel of green
   if(d>128&&ridgeline::blocked(t.x,t.z,t.y+1.32f*t.s,d,mx(eyeHeight,2*mirrorHeight-eyeHeight)))continue;
   if(d>12){int b=int(d*.0625f);b=b>255?255:b;where[far_n]=i;bin[far_n++]=b;++fill_[b+1];}

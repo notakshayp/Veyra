@@ -13,6 +13,16 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  rules::Set oldHost;oldHost.reserved=1;
  expect(!oldHost.valid()&&rules::Set{}.valid(),"a legacy squad cannot turn elemental powers back on");
  if(getenv("SIMULATE")){
+  // Changing the optical zoom without rotating must expose the extra trees.
+  const float priorLens=photoLens,priorRoll=viewRoll;
+  viewRoll=0;photoLens=.46f;
+  float tight=timber::horizontalExtent();
+  photoLens=1.8f;
+  float wide=timber::horizontalExtent();
+  viewRoll=.22f;
+  float corner=timber::horizontalExtent();
+  expect(wide>3*tight&&wide>=photoLens*float(width)/height&&corner>wide,"tree bounds follow zoom and include rolled corners");
+  viewRoll=priorRoll;photoLens=priorLens;
   // Generate the same branch layouts used in the distant crown atlas.
   timber::growTreeMeshes();
   float top=0;bool complete=true;int largest=0,mostIndices=0;

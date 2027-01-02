@@ -40,7 +40,7 @@ struct Body{Focus focus;armed::Spring roll,x,y,lean,shot,shotX;float breath=0,fw
 static Body b_;
 static float wander(float t,float seed){ // slow, smooth and never the same twice
  float i=fl(t),f=t-i;f=f*f*(3-2*f);auto h=[&](float k){return float(hash1(U(int(k))*2654435761u+U(seed*977))&0xffff)/32767.5f-1;};return mix(h(i),h(i+1),f);}
-static float loose(){return (views::active()?views::rig().motion:1.f)*dial[Sway]*(armed::raid_soft()?.35f:1.f);}
+static float loose(){return (views::active()?views::rig().motion:1.f)*dial[Sway]*(armed::raid_soft()?.23f:.59f);}
 static void carry(float dt){
  auto&p=player;auto&b=b_;dt=mn(dt,.1f);if(dt<=0)return;
  float a=cosf(p.yaw),s=sinf(p.yaw),fwd=vx*s-vz*a,side=vx*a+vz*s,speed=len(vx,vz),go=clamp(speed/7.f),aimed=armed::aim*armed::aim,calm=1-.70f*aimed;
@@ -75,8 +75,8 @@ static void carry(float dt){
   x+=free*(.006f*go*swing-.0018f*b.spin);
   y+=free*(.0045f*go*cosf(2*gait-.45f)-.00034f*push);
  }
- b.roll.go(roll,15.5f,.44f,dt);b.x.go(x,14,.46f,dt);b.y.go(y,17,.40f,dt);b.lean.go(clamp(.0032f*fwd+.0011f*push,-.05f,.055f)*calm,8.5f,.42f,dt);b.shot.go(0,34,.30f,dt);b.shotX.go(0,30,.30f,dt);
- float k=loose();cam::roll=clamp(b.roll.x*k,-.24f,.24f);cam::x=clamp((b.x.x+b.shotX.x*.35f)*k,-.05f,.05f);cam::y=clamp((b.y.x+b.shot.x*.35f)*k,-.06f,.06f);cam::zoom=clamp(b.lean.x*k,-.06f,.08f);
+ b.roll.go(roll,15.5f,.70f,dt);b.x.go(x,14,.66f,dt);b.y.go(y,17,.65f,dt);b.lean.go(clamp(.0032f*fwd+.0011f*push,-.05f,.055f)*calm,8.5f,.42f,dt);b.shot.go(0,34,.30f,dt);b.shotX.go(0,30,.30f,dt);
+ float k=loose();cam::roll=clamp(b.roll.x*k*.79f,-.092f,.092f);cam::x=clamp((b.x.x+b.shotX.x*.35f)*k,-.05f,.05f);cam::y=clamp((b.y.x+b.shot.x*.35f)*k,-.06f,.06f);cam::zoom=clamp(b.lean.x*k,-.06f,.08f);
  cam::shock=mn(1,absf(b.shot.x)*42);cam::haste+=(mn(1,absf(b.spin)*.30f+go*.45f+cam::shock*.5f)-cam::haste)*(1-expf(-dt*10));
 }
 // What years of hands, weather and cloth have left on the glass over the lens.
@@ -118,7 +118,7 @@ static void lens(U post,bool cut){ // everything the last pass has to know about
  u4("strapDelta",clamp(x-lastX,-.014f,.014f)*k,clamp(y-lastY,-.014f,.014f)*k,
     clamp(roll-lastRoll,-.032f,.032f)*k,0);
  active=on;arrival=cameraArrival;lastX=x;lastY=y;lastRoll=roll;
- u4("body",roll,x,y,on);u4("glass",blood,wet,seed,fmodf(elapsed,600));glUniform2f(glGetUniformLocation(post,"jelly"),clamp(b_.spin*.0085f,-.040f,.040f)*mn(1,loose()),shock*mn(1,loose()));
+ u4("body",roll,x,y,on);u4("glass",blood,wet,seed,fmodf(elapsed,600));glUniform2f(glGetUniformLocation(post,"jelly"),clamp(b_.spin*.005f,-.022f,.022f)*mn(1,loose()),shock*mn(1,loose()));
  {float a_,b_1,c_;bend(a_,b_1,c_);u4("bent",a_,b_1,c_,dial[Soft]);}u4("lensIs",dial[Flare],dial[Fringe],dial[Rim],zoom);u4("sensor",dial[Grease],dial[Glow],dial[Contrast],dial[Tone]);
  {float w=clamp((dial[White]-6500)/3000,-1.f,1.f);glUniform4f(glGetUniformLocation(post,"balance"),1+.135f*w,1+.012f*w,1-.150f*w,dial[Expose]);}
  {armed::V3 m=(armed::root*armed::pose[0]).at(armed::boreTip());float far_=-m.z;bool lit=on&&armed::on&&armed::flashNow>.03f&&far_>.05f;u4("spark_",lit?.5f+.5f*m.x*height/(far_*z*width):.5f,lit?.5f+.5f*m.y/(far_*z):.5f,lit?armed::flashNow:0,0);}

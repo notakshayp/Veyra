@@ -3,7 +3,7 @@
 // the laboratory somewhere under it, a red light a long way off, and a helicopter.
 namespace raid{
 constexpr float slabHalf=2.05f,slabLong=2.65f,slabTop=.27f;
-constexpr float holdFor=165,arriveIn=32,hover=9.2f,above=7.2f; // seconds, and metres
+constexpr float holdFor=165,arriveIn=32,hover=7.55f,above=7.2f; // seconds, and metres
 static float labFloor=0;
 static float beamUp=0;static int aboard=0;static float boarding=0;
 static V3 inLab(float x,float z){float c=cosf(campYaw),s=sinf(campYaw),X=x-camp.x,Z=z-camp.z;return{X*c+Z*s,0,-X*s+Z*c};} // the door looks along -z
@@ -62,7 +62,7 @@ static void wakeTick(float dt){
  auto& w=wake_;if(w.t<0)return;w.t+=dt;float t=w.t;
  // The lids come up twice before they stay; then he turns over and gets to his feet.
  float lids=mx(sm(.9f,1.5f,t)*(1-sm(1.7f,2.0f,t)),sm(2.2f,2.9f,t));black=mx(0,1-lids);horde::fade=black;
- float sit=sm(2.8f,4.0f,t),up_=sm(5.1f,7.0f,t),soft_=lowMotion?.5f:1.f;
+ float sit=sm(2.8f,4.0f,t),up_=sm(5.1f,7.0f,t),soft_=lowMotion?.30f:.62f;
  V3 p=lerp(w.lie,lerp(w.lie,w.stand,.4f)+V3{0,.55f,0},sit);p=lerp(p,w.stand+V3{0,1.66f,0},up_);p.y+=.03f*sinf(t*5)*(1-up_);
  Q lie=viewQ(w.yaw+PI-.5f,1.12f)*armed::spin({0,0,1},.55f*soft_),mid=viewQ(w.yaw+PI-.12f,-.16f)*armed::spin({0,0,1},-.20f*soft_),on_=viewQ(w.out,-.02f); // the sky, the hatch that is shut, and the way out
  lie=lie*armed::spin({1,.4f,0},.05f*sinf(t*1.9f));showFrom(p,armed::slerp(armed::slerp(lie,mid,sit),on_,up_));vx=vz=0;gifts::self().at=w.stand;
@@ -215,69 +215,60 @@ static void retrieve(const Flight& f,float t){
 static V3 freeCable(V3 hook,float lengthFraction,float v){
  V3 wind=comesFrom(),side{-wind.z,0,wind.x};
  float t=elapsed;
- V3 loose=hook+V3{0,-7.8f*lengthFraction,0}+(wind*(.79f*sinf(4.4f*t))+side*(.47f*cosf(6.4f*t)))*lengthFraction;
+ V3 loose=hook+V3{0,-(hover-1.4f)*lengthFraction,0}+(wind*(.79f*sinf(4.4f*t))+side*(.47f*cosf(6.4f*t)))*lengthFraction;
  V3 ripple=wind*(.84f+.49f*sinf(t*5-6*v))+side*(.35f*cosf(t*8.3f-9*v));
  return lerp(hook,loose,v)+ripple*(lengthFraction*4*v*(1-v));
 }
-static void drawCables(std::vector<float>& fx){
- // The hook comes down in the last seconds of the approach, before the lift.
+static void buildCables(){
+ namespace rope=armed::cable;
  bool lowering=phase==Heart&&flight_.here&&route.limit<2.25f;
  if(!lowering&&(!cine||gone_))return;
- auto strand=[&](V3 p,V3 end,float radius,V3 color){
-  V3 d=end-p;if(dot(d,d)<1e-8f)return;
-  // Small overlaps prevent pinholes at the mitres.
-  p=p-d*.015f;d=d*1.03f;
-  for(float n:{p.x,p.y,p.z,radius,d.x,d.y,d.z,14.f,color.x,color.y,color.z,1.f,0.f,size(d),0.f,0.f})fx.push_back(n);
- };
+ const V3 eye=armed::eyeAt();
+ const float k=armed::armZoom()/lensNow();
+ V3 right=armed::toWorld({k,0,0}),up=armed::toWorld({0,k,0}),back=armed::toWorld({0,0,1});
+ auto project=[&](V3 p){V3 d=p-eye;return V3{dot(d,right),dot(d,up),dot(d,back)};};
+ constexpr int links=armed::man::Winch::links;
+ V3 path[links+1];
  if(lowering){
-  auto& f=flight_;int slot=gifts::local;
-  V3 hook=f.p+shipQ(f).turn({(slot&1)?-1.58f:1.58f,.83f,(slot&2)?-.30f:-1.38f});
+  int slot=gifts::local;
+  V3 hook=flight_.p+shipQ(flight_).turn({(slot&1)?-1.58f:1.58f,.83f,(slot&2)?-.30f:-1.38f});
   float u=sm(2.25f,0,route.limit);
-  V3 prev=hook;
-  for(int j=1;j<=18;j++){
-   V3 next=freeCable(hook,u,j/18.f);
-   strand(prev,next,.013f,{.053f,.045f,.033f});prev=next;
-  }
-  strand(prev,prev-V3{0,.23f,0},.038f,{.39f,.21f,.046f});return;
+  if(u<.002f)return;
+  for(int i=0;i<=links;i++)path[i]=project(freeCable(hook,u,1-float(i)/links));
+  rope::line(path,links+1,.013f*k);
+  rope::clasp(path[0],unit(path[0]-path[1]),false);
+  return;
  }
  for(auto& w:armed::man::winch)if(w.attached){
-  if(riding && &w==&armed::man::winch[4]){
-   // Project the support glove from the weapon lens onto the world ray.
-   // The physical line stays anchored at the chest for every other viewer.
-   using namespace armed::man;
-   auto& m=viewMats;
-   const V3* rest=armed::man::bind;
-   V3 middle=rest[ArmL+Finger+6],wrist=rest[ArmL+armed::man::Hand];
-   V3 normal=unit(cross(middle-wrist,rest[ArmL+Finger+3]-rest[ArmL+Finger+12]));
-   V3 joint=lerp(wrist,middle,.94f)+normal*.028f;
-   auto at=[&](int k){float* a=m+(ArmL+armed::man::Hand)*12+k;return a[0]*joint.x+a[1]*joint.y+a[2]*joint.z+a[3];};
-   float k=lensNow()/armed::armZoom();
-   V3 eye=armed::eyeAt(),grip=eye+armed::toWorld({at(0)*k,at(4)*k,at(8)});
-   V3 belt=eye+armed::toWorld({-.19f,-.37f,-.30f});
-   float catch_=cableHold();
-   float take=sm(0,.76f,clock_);
-   V3 freeEnd=freeCable(w.hook,1,1);
-   V3 base=lerp(lerp(freeEnd,w.node[0],take),belt,harnessGrip);
-   V3 palmAt=lerp(base+w.pull*.31f,grip,catch_);
-   V3 prev=base;
-   for(int j=0;j<=w.links;j++){
-    float v=float(j)/w.links;
-    V3 offset=lerp(base,palmAt,harnessGrip)-w.node[0];
-    V3 next=w.node[j]+offset*(1-sm(0,.65f,v));
-    if(take<1)next=lerp(freeCable(w.hook,1,1-v),next,take);
-    strand(prev,next,.0105f,{.060f,.051f,.037f});prev=next;
-   }
-   if(harnessGrip>.2f){
-    strand(base,lerp(base,palmAt,.41f),.019f,{.14f,.13f,.095f});
-    strand(lerp(base,palmAt,.28f),lerp(base,palmAt,.38f),.023f,{.52f,.25f,.055f});
-   }
+  if(!riding||&w!=&armed::man::winch[4]){
+   for(int i=0;i<=links;i++)path[i]=project(w.node[i]);
+   rope::line(path,links+1,.013f*k);
+   rope::clasp(path[0],unit(path[0]-path[1]),false);
    continue;
   }
-  for(int j=0;j<w.links;j++)strand(w.node[j],w.node[j+1],.0125f,{.026f,.029f,.027f});
-  if(size(w.harness-w.hook)>.45f){
-   strand(w.harness,w.harness+w.pull*.15f,.026f,{.078f,.070f,.054f});
-   strand(w.harness+w.pull*.13f,w.harness+w.pull*.20f,.024f,{.34f,.19f,.038f});
+  // Hold a straight, short section inside the fist. Blend to a guide
+  // beside the shoulder before the support hand crosses to the rifle.
+  float hold=sm(.33f,.94f,armed::man::cableHold());
+  float take=sm(.05f,.83f,clock_);
+  V3 centre=lerp({-.209f,-.018f,-.45f},rope::palm(),hold);
+  // As the crew pulls us through the door the line slides past the
+  // left shoulder, out of the widest sight picture before it detaches.
+  centre.x-=sm(4.94f,5.39f,clock_)*mx(1.3f,armed::armZoom()*width/height);
+  V3 axis=unit({.113f+.11f*sinf(elapsed*3.1f),1,.045f});
+  V3 low=centre-axis*.085f;
+  // The guide leads above the shoulder. Once we are on the harness the
+  // attachment on the hull can pass behind our head. Stop at the guide
+  // instead of folding the remaining span back through the near plane.
+  for(int i=0;i<=links;i++){
+   float v=float(i)/links;
+   V3 free=project(freeCable(w.hook,1,1-v));
+   V3 target=low+axis*(v*.89f);
+   target.x+=sm(.22f,1,v)*(.12f*sinf(3.7f*elapsed)-.17f*(1-hold));
+   target.z-=.09f*v*v;
+   path[i]=lerp(free,target,take);
   }
+  rope::line(path,links+1,mix(.013f*k,.0076f,take));
+  rope::clasp(path[0],unit(path[0]-path[1]),ride.clipped);
  }
 }
 static void film(float dt){
@@ -298,9 +289,9 @@ static void film(float dt){
   foley::send(foley::Latch,.96f,1.12f,-.22f,.16f,foley::Guns,6,.032f);
   foley::send(foley::Bolt,.49f,.78f,-.18f,.22f,foley::Guns,5,.104f);
  }
- harnessGrip=riding&&!gone_?line.grip:0;
- float since=mx(0,t-clip),jerk=soft*expf(-since*5.3f)*sinf(23*since);
- float shake=soft*(lowMotion?.3f:1.f);
+ harnessGrip=riding&&!gone_?line.grip*(1-sm(5.07f,5.45f,t)):0;
+ float since=mx(0,t-clip),jerk=.62f*soft*expf(-since*5.3f)*sinf(23*since);
+ float shake=soft*(lowMotion?.19f:.56f);
  float motor=shake*(.003f+.004f*load)*sinf(31*t);
  V3 up{0,1,0},side{cosf(ride.heading),0,sinf(ride.heading)};
  float swing=dot(line.swing,side)*line.load*(1-lift);

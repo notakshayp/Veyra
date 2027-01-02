@@ -23,7 +23,7 @@ void main(){
  // Arms have their own projection and MSAA target. Both depths are
  // forward distances in metres. Leave a small bias for TAA jitter.
  float contactShade=1.;
- if(contactView.z>.002&&held.z<-.12){
+ if((contactView.z>.002||cloth==5)&&held.z<-.12){
   float raw=textureLod(depthTex,gl_FragCoord.xy*contactView.xy,0.).r;
   float gap=.150001/max(1.000015-(2.*raw-1.),1e-7)+held.z;
   // Transparent black reveals the nearer scene. Farther weapon
@@ -32,7 +32,26 @@ void main(){
   contactShade=1.-.23*(1.-smoothstep(-.035,.12,gap));
  }
  vec3 base,N=normalize(nrm);float rough,metal,packed_=1.,blood=0.;
- if(uv.x>9.5){
+ if(cloth==5){
+  // Counterwound fibres follow the tube UVs. Fade their normals before
+  // the weave gets smaller than a pixel on the line above the player.
+  float material_=floor(flip_*3.175+.5);
+  vec3 T=normalize(tng);
+  if(material_<.5){
+   vec2 twist=uv.x*7.+vec2(1.,-1.)*uv.y*134.;
+   float detail_=1.-smoothstep(.18,.64,max(fwidth(twist.x),fwidth(twist.y)));
+   vec2 weave=sin(6.2831853*twist);
+   float lay=(weave.x+.30*weave.y)*detail_;
+   base=vec3(.055,.048,.037)*(.92+.34*lay);
+   N=normalize(N+.26*detail_*(T*weave.x+cross(T,N)*(.8*weave.x+.25*weave.y)));
+   rough=.67+.09*lay;metal=.08;
+  }else if(material_<2.5){
+   float ridges=sin(uv.y*2300.)*(1.-smoothstep(.0006,.002,fwidth(uv.y)));
+   base=material_<1.5?vec3(.29,.32,.34):vec3(.62,.194,.022);
+   metal=.86;rough=.30+.08*ridges;
+   N=normalize(N+T*ridges*.16);
+  }else{base=vec3(.022,.026,.030);rough=.69;metal=.08;}
+ }else if(uv.x>9.5){
   base=projectorFinish(sewn,floor(uv.x)-10.,metal,rough);
   if(uv.x>21.9)base=ownFinish(sewn,step(uv.x,22.9),ownInk.rgb,metal,rough);
   // The needle is drawn where the pressure really is.
@@ -92,7 +111,7 @@ void main(){
   float aperture=barrel*crown*(1.-smoothstep(bore-.7,bore+.35,radius));
   base=mix(base,vec3(.0025),aperture);metal*=1.-aperture;rough=mix(rough,.92,aperture);
  }
- if(marksOn.x>0.&&cloth!=2){
+ if(marksOn.x>0.&&cloth!=2&&cloth!=5){
   // It arrives as drops: many fine ones, fewer large, most of them on whatever
   // was nearest to the body. The large ones run. It is wet, so it stands a
   // little proud, shines, and is dark where it is thick and red where it is not.
@@ -107,7 +126,7 @@ void main(){
  }
  // Hands and weather have been at all of it: dust in the grain, oil where it is
  // held, bright steel only where paint has gone. Nothing is one even finish.
- if(blood<.5){
+ if(blood<.5&&cloth!=5){
   float g1=lump(sewn*vec3(38.,44.,38.)),g2_=lump(sewn*vec3(151.,163.,151.)),g3=lump(sewn*vec3(610.,590.,610.)),l_=dot(base,vec3(.2126,.7152,.0722));
   float dust=smoothstep(.42,.78,g1*.6+g2_*.4)*(.35+.65*sat(toWorld(N).y*.7+.4));
   base=mix(mix(vec3(l_),base,cloth==2||uv.x>21.9?1.:.74),vec3(.115,.098,.074),dust*(cloth==2?.05:cloth>=3?.16:.13));metal*=1.-.35*dust;

@@ -173,7 +173,7 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     if(!clasps[1].ready)fit(1);
     cable=spin({0,1,0},-player.yaw)*spin({1,0,0},player.pitch)*spin({0,1,0},PI-.28f);
     hq=slerp(hq,cable*clasps[1].hand,catch_);
-    V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld({-.128f,.008f,-.401f});
+    V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld({-.178f,.017f,-.535f});
     wrist=lerp(wrist,target,catch_);
    }
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
@@ -200,12 +200,19 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
     A=reach(sh,wrist,pole,bind[b+Up1],bind[b+Fore1],bind[b+Hand],bp);
    }
    if(bone_==bone)farHand=mx(farHand,size(wrist-A.end));
+   if(catch_>0){
+    // Let the elbow lead the grip. Share the wrist correction with all
+    // fifteen finger joints so closing the hand never breaks its pose.
+    V3 along=hq.turn(bind[b+Finger+6]-bind[b+Hand]);
+    Q align=slerp(Q(),arc(along,A.end-A.mid),.61f*catch_);
+    hq=align*hq;cable=align*cable;
+   }
    Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;
    bone_[b+Clav]={c,cq};bone_[b+Up1]={sh,slerp(sw,A.upper,.35f)};bone_[b+Up2]={lerp(sh,A.mid,size(bind[b+Up2]-bind[b+Up1])/size(bind[b+Fore1]-bind[b+Up1])),slerp(sw,A.upper,.80f)};bone_[b+Fore1]={A.mid,slerp(A.lower,hf,.12f)};bone_[b+Fore2]={lerp(A.mid,A.end,size(bind[b+Fore2]-bind[b+Fore1])/size(bind[b+Hand]-bind[b+Fore1])),slerp(A.lower,hf,.60f)};bone_[b+Hand]={A.end,hq};
    for(int f=0;f<5;f++)for(int j=0;j<3;j++){int q=b+Finger+f*3+j,o=j?q-1:b+Hand;bone_[q].p=bone_[o].at((bind[q]-bind[o])*handSize);bone_[q].q=(W*pose[first+h.k[1+f*3+j]]).q*h.c[1+f*3+j];if(cl>0)bone_[q].q=slerp(bone_[q].q,gun.q*clasp.finger[f*3+j],cl);
     if(catch_>0){
      Q curl=clasps[1].finger[f*3+j];
-     if(f)curl=spin({0,1,0},-.18f*(j+1))*curl;
+     if(f)curl=spin({0,1,0},-.30f*(j+1))*curl;
      bone_[q].q=slerp(bone_[q].q,cable*curl,sm(.05f,.97f,catch_));
     }
     if(s&&now==3&&f==0&&j<2&&claspIs>0){
