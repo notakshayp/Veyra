@@ -65,9 +65,12 @@ static int visible[All];
 static void uploadBlades(){
  auto& p=player;
  float a=cosf(p.yaw),b=sinf(p.yaw),vf=lensNow()*1.02f;
- float depth=cosf(p.pitch)-absf(sinf(p.pitch))*vf;
- bool wedge=depth>.03f&&viewRoll==0&&rotorWash[3]<=.002f&&p.wind>=0&&p.wind<=1.f;
- float hf=vf*width/height/mx(.03f,depth),edge=len(1,hf);
+ // Project the rolled frustum's four corners onto the ground. If any
+ // ray points behind us, keep the entire gather as before.
+ float wide=vf*width/height,cr=absf(cosf(viewRoll)),sr=absf(sinf(viewRoll));
+ float depth=cosf(p.pitch)-absf(sinf(p.pitch))*(vf*cr+wide*sr);
+ bool wedge=depth>.03f&&rotorWash[3]<=.002f&&p.wind>=0&&p.wind<=1.f;
+ float hf=(wide*cr+vf*sr)/mx(.03f,depth),edge=len(1,hf);
  float pixel=1.1f*vf/mx(1,rh);
  static std::vector<Instance> inView;
  for(int m:{Blade,BladeLow,BladeMid,BladeFar}){

@@ -64,21 +64,40 @@ uniform vec4 fuzz; // x: how badly the signal is holding, 0 to 1. y: static and 
 // back its edges without halos, and once in a while the link drops a slice.
 vec3 worn_(vec2 p){
  float bad=fuzz.x,rough=fuzz.y,tick=floor(time*30.),hit=0.;vec2 q=p;
- if(bad>.01){float band=floor(p.y*34.+rnd(vec2(tick,3.))*6.);hit=step(1.-bad*.34,rnd(vec2(band,tick)));q.x+=hit*(rnd(vec2(band+9.,tick))-.5)*(.010+.050*bad);
+ // The normal bodycam signal loses a little detail at the edges. Leave
+ // the sight stable and reserve full slice displacement for custom looks.
+ float rim=smoothstep(.12,.51,length((p-.5)*vec2(aspect,1.)));
+ float slip=rough>.01?1.:.16*rim;
+ if(bad>.01){float band=floor(p.y*34.+rnd(vec2(tick,3.))*6.);hit=step(1.-bad*.34,rnd(vec2(band,tick)));q.x+=slip*hit*(rnd(vec2(band+9.,tick))-.5)*(.010+.050*bad);
   if(rough>.01){vec2 cell=floor(p*vec2(40.,22.));if(rnd(cell+tick*1.31)<bad*bad*.30*rough)q+=(vec2(rnd(cell+tick),rnd(cell-tick))-.5)*.07;}}
- vec2 e=1./vec2(textureSize(ldrTex,0));// Light retains the five-tap reconstruction in finish and sharpens
- // bilinear output here. Avoid a second cubic at display resolution.
- vec3 m=upscaled>.5||quality<.5?grab(q):max(catmull(q),0.);
- if(fuzz.w>.01){vec3 a=grab(q+vec2(e.x,0.)),b=grab(q-vec2(e.x,0.)),c=grab(q+vec2(0.,e.y)),d=grab(q-vec2(0.,e.y));
-  vec3 lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d))),amt=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.))*min(.225,.185*fuzz.w);
+ // Balanced already reads four neighbours for reconstruction. Reuse
+ // them for sharpening instead of sampling the frame a second time.
+ bool reuse=quality>.5&&quality<1.5&&upscaled<.5;
+ vec3 a,b,c,d,m;
+ if(reuse)m=max(reconstruct(q,a,b,c,d),0.);
+ else m=upscaled>.5||quality<.5?grab(q):max(catmull(q),0.);
+ if(fuzz.w>.01){
+  if(!reuse){
+   vec2 e=1./vec2(textureSize(ldrTex,0));
+   a=grab(q+vec2(e.x,0.));b=grab(q-vec2(e.x,0.));
+   c=grab(q+vec2(0.,e.y));d=grab(q-vec2(0.,e.y));
+  }
+  vec3 lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d))),amt=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.))*min(.225,(reuse?.125:.185)*fuzz.w);
   vec3 s_=(m-(a+b+c+d)*amt)/(1.-4.*amt),room=(hi-lo)*.10*fuzz.w;m=clamp(s_,lo-room,hi+room);}
- if(hit>0.){m.r=grab(q+vec2(.0015+.005*bad,0.)).r;m.b=grab(q-vec2(.0015+.005*bad,0.)).b;}
+ if(hit*slip>0.){vec2 split=vec2(slip*(.0015+.005*bad),0.);m.r=grab(q+split).r;m.b=grab(q-split).b;}
  vec3 yiq=toYIQ*m;float Y=yiq.x;vec2 C=yiq.yz;
  if(rough>.01){ // too few bits: detail inside each small block gives way to its middle
   vec2 bs=16.*vec2(fwidth(p.x),fwidth(p.y)),mid_=(floor(p/bs)+.5)*bs;vec3 whole=toYIQ*grab(mid_);float coarse=(1.-smoothstep(.02,.10,abs(whole.x-Y)))*min(.9,.30*rough);Y=mix(Y,whole.x,coarse);C=mix(C,whole.yz,coarse);
   float snow=rnd(floor(gl_FragCoord.xy/vec2(3.4,1.7))+tick*vec2(71.,13.)),veil=min(.9,rough*bad*(.10+.55*hit));Y=mix(Y,snow,veil);C*=1.-veil;}
  float dark=1.-smoothstep(.03,.45,Y),n=rnd(gl_FragCoord.xy+tick*vec2(17.,31.))+rnd(gl_FragCoord.xy-tick*vec2(13.,7.)+91.)-1.;
- Y+=n*(.0045+.0110*dark)*fuzz.z*fuzz.z*(1.+.8*fuzz.z);
+ // Add a little luminance grain at sensor resolution. During a brief
+ // link disturbance the same noise rises in narrow rows, never full white.
+ float grainGain=fuzz.z*fuzz.z*(1.+.8*fuzz.z);
+ Y+=n*(.0065+.012*dark)*grainGain;
+ if(bad>.01&&rough<=.01){
+  float row=rnd(vec2(floor(gl_FragCoord.y*.5),tick));
+  Y+=n*bad*(.025+.17*smoothstep(.83,1.,row))*rim*fuzz.z;
+ }
  return toRGB*vec3(Y,C);
 }
 void main(){

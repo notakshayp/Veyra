@@ -20,6 +20,18 @@
 #include <algorithm>
 static NSString *dataFolder;
 static NSWindow *mainWin;
+// Request consistent scheduling only during a foreground mission. Release
+// the activity even if occlusion stops the display link delivering frames.
+static void playingActivity(bool playing){
+ static id token=nil;
+ NSProcessInfo* process=NSProcessInfo.processInfo;
+ if(playing&&!token){
+  token=[process beginActivityWithOptions:(NSActivityUserInitiatedAllowingIdleSystemSleep|NSActivityLatencyCritical)
+                                  reason:@"Real-time gameplay"];
+ }else if(!playing&&token){
+  [process endActivity:token];token=nil;
+ }
+}
 static bool ready,grabbed;
 static AudioQueueRef aq;
 static char fullPath[2048];
@@ -160,7 +172,7 @@ static CAMetalDisplayLink* glassLink;
 - (void)rightMouseUp:(NSEvent*)e{armed::wantAim=false;}
 - (void)rightMouseDragged:(NSEvent*)e{if(grabbed)turnBy(e.deltaX,e.deltaY);}
 - (void)scrollWheel:(NSEvent*)e{if(ready&&grabbed&&armed::on){static double last=0;if(e.momentumPhase==NSEventPhaseNone&&fabs(e.scrollingDeltaY)>(e.hasPreciseScrollingDeltas?6:.2)&&e.timestamp-last>.35){last=e.timestamp;armed::swap(1-armed::next_);}return;}if(ready)uiWheel(e.hasPreciseScrollingDeltas?e.scrollingDeltaY*.045f:e.scrollingDeltaY);}
-- (void)windowDidResignKey:(NSNotification*)n{cursor(false);
+- (void)windowDidResignKey:(NSNotification*)n{playingActivity(false);cursor(false);
 #ifdef VEYRA_SQUAD
  squad::scores.held=false;squad::radio.focused=false;squad::radio.pressed=false;
 #endif
@@ -191,6 +203,7 @@ static CAMetalDisplayLink* glassLink;
  if(quitGame){[mainWin close];return;}
 #ifndef FIELD_TEST
  bool background=!mainWin.keyWindow||mainWin.isMiniaturized||!(mainWin.occlusionState&NSWindowOcclusionStateVisible);
+ playingActivity(!background&&raid::on&&!menu&&!photo&&!showMap&&!raid::choosing());
 #ifdef VEYRA_SQUAD
  squad::radio.focused=!background&&!menu&&squad::inMission;
  if(!squad::connected()&&squad::microphone)squad::stopMic();
@@ -494,7 +507,7 @@ static CAMetalDisplayLink* glassLink;
  }
 #endif
 }
-- (void)applicationWillTerminate:(NSNotification*)n{cursor(false);
+- (void)applicationWillTerminate:(NSNotification*)n{playingActivity(false);cursor(false);
 #ifdef VEYRA_RAKT
  [glassLink invalidate];gpu::linked=true;gpu::onGlass=nullptr;
 #endif

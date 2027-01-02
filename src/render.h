@@ -396,9 +396,13 @@ void objects(int pass){
 // fourth. Each keeps the box it was drawn with, so walking never shifts it.
 void sunShadows(){
  passId=2;glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDisable(GL_BLEND);glEnable(GL_SCISSOR_TEST);
+ // Under sustained load, stagger updates instead of drawing two sun
+ // tiles on the same frame. The weapon light still tracks every frame.
+ static const int turn[]={0,1,0,2},stagger[]={0,1,-1,0,2,-1};
+ bool busy=pressure.shadows&&player.quality==1&&easeTop<1&&!photoHold&&worn();
+ int tile=busy?stagger[light::frame%6]:turn[light::frame&3];
  for(int c=0;c<light::cascades;c++){
-  static const int turn[]={0,1,0,2};
-  if(!light::fresh&&!light::remap&&turn[light::frame&3]!=c&&!(c==0&&armed::man::casts()))continue; // a man in motion needs his shadow with him
+  if(!light::fresh&&!light::remap&&tile!=c&&!(c==0&&!busy&&armed::man::casts()))continue;
   light::fit(c);cascadeId=c;
   glViewport(c*light::sm,0,light::sm,light::sm);glScissor(c*light::sm,0,light::sm,light::sm);glClear(GL_DEPTH_BUFFER_BIT);
   vault::draw(2,light::radius[c]);timber::casters(c);cover::cast(c);

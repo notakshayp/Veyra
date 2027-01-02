@@ -40,8 +40,13 @@ static int stageRows(){
  static int turn_=0;++turn_;
  anchorWas=anchor;auto&p=player;
  anchor={fl(p.x*.25f)*4.f,0,fl(p.z*.25f)*4.f};
- float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
- for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone||(z.s==Piece&&goreLevel<2)){lastRow[i]=0;continue;}V3 c=(z.s==Piece?z.b[z.keepA].p:(z.b[Hips].p+z.b[Head].p)*.5f)-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.2f&&absf(dot(c,sd))<mx(0,q)*hf+1.5f&&absf(dot(c,up_))<mx(0,q)*vf+1.5f;pick[m]={d,i,seen};
+ float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch),vf=lensNow()*1.05f,hf=vf*width/height;
+ V3 fr{b*e,f,-a*e},sd{a,0,b},up_{-b*f,e,a*f},eye{p.x,eyeHeight,p.z};
+ // Test the actual rolled camera planes with room for outstretched limbs.
+ rolled(&sd.x,&up_.x);
+ float padX=1.5f*len(1,hf),padY=1.5f*len(1,vf);
+ struct Pick{float d;int k;bool seen;};static Pick pick[most];int m=0;
+ for(int i=0;i<most;i++){Zed&z=zed[i];if(z.s==Gone||(z.s==Piece&&goreLevel<2)){lastRow[i]=0;continue;}V3 c=(z.s==Piece?z.b[z.keepA].p:(z.b[Hips].p+z.b[Head].p)*.5f)-eye;float d=size(c),q=dot(c,fr);bool seen=q>-1.5f&&absf(dot(c,sd))<mx(0,q)*hf+padX&&absf(dot(c,up_))<mx(0,q)*vf+padY;pick[m]={d,i,seen};
   rowFor[i]={float(m),z.fresh?-1.f:float(lastRow[i]-1)};
   lastRow[i]=m+1;z.fresh=false;
   float*o=rowsNow+size_t(m++)*wideT*4;auto&P=z;if(rowFor[i].previous<0)stands_[i]=0;if(rowFor[i].previous<0||((i+turn_)&3)==0){float want=0;if(d>16&&!inRock(z.p.x,z.p.z)){want=clamp(seenGround(z.p.x,z.p.z)-ground(z.p.x,z.p.z),-6.f,6.f)*sm(16,26,d);}stands_[i]=rowFor[i].previous<0?want:mix(stands_[i],want,.6f);}const V3 onLand{0,stands_[i],0};for(int k=0;k<bonesN;k++){Q g=z.b[k].q;V3 t=z.b[k].p+onLand-anchor-g.turn(P.J[k]*z.tall);float*w=o+k*8;w[0]=g.x;w[1]=g.y;w[2]=g.z;w[3]=g.w;pair_(w+4,g,t);}
@@ -66,6 +71,9 @@ static int stageRows(){
  // A wide lens makes distant silhouettes smaller, never larger. Keep the
  // near levels and the view down a sight unchanged.
  float screenScale=photoHold?1.f:clamp(lensNow()/.568f,.9f,1.45f);
+ // The close-up zoom compensation above also magnifies the wide lens.
+ // Cancel it only for the last LOD during a crowded Balanced mission.
+ if(busy&&p.quality==1&&lensNow()>.568f&&pressure.detail)screenScale/=zoom;
  for(int i=0;i<m;i++){auto&k=pick[i];int who=zed[k.k].who;float d=k.d*zoom*(p.quality==0?1.5f:p.quality==1?1.12f:.9f);int l=d<(busy?4.f:5.5f)&&i<(busy?6:10)?0:d<(busy?11:17)&&i<(busy?18:60)?1:d*screenScale<farLimit?2:3;if(k.seen){sort_[0][who][l].push_back(k.k);trianglesDrawn+=(people[who].lod[l].ns+people[who].lod[l].nh)/3;}if(k.d<40)sort_[1][who][busy||l>2?3:2].push_back(k.k);if(k.d<27)sort_[2][who][busy?(d<7?2:3):(d<7?1:2)].push_back(k.k);if(k.d>16&&k.d<(busy?62:100))sort_[3][who][3].push_back(k.k);}
  order.clear();for(int q=0;q<4;q++)for(int w=0;w<castN;w++)for(int l=0;l<4;l++){auto&v=sort_[q][w][l];batch[q][w][l]={(int)order.size(),(int)v.size()};for(int i:v)order.push_back(rowFor[i]);}
  return m;
