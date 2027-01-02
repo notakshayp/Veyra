@@ -375,6 +375,9 @@ static bool linked;static id<CAMetalDrawable> given;
 static double readAt=0,dueAt=0; // when this frame looked at the mouse and keys, and when it will be seen
 static std::atomic<float> glassMs{0}; // from input to screen, as it really turned out
 static void(*onGlass)(double,double);
+// Display link targets can stay 16.7 ms apart even when the compositor
+// drops a drawable. Publish only the most recent actual presentation.
+static std::atomic<double> presentedAt{0};
 }
 @interface VeyraLayer:CAMetalLayer
 @end
@@ -382,7 +385,10 @@ static void(*onGlass)(double,double);
 -(id<CAMetalDrawable>)nextDrawable{
  id<CAMetalDrawable> d=gpu::given?:gpu::linked?nil:[super nextDrawable];gpu::given=nil;if(!d)return d;
  double t=gpu::readAt;
- [d addPresentedHandler:^(id<MTLDrawable> q){double at=q.presentedTime;if(at<=0||t<=0)return;gpu::glassMs=float((at-t)*1000);if(gpu::onGlass)gpu::onGlass(at,at-t);}];return d;
+ [d addPresentedHandler:^(id<MTLDrawable> q){double at=q.presentedTime;if(at<=0||t<=0)return;
+  double prev=gpu::presentedAt.load();
+  while(at>prev&&!gpu::presentedAt.compare_exchange_weak(prev,at)){}
+  gpu::glassMs=float((at-t)*1000);if(gpu::onGlass)gpu::onGlass(at,at-t);}];return d;
 }
 @end
 namespace gpu{

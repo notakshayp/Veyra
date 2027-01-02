@@ -2,6 +2,7 @@
 // Uploads and draws what cover.h grows. Texture unit 48 holds the painted
 // plant atlas. Included by render.h after its shared drawing functions.
 namespace cover{
+static float bound[All];
 static U vao[All],vbo[All],ebo[All],ibo[All],atlasT;
 static float seenX=1e5f,seenZ=1e5f,seenYaw=1e5f,seenPitch=1e5f;static int seenLevel=-1;
 static U build(const char* frag,bool later=false){U p=program(cover_vert,(std::string(later?"#define DEFER\n":"")+frag).c_str());glUniform1i(glGetUniformLocation(p,"coverTex"),48);return p;}
@@ -12,6 +13,10 @@ static void init(){
  programs[3]=build(blade_frag,true);programs[4]=build(cover_frag,true);programs[5]=build(stone_frag,true);
  glGenVertexArrays(All,vao);glGenBuffers(All,vbo);glGenBuffers(All,ebo);glGenBuffers(All,ibo);
  for(int m=0;m<All;m++){
+  for(int j=0;j<models[m].nv;j++){
+   auto& v=models[m].v[j];
+   bound[m]=mx(bound[m],sqrtf(v.x*v.x+v.y*v.y+v.z*v.z));
+  }
   glBindVertexArray(vao[m]);glBindBuffer(GL_ARRAY_BUFFER,vbo[m]);glBufferData(GL_ARRAY_BUFFER,models[m].nv*sizeof(Vertex),models[m].v,GL_STATIC_DRAW);
   for(int i=0;i<3;i++){glEnableVertexAttribArray(i);glVertexAttribPointer(i,i==2?2:3,GL_FLOAT,0,32,(void*)(long long)(12*i));}
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ebo[m]);glBufferData(GL_ELEMENT_ARRAY_BUFFER,models[m].ni*2,models[m].ix,GL_STATIC_DRAW);
@@ -64,13 +69,9 @@ static bool blades(int m){return m==Blade||m==BladeLow||m==BladeMid||m==BladeFar
 static int visible[All];
 static void uploadBlades(){
  auto& p=player;
- float a=cosf(p.yaw),b=sinf(p.yaw),vf=lensNow()*1.02f;
- // Project the rolled frustum's four corners onto the ground. If any
- // ray points behind us, keep the entire gather as before.
- float wide=vf*width/height,cr=absf(cosf(viewRoll)),sr=absf(sinf(viewRoll));
- float depth=cosf(p.pitch)-absf(sinf(p.pitch))*(vf*cr+wide*sr);
- bool wedge=depth>.03f&&rotorWash[3]<=.002f&&p.wind>=0&&p.wind<=1.f;
- float hf=(wide*cr+vf*sr)/mx(.03f,depth),edge=len(1,hf);
+ float vf=lensNow()*1.02f;
+ auto view=ViewWedge::camera(p.yaw,p.pitch,viewRoll,vf,float(width)/height);
+ bool wedge=view.slope>=0&&rotorWash[3]<=.002f&&p.wind>=0&&p.wind<=1.f;
  float pixel=1.1f*vf/mx(1,rh);
  static std::vector<Instance> inView;
  for(int m:{Blade,BladeLow,BladeMid,BladeFar}){
@@ -92,8 +93,7 @@ static void uploadBlades(){
     // A stalk is at most 1.87 s tall. Allow wind, arch and broken tips,
     // plus .85 times its height for each step that could push the root.
     float r=.39f+v.s*(8.4f+1.65f*touches)+pixel*v.ao;
-    float ahead=b*x-a*z;
-    if(ahead < -r||absf(a*x+b*z)>ahead*hf+edge*r)continue;
+    if(!view.intersects(x,z,r))continue;
    }
    inView.push_back(v);
    // The sign of the reach in the upload flags untouched clumps only.
@@ -111,17 +111,67 @@ static void update(){
   seenX=p.x;seenZ=p.z;seenYaw=p.yaw;seenPitch=p.pitch;
   gather(float(width)/height);
   surf::rocks();
-  for(int m=0;m<All;m++)if(held[m]&&!blades(m)){glBindBuffer(GL_ARRAY_BUFFER,ibo[m]);glBufferData(GL_ARRAY_BUFFER,held[m]*sizeof(Instance),bucket[m],GL_DYNAMIC_DRAW);}
  }
  sowAhead();footsteps();uploadBlades();
+}
+// Gather includes extra tiles for future turns and for objects casting
+// across the view. Submit only instances that can reach this particular
+// target. The horizontal tests do not depend on terrain height.
+struct Footprint {
+ bool shadow=passId==2,lamp=shadow&&cascadeId==3;
+ float limit=lamp?light::lampShadowRadius():1e10f;
+ float ax=0,az=0;
+ ViewWedge view;
+ Footprint():view(lamp?ViewWedge::lamp(light::beam):cameraWedge(int(passId))){
+  if(shadow&&!lamp){
+   float inv=1.f/mx(.0001f,len(light::sunDir[0],light::sunDir[2]));
+   ax=light::sunDir[2]*inv;az=-light::sunDir[0]*inv;
+  }
+ }
+ bool contains(const Instance& v,int m)const{
+  float dx=v.x-player.x,dz=v.z-player.z;
+  // Same reach and shadow cutoffs as cover.vert, before vertex expansion.
+  float reach=absf(v.ao)+.01f;
+  if(shadow)reach=mn(reach,cascadeId==0?44.01f:150.01f);
+  if(dx*dx+dz*dz>reach*reach)return false;
+  int kind=actsAs(m);
+  // Flower heads turn towards the viewer. Wind and wash can also carry
+  // flexible stems outside their rest bounds.
+  if(kind==Sprig||(kind<Stick&&(rotorWash[3]>.002f||player.wind>1||player.wind<0)))return true;
+  float size=absf(v.s);
+  float r=.08f+1.2f*bound[m]*size; // tilt, variation and kelp
+  if(kind==Litter)r=1.6f; // 25 cm terrain lattice
+  else if(kind==Tuft)r=.1f+10*size;
+  else if(kind<Stick)r=.1f+6*size;
+  if(!shadow)return view.intersects(dx,dz,r);
+  if(!lamp){
+   auto* box=light::box[cascadeId];
+   return absf(ax*v.x+az*v.z-box[0])<=box[3]+r;
+  }
+  float x=v.x-light::emitter[0],z=v.z-light::emitter[2];
+  return x*x+z*z<=sq(limit+r)&&view.intersects(x,z,r);
+ }
+};
+static int uploadCover(int m,const Footprint& view){
+ static std::vector<Instance> compact;
+ compact.clear();
+ for(int i=0;i<held[m];i++){
+  auto& v=bucket[m][i];
+  if(view.contains(v,m))compact.push_back(v);
+ }
+ if(!compact.empty()){
+  glBindBuffer(GL_ARRAY_BUFFER,ibo[m]);
+  glBufferData(GL_ARRAY_BUFFER,compact.size()*sizeof(Instance),compact.data(),GL_DYNAMIC_DRAW);
+ }
+ return int(compact.size());
 }
 #ifdef COUNTING
 static size_t drawnTris[2][All];
 #endif
 static void batch(int program,int from,int to){
- bool ready=false;
+ Footprint view;bool ready=false;
  for(int m=from;m<=to;m++)if(held[m]){
-  int count=blades(m)?visible[m]:held[m];if(!count)continue;
+  int count=blades(m)?visible[m]:uploadCover(m,view);if(!count)continue;
   if(comicWanted>0&&(m<=BladeLow||m==BladeMid||m==BladeFar||m==Litter))continue; // nobody draws every blade
 #ifdef COUNTING
   const char* skip=trial::skip;if(skip&&(((m==Fern||m==FernFar)&&strchr(skip,'f'))||((m<=BladeLow||m==BladeMid||m==BladeFar)&&strchr(skip,'b'))||(m==Tuft&&strchr(skip,'t'))||(m==Litter&&strchr(skip,'l'))||((m==Dome||m==DomeFar||m==Shrub||m==Sprig)&&strchr(skip,'d'))||(m>=Stick&&m<Meshes&&strchr(skip,'s'))))continue;

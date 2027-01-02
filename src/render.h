@@ -9,6 +9,7 @@
 #endif
 #include "cover.h"
 #include "pressure.h"
+#include "footprint.h"
 #include "../build/packed.h"
 #include "../assets/widths.h"
 static float extremeScale(int w,int h){return mn(1.f,sqrtf((3840.f*2160.f)/(float(w)*h)));}
@@ -147,17 +148,20 @@ static void terrainRun(std::vector<GLsizei>& counts,std::vector<const void*>& st
   counts.back()+=q.count;
  else{starts.push_back((const void*)at);counts.push_back(q.count);}
 }
+static ViewWedge cameraWedge(int pass){
+ float v=pass!=1?lensNow():surf::view[3]>.5f?1.25f:lensNow()*1.14f;
+ return ViewWedge::camera(player.yaw,player.pitch,viewRoll,v*1.04f,float(width)/height);
+}
 // The part of the land a camera at the walker can see, near blocks first.
 static void drawLand(int pass){
  glBindVertexArray(landVA);
  static std::vector<GLsizei> holedN;static std::vector<const void*> holedAt;holedN.clear();holedAt.clear();
- auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=absf(sin(p.pitch)),vf=lensNow()*(pass==1?1.14f:1.f)*1.04f,hf=vf*width/height;if(viewRoll!=0)vf=hf=len(vf,hf);
+ auto&p=player;auto cone=cameraWedge(pass);
  drawN.clear();drawAt.clear();
  for(auto&q:blocks_){
   float s=.25f*(1<<q.level),ax=fl(p.x/s)*s-p.x,az=fl(p.z/s)*s-p.z,cx=ax+.5f*(q.x0+q.x1)*s,cz=az+.5f*(q.z0+q.z1)*s,r=23.f*s+2;
-  // Steep looks see the ground all round, so widen the wedge with pitch.
-  float F=b*cx-a*cz,S=absf(a*cx+b*cz),up=1300.f*f/mx(.2f,e);
-  if(len(cx,cz)>r+60&&(F<-r-(f>.5f?up:0)||S>mx(0,F)*hf/mx(.35f,e-f*vf)+r*(1+hf)))continue;
+  // Include the outer row of vertices morphed by land.vert.
+  if(!cone.intersects(cx,cz,r+1.5f*s))continue;
   if(surf::view[3]<.5f&&highest(p.x+ax+q.x0*s-s,p.z+az+q.z0*s-s,p.x+ax+q.x1*s+s,p.z+az+q.z1*s+s)<(pass==1?mirrorHeight-1.5f:-14.f))continue;
   bool holed=overCave(p.x+ax+(q.x0-2)*s,p.z+az+(q.z0-2)*s,p.x+ax+(q.x1+2)*s,p.z+az+(q.z1+2)*s);
   terrainRun(holed?holedN:drawN,holed?holedAt:drawAt,q);
@@ -237,6 +241,7 @@ static void shadowLand(float r){
  use(overCave(player.x-r,player.z-r,player.x+r,player.z+r)?land:landSolid);
  const bool lamp=cascadeId==3;
  const float lampRadius=lamp?light::lampShadowRadius():0;
+ auto cone=ViewWedge::lamp(light::beam);
  // The horizontal axis of shpos is independent of the height field.
  const float *l=light::sunDir,*box=light::box[0];
  float inv=1.f/mx(.0001f,len(l[2],l[0])),ax=l[2]*inv,az=-l[0]*inv;
@@ -252,6 +257,7 @@ static void shadowLand(float r){
    // Retain the extra two metres for the brow offset and shadow filter.
    float dx=mx(0,absf(x-player.x)-halfX),dz=mx(0,absf(z-player.z)-halfZ);
    if(dx*dx+dz*dz>lampRadius*lampRadius)continue;
+   if(!cone.intersects(x-light::emitter[0],z-light::emitter[2],len(halfX,halfZ)))continue;
   }else if(absf(ax*x+az*z-box[0])>box[3]+absf(ax)*halfX+absf(az)*halfZ)continue;
   terrainRun(drawN,drawAt,q);
  }
@@ -278,11 +284,19 @@ void uploadWorld(){
 // water looks it up through the camera that drew it.
 static float seen_[10];static bool mirrorDrawn;
 static void rememberMirror(){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);float v[10]={b*e,f,-a*e,a,0,b,-b*f,e,a*f,lensNow()};rolled(v+3,v+6);memcpy(seen_,v,sizeof v);}
+// In a rainstorm surface ripples already blur the reflection. Reproject
+// through the stored camera for one more frame only while the lens and
+// viewing direction are steady. Keep the live weapon light independent.
+static bool wetNight(){
+ return player.quality==1&&worn()&&easeTop<1&&!photoHold&&player.rain>.5f
+        &&light::lampDay()>.95f&&lampGlow>.003f;
+}
 static bool mirrorDue(){
- static U cameTo=~0u;static float level_=-9;static int wide=0,tall=0;static bool last=false;auto&p=player;
+ static U cameTo=~0u;static float level_=-9;static int wide=0,tall=0;static int age=2;auto&p=player;
  float dot_=seen_[0]*sin(p.yaw)*cos(p.pitch)+seen_[1]*sin(p.pitch)-seen_[2]*cos(p.yaw)*cos(p.pitch);
- bool must=!last||cameTo!=cameraArrival||level_!=mirrorHeight||wide!=mw||tall!=mh||surf::view[3]>.5f||surf::mirrorFresh<.99f||seen_[9]!=lensNow()||dot_<.9985f||photoHold;
- cameTo=cameraArrival;level_=mirrorHeight;wide=mw;tall=mh;last=must;return must;
+ bool reuse=wetNight()&&dot_>.999f&&absf(seen_[9]-lensNow())<.002f;
+ bool must=age>=(reuse?2:1)||cameTo!=cameraArrival||level_!=mirrorHeight||wide!=mw||tall!=mh||surf::view[3]>.5f||surf::mirrorFresh<.99f||(!reuse&&seen_[9]!=lensNow())||dot_<.9985f||photoHold;
+ cameTo=cameraArrival;level_=mirrorHeight;wide=mw;tall=mh;age=must?0:age+1;return must;
 }
 static void armedUniforms(U);
 void use(U id){
@@ -399,7 +413,9 @@ void sunShadows(){
  // Under sustained load, stagger updates instead of drawing two sun
  // tiles on the same frame. The weapon light still tracks every frame.
  static const int turn[]={0,1,0,2},stagger[]={0,1,-1,0,2,-1};
- bool busy=pressure.shadows&&player.quality==1&&easeTop<1&&!photoHold&&worn();
+ // In a torch-lit storm start staggering the much dimmer moonlight
+ // before the GPU saturates. The close tile gets every third frame.
+ bool busy=wetNight()||(pressure.shadows&&player.quality==1&&easeTop<1&&!photoHold&&worn());
  int tile=busy?stagger[light::frame%6]:turn[light::frame&3];
  for(int c=0;c<light::cascades;c++){
   if(!light::fresh&&!light::remap&&tile!=c&&!(c==0&&!busy&&armed::man::casts()))continue;
@@ -518,8 +534,17 @@ auto&p=player;
  // wasted, so the camcorder look pays for itself.
  const bool taped=p.grade==7;
  // Leave the full-resolution UI and still photography alone.
+ static DisplayBudget budget;
+#ifdef VEYRA_RAKT
+ budget.observe(gpu::presentedAt.load(),gpu::gpuMs,eases&&ease<=.68f&&easeTop<1&&p.quality==1&&worn()&&
+                !photoHold&&!photo&&!menu&&!showMap&&!worldBusy);
+#endif
  bool lean=baseM1&&easeTop<1&&!photoHold&&p.quality==1;
- float scale=mn(1.f,(lean&&!spatial?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
+ // When the ordinary controller has bottomed out, reuse the M1 scene
+ // scale only after the compact resolve has also missed deadlines.
+ bool relief=budget.level>0;
+ bool smallWorld=lean||(relief&&budget.level==2);
+ float scale=mn(1.f,(smallWorld&&!spatial?.88f:1.f)*(taped?.80f:1.f)*ease*(p.quality==0?1020.f:p.quality==1?1240.f:1480.f)*(worn()?1.10f*cam::dial[cam::Detail]:1.f)*(comicWanted>0?.80f:1.f)/width); // flat paint needs fewer pixels
  // Limit allocation on large Retina displays by area, keeping the aspect ratio.
  if(extreme)scale=extremeScale(width,height);
  if(photoHold)scale=1; // a still is drawn at the window's own resolution
@@ -550,6 +575,7 @@ auto&p=player;
  if(!spatial||!lean||ease>=.80f)compact=false;
  else if(ease<.68f)compact=true;
  if(spatial)os=float(compact?1216:spatialWidth(p.quality))/width;
+ if(relief)os=mn(os,1216.f/width);
  int outW=mx(w,int(width*os)),outH=outW==w?h:int(height*os);
  int mirrorW=p.quality==0?w/4:mn(w/2,extreme?1280:720),mirrorH=mx(1,mirrorW*h/w);
  bool sceneChanged=rw!=w||rh!=h,resolveChanged=ow!=outW||oh!=outH;

@@ -30,3 +30,28 @@ struct FramePressure {
 #endif
 };
 static FramePressure pressure;
+
+// The Balanced bodycam has two more existing working sizes available
+// when the GPU cannot maintain the display cadence. Count actual frame
+// gaps, ignoring startup, menus and sleeps. A slow queue alone is normal.
+struct DisplayBudget {
+ double previous=0;
+ unsigned frames=0,late=0,spare=0,level=0;
+ float work=0;
+ void observe(double at,float gpuMs,bool active){
+  if(!active){*this=DisplayBudget();return;}
+  if(at<=previous)return;
+  double dt=at-previous;previous=at;
+  if(dt>.1){frames=late=spare=0;work=0;return;}
+  late+=dt>.021;work+=gpuMs;
+  if(++frames<30)return;
+  if(late>=2&&work>frames*16.f){
+   if(level<2)++level;
+   spare=0;
+  }else if(!late&&work<frames*14.f){
+   // Twelve clean seconds before spending the saved time again.
+   if(level&&++spare>=24){--level;spare=0;}
+  }else spare=0;
+  frames=late=0;work=0;
+ }
+};
