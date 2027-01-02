@@ -6,7 +6,7 @@ uniform float shutter,compensation;uniform vec4 rake[3];
 uniform vec4 archive;
 uniform vec4 dream; // x: the island is showing something, y: out of breath, z: running, w: seconds
 uniform vec4 strapDelta;
-uniform vec4 portLens; // x: housing, y: autofocus travel
+uniform vec4 portLens; // x: housing, y: autofocus travel, z: ultra-wide blend
 uniform vec4 body;  // the camera on the chest. x: roll, y z: how far it has shifted, w: worn at all
 uniform vec4 bent;    // xyz: the curve of the lens from the middle outwards, w: soft edges
 uniform vec4 lensIs;  // x: flare, y: colour fringes, z: dark corners, w: how far the body leans in
@@ -128,10 +128,19 @@ void main(){
  vec2 p=field?.5+ray*(.929+.07*r2):wide?.5+ray*vec2(.952+.19*ray.x*ray.x,.966+.10*ray.x*ray.x):uv;
  if(chest){ // Apply the radial map around the optical axis before strap travel.
   float cr=cos(body.x),sr=sin(body.x);vec2 q=mat2(cr,sr,-sr,cr)*plane;
-  q*=bent.x+bent.y*r2+bent.z*r2*r2;
+  // Same map as bodyProjection(). Resolve the wider rays in the existing
+  // post pass, including the gun, before applying the strap transform.
+  float radial=bent.x+bent.y*r2+bent.z*r2*r2;
+  q*=mix(radial,mix(.76,.94,smoothstep(.15,.79,r2)),portLens.z);
   q+=body.yz;
   q.x+=smoothstep(.025,.65,r2)*(ray.y*jelly.x+.0030*jelly.y*sin(uv.y*31.+glass.w*140.));
-  q*=1.-lensIs.w;p=.5+q/vec2(aspect,1.);p=clamp(p,.0015,.9985);
+  q*=1.-lensIs.w;
+  vec2 sensorUV=q/vec2(aspect,1.);
+  // Stretch just the last strip during fast rolls instead of repeating
+  // the final texel in a band. Unit slope where it meets the flat region.
+  vec2 excess=max(abs(sensorUV)-.47,vec2(0.));
+  sensorUV-=sign(sensorUV)*excess*excess/(.028+excess)*portLens.z;
+  p=clamp(.5+sensorUV,.0015,.9985);
  }
  if(mount.z>.5){
   float cr=cos(body.x),sr=sin(body.x);
@@ -222,7 +231,7 @@ void main(){
   c=mix(c,textureLod(sceneTex,p,1.7+1.1*f).rgb,.78*f);
  }
  if(chest){ // good glass, but very wide: a thread of colour and a little softness, and only at the rim
-  float k=r2*r2*lensIs.y*(1.+.53*portLens.x);vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
+  float k=r2*r2*lensIs.y*(1.+.53*portLens.x+portLens.z*.85);vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
   if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));

@@ -21,13 +21,26 @@ static void bend(float&a,float&b,float&c){
  // term carries most of the bend, with unit scale at the corners.
  b=.048f*k;c=.131f*k;a=1-b-c;
 }
-static float camLens(){
+// Open the sides of the body lens while keeping the original sight calibration.
+// The middle stays rectilinear. The shoulder of the curve rolls off before
+// the corners, leaving a little sensor margin for roll and strap travel.
+static float wideOpen(){
+ return sm(125.f,140.f,cam::dial[cam::Fov])*(1-views::iron);
+}
+static float wideMap(float r2){
+ return mix(.76f,.94f,sm(.15f,.79f,r2)); // mirrored in finish.frag
+}
+static float bodyProjection(float r){
  float a,b,c;bend(a,b,c);
- float r=float(width)/height,d=r*r/(1+r*r);
+ float d=r*r/(1+r*r),radial=a+b*d+c*d*d;
  float bonus=views::port()?5.f:0.f;
  float field=mn(125.f,cam::dial[cam::Fov]+bonus*(1-views::iron));
- return clamp(tanf(field*PI/360)/(r*(a+b*d+c*d*d)),.35f,1.30f);
+ float original=clamp(tanf(field*PI/360)/(r*radial),.35f,1.30f);
+ if(cam::dial[cam::Fov]<=125.f)return original;
+ float tangent=mix(original*r*radial,tanf(cam::dial[cam::Fov]*PI/360),1-views::iron);
+ return mn(2.35f,tangent/(r*mix(radial,wideMap(d),wideOpen())));
 }
+static float camLens(){return bodyProjection(float(width)/height);}
 static float lensNow(){return photoLens>0?photoLens:raid::droneOn?raid::droneLens:aimZoom*(worn()&&!keys['Z']?camLens():keys['Z']?.244f:views::active()?views::lens(float(width)/height):player.grade==5?.684f:player.grade==9?.640f:player.grade==8?.535f:.568f);}
 namespace optic{
  static U shader,shots[3],frames[3];static int w[3],h[3],stills;

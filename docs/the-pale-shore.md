@@ -1,12 +1,12 @@
 # Veyra · The Pale Shore
 
-## Playing 0.67.0
+## Playing 0.68.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
 You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. New players start in daylight with the body camera on. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
-Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
+The body camera opens to 140° across the middle of the picture and narrows when you aim. Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 

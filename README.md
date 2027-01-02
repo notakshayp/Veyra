@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.67.0
+## Play · 0.68.0
 
-[Release notes](docs/releases/0.67.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.68.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -48,7 +48,7 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 
 To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
 
-Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
+The body camera opens to 140° across the middle of the picture and narrows when you aim. Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
 
 The first power-up offer always includes Piercing, Ricochet or Double Tap. Every fourth choice adds another 12% to base shot damage, up to 36% at twelve choices.
 

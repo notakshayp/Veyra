@@ -106,7 +106,7 @@ static void lens(U post,bool cut){ // everything the last pass has to know about
  const bool rig=views::active()&&!on;
  b_.focus.update(mn(opticalDT,.1f),len(vx,vz),b_.spin,views::port()&&!cut&&
     !armed::raid_soft()&&horde::dreamNow[3]>0&&armed::on&&dial[Sway]>.01f);
- u4("portLens",views::port()?1.f:0.f,b_.focus.value*mn(1,loose()),0,0);
+ u4("portLens",views::port()?1.f:0.f,b_.focus.value*mn(1,loose()),on?wideOpen():0.f,0);
  u4("mount",rig?views::curve():0,rig?views::rig().soft:0,rig?1.f:0,rig?views::rig().motion:0);
  // The world reprojection knows the eye rotation, but the sensor also
  // travels relative to the eye. Integrate its own travel into that shutter.

@@ -143,8 +143,25 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  expect(ok,"all body camera presets round trip and preserve movement");
  cam::resetDials();
  expect(cam::lookNow()==cam::defaultLook && cam::dial[cam::Sway]==1.2f &&
-  cam::dial[cam::Free]==1.7f && cam::dial[cam::Weight]==2 && cam::dial[cam::Fov]==125,
-  "camera reset restores the 125 degree lens and all three handling dials");
+  cam::dial[cam::Free]==1.7f && cam::dial[cam::Weight]==2 && cam::dial[cam::Fov]==140,
+  "camera reset restores the 140 degree lens and all three handling dials");
+ {
+  float iron=views::iron;int mount=views::selected;bool active=views::engaged;
+  views::selected=views::defaultMount;views::engaged=true;
+  bool wide=true,sighted=true,continuous=true;
+  for(float r:{4.f/3,1.6f,16.f/9,21.f/9}){
+   views::iron=0;float d=r*r/(1+r*r);
+   wide&=absf(atanf(bodyProjection(r)*r*wideMap(d))*360/PI-140)<.01f;
+   float last=0;
+   for(int j=0;j<=100;j++){float x=j*.01f,y=x*wideMap(x*x);continuous&=j==0||y>last;last=y;}
+   views::iron=1;float zoom=bodyProjection(r);
+   cam::dial[cam::Fov]=125;sighted&=absf(zoom-bodyProjection(r))<.0001f;
+   cam::dial[cam::Fov]=140;
+  }
+  expect(wide&&continuous,"140 degree body camera opens smoothly from 4:3 to 21:9");
+  expect(sighted,"aiming restores the previous sight projection");
+  views::iron=iron;views::selected=mount;views::engaged=active;
+ }
  memcpy(cam::dial,saved,sizeof saved);
  int overlay=cam::overlay;cam::overlay=cam::Footage;
  cycle(RowOverlay,-1);bool off=cam::overlay==cam::Off;

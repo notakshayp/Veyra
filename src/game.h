@@ -195,7 +195,16 @@ static void writeChoices(){
 // How the body camera is set up, apart from the rest: one number for each part.
 static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".lens").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
 static void readDials(){cam::resetDials();if(!savePath||!*savePath)return;
- if(FILE*f=fopen((std::string(savePath)+".lens").c_str(),"rb")){float v[cam::Dials];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<cam::Dials;i++)if(v[i]>=cam::knob[i].lo-.001f&&v[i]<=cam::knob[i].hi+.001f)cam::dial[i]=v[i];fclose(f);return;}
+ if(FILE*f=fopen((std::string(savePath)+".lens").c_str(),"rb")){
+  float v[cam::Dials];
+  if(fread(v,sizeof v,1,f)!=1){fclose(f);return;}
+  for(int i=0;i<cam::Dials;i++)if(v[i]>=cam::knob[i].lo-.001f&&v[i]<=cam::knob[i].hi+.001f)cam::dial[i]=v[i];
+  // Upgrade only the stock 0.66/0.67 optics. The first three handling dials
+  // belong to the player and may differ from the factory values.
+  bool stock=v[cam::Fov]==125.f;
+  for(int i=cam::Fov+1;i<cam::Dials&&stock;i++)stock=v[i]==cam::look_[cam::defaultLook][i];
+  if(stock)cam::dial[cam::Fov]=cam::look_[cam::defaultLook][cam::Fov];
+  fclose(f);return;}
  // Set in 0.41: how it moves is kept, how it looked is not.
  if(FILE*f=fopen((std::string(savePath)+".camera").c_str(),"rb")){float v[4];if(fread(v,sizeof v,1,f)==1)for(int i=0;i<3;i++)if(v[i+1]>=0&&v[i+1]<=2)cam::dial[i]=v[i+1];fclose(f);}}
 static void(*toClipboard)(const char*)=nullptr; // belongs to the platform

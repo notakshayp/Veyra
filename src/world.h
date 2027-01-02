@@ -44,7 +44,7 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.67.0"
+#define VEYRA_VERSION "0.68.0"
 static bool denoise=true;
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
@@ -57,14 +57,14 @@ enum Dial{Sway,Free,Weight, Fov,Curve,Flare,Glow,Fringe,Rim,Soft,Grease, Detail,
 enum Unit{Percent,Degrees,Stops,Speed,Kelvin};
 struct Knob{const char*name;float lo,hi,step;Unit unit;};
 static const Knob knob[Dials]={{"Body movement",0,2,.1f,Percent},{"Free aim",0,2,.1f,Percent},{"Weapon weight",0,2,.1f,Percent},
- {"Field of view",80,125,1,Degrees},{"Fisheye",0,2,.05f,Percent},{"Lens flare",0,2,.1f,Percent},{"Glow",0,2,.1f,Percent},{"Colour fringes",0,2,.1f,Percent},{"Dark corners",0,2,.1f,Percent},{"Soft edges",0,2,.1f,Percent},{"Dirt on the glass",0,2,.1f,Percent},
+ {"Field of view",80,140,1,Degrees},{"Fisheye",0,2,.05f,Percent},{"Lens flare",0,2,.1f,Percent},{"Glow",0,2,.1f,Percent},{"Colour fringes",0,2,.1f,Percent},{"Dark corners",0,2,.1f,Percent},{"Soft edges",0,2,.1f,Percent},{"Dirt on the glass",0,2,.1f,Percent},
  {"Resolution",.7f,1.4f,.05f,Percent},{"Sharpness",0,2,.1f,Percent},{"Exposure",-2,2,.1f,Stops},{"Slow auto exposure",0,2,.1f,Percent},{"Shutter speed",0,8,1,Speed},{"Film grain",0,2,.1f,Percent},{"Contrast",.5f,1.5f,.05f,Percent},{"Colour",0,2,.05f,Percent},{"White balance",3500,9500,100,Kelvin},{"Signal glitches",0,2,.1f,Percent},{"Static and blocks",0,2,.1f,Percent}};
 static const int speeds[9]={30,48,60,90,125,180,250,500,1000};
 constexpr int Looks=8, defaultLook=7;
 enum Overlay {Footage,Classic,Off,OverlayCount};
 static int overlay=Footage;
 static const char*const overlayName[OverlayCount]={"Footage","Classic","Off"};
-static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","Sprint 60","Clean","Cinema","Raw body camera","Veyra 125","Your own"};
+static const char*const lookName[Looks+1]={"4K stream","Patrol","Night shift","Sprint 60","Clean","Cinema","Raw body camera","Ultra-wide 140","Your own"};
 // The first three belong to the body and are left alone by a change of look.
 static constexpr float look_[Looks][Dials]={
  {1,1,1, 96,1,1,1,1,1,1,1, 1,1,.3f,1,4,2,1,1,6500,1.3f,.3f}, // as the owner set it, 31 December 2026
@@ -75,7 +75,7 @@ static constexpr float look_[Looks][Dials]={
  {1,1,1, 96,.4f,.4f,.5f,0,.3f,0,0, 1.05f,1,0,.5f,6,0,1,1,6500,0,0},
  {1,1,1, 95,.3f,1.8f,1.6f,.6f,1.3f,.8f,.4f, 1,.8f,0,.8f,1,1.4f,1.1f,.95f,6100,0,0},
  {1,1,1, 112,1.6f,.7f,1.6f,2,2,2,2, .85f,1.6f,.2f,2,2,2,1.05f,.6f,6800,2,1},
- {1.2f,1.7f,2, 125,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0}};
+ {1.2f,1.7f,2, 140,.90f,.6f,.7f,.4f,.8f,.4f,.5f, .95f,.8f,0,.9f,4,.8f,1.05f,.90f,6300,.3f,0}};
 static float dial[Dials];
 static void resetDials(){for(int i=0;i<Dials;i++)dial[i]=look_[defaultLook][i];}
 static const bool initialized=[](){resetDials();return true;}();

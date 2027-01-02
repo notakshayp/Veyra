@@ -83,9 +83,9 @@ vec3 solar(){return mix(vec3(1.,.38,.16),vec3(1.,.902,.743),smoothstep(.035,.64,
 // lightVec can change hemisphere without throwing a second shadow.
 vec3 keyLight(){
  float moon=smoothstep(.065,.23,-sun.y)*(1.-.79*clouds*clouds);
- return solar()+vec3(.094,.126,.175)*moon;
+ return solar()+vec3(.081,.111,.156)*moon;
 }
-vec3 ambient(){return mix(vec3(.038,.052,.079),mix(vec3(.245,.321,.454),vec3(.435,.51,.609),clouds),daylight());}
+vec3 ambient(){return mix(vec3(.043,.059,.086),mix(vec3(.245,.321,.454),vec3(.435,.51,.609),clouds),daylight());}
 vec3 horizon(vec3 d){
  float day=daylight(),setting=1.-smoothstep(.0,.29,abs(sun.y));
  float r=pow(sat(dot(d,sun)*.5+.5),4.);
@@ -97,7 +97,7 @@ vec3 horizon(vec3 d){
 // A narrow reflector and a much shorter flood. Distances are in metres.
 // Surfaces and particles share this profile, including the reflected pass.
 const float lampLimit=38.;
-const vec3 torchTint=vec3(1.,.945,.845);
+const vec3 torchTint=vec3(.995,.972,.946);
 float throwMetres(){
  float weatherLoss=max(.55*foggy,.36*rain);
  return mix(lampLimit*(1.-weatherLoss),8.,step(.5,dive.w));
@@ -123,9 +123,13 @@ float lampSees(vec3 p){
 #endif
 }
 float torchBeam(float c,float r){
- float focus=94.*smoothstep(.953,.997,c)*(1.-smoothstep(.47,1.,r));
- float flood=24.*smoothstep(.795,.972,c)*(1.-smoothstep(.21,.57,r));
- return focus+flood+5.*smoothstep(.54,.91,c)*(1.-smoothstep(.08,.28,r));
+ // A continuous reflector lobe with a broad, dim spill. Keep the distance
+ // throw without a hard white disc on near faces and wet grass.
+ float angle=max(0.,1.-c);
+ float core=1.+32.*angle,skirt=1.+6.5*angle;
+ float focus=mix(51.,88.,smoothstep(.10,.56,r))*(1.-smoothstep(.49,1.,r));
+ float spill=26.*(1.-smoothstep(.24,.65,r));
+ return (focus/(core*core)+spill/(skirt*skirt))*smoothstep(.55,.78,c);
 }
 vec3 torchOn(vec3 p,out vec3 l){
  l=torchAt.xyz-p;float d2=dot(l,l),reach=throwMetres();
@@ -134,8 +138,9 @@ vec3 torchOn(vec3 p,out vec3 l){
  float beam=torchBeam(dot(-l,torchDir),d/reach);
  float trans=exp(-d*(.006+.035*foggy+.017*rain+.12*dive.w));
  if(torchCast.x>.5&&pass<.5&&beam>.0001)trans*=lampSees(p);
-  // The reflector is a hand wide, so close surfaces are lit softly, not burnt.
- return torchTint*(torchAt.w*beam*trans*1.09/(d2+16.));
+ // Ease the close-range peak before it reaches the exposure meter. Keep
+ // the same falloff for terrain, people, droplets and the weapon.
+ return torchTint*(torchAt.w*beam*trans*1.05/(d2+36.));
 }
 // One flash of burning powder: position and strength. It reaches a few metres
 // and is gone in two frames, so it never lights the hillside.
