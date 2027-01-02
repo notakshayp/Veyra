@@ -121,7 +121,7 @@ static void tellLobby(){
  if(!link.live())return;double now=seconds();
  if(link.server){
   if(now<lobbyBeat)return;lobbyBeat=now+.2;
-  Gathering g{presentMask(),readyMask,Byte(countLeft>0?mx(1,countLeft*10):0),Byte(inMission||pending),rules::wanted};g.set.wild=wildWanted;
+  Gathering g{presentMask(),readyMask,Byte(countLeft>0?mx(1,countLeft*10):0),Byte(inMission||pending),rules::wanted};
   broadcast(Lobby,&g,sizeof g);
  }else if(!inMission&&!pending&&now>=voteBeat){voteBeat=now+.25;Byte v=readyMine;link.put(0,Ready,v);}
 }

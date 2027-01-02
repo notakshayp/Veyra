@@ -61,7 +61,7 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
    base(1);quick=true;raid::begin(7021);quick=false;raid::hush();memset(said,1,sizeof said);step();iris();settle_(30);save("camp-land");player.pitch=-.45f;settle_(12);save("camp-down");
    for(int w=0;w<armed::gunsN;w++){V3 p=raid::pegPose(w).p;printf("gun %d %s at %.2f %.2f %.2f, ground %.2f, %.1f m away, there %d\n",w,armed::guns[w].called,p.x,p.y,p.z,ground(p.x,p.z),size(p-armed::eyeAt()),int(armed::there(w)));}}
   if(n=="strap"){ // the camera and the hands in motion, and the glass against the light
-   gifts::wild=wildWanted=false;enter(0);cam::wanted=true;auto put_=[&](float x,float z,float yaw,float pitch,float hour){player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.hour=hour;lampOn=false;resetMotion();memset(keys,0,sizeof keys);cam::freeX=cam::freeY=0;for(int i=0;i<40;i++){g::self().hp=horde::health=100;player.hour=hour;player.yaw=yaw;player.pitch=pitch;step();}};
+   gifts::wild=false;enter(0);cam::wanted=true;auto put_=[&](float x,float z,float yaw,float pitch,float hour){player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.hour=hour;lampOn=false;resetMotion();memset(keys,0,sizeof keys);cam::freeX=cam::freeY=0;for(int i=0;i<40;i++){g::self().hp=horde::health=100;player.hour=hour;player.yaw=yaw;player.pitch=pitch;step();}};
    auto go_=[&](int f){for(int i=0;i<f;i++){g::self().hp=horde::health=100;g::self().pending=0;step();++frameNo;}};armed::curtain=false;
    put_(-355,1816.2f,-.06f,-.03f,17.35f);save("strap-still");{float sunYaw=0,best=-9;for(float y=-3.1f;y<3.1f;y+=.05f){float h=(17.6f-6)*PI/12;float d=sinf(y)*cosf(h)-cosf(y)*.62f*sinf(h);if(d>best)best=d,sunYaw=y;}player.cloud=.2f;put_(-355,1816.2f,sunYaw,.03f,17.6f);save("strap-sun");}
    put_(-355,1816.2f,-.06f,-.03f,16.f);keys['W']=true;go_(47);save("strap-walk");keys[16]=true;go_(64);save("strap-run-0");go_(9);save("strap-run-1");go_(9);save("strap-run-2");go_(9);save("strap-run-3");memset(keys,0,sizeof keys);go_(5);save("strap-stop");
@@ -75,7 +75,7 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
    }
   if(n=="worn"){ // the camera on the chest: landing, a fight, blood, rain, a bad link, and the sights
    auto still=[&](const char* w,int frames){for(int i=0;i<frames;i++){step();++frameNo;}save(w);};
-   gifts::wild=wildWanted=false;enter(0);cam::wanted=true;player.x=atCamp({0,0,1.2f}).x;player.z=atCamp({0,0,1.2f}).z;player.yaw=campYaw;player.pitch=-.03f;player.hour=17.35f;lampOn=false;resetMotion();armed::curtain=false;still("worn-land",60);
+   gifts::wild=false;enter(0);cam::wanted=true;player.x=atCamp({0,0,1.2f}).x;player.z=atCamp({0,0,1.2f}).z;player.yaw=campYaw;player.pitch=-.03f;player.hour=17.35f;lampOn=false;resetMotion();armed::curtain=false;still("worn-land",60);
    cam::wanted=false;still("worn-clear",30);cam::wanted=true;
    for(int k=0;k<11;k++){V3 p=ahead(k<4?2.6f+.5f*k:6.f+1.1f*k,(k%5-2)*1.15f);horde::dice.v=hash1(977+k*31);auto* z=raid::spawn(p.x,p.z);if(!z)continue;z->mind.mood=horde::Hunt;z->mind.since=0;z->mind.memory=99;z->mind.heard=me();z->hp=z->full=70;}
    auto hold_=[&]{g::self().hp=horde::health=100;g::self().pending=0;director.grab=0;for(auto& z:horde::zed)if(raid::lives(z))z.mind.since=0;};
@@ -86,7 +86,7 @@ if(const char* wanted=getenv("PROOF")){if(getenv("COMIC"))comicWanted=1;
    for(int i=0;i<50;i++){hold_();armed::wantAim=true;armed::stained=.0f;step();}save("worn-aim");armed::wantAim=false;
    player.hour=21.4f;lampOn=true;for(int i=0;i<50;i++){hold_();player.hour=21.4f;step();}save("worn-night");lampOn=false;}
   if(n=="anime"){ // the same scenes, as they are and as they could be drawn
-   for(int k=0;k<2;k++){comicWanted=k;std::string e=k?"-drawn":"-real";gifts::wild=wildWanted=false;enter(0);armed::curtain=false;player.x=-355;player.z=1816.2f;player.yaw=-.06f;player.pitch=-.03f;player.hour=16.f;resetMotion();for(int i=0;i<40;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-land"+e).c_str());
+   for(int k=0;k<2;k++){comicWanted=k;std::string e=k?"-drawn":"-real";gifts::wild=false;enter(0);armed::curtain=false;player.x=-355;player.z=1816.2f;player.yaw=-.06f;player.pitch=-.03f;player.hour=16.f;resetMotion();for(int i=0;i<40;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-land"+e).c_str());
     for(int i=0;i<4;i++)body(ahead(3.4f+1.3f*i,-1.7f+1.1f*i),i%3,i*5+2);for(int i=0;i<9;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-people"+e).c_str());
     armed::wantAim=true;for(int i=0;i<22;i++){horde::health=g::self().hp=100;step();++frameNo;}save(("anime-aim"+e).c_str());armed::wantAim=false;}comicWanted=0;}
   if(n=="menus"){ // every page of the menu, the three marks, and the icon's own mark on black

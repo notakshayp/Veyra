@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.66.0
+## Playing 0.66.1
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
@@ -52,7 +52,7 @@ The colour tells you how rare a mark is: white, green, blue, violet, and red for
 
 ### Six weapons, one inexhaustible supply
 
-Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. You carry every gun from the start, with the M4 in your hands: **1–5** select them (**6** is the flamethrower, once **Fire and lightning (trial)** is on), and **Q** swaps back. **E** also strikes or throws off a grab.
+Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. You carry every gun from the start, with the M4 in your hands: **1–5** select them, and **Q** swaps back. **E** also strikes or throws off a grab.
 
 | Weapon | How to use it | Wakes nearby groups | Can turn heads out to |
 | --- | --- | ---: | ---: |
@@ -62,7 +62,7 @@ Click to fire. Hold right click for the sights. Let the weapon settle and stand 
 | Pump shotgun | Wait for several attackers to close the gap | 94 m | 190 m |
 | SMG | Keep firing on the move while circling a pack | 45 m | 120 m |
 
-Those are the base hearing ranges. Fire, the flamethrower and the lightning powers are still being tried out: **Settings, Fire and lightning (trial)** turns them on from the next landing, and in a squad the host's setting counts for everyone. The **flamethrower** reaches twelve metres. Watch the needle on its side: hold the trigger too long and it shuts itself off until it has cooled.
+Those are the base hearing ranges.
 
 **Read the steel.** The small bronze rune on the receiver shapes belief into fresh ammunition. Its glow warms toward red as the magazine runs low. A pulse runs along the engraving as each reload finishes. There is no reserve to deplete and no ammunition pickup. Getting hurt dims the gold and weakens shots. Headshot kills, holding ground during a rush and winning a stand restore belief. Even at its lowest, belief still produces rounds.
 

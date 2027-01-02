@@ -21,10 +21,12 @@ constexpr Family familyOf(int id){return id>LastStand?Gun:Family(id/6);} // what
 enum Gate : unsigned char {Starter,Branch,Advanced};
 enum Group : unsigned char {Free,Elemental,Path,Armor,Specialty,Power,Response,Groups};
 constexpr unsigned of(int f){return 1u<<f;}
-// Everything that burns or carries a current is still being tried out. It stays
-// in the game behind one switch in Settings, off unless somebody wants it, and
-// in a squad the host's switch counts for all. See charged().
+// Keep the retired powers available to the offline test and capture tools only.
+#ifdef VEYRA_OFFLINE_ELEMENTS
 static bool wild=false;
+#else
+static constexpr bool wild=false;
+#endif
 constexpr bool charged(int k){return k==Inferno||k==Thunder||k==Hellgate||k==Static||k==Trailblazer||k==Thunderstep||k==Meteor||k==Judgement;}
 // needs: families of which one card must stand at rank II for an Advanced card.
 struct Card {
@@ -161,7 +163,7 @@ struct Deck{
   return false;
  }
  bool legal(int k,bool solo)const{
-  if(k<0||k>=Count||level>=maxPicks)return false;
+  if(k<0||k>=Count||level>=maxPicks||(!wild&&charged(k)))return false;
   int r=rank(k);if(r)return r<3;
   auto& c=cards[k];
   if(distinct()>=maxCards||shut(k)||(solo&&c.crew))return false;
@@ -171,7 +173,7 @@ struct Deck{
  }
  bool legalFusion(int f)const{
   return f>=0&&f<Fusions&&fusion==none&&level<maxPicks&&level+1>=fusionPick&&
-   rank(pairs[f].a)>=2&&rank(pairs[f].b)>=2;
+   (wild||(!charged(pairs[f].a)&&!charged(pairs[f].b)))&&rank(pairs[f].a)>=2&&rank(pairs[f].b)>=2;
  }
  bool allowed(int o,bool solo)const{return o>=Count?legalFusion(o-Count):legal(o,solo);}
  int partner(int k)const{ // the owned card this one could later be joined to
@@ -181,6 +183,7 @@ struct Deck{
  }
  bool sound()const{ // what may arrive over the wire
   if(level>maxPicks||pending>1||distinct()>maxCards||spent()!=level||progress>60000)return false;
+  if(!wild)for(int k=0;k<Count;k++)if(charged(k)&&has(k))return false;
   if(fusion!=none&&(fusion>=Fusions||rank(pairs[fusion].a)<2||rank(pairs[fusion].b)<2))return false;
   for(auto g=int(Elemental);g<Groups;g++){
    int n=0;for(int k=0;k<Count;k++)n+=has(k)&&cards[k].group==g;
@@ -221,7 +224,7 @@ struct Build:Deck{
   float w[Count],sum=0;
   for(int k=0;k<Count;k++){
    w[k]=0;
-   if((!wild&&charged(k))||!legal(k,alone)||!(families>>familyOf(k)&1))continue;
+   if(!legal(k,alone)||!(families>>familyOf(k)&1))continue;
    bool taken=false;for(int i=0;i<n;i++)taken|=used[i]==k;
    if(taken)continue;
    if(which==1&&!has(k))continue;                       // a rank to raise
@@ -260,7 +263,7 @@ struct Build:Deck{
    }else{
     // Every pair that is ready competes for real. One that was turned down
     // twice comes back every other hand instead of blocking a slot for good.
-    int ready[Fusions],m=0;for(int f=0;f<Fusions;f++)if(legalFusion(f)&&(wild||(!charged(pairs[f].a)&&!charged(pairs[f].b)))&&(declined[Count+f]<2||(serial&1)))ready[m++]=f;
+    int ready[Fusions],m=0;for(int f=0;f<Fusions;f++)if(legalFusion(f)&&(declined[Count+f]<2||(serial&1)))ready[m++]=f;
     for(int i=0;i<m&&n<2;i++){int j=i+roll()%(m-i);std::swap(ready[i],ready[j]);add(Count+ready[i]);}
     add(pull(hand,n,1));
     // Overdue means the partner itself, not a card on the way to one.
@@ -275,7 +278,7 @@ struct Build:Deck{
   }
   if(!n){pending=0;return false;}
   bool shown=false,possible=false;
-  for(int k=0;k<Count;k++)possible|=(wild||!charged(k))&&!has(k)&&legal(k,alone)&&partner(k)>=0;
+  for(int k=0;k<Count;k++)possible|=!has(k)&&legal(k,alone)&&partner(k)>=0;
   for(int i=0;i<n;i++)shown|=hand[i]<Count&&!has(hand[i])&&partner(hand[i])>=0;
   overdue=possible&&!shown?overdue+1:0;
   memcpy(option,hand,3);memcpy(lastHand,hand,3);++serial;pending=1;sinceOffer=0;

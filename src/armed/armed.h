@@ -32,7 +32,7 @@ static Gun guns[gunsN]={
  {"SMG",720,true,32,{180,212,30},{0,6,48},{{81,129,40},{0,0,0}},{6,81,40},{129,138,40},{138,177,33},{213,234,32},{.092f,-.176f,-.300f},{0,.0645f,.335f},{-.020f,.066f,.110f},{0,.1360f,-.010f},.185f,{.004f,.030f,0},{-.034f,.046f,-.085f},{.08f,.10f,-.13f},.0045f,.44f,1.2f,.0105f,.69f,220,"smg.",1,38,0,0,"SMG"},
  []{Gun g=guns[0];g.name=g.called="Flamethrower";g.parts="flame.";g.rpm=600;g.mag=60;g.harm=19;g.range=12;g.muzzle.z=.674f;g.zoom=.86f;
  g.hip={.123f,-.186f,-.25f};g.sight={0,.162f,.18f};g.spread=.004f;g.lockBack=0;g.empty.rate=31;return g;}()};
-static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0&&(w!=flame||gifts::wild||!gifts::running);}
+static bool there(int w){return w>=0&&w<gunsN&&rigs[w].nb>0&&(w!=flame||gifts::wild);}
 static int now=0,next_=0;static int rounds[gunsN]={30,17,30,7,32,60};static bool locked[gunsN];static bool side(){return now==1;} // the one held in a pistol's way
 enum Act{Rest,Firing,Reloading,Hiding,Drawing,Striking};static Act act=Rest;
 static std::vector<Cut> queue_;static float head_=0;static Pose pose[52],from[52];static float fade=1,fadeFor=.1f;static bool first[gunsN]={true,true,true,true,true,true};static int lastHeld=1;

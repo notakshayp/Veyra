@@ -129,7 +129,7 @@ constexpr int worldsShown=7;
 enum Row{RowWalk,RowNew,RowMap,RowPhoto,RowWorlds,RowSettings,RowControls,RowQuit,
  RowHour,RowDay,RowWeather,RowLamp,RowScreen,RowColour,RowDetail,RowStats,RowSound,RowLook,RowHorde,RowAgain,RowMix,RowGuns,RowDead,RowVoices,RowBed,RowGore,RowText,
  RowWorld,RowRename=RowWorld+worldsShown,RowCreate,RowShuffle,RowBack,
- RowMode,RowBlur,RowDenoise,RowSpatial,RowWild,RowMount,RowWorn,RowOverlay,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
+ RowMode,RowBlur,RowDenoise,RowSpatial,RowMount,RowWorn,RowOverlay,RowComic,RowRig,RowMotion,RowFlash,RowShake,RowSquad,RowCallsign,RowTailnet,RowOnline,RowLan,RowPaste,RowJoin,RowCopy,RowStart,RowLeave,RowVoice,RowListen,RowAlternate,RowReceive,RowDial,RowFriends,RowMute0,RowMute1,RowMute2,RowMute3,RowLookup,RowReply,RowForward,RowTarget,RowPlayitDownload,RowPlayitTunnels,RowTune,RowTuneEnd=RowTune+cam::Dials-1,RowTuneReset,RowTuneCopy,RowCamLook,RowCamLens,RowCamPicture,RowCredits,
  RowHost,RowEnter,RowCode,RowGo,RowReady,RowInvite,RowMission,RowHard,RowSize,RowSky,RowFriendly,RowRemove1,RowRemove2,RowRemove3,RowLeaveRoom,RowLobby,
  RowTalkVolume,RowAimSpeed,RowInvert,RowResetTab,RowBind,RowBindEnd=RowBind+12,rowCount};
 static bool hordeOn();
@@ -139,7 +139,7 @@ enum Way_{QuietWalk,PaleShore};static int wayChosen=PaleShore;
 static const char*const wayNames[]={"Quiet Walk","The Pale Shore"};
 static const char*const wayLines[]={"The island, its weather and nobody else.","The Pale Shore   /   Outbreak"};
 namespace horde{extern int goreLevel;}
-static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true,wildWanted=false; // smear: motion blur. wildWanted: fire, the flamethrower and lightning
+static bool calmPaper=false,calmFlash=false,calmShake=false,smear=true; // smear: motion blur
 // ---- Settings that are kept --------------------------------------------------
 // One line of text for each, so that a newer game can add more without losing any.
 static int subtitleSize=1; // the story is read as well as heard
@@ -189,7 +189,8 @@ static bool developer(){static const bool d=getenv("VEYRA_DEVELOPER")!=nullptr;r
 static void writePrefs();
 static void writeChoices(){
  writePrefs();if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".choices";FILE*f=fopen(to.c_str(),"wb");if(!f)return;
- unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(wildWanted)<<1|unsigned(!cam::wanted)<<2|unsigned(comicWanted>0)<<3|unsigned(!denoise)<<4};fwrite(v,sizeof v,1,f);fclose(f);
+ // Bit 1 of v[5] belonged to the retired elemental trial. Never read or reuse it.
+ unsigned v[6]={0x31484356,unsigned(wayChosen),calmPaper,calmFlash,unsigned(calmShake)|unsigned(3-horde::goreLevel)<<1,unsigned(!smear)|unsigned(!cam::wanted)<<2|unsigned(comicWanted>0)<<3|unsigned(!denoise)<<4};fwrite(v,sizeof v,1,f);fclose(f);
 }
 // How the body camera is set up, apart from the rest: one number for each part.
 static void writeDials(){if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".lens").c_str(),"wb");if(!f)return;fwrite(cam::dial,sizeof cam::dial,1,f);fclose(f);}
@@ -203,7 +204,7 @@ static std::string dialsText(){std::string t=std::string("Veyra camera: ")+cam::
 static void readChoices(){
  readPrefs();
  if(!savePath||!*savePath)return;FILE*f=fopen((std::string(savePath)+".choices").c_str(),"rb");if(!f)return;unsigned v[6];
- if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);denoise=!(v[5]&16);wildWanted=v[5]>>1&1;cam::wanted=!(v[5]>>2&1);comicWanted=float(v[5]>>3&1);if(!developer())wayChosen=PaleShore;}fclose(f);
+ if(fread(v,sizeof v,1,f)==1&&v[0]==0x31484356&&v[1]<2){wayChosen=int(v[1]);calmPaper=v[2]&1;calmFlash=v[3]&1;calmShake=v[4]&1;horde::goreLevel=3-int(v[4]>>1&3);smear=!(v[5]&1);denoise=!(v[5]&16);cam::wanted=!(v[5]>>2&1);comicWanted=float(v[5]>>3&1);if(!developer())wayChosen=PaleShore;}fclose(f);
 }
 enum Page{PageStart,PagePause,PageSettings,PageControls,PageWorlds,PageName,PageFallen,PageMix,PageSquad,PageTunnelGuide,PageCamera,PageLens,PagePicture,PageCredits,PageJoin,PageLobby,PageMission};
 static int page=PageStart,rootPage=PageStart; // the root is where Back leads
@@ -235,7 +236,7 @@ static const std::vector<int>& rowsOf(int k){
    dev=t[TabGame];dev.insert(dev.end(),{RowHour,RowDay,RowWeather,RowLamp,RowBack});
    for(auto&r:t){if(&r!=&t[TabVoice])r.push_back(RowResetTab);r.push_back(RowBack);}}
   return tab==TabGame&&developer()?dev:t[tab];}
- if(k==PageMission){static const Rows r={RowHard,RowSize,RowSky,RowFriendly,RowWild,RowBack};return r;}
+ if(k==PageMission){static const Rows r={RowHard,RowSize,RowSky,RowFriendly,RowBack};return r;}
 #ifdef VEYRA_SQUAD
  static const Rows host={RowCopy,RowLookup,RowAlternate,RowDial,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
   lan={RowCopy,RowStart,RowVoice,RowListen,RowFriends,RowLeave},
@@ -518,7 +519,6 @@ void cycle(int i,int d){
   if(!menu){if(raid::on)views::labelTime=1.65f;else{announce(views::rig().name);ttl=1.4f;}}return;}
  case RowOverlay:cam::overlay=(cam::overlay+cam::OverlayCount+d)%cam::OverlayCount;writePrefs();return;
  case RowWorn:cam::wanted=!cam::wanted;writeChoices();if(!menu)announce(cam::wanted?"Body camera":"Clear view");break;
- case RowWild:wildWanted=!wildWanted;writeChoices();if(raid::on)announce("From the next landing on");break;
  case RowMotion:calmPaper=!calmPaper;raid::lowMotion=calmPaper;writeChoices();break;
  case RowFlash:calmFlash=!calmFlash;raid::lowFlash=calmFlash;writeChoices();break;
  case RowShake:calmShake=!calmShake;armed::softShake=raid::lowShake=calmShake;writeChoices();break;
@@ -736,7 +736,6 @@ void tick(float dt){
  seconds+=dt;++n;if(seconds>.6f){frameRate=n/seconds;n=0;seconds=0;}
  dt=clamp(dt,.0001f,.12f);if(photoHold)dt=.0001f; // the world waits for the shutter
  opticalDT=dt;elapsed+=dt;ttl-=dt;views::labelTime=mx(0,views::labelTime-dt);
- if(!raid::on)gifts::wild=wildWanted;
  {float run=clamp((len(vx,vz)-4.2f)/3.5f);float*d=horde::dreamNow;d[0]=raid::on?raid::still:0;d[1]=0;d[2]=smear&&raid::on&&!menu?run:0;d[3]=smear;}
  if(!raid::on)climate(dt);else player.wet=mix(player.wet,player.rain,1-exp(-dt*(player.rain>player.wet?.16f:.022f)));
  // The lamp is strapped to the head: it trails a quick look by a moment and

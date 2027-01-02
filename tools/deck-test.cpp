@@ -9,6 +9,7 @@
 typedef unsigned U;
 static U hash1(U x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 namespace armed{struct V3{float x=0,y=0,z=0;};constexpr int gunsN=6;}
+#define VEYRA_OFFLINE_ELEMENTS
 #include "../src/raid/deck.h"
 using namespace gifts;
 static int bad=0,checks=0;
@@ -35,7 +36,9 @@ static bool seek(Build b,int goal,int depth,std::vector<int>& path){ // a legal 
 }
 int main(){
  // As the game comes: nothing that burns or carries a current is ever dealt.
- {int hot_=0,hands_=0;for(int i=0;i<3000;i++){Build b;b.rng=hash1(9000+i);b.alone=i&1;for(int v=0;v<maxPicks;v++){if(!b.deal())break;hands_++;for(int q=0;q<b.offered();q++){int o=b.option[q];hot_+=o<Count?charged(o):charged(pairs[o-Count].a)||charged(pairs[o-Count].b);}b.choose(b.serial,i%b.offered());}}SAY(!hot_&&hands_>30000,"%d hot marks in %d hands with the switch off",hot_,hands_);}
+ {int hot_=0,hands_=0;for(int i=0;i<3000;i++){Build b;b.rng=hash1(9000+i);b.alone=i&1;for(int v=0;v<maxPicks;v++){if(!b.deal())break;hands_++;for(int q=0;q<b.offered();q++){int o=b.option[q];hot_+=o<Count?charged(o):charged(pairs[o-Count].a)||charged(pairs[o-Count].b);}b.choose(b.serial,i%b.offered());}}SAY(!hot_&&hands_>30000,"%d hot marks in %d hands in the playable deck",hot_,hands_);}
+ {Build b;SAY(!b.legal(Inferno,true)&&!b.legal(Thunder,false),"retired powers cannot be picked");
+  b.set(Thunder,1);b.level=1;SAY(!b.sound(),"squad builds containing retired powers are rejected");}
  wild=true;
  // The table itself.
  for(int k=0;k<Count;k++)for(int r=0;r<3;r++){SAY(cards[k].hint[r]&&strlen(cards[k].hint[r])<=28,"%s rank %d copy",cards[k].name,r+1);SAY(!r||std::string(cards[k].hint[r])!=cards[k].hint[r-1]||cards[k].a[r]!=cards[k].a[r-1]||cards[k].b[r]!=cards[k].b[r-1],"%s rank %d changes something",cards[k].name,r+1);}
@@ -61,10 +64,10 @@ int main(){
  {Build b;for(int k:{Inferno,Inferno,Volatile,Volatile,Haste})SAY(pick(b,k),"the example path: %s",cards[k].name);SAY(pick(b,Count+Supernova)&&pick(b,Inferno)&&b.level==7&&b.rank(Inferno)==3,"and its last two picks");
   {bool even=true;for(int i=2;i<maxPicks;i++)even&=threshold[i]-threshold[i-1]==threshold[1]-threshold[0];SAY(even,"every vision after the first costs the same");}}
  // Rewards and stale input.
- {Build b;for(int n=0;n<9;n++)b.gain(unitKill);b.progressOffer(.1f,true);SAY(!b.pending,"nothing at 9 kills");b.gain(unitKill);b.progressOffer(.1f,true);SAY(b.pending==1&&b.offered()==3,"the first at 10");
+ {Build b;for(int n=0;n<5;n++)b.gain(unitKill);b.progressOffer(.1f,true);SAY(!b.pending,"nothing at 5 kills");b.gain(unitKill);b.progressOffer(.1f,true);SAY(b.pending==1&&b.offered()==3,"the first at 6");
   unsigned t=b.serial;SAY(!b.choose(t-1,0)&&!b.choose(t,3)&&!b.choose(t,-1),"stale and wild input refused");SAY(b.choose(t,1)&&!b.choose(t,1)&&b.level==1,"one choice, once");
-  for(int n=0;n<75;n++)b.gain(unitKill);b.progressOffer(1,true);SAY(!b.pending,"no second one straight away");b.progressOffer(pickGap-2,true);SAY(!b.pending,"still none just before the gap ends");b.progressOffer(1.5f,true);SAY(b.pending==1,"then exactly one");
-  int earned=0;for(int i=0;i<maxPicks;i++)earned+=b.progress>=threshold[i]*unitKill;SAY(earned==4,"four earned by 85 kills on any mix");
+  for(int n=0;n<79;n++)b.gain(unitKill);b.progressOffer(1,true);SAY(!b.pending,"no second one straight away");b.progressOffer(pickGap-2,true);SAY(!b.pending,"still none just before the gap ends");b.progressOffer(1.5f,true);SAY(b.pending==1,"then exactly one");
+  int earned=0;for(int i=0;i<maxPicks;i++)earned+=b.progress>=threshold[i]*unitKill;SAY(earned==5,"five earned by 85 kills on any mix");
   Build d;d.gain(unitPost);SAY(d.progress==10*unitKill,"a defence is worth ten");}
  {static int seen_[maxPicks][Tiers]={};for(int s_=0;s_<3000;s_++){Build b;b.rng=hash1(s_*7+3);unsigned r=hash1(s_+99);b.progress=60000;for(int k=0;k<maxPicks;k++){b.progressOffer(99,true);if(!b.pending)break;for(int i=0;i<b.offered();i++)seen_[k][b.tierOf(b.option[i])]++;r=hash1(r+1);b.choose(b.serial,r%b.offered());}}
   printf("rarity by vision, per cent   white green blue violet red\n");float up=0;bool grows=true;for(int k=0;k<maxPicks;k++){float n=0;for(int v:seen_[k])n+=v;if(n<1)break;printf("  %2d ",k+1);for(int v:seen_[k])printf("%6.0f",100*v/n);printf("\n");float rare=(seen_[k][Rare]+seen_[k][Dread]+seen_[k][Fused])/n;if(k==0||k==5||k==10){grows&=rare>=up;up=rare;}}

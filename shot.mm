@@ -23,6 +23,7 @@
 #import <OpenGL/OpenGL.h>
 #endif
 #import <ImageIO/ImageIO.h>
+#define VEYRA_OFFLINE_ELEMENTS
 #include "src/health.h"
 #include "src/game.h"
 #ifdef VEYRA_SQUAD
@@ -227,7 +228,7 @@ static void step(float dt=1.f/60){tick(dt);if(simOnly)return;if(heldDive>0)under
 #ifdef VEYRA_RAKT
 #include "rakt/entries.h"
 #endif
-int main(int argc,char**argv){raid::homeGround=true;gifts::wild=wildWanted=!getenv("PLAIN");cam::wanted=!getenv("CLEAR");@autoreleasepool{
+int main(int argc,char**argv){raid::homeGround=true;cam::wanted=!getenv("CLEAR");@autoreleasepool{
 #ifdef FIELD_TEST_SOFTWARE
  setenv("OFFLINE_GL","1",1);
 #endif
@@ -271,7 +272,7 @@ int main(int argc,char**argv){raid::homeGround=true;gifts::wild=wildWanted=!gete
    else if(a=="--crop")sscanf(b.c_str(),"%f,%f,%f,%f",cropBox,cropBox+1,cropBox+2,cropBox+3);
    else{fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}}
  }
- if(kilnStills){if(!customSize){width=1920;height=1080;}if(!customQuality)quality=2;}
+ if(kilnStills){gifts::wild=true;if(!customSize){width=1920;height=1080;}if(!customQuality)quality=2;}
  if(selftest&&getenv("CATALOG")){
 #include "tools/catalog.inc"
  }
@@ -505,7 +506,7 @@ int main(int argc,char**argv){raid::homeGround=true;gifts::wild=wildWanted=!gete
    V3 stood=k->p;k->hp=400;float shoved=0;for(int i=0;i<36;i++){run(1/60.f);shoved=mx(shoved,size(k->p-stood));}sprintf(t,"and it moves the hunter it reaches (%.2f m)",shoved);say_(shoved>.4f,t);
    gifts::finish(0,true);say_(tide.casts==salvo+1,"the same empty magazine cannot send another");
    mix.finish(2.6f);mix.hit(true,false);say_(mix.chain==1,"chain decays without a HUD timer");
-   say_(subtitleSize==1,"the story can be read by default");say_(armed::have[0]&&armed::have[2]&&armed::armed_have(armed::flame)==gifts::wild,"every gun found is kept, and the flamethrower only where fire is being tried");
+   say_(subtitleSize==1,"the story can be read by default");say_(armed::have[0]&&armed::have[2]&&!armed::armed_have(armed::flame),"standard guns are carried without the flamethrower");
    say_(armed::dispersion(4,3,false,0,0)<armed::dispersion(0,3,false,0,0)&&
      armed::dispersion(0,0,false,0,0)<armed::dispersion(0,0,false,0,1),"SMG moving accuracy and controlled rifle bursts");
   }

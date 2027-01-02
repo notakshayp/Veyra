@@ -136,7 +136,6 @@ static const char* helpOf(int i){
  case RowSize:return "How many come at once.";
  case RowSky:return "The hour and the weather you land in.";
  case RowFriendly:return "Whether your rounds can hurt your squad.";
- case RowWild:return "Adds fire and lightning runes and the flamethrower. Still a trial.";
  case RowCredits:return "Everyone whose work is in the game.";
  }
  return "";
@@ -186,7 +185,6 @@ static const char* valueOf(int i,char*a){
  case RowWorn:return cam::wanted?"Body camera":"Clear";
  case RowComic:return comicWanted>0?"Anime":"Realistic";
  case RowRig:return "";
- case RowWild:return wildWanted?"On":"Off";
  case RowMotion:return calmPaper||uiCalm?"Calm":"Full";
  case RowFlash:return calmFlash?"Soft":"Full";
  case RowShake:return calmShake?"Soft":"Full";
@@ -270,7 +268,6 @@ static const char* labelOf(int i,bool band){
  if(i==RowCamLook)return "Bodycam preset";if(i==RowCamLens)return "Lens and light";if(i==RowCamPicture)return "Picture and signal";if(i==RowTuneCopy)return "Copy my settings";
  if(i>=RowTune&&i<=RowTuneEnd)return cam::knob[i-RowTune].name;
  if(i==RowTuneReset)return "Reset the camera";
- if(i==RowWild)return "Fire and lightning";
  if(i==RowMotion)return "Rune motion";
  if(i==RowFlash)return "Flashes";
  if(i==RowShake)return "Camera shake";

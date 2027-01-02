@@ -9,6 +9,9 @@ if(getenv("RUN_ROUTE")){
 int bad=0;
 auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FAIL",what);};
 {
+ expect(rowsOf(PageMission)==std::vector<int>{RowHard,RowSize,RowSky,RowFriendly,RowBack},"mission settings omit the elemental trial");
+ rules::Set oldHost;oldHost.reserved=1;
+ expect(!oldHost.valid()&&rules::Set{}.valid(),"a legacy squad cannot turn elemental powers back on");
  if(getenv("SIMULATE")){
   // Generate the same branch layouts used in the distant crown atlas.
   timber::growTreeMeshes();

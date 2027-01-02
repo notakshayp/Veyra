@@ -82,7 +82,7 @@ struct World {
  V3 camp,pad;
  bool valid()const{
   if(!set.valid()||map!=paleKey||!runId||!(mask&1)||phase<raid::Camp||phase>raid::Dead||
-     stand< -1||stand>2||aboard<0||aboard>15||mastery<0||mastery>7||
+     stand< -1||stand>2||aboard<0||aboard>15||mastery<0||mastery>3||
      !within(hp,101)||!within(belief,1.1f)||!within(held,1000)||!within(limit,1000)||
      !within(hour,25)||!within(rain,2)||!within(wind,2)||!within(cloud,2)||!within(mist,2)||
      !within(cool,30)||!point(camp)||!point(pad)||killed<0||heads<0)return false;
@@ -326,7 +326,7 @@ static World snapshot(){
  w.phase=raid::phase;w.hp=horde::health;w.killed=horde::killed;w.heads=horde::heads;
  auto& r=raid::route;w.belief=r.belief;w.held=r.held;w.stand=r.stand;w.limit=r.limit;
  for(int i=0;i<3;i++){w.reward[i]=r.posts[i].reward;w.won[i]=r.posts[i].won;}
- w.aboard=raid::aboard;w.mastery=armed::mastery|int(gifts::wild)<<2;w.cool=raid::tide.cool; // mastery also carries whether fire and lightning are being tried
+ w.aboard=raid::aboard;w.mastery=armed::mastery;w.cool=raid::tide.cool;
  w.hour=player.hour;w.rain=player.rain;w.wind=player.wind;w.cloud=player.cloud;w.mist=player.mist;
  w.camp=raid::camp;w.pad=raid::pad;return w;
 }
@@ -447,7 +447,7 @@ static void launch(U map,U run){
 static void beginHost(U testMap=0){
  if(!link.server||pending||worldBusy||islandAsked)return;
  U run=randombytes_random()|1u;
- (void)testMap;rules::now=rules::wanted;gifts::wild=rules::now.wild=wildWanted;launch(paleKey,run); // one island for everyone, every time
+ (void)testMap;rules::now=rules::wanted;launch(paleKey,run); // one island for everyone, every time
 }
 static void leave(const char* reason);
 static void enter(){
@@ -546,7 +546,7 @@ static void apply(const World& w,uint64_t seq){
  horde::health=mine_.hp;horde::killed=w.killed;horde::heads=w.heads;
  auto& r=raid::route;r.belief=armed::belief=w.belief;r.held=w.held;r.limit=w.limit;r.stand=w.stand;
  raid::aboard=w.aboard;raid::tide.cool=w.cool;
- gifts::wild=w.mastery>>2&1;if(armed::mastery!=(w.mastery&3)){r.rankTime=3.4f;armed::mastery=w.mastery&3;}
+ if(armed::mastery!=(w.mastery&3)){r.rankTime=3.4f;armed::mastery=w.mastery&3;}
  for(int j=0;j<3;j++){
   auto& post=r.posts[j];post.won=w.won[j]!=0;
   post.reward=w.reward[j];

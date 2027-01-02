@@ -206,7 +206,7 @@ if(simulate&&getenv("SQUAD_TEST")){
    if(gifts::self().pending){armed::wantAim=armed::wantFire=false;paired|=gifts::party[0].pending&&gifts::party[1].pending;if(raid::hand.ready()){keyEvent('2',true);keyEvent('2',false);}}
    if(!server){
     if(age==10){
-     auto pos=raid::atCamp({.6f,0,1.f});player.x=pos.x;player.z=pos.z;resetMotion();armed::take(armed::flame);
+     auto pos=raid::atCamp({.6f,0,1.f});player.x=pos.x;player.z=pos.z;resetMotion();armed::take(2);
     }
     if(age>=50&&!gifts::self().pending)armed::wantAim=true;
     if(age>87&&age<180&&age%15==0&&!horde::killed){
@@ -218,7 +218,7 @@ if(simulate&&getenv("SQUAD_TEST")){
     }else armed::wantFire=false;
     if(horde::response.life>0)hit=true;
    }else{
-    if(squad::players[1].latest.gun==armed::flame)fired=true;
+    if(squad::players[1].latest.gun==2)fired=true;
     if(squad::players[1].result.hit)hit=true;
    }
    keys['S']=age>=137&&age<420&&fabsf(player.x-raid::camp.x)+fabsf(player.z-raid::camp.z)<9&&!raid::visionOpen();
@@ -235,7 +235,7 @@ if(simulate&&getenv("SQUAD_TEST")){
     printf("board guest kills %u damage %u ping %u ms\n",board.rows[1].kills,board.rows[1].damage,unsigned(board.rows[1].ping));
     check(board.rows[1].kills==1&&board.rows[0].kills==0&&board.rows[1].damage==8&&board.rows[0].damage==0,
           "host attributes guest kill and damage, no credit to host");
-    check(fired,"flamethrower switch");check(hit&&horde::killed>0,"guest shot and host kill confirmation");
+    check(fired,"AK-74 switch");check(hit&&horde::killed>0,"guest shot and host kill confirmation");
     check(energy>100000,"remote voice decoded");check(alive,"independent health");
     check(gifts::party[1].level==1&&gifts::party[0].level==1,"both take a mark of their own");
     if(!server)check(squad::fxTop>0,"guest received host VFX");
