@@ -9,7 +9,34 @@
 namespace cam {
 constexpr int unitDirt=78;
 static U dirtT=0;
-struct Body{armed::Spring roll,x,y,lean,shot,shotX;float breath=0,fwd=0,side=0,yaw=0,spin=0,rate=0,due=-1,power=0,gust=1,wasSince=9;int foot=0;bool air=false;float fall=0;};
+// Track focus changes without drawing from the combat or weather RNG.
+struct Focus {
+ U arrival=~0u,serial=0;
+ float lock=0,time=1,duration=.4f,power=0,value=0;
+ bool reload=false,fast=false,near=false,turn=false;
+ void update(float dt,float speed,float spin,bool enabled){
+  if(!enabled||arrival!=cameraArrival){*this={};arrival=cameraArrival;if(!enabled)return;}
+  bool loading=armed::act==armed::Reloading;
+  bool close=armed::crowding>.45f||armed::sideGuard>.4f;
+  bool moving=speed>(fast?3.6f:5.0f);
+  bool turning=absf(spin)>(turn?1.2f:2.55f);
+  float pull=loading&&!reload?1.f:close&&!near?.70f:!moving&&fast?.78f:turning&&!turn?.50f:0.f;
+  reload=loading;fast=moving;near=close;turn=turning;
+  lock-=dt;
+  if(armed::wantAim||armed::aim>.03f){value=0;time=1;return;}
+  if(pull>0&&lock<=0){
+   U bits=hash1(arrival*2654435761u+ ++serial*977u+U(elapsed*60));
+   lock=2.8f+float(bits&255)*.012f;
+   power=pull*(.78f+.22f*float((bits>>8)&255)/255);
+   duration=.29f+.00062f*float((bits>>16)&255);time=0;
+  }
+  time+=dt;
+  float u=time/duration;
+  // A fast search and a much smaller correction on the way back.
+  value=power*(sm(0,.24f,u)*(1-sm(.27f,.71f,u))+.14f*sm(.67f,.81f,u)*(1-sm(.81f,1,u)));
+ }
+};
+struct Body{Focus focus;armed::Spring roll,x,y,lean,shot,shotX;float breath=0,fwd=0,side=0,yaw=0,spin=0,rate=0,due=-1,power=0,gust=1,wasSince=9;int foot=0;bool air=false;float fall=0;};
 static Body b_;
 static float wander(float t,float seed){ // slow, smooth and never the same twice
  float i=fl(t),f=t-i;f=f*f*(3-2*f);auto h=[&](float k){return float(hash1(U(int(k))*2654435761u+U(seed*977))&0xffff)/32767.5f-1;};return mix(h(i),h(i+1),f);}
@@ -28,6 +55,10 @@ static void carry(float dt){
  if(b.due>=0&&(b.due-=dt)<0){// The strap takes the kick after the hands. Attenuate it when braced.
   float k=b.power*(1-.35f*aimed);
   if(worn()&&!armed::raid_soft())k*=1.f+.54f*(1-aimed);
+  if(views::port()&&!armed::raid_soft()){
+   float torque=k*(1-aimed)*(.74f+.26f*wander(elapsed*23,37));
+   b.shotX.v+=.21f*torque;b.roll.v-=.28f*torque;b.shot.v+=.17f*torque;
+  }
   b.shot.v+=.62f*k*(.8f+.4f*wander(elapsed*37,2));b.shotX.v+=.34f*k*wander(elapsed*53,3);b.roll.v+=.42f*k*wander(elapsed*41,4);b.lean.v-=.16f*k;}
  // Breath, faster and deeper after effort, and the small corrections nobody
  // knows they are making.
@@ -65,6 +96,9 @@ static void lens(U post,bool cut){ // everything the last pass has to know about
  bool on=worn();if(on&&!dirtT)soil();static armed::V3 was;armed::V3 at=armed::root.at({0,0,-.35f});armed::V3 d=at-was;was=at;if(armed::size(d)>.25f)d={};float z=armed::armZoom(),dep=.55f;
  auto u4=[&](const char*n,float a,float b,float c,float e){glUniform4f(glGetUniformLocation(post,n),a,b,c,e);};
  const bool rig=views::active()&&!on;
+ b_.focus.update(mn(opticalDT,.1f),len(vx,vz),b_.spin,views::port()&&!cut&&
+    !armed::raid_soft()&&horde::dreamNow[3]>0&&armed::on&&dial[Sway]>.01f);
+ u4("portLens",views::port()?1.f:0.f,b_.focus.value*mn(1,loose()),0,0);
  u4("mount",rig?views::curve():0,rig?views::rig().soft:0,rig?1.f:0,rig?views::rig().motion:0);
  // The world reprojection knows the eye rotation, but the sensor also
  // travels relative to the eye. Integrate its own travel into that shutter.

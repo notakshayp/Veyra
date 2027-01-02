@@ -41,6 +41,8 @@ static std::vector<Cut> queue_;static float head_=0;static Pose pose[52],from[52
 static float boil=0,needle=0,needleV=0;static bool venting=false;static int vents=0;
 static bool raid_soft();
 static motion::Stop stopHands;
+static Spring snag;
+static float sideGuard=0,contact=0,closeTo=0;
 static float crowding=0,retention=0,tuck=0; // space taken ahead, smoothed pull into the shoulder
 static float brace=0,shouldered=0;static float sinceShot=9,cool=0,aim=0,heat=0,run=0,elapsedIdle=0,wasYaw,wasPitch,climbed=0,climbTo=0,sway_=0;static int shots=0;static float punch=0;
 static Spring3 workAt,workTurn;
@@ -65,7 +67,7 @@ static bool signalDraw(int left){if(!on||!signalReady||!there(1)||left<1||grabbi
 static void strike(){if(signal_.u>=0)return;if(act==Hiding||act==Drawing||act==Striking)return;play({guns[now].hit},Striking,.12f);sound(8,.5f);}
 static void bring(bool yes){ // take the weapons out, or put them away
  if(yes==on)return;if(yes&&!loaded)return;on=yes;signalReset();
- workAt=workTurn=Spring3{};
+ workAt=workTurn=Spring3{};snag={};sideGuard=contact=closeTo=0;
  crowding=retention=tuck=brace=shouldered=0;heat=climbed=climbTo=punch=refill=runeFlash=waveGlow=0;charge=0;waveBlocked=false;sinceShot=9;cool=0;wantFire=wantAim=pulled=false;aim=0;aimZoom=1;if(yes){for(int i=0;i<gunsN&&!armed_have(next_);i++)next_=(next_+1)%gunsN;if(!armed_have(next_)){on=false;return;}now=next_;for(int i=0;i<gunsN;i++)rounds[i]=guns[i].mag,locked[i]=false;rigs[now].sample(guns[now].draw.a,pose);play({guns[now].draw},Drawing,.001f);first[now]=false;sound(3,.35f);}}
 // Taking one from a wall: the hands go out to where it hangs, lift it off, draw
 // it in, work the action and turn it over once before it is carried.
@@ -153,7 +155,7 @@ static float armZoom();static Pose reachFor(Pose D,Pose,float dt){ // the weapon
  if(grabT<B){float t=(grabT-A)/(B-A);Pose o=W;o.p=o.p+V3{0,.035f*t,.05f*t};return o;}
  if(was<B)sound(3,.5f,.85f);if(grabT<C){float t=(grabT-B)/(C-B);t=t*t*(3-2*t);Pose o=W;o.p=o.p+V3{0,.035f,.05f};Pose r=blend(o,D,t);r.p=r.p+V3{0,.05f*(float)sin(PI*t),.06f*(float)sin(PI*t)};return r;}
  grabT=-1;auto&g=guns[grabWhat];play({Cut{g.draw.a+(grabWhat?grabWhat==1?6.f:2.f:11.f),g.draw.b,g.draw.rate*.92f}},Drawing,.22f);first[grabWhat]=false;checks=3.1f;return D;}
-static V3 toWorld(V3 v);static V3 eyeAt();static float armZoom();static float roomAhead(); // shot.h: metres of free air where the barrel points
+static V3 toWorld(V3 v);static V3 eyeAt();static float armZoom();static float guardRoom();static float roomAhead(); // shot.h: metres of free air where the barrel points
 // Hands and chest are two things. The mouse moves the gun at once and the body
 // comes round after it, so where a round goes follows the hand exactly, and
 // only the picture arrives a little later.
@@ -165,7 +167,6 @@ static void turnHands(float&dx,float&dy){ // takes its share of a movement of th
 static void followHands(float dt){auto&p=player;float t=strapped()&&!busy()?1-expf(-dt*mix(3.6f,8.f,aim)):1;float x=cam::freeX*t,y=cam::freeY*t;p.yaw+=x;p.pitch=clamp(p.pitch+y,-1.48f,1.48f);cam::freeX-=x;cam::freeY-=y;}
 static V3 aimed(float x=0,float y=0){return toWorld({x+tanf(cam::freeX),y+tanf(cam::freeY),-1});} // where the barrel points, and a little off it
 static float wander_(float t,float seed){float i=fl(t),f=t-i;f=f*f*(3-2*f);auto h=[&](float k){return float(hash1(U(int(k))*2654435761u+U(seed*977))&0xffff)/32767.5f-1;};return mix(h(i),h(i+1),f);}
-static float closeTo=0; // how much of the barrel's room is taken by rock or trunk
 static float leaves=0; // how much of the sky the trees close by keep from the gun
 static void underTrees(float dt){float q=0;int a=int(fl(player.x/8)),b=int(fl(player.z/8));for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=trunkHead[trunkCell(a+i,b+j)];k;k=trunks[k].next){auto&t=trunks[k];if(t.r>.09f)q+=.62f*(1-sm(1.2f,5.5f,len(t.x-player.x,t.z-player.z)));}leaves+=(mn(1.f,q)-leaves)*(1-expf(-dt*3));}
 // A gun has weight. It is slow to come up out of a run, and whoever is firing
@@ -285,14 +286,23 @@ static void tick(float dt){
   hip.p=hip.p+V3{mount.carryX,mount.carryY,0}*(carry*(1-.72f*press));
   hip.p=hip.p+V3{-.21f*l.x*mount.weight*free,-.068f*turn,.026f*turn};
   hip.q=angles(-.175f*turn,.36f*l.x*free,-.85f*l.x*free)*hip.q;
+  // Show the length of the rail by canting around the optic. The
+  // authored sight pose still takes over as the stock comes up.
+  if(views::port()&&!signal_.held&&now!=flame){
+   float k=carry*(1-.62f*press)*(side()?.52f:1.f);
+   V3 centre=hip.at(g.sight);
+   Q lean=angles(.105f*k,.145f*k,-.11f*k);
+   hip.p=centre+lean.turn(hip.p-centre);hip.q=lean*hip.q;
+  }
   runP.p.y-=.052f*mount.motion;
   // Carry across the chest. The wrists turn around the grip a little
   // later than the shoulder. Let the existing run blend return to aim.
-  if(worn()&&!signal_.held&&r>.001f){
+  if((worn()||views::port())&&!signal_.held&&r>.001f){
    float travel=mn(1.25f,W)*mount.motion*(raid_soft()?.22f:1.f);
-   float swing=sinf(late-.34f)*w*travel;
+   float loose=wander_(gait*.23f,72)*(views::port()?.32f:.14f);
+   float swing=sinf(late-.34f+loose)*w*travel*(1+loose);
    float drift=clamp(l.x*2.8f,-.16f,.16f)*travel;
-   float impact=cosf(2*late-.48f)*w*travel;
+   float impact=cosf(2*late-.48f+loose)*w*travel;
    float mass=side()?.73f:now==3?1.13f:1.f;
    V3 pivot=runP.at({0,.028f,0});
    Q rock=angles(.078f*mount.motion+.038f*impact,
@@ -337,6 +347,23 @@ static void tick(float dt){
   D.p=D.p+V3{-.030f*pull,.008f*pull,.104f*pull};
   D.q=angles(.018f*pull,.032f*pull,-.140f*pull)*D.q;
  }
+ // A brush along the fore-end folds the wrists inward. A separate,
+ // damped kick lets them overshoot once on contact or a hard stop.
+ if(views::port()){
+  float wall=presenting&&!signal_.held?guardRoom():0;
+  sideGuard+=(wall-sideGuard)*(1-expf(-dt*(wall>sideGuard?19.f:8.f)));
+  float hit=mx(wall,mx(closeTo,targetHold));
+  snag.v+=mx(0,hit-contact)*(2.0f+.6f*wander_(elapsed*2,83));
+  contact=hit;
+  snag.go(0,19,.43f,dt);
+  float free=(1-a)*carry*(side()?.56f:1.f);
+  float fold=sideGuard*free*(1-closeTo);
+  float knock=(snag.x+.047f*stop*wander_(elapsed*1.6f,84))*free*(raid_soft()?0.f:1.f);
+  V3 pivot=D.at({0,.028f,0});
+  Q deflect=angles(.18f*fold+knock,.14f*fold+.60f*knock,-.24f*fold-1.4f*knock);
+  D.p=pivot+deflect.turn(D.p-pivot)+V3{-.055f*fold,-.023f*fold,.11f*fold+.24f*knock};
+  D.q=deflect*D.q;
+ }else{snag={};sideGuard=contact=0;}
  sunk.go(submerged>.4f?1:0,7,.9f,dt);D.p.y-=.45f*sunk.x; // swimming takes both hands
  Pose shake{V3{st.x+t.x*.5f+breath.x-l.x*.10f,st.y+dip.x+breath.y+l.y*.06f,0}+V3{k.x,k.y,k.z},angles(-l.y+kt.x+st.y*.9f,-l.x*1.05f+kt.y+st.x*1.3f,t.z+kt.z-l.x*.55f+st.x*2.2f)};
  // Turn about the hands, not about the eye, except when the eye is on the sight.

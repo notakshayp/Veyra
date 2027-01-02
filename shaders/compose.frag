@@ -11,7 +11,8 @@ void main(){
  vec3 sum=vec3(0.);float airLight=0.;
  // Half of the sixteen neighbours now, the other half next frame.
  int turn=(p.x+p.y+int(frameId))&1;
- for(int k=0;k<8;k++){
+ // Beyond the contact range the result is exactly one and the air term is unused.
+ if(z<=415.)for(int k=0;k<8;k++){
   int i=(k&3)-1,j=(k>>2)*2-1+((i+turn)&1);
   vec4 o=texelFetch(occTex,clamp(b+ivec2(i,j),ivec2(0),hi),0);
   vec2 d=vec2(i,j)-f;

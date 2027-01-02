@@ -6,6 +6,7 @@ uniform float shutter,compensation;uniform vec4 rake[3];
 uniform vec4 archive;
 uniform vec4 dream; // x: the island is showing something, y: out of breath, z: running, w: seconds
 uniform vec4 strapDelta;
+uniform vec4 portLens; // x: housing, y: autofocus travel
 uniform vec4 body;  // the camera on the chest. x: roll, y z: how far it has shifted, w: worn at all
 uniform vec4 bent;    // xyz: the curve of the lens from the middle outwards, w: soft edges
 uniform vec4 lensIs;  // x: flare, y: colour fringes, z: dark corners, w: how far the body leans in
@@ -57,7 +58,18 @@ vec4 armNear(vec2 p){
   vec2 a=d+v*.34,b=vec2(-d.x,d.y)+v*.16;
   return .25*(textureLod(armTex,p+a,0.)+textureLod(armTex,p-a,0.)+textureLod(armTex,p+b,0.)+textureLod(armTex,p-b,0.));
  }
- float j_=rnd(gl_FragCoord.xy+fract(time*7.3)*61.);vec4 sum=vec4(0.);for(int i=0;i<8;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/8.);sum+=textureLod(armTex,p+vec2(cos(a)/aspect,sin(a))*soft*r+v*((float(i)+j_)/8.-.5),0.);}return sum*.125;
+ // Same eight disk positions and shutter samples for every pixel.
+ float j_=rnd(gl_FragCoord.xy+fract(time*7.3)*61.);
+ vec2 disk=vec2(soft/aspect,soft);vec4 sum=vec4(0.);
+ sum+=textureLod(armTex,p+vec2(0.250000000,0.000000000)*disk+v*((0.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(-0.319289146,0.292496909)*disk+v*((1.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(0.048868869,-0.556876857)*disk+v*((2.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(0.402449565,0.524913658)*disk+v*((3.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(-0.738536802,-0.130626922)*disk+v*((4.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(0.699597745,-0.445042689)*disk+v*((5.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(-0.233987290,0.870488339)*disk+v*((6.0+j_)*.125-.5),0.);
+ sum+=textureLod(armTex,p+vec2(-0.446290734,-0.859258157)*disk+v*((7.0+j_)*.125-.5),0.);
+ return sum*.125;
 }
 // The alpha lattice in grain is white noise. Keep the quintic curve
 // and use hardware interpolation between the four neighbouring cells.
@@ -75,10 +87,16 @@ vec4 beads(vec2 a,float much,float seed,float slide,float t){
  for(int k=0;k<3;k++){float n=k==0?2.7:k==1?6.1:13.;vec2 q=a*n+vec2(seed*7.3+float(k)*11.7,seed*3.1+float(k)*5.3);
   // no rows and no columns: every cell is pushed about by a slow field first
   q+=vec2(soak(q*.37+seed),soak(q*.37+seed+9.))*1.1;float col=floor(q.x);q.y+=slide*(k==2?0.:1.)*t*(.03+.16*rnd(vec2(col,seed+3.)))*n*.12;vec2 c=floor(q),f=q-c-.5;
+  // Even the widest drop cannot reach past .10 + 1.22*.215/.87.
+  // Only the upper half of the two sliding layers can stretch vertically.
+  if(abs(f.x)>.403||f.y<-.403||(k==2&&f.y>.403))continue;
   // they come in bursts, thick on one side of the glass and few on the other
   float crowd=smoothstep(.30,.78,soak(a*1.7+seed*2.3+float(k)*4.)),id=rnd(c+seed*1.37),share_=much*(k==2?.62:k==1?.34:.17)*(.22+1.35*crowd),here=smoothstep(id-.02,id+.05,share_)*step(id,share_+.02);if(here<=0.)continue;
   float s1=rnd(c+53.9);vec2 o=(vec2(rnd(c+17.1),rnd(c+31.7))-.5)*.20;float R=(.050+.165*s1*s1*s1)*mix(.6,1.,here),tall=1.+.55*step(.70,rnd(c+71.3))*(k==2?.0:1.);
-  vec2 d=f-o;d.y/=d.y>0.?tall:1.;float an=atan(d.y,d.x);d*=1.+.08*sin(an*2.+id*40.)+.05*sin(an*3.-id*77.);float l=length(d)/R,in_=1.-smoothstep(k==2?.45:.34,1.22,l);
+  vec2 d=f-o;d.y/=d.y>0.?tall:1.;
+  // Reject empty glass before the angle and ripple calculations.
+  if(dot(d,d)>1.98*R*R)continue;
+  float an=atan(d.y,d.x);d*=1.+.08*sin(an*2.+id*40.)+.05*sin(an*3.-id*77.);float l=length(d)/R,in_=1.-smoothstep(k==2?.45:.34,1.22,l);
   if(in_>r.z)r=vec4(d/R*(1.-l*.25),in_*here,smoothstep(.45,.92,l)*in_);
  }
  return r;
@@ -130,6 +148,8 @@ void main(){
   p.x+=archive.x*archive.z*archive.y*(line+slip);
   p=clamp(p,.001,.999);
  }
+ // Small focal length change as the motor moves. Both planes breathe together.
+ p=.5+(p-.5)*(1.-.012*portLens.y);
  vec4 rain_=vec4(0.),gore_=vec4(0.);vec2 on_=ray*vec2(aspect,1.);
  if(glass.y>.01){rain_=beads(on_,glass.y,5.,1.,glass.w);p=clamp(p-rain_.xy*rain_.z*vec2(.050/aspect,.050),.0015,.9985);}
  if(glass.x>.01){gore_=beads(on_*1.08+.31,glass.x,glass.z,.35,glass.w);p=clamp(p-gore_.xy*gore_.z*vec2(.020/aspect,.020),.0015,.9985);}
@@ -193,8 +213,14 @@ void main(){
    vec2 twin=vec2(.011*sin(t*.63)+.006,.007*cos(t*.51))*dream.x+vec2(.0045*sin(t*4.1),0.)*dream.y;
    c=mix(c,sum/n,soft);c=mix(c,scene(p+twin),.38*soft);
   }}
+ // The hand crosses the focus plane. Sample the existing scene pyramid
+ // before compositing the foreground grip to keep the near plane sharp.
+ if(portLens.y>.001){
+  float f=portLens.y;
+  c=mix(c,textureLod(sceneTex,p,1.7+1.1*f).rgb,.78*f);
+ }
  if(chest){ // good glass, but very wide: a thread of colour and a little softness, and only at the rim
-  float k=r2*r2*lensIs.y;vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
+  float k=r2*r2*lensIs.y*(1.+.53*portLens.x);vec2 e=ray*k*.0036;if(k>.04){vec3 mid=world_(p);c.r+=world_(p+e).r-mid.r;c.b+=world_(p-e).b-mid.b;c=max(c,0.);}
   float blur_=smoothstep(.72,1.12,r2)*min(1.,bent.w*.7);if(blur_>.01){vec2 s_=px*(1.+1.4*bent.w*blur_);c=mix(c,.25*(world_(p+s_*vec2(1.,.4))+world_(p-s_*vec2(1.,.4))+world_(p+s_*vec2(-.4,1.))+world_(p-s_*vec2(-.4,1.))),blur_);}
   if(facesN>0){vec3 h;if(veiled(p,h)>0.)c=base=h;}
   c=c*(1.-gun_.a)+min(gun_.rgb,vec3(64.));base=base*(1.-gun_.a)+min(gun_.rgb,vec3(64.));
@@ -416,6 +442,15 @@ void main(){
   float mono=(lum-.40)*1.14+.395;
   mono=mono*(1.-.52*r2*r2)+.012+archive.y*(grain_*.14+scan_*.045);
   c=mix(c,vec3(mono),archive.x);
+ }
+ if(portLens.x>.5){
+  // A slightly off-axis rubber hood, with a faint reflection on its inner lip.
+  vec2 rim=ray*vec2(1.84,1.53)+vec2(.012,-.008);
+  float d=length(rim);
+  float glint=1.-smoothstep(.002,.014,abs(d-1.034));
+  c*=1.-.31*smoothstep(.76,1.055,d);
+  c+=vec3(.018,.030,.042)*glint*(.52+.48*rim.y);
+  c=mix(c,vec3(.003,.004,.006),smoothstep(1.04,1.094,d));
  }
  color=vec4(clamp(c,0.,1.),1.);
 }

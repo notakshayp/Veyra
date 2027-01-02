@@ -1,12 +1,12 @@
 # Veyra · The Pale Shore
 
-## Playing 0.62.0
+## Playing 0.63.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
 You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. Daylight and a clear view are the defaults on a fresh install. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
-Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 24 positions as you walk. **01 Field chest** is the default. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
+Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **01 Field chest** is the default. Press **[** once from there for **25 Port glass**, a wide chest view with a dark lens rim, a loose carry and brief autofocus shifts. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 

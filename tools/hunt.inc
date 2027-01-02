@@ -60,16 +60,48 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
   views::selected=0;cycle(RowMount,-1);
   bool ok=views::selected==views::count-1;int external=0;
   for(int i=0;i<views::count;i++){
-   cycle(RowMount,1);ok&=views::selected==i;
+   cycle(RowMount,1);ok&=views::selected==i;ok&=views::port()==(i==24&&views::active());
    if(views::rig().back>0)++external;
    if(views::rig().degrees>0)for(float ratio:{1.33f,1.78f,2.4f}){
     views::iron=0;float f=views::lens(ratio);ok&=f>=.37f&&f<=1.32f;
     views::iron=1;ok&=absf(views::lens(ratio)-.568f)<1e-5f;
    }
   }
-  expect(ok&&external==8&&views::count==24&&std::count(options.begin(),options.end(),RowMount)==1,
-         "24 camera mounts wrap both ways and converge on the sight lens");
+  expect(ok&&external==8&&views::count==25&&std::count(options.begin(),options.end(),RowMount)==1,
+         "25 camera mounts wrap both ways and converge on the sight lens");
   views::engaged=active;views::selected=original;views::iron=iron;
+ }
+ {
+  auto held=armed::act;float sight=armed::aim;bool wanted=armed::wantAim;
+  armed::aim=0;armed::wantAim=false;armed::act=armed::Reloading;
+  bool ok=true;
+  for(int hz:{30,60,120}){
+   cam::Focus motor;float peak=0;
+   for(int i=0;i<hz;i++){
+    motor.update(1.f/hz,0,0,true);
+    peak=mx(peak,motor.value);
+    ok&=motor.value>=0&&motor.value<=1;
+   }
+   ok&=peak>.7f&&motor.value==0;
+   motor.update(1.f/hz,0,0,false);
+   ok&=motor.value==0;
+  }
+  cam::Focus motor;
+  motor.update(.08f,0,0,true);ok&=motor.value>.3f;
+  armed::wantAim=true;motor.update(.016f,0,0,true);
+  expect(ok&&motor.value==0,"Port glass settles at 30, 60 and 120 Hz and releases focus on aim");
+  armed::wantAim=wanted;armed::aim=sight;armed::act=held;
+ }
+ {
+  auto was=player;auto top=solidTop;
+  float eye=eyeHeight,fx=cam::freeX,fy=cam::freeY;
+  player.x=LX;player.z=LZ;player.yaw=player.pitch=cam::freeX=cam::freeY=0;
+  eyeHeight=ground(LX,LZ)+30;
+  solidTop=[](float x,float){return x>player.x+.12f?eyeHeight+1:-1e8f;};
+  bool caught=armed::guardRoom()>.95f&&armed::roomAhead()>1.1f;
+  solidTop=nullptr;
+  expect(caught&&armed::guardRoom()==0,"Fore-end catches a right edge and releases with the centre line clear");
+  solidTop=top;player=was;eyeHeight=eye;cam::freeX=fx;cam::freeY=fy;
  }
  player.grade=gradeWas;tab=tabWas;
  bool spatialWas=wantSpatial;wantSpatial=true;cycle(RowSpatial,1);

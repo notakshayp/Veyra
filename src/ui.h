@@ -109,13 +109,13 @@ static const char* helpOf(int i){
  case RowColour:return cam::wanted?"Switch Lens mode to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
  case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
- case RowMount:return "Use [ and ] while armed. Views 17 to 24 follow you. Aim for first person.";
+ case RowMount:return "Press [ from Field chest for Port glass. Views 17 to 24 follow you.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
  case RowCamLook:return "Choosing a preset turns on the body camera. N toggles it in play.";
  case RowTune+cam::Fov:return "Field of view for Body camera. Clear uses the selected camera position.";
  case RowSpatial:return !supportsSpatial()?"MetalFX is unavailable on this device.":player.quality==extremeQuality?"Extreme uses native rendering. Choose another quality to upscale.":wantSpatial&&!usedSpatial?"Uses MetalFX when the output is larger than the input.":"Upscales the picture before the HUD. Try Balanced for faster play.";
  case RowDenoise:return "Calms fine shimmer in clear view. Body camera grain has its own control.";
- case RowBlur:return "Smears the picture a little when you run.";
+ case RowBlur:return "Softens fast movement. Off also disables Port glass autofocus.";
  case RowStats:return "Shows frames a second in the corner. H switches it.";
  case RowRig:return "Lens, light, grain, signal and body movement.";
  case RowSound:return "Everything together.";

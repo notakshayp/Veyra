@@ -57,7 +57,26 @@ static float dispersion(int w,float speed,bool air,float scope,float bloom){
  float unsteady=clamp(bloom*2+speed*.41f+(air?1.f:0.f));
  return spread*mix(1,unsteady,focus)*(mastery>=1?.76f:1.f);
 }
-static float roomAhead(){V3 d=unit(aimed()),e=eyeAt();for(float t=.35f;t<1.15f;t+=.1f)if(nearTrunk(e.x+d.x*t,e.z+d.z*t,.02f)&&e.y+d.y*t<ground(e.x,e.z)+6)return t; // a trunk, by its bark
+// Probe the outside edge of the ready grip independently of the shot.
+// Use the uncorrected grip so drawing back never clears its own contact.
+static float guardRoom(){
+ V3 d=unit(aimed()),e=eyeAt();
+ for(float t=.30f;t<1.f;t+=.115f){
+  V3 p=e+toWorld({.22f-.105f*t,-.13f,0})+d*t;
+  bool cave=false;
+  Stuff s=inside(p,cave);
+  if((s!=Air&&s!=Water)||(nearTrunk(p.x,p.z,-.17f)&&p.y<ground(p.x,p.z)+7.5f))
+   return 1-sm(.34f,1.f,t);
+ }
+ return 0;
+}
+static float roomAhead(){
+ V3 d=unit(aimed()),e=eyeAt();
+ // With a separate fore-end probe use a barrel radius of 5 cm. The
+ // trunk index already includes 20 cm of clearance for the player.
+ float margin=views::port()?-.15f:.02f;
+ for(float t=.35f;t<1.15f;t+=.1f)
+  if(nearTrunk(e.x+d.x*t,e.z+d.z*t,margin)&&e.y+d.y*t<ground(e.x,e.z)+6)return t;
  auto s=trace(eyeAt()-d*.35f,d,1.62f);return s.stuff==Stone||s.stuff==Wood||s.stuff==Soil?mx(0,s.far-.35f):9;}
 static bool softShake=false;static bool raid_soft(){return softShake;}
 static void (*notifyShot)(V3,V3,int)=nullptr;

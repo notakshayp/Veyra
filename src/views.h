@@ -34,7 +34,8 @@ static constexpr Rig rigs[]={
  {"21 High trail",    77,.84f,1.66f,3.58f,0,0,1,0,.10f,0,0},
  {"22 Low tracking",  82,.91f,-.56f,2.28f,0,0,1,0,.34f,0,0},
  {"23 Wide pursuit",  99,-.78f,.69f,3.48f,0,0,1,0,.39f,0,.14f},
- {"24 Long lens",     65,1.25f,.47f,4.52f,0,0,1,0,.10f,0,0}
+ {"24 Long lens",     65,1.25f,.47f,4.52f,0,0,1,0,.10f,0,0},
+ {"25 Port glass",   108,.062f,-.133f,0,.053f,-.052f,1.00f,1.28f,1.10f,.95f,1.1f}
 };
 constexpr int count=sizeof rigs/sizeof *rigs;
 static int selected=0;
@@ -44,6 +45,7 @@ static const Rig& rig(){return rigs[selected];}
 static bool active(){return engaged&&!photo&&!photoHold&&!raid::droneOn&&!showMap&&rig().degrees>0;}
 static bool chase(){return active()&&rig().back>0;}
 static bool handheld(){return active()&&!chase();}
+static bool port(){return selected==24&&handheld();}
 static float curve(){return active()?rig().curve*(1-iron):0;}
 static float lens(float aspect){
  float d=aspect*aspect/(1+aspect*aspect);
