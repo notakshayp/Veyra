@@ -79,7 +79,7 @@ static void bodies(float dt){
   }
   if(speak&&F.hush<=0&&F.t>.2f){float in=0;for(int i:{(int)HipL,(int)HipR,(int)ShL,(int)ShR})if(F.p[i].y<F.h[i]+fat[i]*z.tall+.02f)in++;if(in>=2){speak(3,z,1);F.hush=1;}}
   if((F.calm>.45f&&F.t>1.f)||F.t>5.5f){z.s=Lying;z.fall=-1;F.on=false;}}
- for(auto&z:zed)if(z.s==Lying||z.s==Piece){z.rest+=dt;z.away=len(z.p.x-player.x,z.p.z-player.z);if(z.s==Piece||!z.mind.on){if(z.rest>75||(z.away>95&&z.rest>6))z.s=Gone;}}
+ for(auto&z:zed)if(z.s==Lying||z.s==Piece){z.rest+=dt;z.away=len(z.p.x-player.x,z.p.z-player.z);if(z.s==Piece||!z.mind.on){if(z.rest>75||(z.away>95&&z.rest>6)||(z.s==Piece&&z.rest>12&&z.away>28))z.s=Gone;}}
  // Keep the 52 most recent settled bodies, even if the player doubles back.
  int lying=0;Zed*old=nullptr;
  for(auto&z:zed)if(z.s==Lying&&z.mind.on){++lying;if(!old||old->rest<z.rest)old=&z;}
@@ -93,7 +93,7 @@ static void feel(float dt){float a=cos(player.yaw),b=sin(player.yaw),e=cos(playe
 struct Hit{int who,bone;float far;V3 at,n;float worth;bool head;};
 static bool ball(V3 o,V3 d,V3 a,V3 b,float r,float&far){ // the ray against a rounded rod
  V3 u=b-a,w=o-a;float uu=dot(u,u),du=dot(d,u),dw=dot(d,w),uw=dot(u,w),D=mx(1e-6f,uu-du*du),s=clamp((uw-du*dw)/D,0,1),t=mx(0,dot(a+u*s-o,d));V3 c=o+d*t-(a+u*s);float q=dot(c,c);if(q>r*r)return false;far=mx(0,t-__builtin_sqrtf(r*r-q));return true;}
-static void burst(Zed&,V3);static void hurt_(Zed&,int,V3,V3,float,bool);
+static void burst(Zed&,V3);static void hurt_(Zed&,int,V3,V3,float,float);
 // Only guest hitscan queries can supply earlier bone transforms. Damage,
 // severed limbs and effects still belong to the current zombie.
 static const Pose* (*shotPose)(int)=nullptr;
@@ -158,11 +158,23 @@ z.w[z.wounds<4?z.wounds:int(dice.next()*3.99f)]={l,r};if(z.wounds<4)z.wounds++;}
 // A shot along d. It goes on through the first bodies, weaker each time, and
 // comes back with how far it got before the world, or a body, stopped it.
 static float shot(V3 o,V3 d,float reach_,bool rifle){
- if(!on)return reach_;static Hit h[12];int n=0;for(int i=0;i<most&&n<12;i++){auto&z=zed[i];if(z.s==Gone||z.s==Piece||z.mind.friendId>=0)continue;Hit q;q.who=i;if(through(z,o,d,reach_,q,shotPose?shotPose(i):nullptr))h[n++]=q;}if(!n)return reach_;
+ if(!on)return reach_;
+ // In a packed line keep the nearest impacts, regardless of spawn order.
+ Hit h[12];int n=0,far=0;
+ for(int i=0;i<most;i++){
+  auto& z=zed[i];if(z.s==Gone||z.s==Piece||z.mind.friendId>=0)continue;
+  Hit q;q.who=i;
+  if(!through(z,o,d,n==12?h[far].far:reach_,q,shotPose?shotPose(i):nullptr))continue;
+  if(n<12){h[n]=q;if(q.far>h[far].far)far=n;++n;}
+  else{h[far]=q;for(int j=0;j<n;j++)if(h[j].far>h[far].far)far=j;}
+ }
+ if(!n)return reach_;
  std::sort(h,h+n,[](const Hit&a,const Hit&b){return a.far<b.far;});float power=rifle?1:.80f,left=power;int pass=(rifle?3:1)+(gifts::running?int(gifts::party[gifts::owner].val(gifts::Piercing)):0);
- for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));hurt_(z,q.bone,q.at,d,left,rifle);
+ for(int i=0;i<n&&i<pass;i++){Zed&z=zed[h[i].who];auto&q=h[i];if(goreLevel)wound(z,q.bone,q.at,q.head?any(.055f,.085f):any(.040f,.070f));if(bleed)bleed(q.at,d,left*(q.head?1.5f:1));
+  float scale=(gifts::damage&&z.s<=Swipe)?gifts::damage(q.who):1.f;
+  hurt_(z,q.bone,q.at,d,left,scale);
   if(z.s==Falling||z.s==Lying){if(z.fall>=0){Fall&F=fall[z.fall];for(int j=0;j<pointsN;j++){float k=exp(-sq(size(F.p[j]-q.at)/.25f));F.o[j]=F.o[j]-d*(k*left*F.previousStep*2.2f);}F.calm=0;}if(goreLevel>=3)ruin(z,q.bone,q.at,d,left);continue;}
-  float prior=z.hp;z.hp-=(gifts::damage?gifts::damage(q.who):1.f)*left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);
+  float prior=z.hp;z.hp-=scale*left*q.worth*(rifle?armed::harmNow:armed::harmNow*1.21f);lastHit=0;z.stun=mx(z.stun,rifle?.22f:.16f);
   float force=armed::now==3?1.40f:armed::now==2?1.19f:armed::now==1?.84f:1.f;
   if(z.mind.on&&armed::rune(2)){force+=.45f;z.stun=mx(z.stun,.37f);}
   if(z.kick.age>=.045f){

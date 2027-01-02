@@ -227,7 +227,7 @@ void main(){
   c=mix(vec3(.066,.050,.043),mix(vec3(.330,.036,.026),vec3(.46,.03,.022),wetness),t.g/max(t.r+t.g,1e-3));float line=clamp(max(t.r,t.g)*dry,0.,1.),pool=t.b*(1.-line)*(.36+.22*g.g);
   vec3 thin=mix(vec3(.235,.170,.115),vec3(.36,.10,.065),smoothstep(.05,.5,texture(fieldInk,(cell+clamp(k-vec2(.02,.03),0.,1.))/vec2(10.,6.),3.).g));
   float both=line+pool;c=mix(thin,c,line/max(both,1e-3));a*=both*come;
- }else if(kind==13.){ // a mark burning in the air. f.y which, f.z how far it has come, f.w seconds. d: x looked at, y taken
+ }else if(kind==13.){ // a suspended mark. f.y which, f.z how far it has come, f.w seconds. d: x looked at, y taken
   vec2 k=(at-b.xy)/b.zw*2.-1.;float t=f.w,id=f.y,look=d.x,gone=d.y;
   vec4 g=textureLod(grain,k*.10+vec2(id*.137,-t*.011),0.),g2=textureLod(grain,k*.31+vec2(-id*.071,t*.017),0.);
   vec2 q=k*1.90+(g.rg-vec2(.6,.4))*.10+(g2.gb-.45)*.045;q.y+=.03*sin(t*.7+id);
@@ -241,6 +241,13 @@ void main(){
   }
   float come=clamp(f.z*1.55-along*.75-.25*g.r,0.,1.),burn=1.-smoothstep(0.,.9,gone*1.5-.6*g.g);
   float line=1.-smoothstep(-.012,.016,best),heart_=1.-smoothstep(-.055,-.006,best),near_=exp(-max(best,0.)*(9.-3.5*look)),haze=exp(-max(best,0.)*2.7);
+  if(d.z<.5){
+   // Engraved strokes with a dark edge, legible over both sky and forest.
+   float rim=1.-smoothstep(.008,.044,best);
+   vec3 ink=mix(tint.rgb,vec3(1.),.18+.50*heart_+.15*look);
+   c=mix(vec3(.025,.023,.021),ink*(.87+.13*g2.r),line);
+   a*=max(rim,.60*near_)*come*burn*(.86+.14*look)*(1.-smoothstep(.70,1.,length(k)));
+  }else{
   // Smoke that lifts off the strokes, and embers along their edges.
   float lift=textureLod(grain,vec2(k.x*.21+.05*sin(k.y*4.+t),k.y*.13+t*.045)+id*.03,0.).g*textureLod(grain,vec2(k.x*.47,k.y*.28+t*.071)+id*.11,0.).r;
   float ember=smoothstep(.60,.78,g2.b+.25*sin(t*3.+along*40.)*.3)*smoothstep(.05,.0,abs(best));
@@ -248,6 +255,7 @@ void main(){
   vec3 hot=mix(tint.rgb,vec3(1.),.72);
   c=tint.rgb*(near_*.62+haze*(.16+1.15*lift))+mix(tint.rgb*1.2,hot,heart_)*line*1.25+hot*ember*.8;c*=power;
   float dark=haze*.62*come*burn*(.5+1.2*lift);a*=clamp(max(max(c.r,max(c.g,c.b)),dark),0.,1.);c/=max(max(max(c.r,max(c.g,c.b)),dark),1e-3);a*=(1.-smoothstep(.62,1.,length(k)))*(1.-smoothstep(.80,1.,max(abs(k.x),abs(k.y))));
+  }
  }else if(kind==10.){
   vec2 k=(at-b.xy)/b.zw;
   c=textureLod(chartTex,vec2(k.x,1.-k.y),0.).rgb;a*=cover(boxField(p,.5*b.zw,f.y));

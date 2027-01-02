@@ -11,11 +11,11 @@ You wake on the grass outside a bunker. The lab is under it, and its door has se
 
 - **The island** is worked out by the game: mountains, rivers, caves, forests, weather, waves and the sound under your boots.
 - **The infected** hear shots, call each other, climb, fall and come from every side. There are more of them when there are more of you.
-- **The body camera** moves because a body does. The hands lead, the chest follows, and rounds go where the barrel points. Every part of it has a slider.
+- **The body camera** moves because a body does. The hands lead, the chest follows, and rounds go where the barrel points.
 - **The runes** stop the world now and then and offer you three marks. Take one. Some of them join.
 - **Co-op** for up to four, with voice, names and a scoreboard.
 
-![Three marks burning in the air](docs/runes.jpg)
+![Three power-up choices](docs/runes.jpg)
 
 This is a violent game with a lot of blood by default. **Settings, Mission settings, Gore** turns it down.
 
@@ -27,9 +27,9 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 2. Open Veyra. macOS stops it the first time, because the app is not notarised by Apple.
 3. Open **System Settings, Privacy & Security**, scroll down to Veyra and choose **Open Anyway**. You only do this once.
 
-## Play · 0.66.1
+## Play · 0.67.0
 
-[Release notes](docs/releases/0.66.1.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
+[Release notes](docs/releases/0.67.0.md) · [Combat, solo balance and performance](docs/0.51-audit.md)
 
 | Key | |
 | --- | --- |
@@ -40,7 +40,6 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 | 1–5, Q, or scroll | choose a gun, swap back, or cycle |
 | E | strike, or break a grab |
 | Mouse and click, or 1–3, when the runes appear | take a rune |
-| [ / ] | previous / next camera position |
 | N | body camera or clear view |
 | L, H, O | headlight, frame rate, photo mode |
 | Hold Tab in co-op | kills, damage and ping |
@@ -49,13 +48,13 @@ You need a Mac with an M1 or newer and macOS 15 or newer.
 
 To try upscaling, choose **Settings → Picture → Quality → Balanced**, then turn **MetalFX upscaling** on. The setting is saved. Press **H** to cycle to the full frame-rate display. **Picture drawn at** shows the world resolution. **MetalFX input** appears when the scaler is active. Menus and the HUD stay at window resolution.
 
-Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **25 Port glass** is the default. It gives you a wide view with soft corners, a loose carry and brief autofocus shifts. Press **]** once from there for **01 Field chest**. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
+Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
 
-**Veyra 125** starts at 125° with body movement at 120%, free aim at 170% and weapon weight at 200%. Changing a lens preset preserves your handling. Use **Settings → Picture → Advanced camera → Reset the camera** to restore the full setup, including Port glass. **Recording overlay** in the same menu switches between Footage, Classic and Off. The overlay is part of the game image. It does not record or save video.
+The first power-up offer always includes Piercing, Ricochet or Double Tap. Every fourth choice adds another 12% to base shot damage, up to 36% at twelve choices.
 
 For higher resolution choose **Settings → Picture → Quality → Extreme**. This holds the world and gun at the window's pixel size up to a 4K pixel budget, even in combat. Expect lower frame rates. Balanced remains the default.
 
-The opening fades from grainy monochrome to colour. **Settings → Picture → Noise reduction** reduces fine shimmer in the clear view. Press **N** to switch between the body camera and clear view. Choose **Settings → Picture → Bodycam preset** for eight looks. Night shift favours low light and Sprint 60 favours motion clarity. Existing camera settings carry over. **Advanced camera** has the same presets and a slider for everything else: field of view, fisheye, lens flare, shutter speed, exposure, grain, colour and more. **Copy my settings** puts your numbers on the clipboard.
+The opening fades from grainy monochrome to colour. **Motion blur** controls the blur and brief shifts in focus.
 
 **Settings, Art style** switches to a drawn, anime look. It is an early preview: rough, and slower than the realistic one.
 

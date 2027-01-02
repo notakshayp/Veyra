@@ -46,11 +46,25 @@ static void sever(Zed&z,int c,V3 d,float force){
   armed::plume_(at_,unit(d+V3{any(-.4f,.4f),any(.1f,.7f),any(-.4f,.4f)}),any(.18f,.32f),any(.16f,.24f),{.055f,.005f,.004f},.72f);onGround(at_,.10f,any(.22f,.42f));}}
 static void burst(Zed&z,V3 d){if(goreLevel<2||lost(z,Head)||dice.next()>(goreLevel<3?armed::now==3?.38f:0.f:armed::now==3?z.away<9?.90f:.55f:armed::now==2?.45f:armed::now==1?.12f:armed::now==4?.18f:.32f))return;V3 at_=headTop(z);sever(z,Head,d,0);spray(at_,d,2.2f,int(&z-zed));spray(at_,unit(V3{any(-.5f,.5f),1,any(-.5f,.5f)}),1.1f,int(&z-zed));
  for(int i=0;i<16;i++){Bit&b=bit(2,at_,d*any(.5f,5)+V3{any(-3,3),any(.5f,4.5f),any(-3,3)},any(1,2.2f),any(.010f,.028f));b.fall=9.8f;b.spin=any(-11,11);bool bone_=i%3==0;b.r=bone_?.42f:.13f;b.g=bone_?.33f:.010f;b.b=bone_?.24f:.010f;b.a=1;}}
-static void hurt_(Zed&z,int b,V3 at_,V3 d,float left,bool){
+static bool limbJoint(int c){
+ return c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;
+}
+static void hurt_(Zed&z,int b,V3 at_,V3 d,float left,float scale){
  if(!goreLevel)return;
- stain(z,b,at_,any(.053f,.112f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));int c=b==LHand?LFore:b==RHand?RFore:b;bool limb=c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;if(!limb||goreLevel<2)return;z.worn[c]+=armed::harmNow*left*any(.8f,1.25f);if(z.worn[c]<(c>=LThigh?96.f:76.f)*(goreLevel>=3?1.75f:2.3f)*(z.body==Brute?1.6f:z.body==Stout?1.25f:1.f))return; // three or four rounds in the same place, or one shotgun close by
- sever(z,c,d,any(1.5f,4.f)*left);
- if(c>=LThigh&&z.s>=Chase&&z.s<=Swipe&&z.crawl<=0){z.crawl=1;z.crawlFor=0;z.hp=mx(z.hp,70);z.pump=3;z.s=Chase;z.limp=0;}}
+ stain(z,b,at_,any(.053f,.112f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));
+ int c=b==LHand?LFore:b==RHand?RFore:b;
+ bool leg=c==LThigh||c==LCalf||c==RThigh||c==RCalf;
+ if(goreLevel<2||z.cuts>=3||lost(z,c)||!limbJoint(c))return;
+ // A second hit across the same joint counts, but never across the body.
+ int other=(c==LUp||c==RUp||c==LThigh||c==RThigh)?c+1:c-1;
+ float impulse=armed::harmNow*left*mn(2.4f,scale);
+ z.worn[c]+=impulse*any(.90f,1.12f);
+ float limit=(leg?86.f:68.f)*(goreLevel==3?1.f:1.55f)*(z.body==Brute?1.65f:z.body==Stout?1.22f:1.f);
+ if(z.worn[c]+.65f*z.worn[other]<limit)return;
+ sever(z,c,d,any(1.5f,3.2f)*left*mn(1.5f,scale));
+ // Taking a leg used to restore a wounded attacker to at least 70 HP.
+ if(leg&&z.s>=Chase&&z.s<=Swipe&&z.crawl<=0){z.crawl=1;z.crawlFor=0;z.pump=3;z.s=Chase;z.limp=0;}
+}
 // What enough rounds, or one shotgun close by, do to a trunk: it parts at the
 // waist, and the upper half goes where the shot sent it.
 static void ruin(Zed&z,int b,V3 at_,V3 d,float left){

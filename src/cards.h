@@ -20,7 +20,7 @@ static void carved(const char* s,float x,float y,float size,float wide,Color c,f
 static void drawMark(int option,int rank_,int tier,float x,float y,float size,float come,float look,float gone){
  using namespace gifts;bool f=option>=Count;Color ink=tierInk[tier];float breath=raid::lowMotion?0:sinf(elapsed*.83f+x*.01f),drift=raid::lowMotion?0:sinf(elapsed*.47f+x*.02f);
  float s=size*1.34f*(1+.07f*look+.012f*breath);x+=drift*size*.018f;float cy=y+breath*size*.014f;
- auto& m=put(13,x-s*.5f,cy-s*.5f,s,s,{ink.r,ink.g,ink.b,1});m.p=float(option+1);m.q=come;m.r=fmodf(elapsed,600);m.a=look;m.b=gone;
+ auto& m=put(13,x-s*.5f,cy-s*.5f,s,s,{ink.r,ink.g,ink.b,1});m.p=float(option+1);m.q=come;m.r=fmodf(elapsed,600);m.a=look;m.b=gone;m.c=wild?1.f:0.f;
  float words=sm(.45f,1,come)*(1-sm(0,.5f,gone))*(.58f+.42f*look);if(words<.01f)return;
  char name[48];if(f)snprintf(name,sizeof name,"%s",pairs[option-Count].name);else snprintf(name,sizeof name,"%s %s",cards[option].name,rank_>1?numerals[rank_]:"");
  Type t=gothic();t.halo=10;t.around={0,0,0,.85f*words};float big=mn(size*.158f,size*1.02f/mx(.1f,measure(name,1,2)));
@@ -58,7 +58,7 @@ static void drawCards(){
 static void drawBuild(){
  using namespace gifts;auto& b=self();veilA=menuE.at();shiftX=0;shiftY=0;float W=mn(420,ux-menuX-menuW-70),X=ux-W-34;if(W<250)return;
  int rows=b.distinct()+(b.fusion!=none);float H=112+mx(1,rows)*44+58;H=mn(H,uy-40);float Y=(uy-H)*.5f;glass(X,Y,W,H,18);
- type(X+27,Y+50,"What you carry",32,cream,gothic(0));char a[96];snprintf(a,sizeof a,"%d of %d choices made",b.level,maxPicks);type(X+27,Y+74,a,13.5f,soft);
+ type(X+27,Y+50,"What you carry",32,cream,gothic(0));char a[96];snprintf(a,sizeof a,"%d/%d picks   +%d%% base damage",b.level,maxPicks,b.damageBonus());type(X+27,Y+74,a,13.5f,soft);
  float y=Y+112;if(!rows)type(X+27,y,"Nothing yet. The island has not noticed you.",14,soft);
  for(int k=0;k<Count;k++)if(b.has(k)){snprintf(a,sizeof a,"%s %s",cards[k].name,numerals[b.rank(k)]);type(X+27,y,a,17,cream,serif());type(X+27,y+18,cards[k].hint[b.rank(k)-1],13,soft);
   const char* g=lockWords(k,Deck());if(cards[k].group!=Free&&g)type(X+W-27,y,g,12,soft,sans(1));int p=b.partner(k);if(p>=0){for(auto& q:pairs)if((q.a==k&&q.b==p)){snprintf(a,sizeof a,"With %s: %s",cards[p].name,q.name);type(X+W-27,y+18,a,12,accent,sans(1));}}y+=44;}

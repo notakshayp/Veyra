@@ -78,7 +78,7 @@ int main(){
   Build b;b.rng=hash1(s*2+solo+77);b.alone=solo;unsigned r=hash1(s*31+5);unsigned char last[3]={none,none,none};int wait=0;
   while(true){
    b.progress=60000;b.progressOffer(61,solo);if(!b.pending)break;hands++;int n=b.offered();if(n<3)scarce++;
-   if(b.level==0){SAY(familyOf(b.option[0])<=Empty||familyOf(b.option[0])==Streak,"first slot attacks");SAY(familyOf(b.option[1])==Defense||familyOf(b.option[1])==Move,"second slot survives or moves");SAY(familyOf(b.option[2])!=familyOf(b.option[0])&&familyOf(b.option[2])!=familyOf(b.option[1]),"third looks elsewhere");}
+   if(b.level==0){SAY(cards[b.option[0]].group==Path,"every run opens with a shot path");SAY(familyOf(b.option[1])==Defense||familyOf(b.option[1])==Move,"second slot survives or moves");SAY(familyOf(b.option[2])!=familyOf(b.option[0])&&familyOf(b.option[2])!=familyOf(b.option[1]),"third looks elsewhere");}
    bool up=false,canUp=false,canFus=false,part=false,canPart=false;for(int k=0;k<Count;k++){canUp|=b.has(k)&&b.rank(k)<3;canPart|=!b.has(k)&&b.legal(k,solo)&&b.partner(k)>=0;}for(int f=0;f<Fusions;f++)canFus|=b.legalFusion(f);
    for(int i=0;i<n;i++){int o=b.option[i];seen[o]++;SAY(b.allowed(o,solo),"offer is legal");up|=o<Count&&b.has(o);part|=o<Count&&!b.has(o)&&b.partner(o)>=0;
     if(o<Count&&!b.has(o)){if(cards[o].gate==Branch)SAY(b.level>=2&&b.master(~0u),"no early branch");if(cards[o].gate==Advanced)SAY(b.level>=3&&b.master(cards[o].needs),"no early ultimate");}

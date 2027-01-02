@@ -19,17 +19,49 @@ say(plain[0]>30&&plain[3]>plain[0]&&plain[5]>5,"plain weapons work: %.0f %.0f %.
 bool tested[48]={};auto each=[&](int id,auto f){for(int r=1;r<=3;r++)f(r);tested[id]=true;const char* w=g::cards[id].name;(void)w;};
 float seen_[4]={};auto rises=[&](int id,const char* what,bool strict=true){bool up=strict?seen_[1]<seen_[2]&&seen_[2]<seen_[3]:seen_[1]<=seen_[2]&&seen_[2]<=seen_[3]&&seen_[3]>seen_[1];say(up,"%s %s grows %.2f %.2f %.2f",g::cards[id].name,what,seen_[1],seen_[2],seen_[3]);};
 // ---- Guns
+{
+ bool blocked=true;
+ for(int k:{g::Ignite,g::Nova,g::Arc,g::Rail,g::Fissure,g::Jolt,g::Judge,g::Fall,g::Land,g::Print}){
+  auto before=g::emitted;g::emit(k,home);blocked&=g::emitted==before;
+ }
+ say(blocked&&!g::retiredEffect(g::Rebound)&&!g::retiredEffect(g::Hit),"no elemental effects in the playable deck");
+ for(int i=0;i<=12;i+=4){
+  fresh();b.level=i;
+  float x=pull(*place(9))/plain[0];
+  say(absf(x-(1+.12f*(i/4)))<.015f,"choice %d boosts regular shots to x%.2f",i,x);
+ }
+ int was=horde::goreLevel;
+ for(int g_=0;g_<=3;g_++){
+  fresh();horde::goreLevel=g_;auto* z=place(7);armed::harmNow=54;
+  auto hit=[&](int joint,float k){horde::hurt_(*z,joint,z->b[joint].p,{0,0,-1},1,k);};
+  hit(horde::LUp,1);
+  say(!horde::lost(*z,horde::LUp),"one standard M4 round leaves arm intact at gore %d",g_);
+  hit(horde::LFore,1);
+  say(horde::lost(*z,horde::LFore)==(g_==3)&&!horde::lost(*z,horde::RFore),"damage carries across the same elbow at gore %d",g_);
+  z->hp=12;hit(horde::RCalf,2);hit(horde::RCalf,2);
+  say((z->crawl>0)==(g_>=2)&&z->hp==12,"leg hits respect gore %d and never heal",g_);
+ }
+ fresh();horde::goreLevel=3;
+ auto* guestTarget=place(7);g::client=true;
+ g::Event event{};event.kind=g::Hit;event.a=guestTarget->b[horde::RFore].p;event.b={0,0,-1};
+ event.extra=horde::RFore;event.body=int(guestTarget-zed);event.step=1;event.rank=(guestTarget->tint+1)&255;
+ g::show(event);say(!guestTarget->cuts,"late limb event ignores a replaced body");
+ event.rank=guestTarget->tint&255;g::show(event);g::show(event);
+ say(guestTarget->cuts==1&&horde::lost(*guestTarget,horde::RFore),"guest applies a replicated cut once");
+ g::client=false;horde::goreLevel=was;
+ fresh();g::wild=true; // exercise the archived effects only in this offline suite
+}
 each(g::SteadyHand,[&](int r){fresh({{g::SteadyHand,r}});say(absf(g::kick()-(.8f-.2f*r))<.001f,"Steady Hand %d recoil",r);});
 each(g::QuickHands,[&](int r){fresh({{g::QuickHands,r}});updateReload();say(absf(armed::reloadRate-1-.30f*r)<.001f,"Quick Hands %d reload",r);armed::reloadRate=1;});
 each(g::StoppingPower,[&](int r){
  fresh({{g::StoppingPower,r}});auto* z=place(9);pull(*z);seen_[r]=z->stun;
  say(z->stun>=.38f,"Stopping Power %d interrupts a charge",r);
 });rises(g::StoppingPower,"longer stagger");
-each(g::Frenzy,[&](int r){fresh({{g::Frenzy,r}});run(.1f);seen_[r]=b.fire;say(absf(b.fire-1-.14f*r)<.001f,"Frenzy %d rate %.2f",r,b.fire);});
-each(g::Executioner,[&](int r){fresh({{g::Executioner,r}});seen_[r]=pull(*place(9))/plain[0];say(absf(seen_[r]-1-.18f*r)<.04f,"Executioner %d x%.3f",r,seen_[r]);});
+each(g::Frenzy,[&](int r){fresh({{g::Frenzy,r}});run(.1f);seen_[r]=b.fire;say(absf(b.fire-1-.20f*r)<.001f,"Frenzy %d rate %.2f",r,b.fire);});
+each(g::Executioner,[&](int r){fresh({{g::Executioner,r}});seen_[r]=pull(*place(9))/plain[0];say(absf(seen_[r]-1-.25f*r)<.04f,"Executioner %d x%.3f",r,seen_[r]);});
 each(g::HollowPoint,[&](int r){fresh();float p=pull(*place(9,0,5000,horde::Brute));fresh({{g::HollowPoint,r}});seen_[r]=pull(*place(9,0,5000,horde::Brute))/p;float light=pull(*place(9,3))/plain[0];say(absf(light-1)<.03f,"Hollow Point %d leaves others alone",r);});rises(g::HollowPoint,"against heavies");
 each(g::Piercing,[&](int r){fresh();for(int i=0;i<7;i++)place(5+i*1.4f);armed::now=1;auto line=[&]{int n=0;for(auto& z:zed)n+=lives(z)&&z.hp<z.full;return n;};V3 d=unit(V3{sinf(player.yaw),-.06f,-cosf(player.yaw)});
- fresh({{g::Piercing,r}});for(int i=0;i<7;i++){auto* z=place(5+i*1.4f);z->crook=z->tilt=z->lean=0;float lift_=eyeHeight-.35f-z->b[horde::Chest].p.y-.10f;for(auto& q:z->b)q.p.y+=lift_;z->p.y+=lift_;}armed::now=1;armed::harmNow=43;g::owner=0;g::start(armed::eyeAt()-V3{0,.35f,0},d,1);horde::shot(armed::eyeAt()-V3{0,.35f,0},unit(V3{sinf(player.yaw),0,-cosf(player.yaw)}),200,false);seen_[r]=line();float left_=0;for(auto& z:zed)if(lives(z))left_+=z.full-z.hp;g::finish(1,false);say(seen_[r]==1+(r>2?2:1),"Piercing %d goes through %.0f",r,seen_[r]);seen_[r]=left_;});rises(g::Piercing,"total force");
+ fresh({{g::Piercing,r}});for(int i=0;i<7;i++){auto* z=place(5+i*1.4f);z->crook=z->tilt=z->lean=0;float lift_=eyeHeight-.35f-z->b[horde::Chest].p.y-.10f;for(auto& q:z->b)q.p.y+=lift_;z->p.y+=lift_;}armed::now=1;armed::harmNow=43;g::owner=0;g::start(armed::eyeAt()-V3{0,.35f,0},d,1);horde::shot(armed::eyeAt()-V3{0,.35f,0},unit(V3{sinf(player.yaw),0,-cosf(player.yaw)}),200,false);seen_[r]=line();float left_=0;for(auto& z:zed)if(lives(z))left_+=z.full-z.hp;g::finish(1,false);say(seen_[r]==r+2,"Piercing %d goes through %.0f",r,seen_[r]);seen_[r]=left_;});rises(g::Piercing,"total force");
 each(g::Ricochet,[&](int r){fresh({{g::Ricochet,r}});auto* a=place(8);auto* c=place(8,5);auto* d=place(8,r==1?9.5f:9);pull(*a);run(.6f);seen_[r]=(c->hp<c->full)+(d->hp<d->full);say(c->hp<c->full,"Ricochet %d reaches the next one",r);say(r<3||d->hp<d->full,"Ricochet III rebounds twice");});
 each(g::DoubleTap,[&](int r){fresh({{g::DoubleTap,r}});auto* z=place(9,0,1e6f);float h=z->hp;for(int i=0;i<24;i++)pull(*z);float direct=h-z->hp;run(.3f);seen_[r]=h-z->hp-direct;int n=int(b.val(g::DoubleTap));say(b.volleys==24&&seen_[r]>direct/n*.5f,"Double Tap %d echoes every %d",r,n);});rises(g::DoubleTap,"echo damage");
 // ---- Elements and modifiers
@@ -106,7 +138,7 @@ each(g::LastStand,[&](int r){fresh({{g::LastStand,r}});g::party[1].active=true;g
 {fresh({{g::Breakwater,3}});int c=tide.casts;for(int i=0;i<12;i++){auto* z=place(9);pull(*z,3,true);}say(tide.casts-c<=2,"a pump loaded one shell at a time cannot farm the wave (%d in 12)",tide.casts-c);
  fresh({{g::Breakwater,3}});c=tide.casts;for(int i=0;i<59;i++)pull(*place(6),5,false);pull(*place(6),5,true);say(tide.casts==c+1,"a real tank does it once");g::finish(5,true);g::finish(5,true);say(tide.casts==c+1,"and a repeated message adds nothing");}
 {fresh({{g::Frostbite,3},{g::Corrosion,3}});auto* z=place(6);pull(*z,3);say(g::status(*z).ice==1&&g::status(*z).stacks==1,"nine pellets count as one hit (%d)",g::status(*z).ice);fresh({{g::Frostbite,3}});z=place(5);for(int i=0;i<10;i++){pull(*z,5);run(.1f);}run(.6f);say(g::status(*z).ice+3*z->mind.frozen<=3,"and one second of flame counts as two, not ten");}
-{fresh({{g::Executioner,3},{g::Rampage,3},{g::Brotherhood,3},{g::LastStand,3}});streak(8);for(int i=0;i<3;i++)place(4,i*1.5f);b.stand=true;b.hp=20;float x=pull(*place(12,3))/plain[0];say(x<=2.005f&&x>1.99f,"sustained damage stops at +100%% (x%.2f)",x);b.set(g::Frenzy,3);b.set(g::Bloodlust,3);b.haste=9;b.chain=9;g::maintain(0,.01f);say(absf(b.fire-1.7f)<.001f,"rate stops at +70%% (x%.2f)",b.fire);}
+{fresh({{g::Executioner,3},{g::Rampage,3},{g::Brotherhood,3},{g::LastStand,3}});streak(8);for(int i=0;i<3;i++)place(4,i*1.5f);b.stand=true;b.hp=20;float x=pull(*place(12,3))/plain[0];say(absf(x-2.72f)<.01f,"full progression x1.36 with sustained damage capped at x2 (x%.2f)",x);b.set(g::Frenzy,3);b.set(g::Bloodlust,3);b.haste=9;b.chain=9;g::maintain(0,.01f);say(absf(b.fire-1.7f)<.001f,"rate stops at +70%% (x%.2f)",b.fire);}
 {fresh({{g::Volatile,3},{g::Inferno,3},{g::Reaper,3}},g::Supernova);for(int i=0;i<90;i++){auto* z=place(7+(i/10)*.8f,(i%10)*.8f-4,40);(void)z;}int before=horde::killed;auto* t=place(7,.2f,1);kill(*t);int one=horde::killed-before;run(.5f);int most_=0;for(auto& c:g::chains)most_=mx(most_,c.n);say(one<=1+g::maxVictims*2&&most_<=g::maxVictims,"one shot into ninety brings down %d and stops",one);say(g::written-g::read==0,"no deaths left unanswered");
  int p0=b.progress,k0=horde::killed;for(int i=0;i<60;i++){for(auto& z:zed)if(g::hostile(z)){kill(z);break;}run(.05f);}run(6);say(b.progress-p0==(horde::killed-k0)*g::unitKill,"each body is worth one kill however it fell: %d for %d",(b.progress-p0)/g::unitKill,horde::killed-k0);}
 {fresh();auto* z=place(9);kill(*z);int p=b.progress;pull(*z);pull(*z);say(b.progress==p,"a corpse pays nothing");}

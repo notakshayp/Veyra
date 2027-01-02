@@ -62,14 +62,29 @@ static float lifeOf(const Event& e){
  case Thread:return .55f;case Drip:return .5f;case Veil:return .55f;case Reap:return .34f;case Fray:return .8f;case Drag:return mx(.5f,e.b.y);case Stomp:return .5f;case Cough:return 2.6f;default:return .2f;}
 }
 static void lightFlare(V3,V3,int);
+// Gate incoming squad effects as well as locally generated events.
+static bool retiredEffect(int k){
+ switch(k){
+  case Ignite:case Nova:case Arc:case Rail:case Fissure:case Jolt:case Judge:case Fall:case Land:case Print:return !wild;
+  default:return false;
+ }
+}
 static void show(Event e){
+ if(retiredEffect(e.kind))return;
  float life=lifeOf(e);bool mine=e.who==local;V3 p=e.a,d=e.b;unsigned s=hash1(e.id*31+e.kind);(void)s;
  switch(e.kind){
  case FlareUp:lightFlare(e.a,e.b,e.extra&3);break;
  case Hit:case Head:{ // a small tear in the direction of the shot
   V3 out=unit(d);bool head_=e.kind==Head;float far_=size(p-armed::eyeAt());
-  if(client&&e.body<horde::most&&e.extra<horde::bonesN&&raid::lives(horde::zed[e.body]))
-   horde::reactToHit(horde::zed[e.body],e.extra,p,out,1.f);
+  if(client&&e.body<horde::most&&e.extra<horde::bonesN){
+   auto& z=horde::zed[e.body];
+   if(raid::lives(z))horde::reactToHit(z,e.extra,p,out,1.f);
+   // A later crowd snapshot can arrive first. Match both the body and joint
+   // before applying a cosmetic cut and respect this viewer's gore setting.
+   if(!head_&&e.step==1&&horde::limbJoint(e.extra)&&z.s>=horde::Chase&&z.s<=horde::Falling&&
+      (z.tint&255)==e.rank&&size(z.b[e.extra].p-p)<2.f)
+    horde::sever(z,e.extra,out,3.f);
+  }
   // Dust knocked out of the cloth, back along the shot. It is there with the
   // blood turned off as well, so a hit can always be seen.
   smoke(p-out*.06f,out*-.9f+V3{0,.25f,0},2,.045f,{.20f,.175f,.150f},.30f,.26f);
@@ -148,6 +163,7 @@ static void show(Event e){
 }
 static void ageFlares(float);static void drawFlares(Canvas&);
 static void emit(int kind,V3 a,V3 b={},int card=Count,int extra=0,int body=nobody,int rank=0,int step=0){
+ if(retiredEffect(kind))return;
  if(cosmetic(kind)&&emitted-sentUpTo>ringN/3){++dropped;return;} // never crowd out a critical event
  if(emitted-sentUpTo>=ringN-1&&!client)++dropped;
  Event e{a,b,++emitted,(unsigned char)kind,(unsigned char)owner,(unsigned char)card,(unsigned char)extra,(unsigned short)body,(unsigned char)rank,(unsigned char)step};
@@ -169,7 +185,8 @@ static void ageFx(float dt){
   }else if(e.kind==Fall){V3 from=e.a+V3{13*spread_(hash1(e.id*131+7)),46,13*spread_(hash1(e.id*131+7)+4)},p=lerp(from,e.a,u*u);flare(p,1.5f,.05f);v.spent+=dt*70;while(v.spent>1){v.spent-=1;auto& b=armed::bit(0,p+V3{fireRandom(-.3f,.3f),fireRandom(-.3f,.3f),fireRandom(-.3f,.3f)},{0,.6f,0},fireRandom(1.8f,3.2f),fireRandom(.4f,.7f));b.grow=.7f;b.drag=1;b.fall=-.1f;b.r=.10f;b.g=.085f;b.b=.075f;b.a=.55f;auto& k=armed::bit(1,p,unit(from-e.a)*fireRandom(4,14)+V3{fireRandom(-3,3),fireRandom(-3,3),fireRandom(-3,3)},fireRandom(.3f,.8f),.005f);k.glow=1;k.r=12;k.g=3.6f;k.b=.4f;k.length=.05f;k.fall=4;}
   }else if(e.kind==Cough){v.spent+=dt*11;while(v.spent>1){v.spent-=1;V3 p=e.a+V3{fireRandom(-1,1),fireRandom(.1f,.9f),fireRandom(-1,1)}*(e.b.x*.6f);smoke(p,{0,-.05f,0},1,.34f,{.115f,.135f,.045f},.20f,1.6f);}}
  }
- burnAll(dt);emberCold=false;
+ if(wild)burnAll(dt);else emberLight=0;
+ emberCold=false;
  if(blastLeft>0){float w=blastPower*mn(1,blastLeft*7);if(w>emberLight*.6f){emberCold=blastCold;emberAt=blast;emberLight=mx(emberLight,w);}blastLeft-=dt;if(blastLeft<=0)blastPower=0;}
 }
 // ---- Drawing -----------------------------------------------------------------------
@@ -222,7 +239,7 @@ static void beam(Canvas& c,V3 a,V3 b,int colour,float w0,float w1,float l0,float
 static void drawEffects(std::vector<float>& fx){
  int q=std::min(2,player.quality);bool tight=player.quality!=extremeQuality&&opticalDT>.034f;
  Canvas c{fx,armed::eyeAt(),armed::toWorld({0,0,-1}),tight?620:q==0?760:q==1?1150:1600};
- for(auto& p:plumes)drawJet(c,p,tight?0:q);
+ if(wild)for(auto& p:plumes)drawJet(c,p,tight?0:q);
  drawFlares(c);
  for(int j=0;j<128;j++){
   auto& v=visuals[(cursor+127-j)%128];if(v.left<=0)continue;auto& e=v.e;V3 a=e.a,b=e.b;float t=v.life-v.left,u=t/v.life;
@@ -260,6 +277,6 @@ static void drawEffects(std::vector<float>& fx){
    float R=e.b.x,hold=sm(0,.1f,u)*(1-sm(.88f,1,u));int n=q==0?16:34;for(int i=0;i<n;i++){float an=6.2832f*hashed(s+i),r=R*(.35f+.65f*__builtin_sqrtf(hashed(s+i*3))),h=3.4f*(hashed(s+i*5)-t*.06f*(1+hashed(s+i*8)));h-=3.4f*fl(h/3.4f);V3 p=a+V3{cosf(an)*r,h-.2f,sinf(an)*r};c.sprite(p+V3{0,.32f,0},.0035f,1,{.42f,.48f,.54f},.42f*hold,0,{0,1,0},.32f,0);}break;}
   default:break;}
  }
- drawBurning(c,tight?0:q);drawGround(c,tight?0:q);
+ if(wild){drawBurning(c,tight?0:q);drawGround(c,tight?0:q);}
 }
 }

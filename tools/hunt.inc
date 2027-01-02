@@ -56,7 +56,12 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  int tabWas=tab,gradeWas=player.grade;bool cameraWas=cam::wanted;
  tab=TabPicture;auto& options=rowsOf(PageSettings);
  player.grade=5;cycle(RowColour,1);
- expect(std::count(options.begin(),options.end(),RowColour)==1&&player.grade==6&&cam::wanted==cameraWas,"Cinema available in Picture independently of body camera");
+ expect(player.grade==6&&cam::wanted==cameraWas,"developer colour grades remain independent of body camera");
+ if(developer())expect(std::count(options.begin(),options.end(),RowRig)==1&&rowsOf(PageCamera).size()>1,"developer camera menu remains available");
+ else{
+  expect(options==std::vector<int>{RowScreen,RowDetail,RowSpatial,RowWorn,RowOverlay,RowBlur,RowResetTab,RowBack},"public picture page only exposes basic controls");
+  expect(rowsOf(PageCamera).size()==1&&rowsOf(PageLens).size()==1&&rowsOf(PagePicture).size()==1,"camera tuning pages are hidden");
+ }
  {
   int original=views::selected;float iron=views::iron;
   bool active=views::engaged;views::engaged=true;
@@ -70,7 +75,7 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
     views::iron=1;ok&=absf(views::lens(ratio)-.568f)<1e-5f;
    }
   }
-  expect(ok&&external==8&&views::count==25&&std::count(options.begin(),options.end(),RowMount)==1,
+  expect(ok&&external==8&&views::count==25&&std::count(options.begin(),options.end(),RowMount)==int(developer()),
          "25 camera mounts wrap both ways and converge on the sight lens");
   views::engaged=active;views::selected=original;views::iron=iron;
  }
@@ -654,6 +659,6 @@ expect(drift<.012f,"fall preserves joint lengths");
  phase=raid::Dead;clock_=1.5f;press(13);raid::tick(.016f);
  expect(menu&&page==PageFallen&&phase==raid::Dead,"skip death without accidentally selecting retry");
  cycle(RowHorde,1);
- expect(!on&&menu&&page==PageStart&&!talking(),"leave a run with radio silent");
+ expect(!on&&!talking()&&(developer()?!menu:menu&&page==PageStart),"leave a run with radio silent");
 }
 leave();printf("hunt: %d failed\n",bad);return bad!=0;

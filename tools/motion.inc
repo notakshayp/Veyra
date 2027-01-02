@@ -69,8 +69,11 @@
  auto save=rules::now;rules::now.hard=rules::Normal;
  Director d;d.goal=100;d.start(Surge,55);
  expect(d.arrivalGoal()==26&&d.packSize()==4&&d.packInterval()>=2.f,"solo Normal spaces out reinforcement packs");
- d.hall=true;d.stand=37;
- expect(d.betweenPacks()&&d.arrivalGoal()==24,"solo extraction has reload windows");
+ d.hall=true;d.stand=150;
+ expect(d.arrivalGoal()==24&&d.packSize()==4,"extraction opens with four at a time");
+ d.stand=80;expect(d.arrivalGoal()==29&&d.packSize()==5,"later reinforcements build gradually");
+ d.stand=37;
+ expect(d.betweenPacks()&&d.arrivalGoal()==34&&d.packSize()==6,"solo extraction has reload windows");
  d.stand=1;expect(!d.betweenPacks(),"last push continues until the rope");
  d.hall=false;
  d.soldiers=2;

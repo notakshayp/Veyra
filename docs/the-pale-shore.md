@@ -1,14 +1,12 @@
 # Veyra · The Pale Shore
 
-## Playing 0.66.1
+## Playing 0.67.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 
-You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. New players start in daylight with the body camera on. Press **N** to switch to the chest camera and back. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
+You carry every gun from the start, with the M4 in your hands. The opening recording clears as you stand. New players start in daylight with the body camera on. Neither view shows a crosshair or a hit marker. Raise the gun and aim with its sights. Weapon names and ammunition counts stay off screen. Radio captions are optional.
 
-Try **Settings → Picture → Camera position** while armed. Press **[** or **]** to compare 25 positions as you walk. **25 Port glass** is the default. It gives you a wide view with soft corners, a loose carry and brief autofocus shifts. Press **]** once from there for **01 Field chest**. **02 Original** restores the old camera framing. Views **17–24** follow the full character. Hold aim to return to the weapon sights. Camera position is saved separately from colour and body camera settings.
-
-**Veyra 125** starts at 125° with body movement at 120%, free aim at 170% and weapon weight at 200%. Changing a lens preset preserves your handling. Use **Settings → Picture → Advanced camera → Reset the camera** to restore the full setup, including Port glass. **Recording overlay** in the same menu switches between Footage, Classic and Off. The overlay is part of the game image. It does not record or save video.
+Press **N** to switch between body camera and clear view. Choose **Settings → Picture → Recording overlay** for Footage, Classic or Off. Your saved camera position and weapon weight carry over.
 
 The body camera follows each footfall and leans into turns. The hands lead and the chest follows. Rounds go where the barrel points. The gun comes back toward the body near rocks and tree trunks.
 
@@ -16,7 +14,7 @@ To try upscaling, choose **Settings → Picture → Quality → Balanced**, then
 
 For the sharpest picture, select **Settings → Picture → Quality → Extreme**. The world and weapon render at the window’s pixel size up to the pixel count of 4K, even during a fight. Frame rate can drop substantially. **Shift + Q** cycles quality during play. Choose **Balanced** for smoother play.
 
-In clear view, **Settings → Picture → Noise reduction** reduces shimmer on leaves and clothing. Turn it off if you prefer stronger sharpening. Choose **Settings → Picture → Bodycam preset** for eight looks. **Advanced camera** lets you adjust the lens, sharpness, exposure, shutter speed, grain, colour and signal effects. **Copy my settings** puts those numbers on the clipboard.
+Turn off **Motion blur** in Picture to disable blur and brief focus shifts.
 
 ### The crossing
 
@@ -34,23 +32,25 @@ For the standard crowd size, new packs aim for these numbers on Balanced. Existi
 
 | Players | Peak outdoor target on Balanced | Target at the pickup point |
 | --- | ---: | ---: |
-| 1, Normal | 26 | 24 |
-| 1, Story or Nightmare | 144 | 104 |
-| 2 | 192 | 140 |
-| 3 | 240 | 176 |
-| 4 | 288 | 212 |
+| 1, Normal | 26 | 24–34 |
+| 1, Story or Nightmare | 144 | 104–120 |
+| 2 | 192 | 140–162 |
+| 3 | 240 | 176–204 |
+| 4 | 288 | 212–246 |
 
 Terrain, sound, your squad's health and frame times affect how many actually arrive. Quiet players can sneak between groups. Each infected has one of four builds. Regulars have 100 HP, tall runners have 140 and extra reach, stout infected have 165 and brutes have 245. Heavier bodies resist knockback. A clean headshot still ends the fight.
 
 ### What the island shows you
 
-When the squad has done enough, everything stops. The world swims and three marks burn in the air. Look to one with the mouse and click, or press **1**, **2** or **3**. Everyone sees their own three at the same moment, and nothing moves again until all of you have taken one. In a squad, a mark is taken for anyone who has not chosen after 45 seconds.
+When the squad has done enough, everything stops. The world swims and three marks appear. Look to one with the mouse and click, or press **1**, **2** or **3**. Everyone sees their own three at the same moment, and nothing moves again until all of you have taken one. In a squad, a mark is taken for anyone who has not chosen after 45 seconds.
 
-Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. In solo play, the first vision costs six kills’ worth of progress. The next eleven cost sixteen each. At least thirty seconds of play separate choices. Extra progress carries over.
+Kills, held landmarks and quiet ground gained towards the smoke all count for the whole squad. Nothing on screen counts them. In solo play, the first vision costs six kills’ worth of progress. The next eleven cost sixteen each. At least 22 seconds of play separate choices. Extra progress carries over.
 
-The colour tells you how rare a mark is: white, green, blue, violet, and red for two powers joined into one. Taking a mark again makes it stronger and rarer. Rare colours turn up more often the deeper you are into a run.
+The first hand always offers a shot path in the first slot. Piercing punches through two, three or four extra bodies. Ricochet bounces to one, two or three more targets. Double Tap echoes every fifth, third or second shot. Choose one path per run.
 
-### Six weapons, one inexhaustible supply
+Every four choices add 12% to base shot damage, up to 36%. The pause screen shows your bonus. Taking a mark again makes it stronger. Red marks combine two powers.
+
+### Five weapons, one inexhaustible supply
 
 Click to fire. Hold right click for the sights. Let the weapon settle and stand still for a precise first shot. **R** reloads early. An empty weapon reloads automatically. You carry every gun from the start, with the M4 in your hands: **1–5** select them, and **Q** swaps back. **E** also strikes or throws off a grab.
 

@@ -36,12 +36,12 @@ struct Card {
  bool crew=false;   // means nothing without a friend, so solo never sees it
 };
 static constexpr Card cards[]={
- {"Frenzy",Starter,Free,0,{"Fire 14% faster","Fire 28% faster","Fire 42% faster"},{0.14f,0.28f,0.42f},{}},
- {"Executioner",Starter,Free,0,{"Shots hit 18% harder","Shots hit 36% harder","Shots hit 54% harder"},{0.18f,0.36f,0.54f},{}},
- {"Hollow Point",Starter,Free,0,{"Heavies take 25% more","Heavies take 50% more","Heavies take 75% more"},{0.25f,0.50f,0.75f},{}},
- {"Piercing",Branch,Path,0,{"Shots pass one more body","Shots keep more force","Shots pass two more bodies"},{1,1,2},{.8f,.91f,.97f}},
- {"Ricochet",Branch,Path,0,{"Hits rebound to one foe","Rebounds reach 11 m","A second, weaker rebound"},{7,11,11},{1,1,2}},
- {"Double Tap",Branch,Path,0,{"Every 8th shot echoes","Every 6th shot echoes","Every 4th shot echoes"},{8,6,4},{}},
+ {"Frenzy",Starter,Free,0,{"Fire 20% faster","Fire 40% faster","Fire 60% faster"},{.20f,.40f,.60f},{}},
+ {"Executioner",Starter,Free,0,{"Shots hit 25% harder","Shots hit 50% harder","Shots hit 75% harder"},{.25f,.50f,.75f},{}},
+ {"Hollow Point",Starter,Free,0,{"Heavies take 40% more","Heavies take 80% more","Heavies take 120% more"},{.40f,.80f,1.20f},{}},
+ {"Piercing",Starter,Path,0,{"Punch through 2 more","Punch through 3 more","4 more at full force"},{2,3,4},{.87f,.94f,1.f}},
+ {"Ricochet",Starter,Path,0,{"Bounce to 1 more target","Bounce to 2 more targets","Bounce to 3 more targets"},{8,10,12},{1,2,3}},
+ {"Double Tap",Starter,Path,0,{"Every 5th shot echoes","Every 3rd shot echoes","Every 2nd shot echoes"},{5,3,2},{}},
 
  {"Inferno",Starter,Elemental,0,{"Hits set cloth alight","Burn lasts longer","Steady fire burns hotter"},{3,4.5f,4.5f},{34,34,56}},
  {"Venom",Starter,Elemental,0,{"Hits poison","Poison jumps once","Poison jumps twice"},{0,1,2},{4,4,4.5f}},
@@ -121,7 +121,7 @@ using armed::V3;
 
 // ---- Limits, in one place --------------------------------------------------------
 constexpr int maxPicks=12,maxCards=5,fusionPick=6,branchPick=2,advancedPick=4;
-constexpr float pickGap=30;            // active seconds between one choice and the next hand
+constexpr float pickGap=22;            // active seconds between one choice and the next hand
 constexpr float rateCap=.70f,harmCap=1.f,situationCap=2.75f;
 constexpr int unitKill=4,unitAssist=2,unitPost=40;  // progress counts quarters
 // Ground gained towards the cave with nothing hunting the squad is worth a kill
@@ -142,6 +142,7 @@ struct Deck{
  unsigned char option[3]{none,none,none}; // a card id, or Count + a fusion
  unsigned char pending=0,level=0,fusion=none;
  unsigned short progress=0;
+ int damageBonus()const{return 12*(level/4);}
  int rank(int k)const{return packed[k>>2]>>(2*(k&3))&3;}
  void set(int k,int r){auto& p=packed[k>>2];int s=2*(k&3);p=(unsigned char)((p&~(3<<s))|(r&3)<<s);}
  bool has(int k)const{return rank(k)>0;}
@@ -227,6 +228,7 @@ struct Build:Deck{
    if(!legal(k,alone)||!(families>>familyOf(k)&1))continue;
    bool taken=false;for(int i=0;i<n;i++)taken|=used[i]==k;
    if(taken)continue;
+   if(which==5&&cards[k].group!=Path)continue;         // an opening choice that changes the shot itself
    if(which==1&&!has(k))continue;                       // a rank to raise
    if(which==2&&(has(k)||(partner(k)<0&&!opens(k))))continue; // a partner, or a way to one
    if(which==3&&has(k))continue;                        // something else
@@ -246,6 +248,7 @@ struct Build:Deck{
  bool opens(int k)const{
   for(auto& p:pairs)for(int side=0;side<2;side++){
    int mine=side?p.b:p.a,want=side?p.a:p.b;
+   if(!wild&&charged(want))continue;
    if(has(mine)&&!has(want)&&cards[want].gate==Advanced&&!shut(want)&&!master(cards[want].needs)&&(cards[want].needs>>familyOf(k)&1))return true;
   }
   return false;
@@ -256,7 +259,7 @@ struct Build:Deck{
   for(int attempt=0;attempt<6;attempt++){
    n=0;hand[0]=hand[1]=hand[2]=none;
    if(!level){
-    add(pull(hand,n,0,of(Gun)|of(Element)|of(Empty)|of(Streak)));
+    add(pull(hand,n,5,of(Gun)));
     add(pull(hand,n,0,of(Defense)|of(Move)));
     unsigned rest_=~0u;for(int i=0;i<n;i++)rest_&=~of(familyOf(hand[i]));
     add(pull(hand,n,0,rest_));

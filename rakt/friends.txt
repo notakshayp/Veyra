@@ -1,6 +1,6 @@
 VEYRA
-Land on an island, fight through the infected, reach the cave and break
-the stone. Alone, or with up to three friends.
+Land on an island, fight through the infected, reach the red smoke and hold
+for the helicopter. Alone, or with up to three friends.
 
 This is a violent game, with a lot of blood by default. To turn it down:
 Settings, Mission settings, Gore.
@@ -18,7 +18,7 @@ Install
 Play alone
   Choose Land on the island. You start on a green headland with the rifle in
   your hands and every other gun already with you: 1 to 5 change guns.
-  Follow the red storm to the cave.
+  Reach the red smoke.
 
 Play co-op
   Everyone needs the same version of the game.
@@ -47,12 +47,11 @@ Keys
 Good to know
   There is no crosshair. Aim with the gun's own sights.
   They hunt by sound and come from every side. Watch each other's backs.
-  When everything stops and three marks burn in the air, look at one and
+  When everything stops and three marks appear, look at one and
   click it, or press 1, 2 or 3. Each symbol shows what the power does.
   You never run out of ammunition, but you do have to reload.
-  In the cave, shoot the glowing cracks in the stone.
-  Fire and lightning powers are still a trial and are off. The host can turn
-  them on in Settings, Fire and lightning (trial).
+  Stay near the smoke until the helicopter lifts you out.
+  Every four choices give your rounds another 12% base damage.
 
 If it feels slow
   Close other busy apps, or choose Settings, then Detail, then Light.

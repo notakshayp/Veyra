@@ -2,7 +2,7 @@
 // from the actual offers. No forced spawns, movement, health or ammunition.
 {
  const int key=atoi(getenv("SOLO_RUN"));
- const bool mixed=getenv("MIXED_AIM");
+ const bool mixed=getenv("MIXED_AIM"),pathFirst=getenv("PATH_FIRST");
  const bool evade=getenv("KITE"),careful=getenv("WALK");
  rules::now=rules::Set();rules::now.sky=rules::ClearDay;
  base(1);closeMenu();showMap=0;quick=false;homeGround=false;
@@ -37,6 +37,7 @@
     int o=b.option[j];
     int score=o>=gifts::Count?15:o==gifts::Vampire?13:o==gifts::Haste?12:o==gifts::Executioner?11:
      o==gifts::IronSkin?10:o==gifts::Sanctuary?9:o==gifts::QuickHands?8:o==gifts::Frenzy?7:o==gifts::SecondWind?6:3;
+    if(pathFirst&&o<gifts::Count&&gifts::cards[o].group==gifts::Path)score=16;
     if(score>best){best=score;pick=j;}
    }
    int o=b.option[pick];

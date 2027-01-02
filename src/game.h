@@ -224,9 +224,10 @@ static const std::vector<int>& rowsOf(int k){
  static const Rows back={RowBack};
  if(k==PageCredits||k==PageControls)return back;
  if(k==PageSettings){
-  static Rows t[5],dev;if(t[0].empty()){
+  static Rows t[5],dev,studio;if(t[0].empty()){
    t[TabGame]={RowGore,RowText,RowShake,RowFlash,RowMotion,RowCredits};
-   t[TabPicture]={RowScreen,RowDetail,RowSpatial,RowMount,RowComic,RowWorn,RowColour,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig};
+   t[TabPicture]={RowScreen,RowDetail,RowSpatial,RowWorn,RowOverlay,RowBlur};
+   studio={RowScreen,RowDetail,RowSpatial,RowMount,RowComic,RowWorn,RowColour,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig,RowResetTab,RowBack};
    t[TabSound]={RowSound,RowGuns,RowDead,RowBed,RowVoices};
 #ifdef VEYRA_SQUAD
    t[TabSound].push_back(RowTalkVolume);
@@ -235,6 +236,7 @@ static const std::vector<int>& rowsOf(int k){
    t[TabControls]={RowLook,RowAimSpeed,RowInvert};for(int i=RowBind;i<=RowBindEnd;i++)t[TabControls].push_back(i);
    dev=t[TabGame];dev.insert(dev.end(),{RowHour,RowDay,RowWeather,RowLamp,RowBack});
    for(auto&r:t){if(&r!=&t[TabVoice])r.push_back(RowResetTab);r.push_back(RowBack);}}
+  if(developer()&&tab==TabPicture)return studio;
   return tab==TabGame&&developer()?dev:t[tab];}
  if(k==PageMission){static const Rows r={RowHard,RowSize,RowSky,RowFriendly,RowBack};return r;}
 #ifdef VEYRA_SQUAD
@@ -275,7 +277,7 @@ static const std::vector<int>& rowsOf(int k){
  static const Rows pause={RowWalk,RowHorde,RowMap,RowPhoto,RowWorlds,RowSettings,RowQuit},naming={RowCreate,RowShuffle,RowBack},
   after={RowAgain,RowMission,RowHorde},fight={RowWalk,RowSettings,RowPhoto,RowHorde};
  static std::vector<int> list[worldsShown+1];
- if(k==PageCamera||k==PageLens||k==PagePicture){static std::vector<int> r[3];if(r[0].empty()){
+ if(k==PageCamera||k==PageLens||k==PagePicture){if(!developer())return back;static std::vector<int> r[3];if(r[0].empty()){
    r[0]={RowCamLook,RowOverlay,RowCamLens,RowCamPicture,RowTune+cam::Sway,RowTune+cam::Free,RowTune+cam::Weight,RowTuneCopy,RowTuneReset,RowBack};
    for(int i=cam::Fov;i<cam::Detail;i++)r[1].push_back(RowTune+i);for(int i=cam::Detail;i<cam::Dials;i++)r[2].push_back(RowTune+i);r[1].push_back(RowBack);r[2].push_back(RowBack);}return r[k-PageCamera];}
  if(k==PageName)return naming;if(k==PageFallen)return after;if(k==PagePause)return hordeOn()?fight:pause;
@@ -487,7 +489,11 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){views::selected=views::defaultMount;p.grade=0;p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=true;cam::overlay=cam::Footage;cam::resetDials();smear=denoise=true;stats=0;writeDials();}
+ if(tab==TabPicture){
+  p.quality=1;wantSpatial=false;cam::wanted=true;cam::overlay=cam::Footage;smear=true;
+  // Reset only the settings shown on this page. Keep the saved lens and weapon handling.
+  if(developer()){views::selected=views::defaultMount;p.grade=0;comicWanted=0;cam::resetDials();denoise=true;stats=0;writeDials();}
+ }
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -538,7 +544,7 @@ void cycle(int i,int d){
  case RowQuit:if(hordeOn())raid::leave();saveGame();quitGame=true;break;
  case RowScreen:if(flipScreen)flipScreen();break;
  case RowMix:turnTo(PageMix);return;
- case RowRig:turnTo(PageCamera);return;
+ case RowRig:if(developer())turnTo(PageCamera);return;
  case RowMission:turnTo(PageMission);return;
  case RowHard:rules::wanted.hard=(unsigned char)((rules::wanted.hard+3+d)%3);writePrefs();break;
  case RowSize:rules::wanted.size=(unsigned char)((rules::wanted.size+3+d)%3);writePrefs();break;
@@ -653,7 +659,7 @@ void keyEvent(int k,bool down){
  }
  if(raid::on&&raid::phase==raid::Boat&&(k==32||k==13||k=='E')){raid::hurry=1;return;}
  if(k==32){leap=true;return;}
- if((k=='['||k==']')&&!showMap&&!raid::cine&&!raid::loose.on){cycle(RowMount,k==']'?1:-1);return;}
+ if(developer()&&(k=='['||k==']')&&!showMap&&!raid::cine&&!raid::loose.on){cycle(RowMount,k==']'?1:-1);return;}
  if(raid::on&&k=='N'){cycle(RowWorn,1);return;}
  if(raid::on&&k=='F'){raid::signalPost();return;}
  if(raid::on&&k=='C')return;

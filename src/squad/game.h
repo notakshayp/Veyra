@@ -353,7 +353,7 @@ static void sendCrowd(){
   b.prone=normalized(z.mind.prone);b.fall=normalized(z.slip.weight);
   b.flags=(z.slip.down?1:0)|(z.slip.side<0?2:0)|(z.crawl>0?4:0)|(z.mind.heavy?8:0)|
      (z.s==horde::Falling&&z.fall>=0&&horde::fall[z.fall].headHit?16:0);
-  b.damage=normalized(z.hp/255);if(z.mind.friendId>=0)b.flags|=32;if(z.mind.frozen)b.flags|=64;if(z.mind.burn>0)b.flags|=128;
+  b.damage=normalized(z.hp/255);if(z.mind.friendId>=0)b.flags|=32;if(z.mind.frozen)b.flags|=64;if(gifts::wild&&z.mind.burn>0)b.flags|=128;
   if(pack.count==groupSize)flush();
  }
  flush();
@@ -394,7 +394,7 @@ static void crowdUpdate(const Message& m,int n){
    z.action.take=armed::motion::Take(b.time>>5);z.action.flip=(b.skin&128)!=0;
    z.action.phase=(b.time&31)/31.f;
   }else{z.action={};z.t=b.time/255.f;}
-  z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
+  z.mind.prone=b.prone/255.f;z.mind.heavy=b.flags&8;z.mind.friendId=(b.flags&32)?0:-1;z.mind.frozen=b.flags&64;z.mind.burn=gifts::wild&&(b.flags&128)?1:0;z.crawl=(b.flags&4)?1:0;
   z.mind.mood=horde::Will(b.gesture&3);z.mind.flank=b.gesture&4?-.7f:.7f;
   int leap=b.gesture>>3;z.mind.leap=leap?(leap-1)*(1.6f/30.f):-1.f;
   z.slip.down=b.flags&1;z.slip.weight=b.fall/255.f;z.slip.side=(b.flags&2)?-1:1;

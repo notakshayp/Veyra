@@ -210,7 +210,7 @@ static void start(V3 eye,V3 dir,int gun){
  volley=Volley();volley.dir=dir;volley.eye=eye;volley.id=root;
  // The projector is one long exposure. Every fifth lick of it counts as a shot.
  volley.beat=gun!=armed::flame||b.expended[gun]%5==0;
- b.boost=1+sustained(b);b.situation=1;
+ b.boost=(1+sustained(b))*(1+.01f*b.damageBonus());b.situation=1;
  if(b.charge>=1&&volley.beat){b.situation+=b.val(Momentum);b.charge=0;}
  if(b.charges>0&&volley.beat){--b.charges;b.situation+=b.alt(Aftershock);if(owner==local)foley::send(foley::Action,.34f,.72f,.1f,.3f,foley::Guns,2);}
  volley.blast=b.primed&&volley.beat;if(volley.blast)b.primed=false;
@@ -237,7 +237,11 @@ static void contact(int i,bool head,float force,const Contact& c){
  auto& z=zed[i];auto& b=party[owner];auto& s=status(z);int w=b.gun;
  bool first=s.volley!=volley.id;s.volley=volley.id;++volley.hits;if(first)++volley.bodies;
  touched(z,force,w);
- if(volley.hits<=3)emit(head?Head:Hit,c.at,volley.dir,Count,c.bone,i);
+ // A limb can come off on the fourth pellet. Forward that impact even
+ // after the usual cosmetic limit, using the two spare bytes of Hit.
+ bool cut=false;
+ if(relayed&&horde::limbJoint(c.bone))for(int j=0;j<z.cuts;j++)cut|=z.cut[j].from==c.bone;
+ if(volley.hits<=3||cut)emit(head?Head:Hit,c.at,volley.dir,Count,c.bone,i,cut?int(z.tint&255):0,cut);
  if(first&&volley.reached<8)volley.through[volley.reached++]=c.at;
  if(lives(z)&&c.bone==horde::LUp)z.flinch.hit({-2.5f,8,-4});
  if(lives(z)&&c.bone==horde::RUp)z.flinch.hit({-2.5f,-8,4});
@@ -257,7 +261,7 @@ static void contact(int i,bool head,float force,const Contact& c){
  if(!lives(z)){fatal(z,w,head,dir,true);if(b.has(Overkill)&&!head&&z.hp<0)b.excess=mn(b.alt(Overkill),-z.hp*b.val(Overkill));}
  else if(first){
   if(b.excess>0){float more=b.excess;b.excess=0;emit(Knock,c.at-dir*.3f,dir,Overkill);wound(z,more,w,volley.eye);}
-  if(volley.echo)send(.085f,Echo,z,force*.62f,w,volley.eye,dir,c.bone);
+  if(volley.echo)send(.085f,Echo,z,force*.85f,w,volley.eye,dir,c.bone);
  }
  if(!first)return;
  if(hostile(z))for(int k=0;k<2;k++)if(volley.copies[k]>0){
@@ -270,7 +274,7 @@ static void contact(int i,bool head,float force,const Contact& c){
  if(volley.bodies>1)return;                                // what follows starts from the first body alone
  {auto& ch=chains[root%96];if(ch.id==root&&ch.n<maxVictims)ch.hit[ch.n++]=z.gen;}
  Scope sc(root,depth+1,owner);float base=armed::guns[w].harm*(w==3?3:1);
- if(b.has(Ricochet))bounce(z,base*.55f*b.boost,w,b.val(Ricochet),int(b.alt(Ricochet)));
+ if(b.has(Ricochet))bounce(z,base*.85f*b.boost,w,b.val(Ricochet),int(b.alt(Ricochet)));
  if(b.has(Thunder)&&!b.fused(Railgun))conduct(z,b.alt(Thunder),w,int(b.val(Thunder)),0);
 }
 // The gas crosses the same air as in fire.h, so nobody burns before it arrives.
@@ -303,7 +307,7 @@ static void run(Later& e){
  case Bounce:{
   wound(z,e.harm,e.gun,e.at);if(hostile(z)&&b.has(Inferno))fireOn(z,e.gun,b.val(Inferno),34,core(z),horde::Chest);
   if(b.fused(ChainReaction)&&ready(b,.35f))conduct(z,b.alt(Thunder),e.gun,3,0);
-  if(e.left>0)bounce(z,e.harm*.6f,e.gun,e.reach,e.left);break;}
+  if(e.left>0)bounce(z,e.harm*.82f,e.gun,e.reach,e.left);break;}
  case Hop:z.flinch.hit({armed::any(-4,4),armed::any(-4,4),armed::any(-4,4)});wound(z,e.harm,e.gun,e.at);conduct(z,e.harm*.92f,e.gun,e.left,int(e.reach));break;
  }
 }

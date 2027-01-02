@@ -103,10 +103,10 @@ static const char* helpOf(int i){
  case RowGore:return "How much blood there is, and whether bodies come apart.";
  case RowText:return "The size of the words spoken on the radio.";
  case RowShake:return "How hard shots and blows move the picture.";
- case RowFlash:return "Soften lightning and muzzle flashes.";
+ case RowFlash:return "Soften muzzle flashes and sudden changes in brightness.";
  case RowMotion:return "Calm holds the runes still while you read them.";
  case RowScreen:return "Cmd F works anywhere.";
- case RowColour:return cam::wanted?"Switch Lens mode to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
+ case RowColour:return cam::wanted?"Switch View to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
  case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
  case RowMount:return "Port glass is the default. Views 17 to 24 follow you.";
@@ -116,7 +116,7 @@ static const char* helpOf(int i){
  case RowTune+cam::Fov:return "Field of view for Body camera. Clear uses the selected camera position.";
  case RowSpatial:return !supportsSpatial()?"MetalFX is unavailable on this device.":player.quality==extremeQuality?"Extreme uses native rendering. Choose another quality to upscale.":wantSpatial&&!usedSpatial?"Uses MetalFX when the output is larger than the input.":"Upscales the picture before the HUD. Try Balanced for faster play.";
  case RowDenoise:return "Calms fine shimmer in clear view. Body camera grain has its own control.";
- case RowBlur:return "Softens fast movement. Off also disables Port glass autofocus.";
+ case RowBlur:return "Softens fast movement and focus changes.";
  case RowStats:return "Shows frames a second in the corner. H switches it.";
  case RowRig:return "Lens, light, grain, signal and body movement.";
  case RowSound:return "Everything together.";
@@ -261,7 +261,7 @@ static const char* labelOf(int i,bool band){
  if(i==RowBlur)return "Motion blur";
  if(i==RowMount)return "Camera position";
  if(i==RowTune+cam::Fov&&page==PageSettings)return "Bodycam field of view";
- if(i==RowWorn)return "Lens mode";
+ if(i==RowWorn)return "View";
  if(i==RowOverlay)return "Recording overlay";
  if(i==RowComic)return "Art style";if(i==RowCredits)return "Credits";
  if(i==RowRig)return "Advanced camera";
@@ -304,7 +304,7 @@ static void drawMenu(float dt){
  layoutMenu();float X=menuX,Y=menuYy,L=X+menuPad;char a[48];bool band=rootPage==PageStart;
  veilA=menuE.at();shiftX=menuE.slide(-16);shiftY=0;
  if(band)glass(X-30,-30,menuW+30,uy+60,0);else glass(X,Y,evacReport()?evacWidth():menuW,menuH,18);
- if(page==PageStart){{auto&m=put(13,L+184,Y-34,150,150,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=fmodf(elapsed,600);m.a=.45f;m.b=0;}type(L-3,Y+72,"Veyra",82,cream,letters());type(L+1,Y+104,wayLines[wayChosen],mn(14.5f,14.5f*(menuW-menuPad-22)/mx(1,measure(wayLines[wayChosen],14.5f,1))),soft,serif());}
+ if(page==PageStart){{auto&m=put(13,L+184,Y-34,150,150,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=fmodf(elapsed,600);m.a=.45f;m.b=0;m.c=gifts::wild?1.f:0.f;}type(L-3,Y+72,"Veyra",82,cream,letters());type(L+1,Y+104,wayLines[wayChosen],mn(14.5f,14.5f*(menuW-menuPad-22)/mx(1,measure(wayLines[wayChosen],14.5f,1))),soft,serif());}
 #ifdef VEYRA_SQUAD
  else if(page==PageTunnelGuide)drawTunnelGuide(L,Y,X+menuW-menuPad);
  else if(page==PageSquad){

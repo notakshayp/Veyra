@@ -9,10 +9,17 @@ struct Director {
  bool soloNormal()const{return soldiers==1&&!gifts::client&&rules::now.hard==rules::Normal;}
  // Keep a rifle reload viable. Dormant dens still wake independently.
  // The live cap is a reinforcement target, never a cull of existing hunters.
- int arrivalGoal()const{return soloNormal()?int(mn(hall?24:26,(hall?.40f:.46f)*goal)):goal;}
- int packSize()const{return soloNormal()?(hall||beat==Surge?4:3):
+ // The last two minutes increase pressure in stages. The existing live
+ // budget and the breaks between packs still apply through extraction.
+ int finalPush()const{return hall&&stand>0?(stand<=45?2:stand<=105?1:0):0;}
+ int arrivalGoal()const{
+  if(!soloNormal())return goal;
+  int limit=hall?24+5*finalPush():26;
+  return int(mn(limit,(hall?.40f:.46f)*goal));
+ }
+ int packSize()const{return soloNormal()?(hall?4+finalPush():beat==Surge?4:3):
                          (beat==Surge||hall?scaled(14,8):scaled(9,5));}
- float packInterval()const{return soloNormal()?(hall?2.45f:beat==Surge?2.f:2.35f):
+ float packInterval()const{return soloNormal()?(hall?2.45f-.18f*finalPush():beat==Surge?2.f:2.35f):
                                (hall?.34f:beat==Surge?.36f:.62f);}
  // The winch timer keeps running through the gaps. Anyone on the
  // field keeps pursuing. No lull during the last push or the lift.
@@ -24,7 +31,7 @@ struct Director {
  int ceiling(int quality)const{
   return quality==0?scaled(100,36):quality==1?scaled(144,48):scaled(160,56);
  }
- int hallGoal()const{return int(mn(cap,scaled(104,36)));}
+ int hallGoal()const{return int(mn(cap,scaled(104,36)+finalPush()*scaled(8,3)));}
  float age=0, left=42, span=42, quiet=0, time=0, budget=1, frame=16, adapt=0, fear=0;
  int heardCalls=0,good=0;float wallBed=0,painRest=0,groan=0,storm=0,wall=0,pack=0, side=0, alert=0, grab=0, immunity=0, stand=0;
  int fired=0, landed=0, kills=0, salvo=-1, hit=-1, arrivals=0, cap=100, goal=0, bursts=0;
