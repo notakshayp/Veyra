@@ -124,7 +124,7 @@ struct Person{
    if(s.gun!=armed::flame)raid::voice(s.gun==0?foley::ShotRifle:s.gun==1?foley::ShotPistol:foley::ShotAk+s.gun-2,s.at,.88f,1);
    V3 front{sinf(s.yaw)*cosf(s.pitch),sinf(s.pitch),-cosf(s.yaw)*cosf(s.pitch)};
    if(s.gun==armed::flame)poured=.17f;else{auto& spark=armed::bit(4,V3{s.at.x,s.eye-.12f,s.at.z}+front*.79f,{},.047f,.13f);
-   spark.r=21;spark.g=13;spark.b=6;spark.glow=1;}
+   spark.n=front;spark.r=21;spark.g=13;spark.b=6;spark.glow=1;}
   }
   if(present&&link.server&&s.footstep!=latest.footstep){
    raid::footNoise(s.at,s.run>.3f,s.quiet&1);

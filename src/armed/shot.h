@@ -3,11 +3,11 @@
 namespace armed{
 struct Bit{V3 p,v;float life,age,size,grow,drag,fall,turn,spin,glow,r,g,b,a,length;int kind;V3 n;
  // Keep simulation and depth sorting independent of the surface shader.
- bool fluid=false,leavesMark=false;
+ bool fluid=false,leavesMark=false,localBore=false;
  int material()const{return fluid?(kind==1?15:16):kind;}
 };
 static std::vector<Bit> bits;static std::vector<Bit> marks;static int markAt=0;
-struct Case{V3 p,v;Q q;V3 w;float life;bool pistol,lying;};static Case cases[16];static int caseAt=0;static bool newFlash=false;static float flashNow=0;static V3 flashPlace;
+struct Case{V3 p,v;Q q;V3 w;float life;bool pistol,lying;};static Case cases[16];static int caseAt=0,freshCase=-1;static bool newFlash=false;static float flashNow=0;static V3 flashPlace,boreLaunch;
 static RNG dust{0x51f15e};static float loosely(float a,float b){return a+(b-a)*dust.next();} // never the dice that aim
 static Bit& bit(int kind,V3 p,V3 v,float life,float size){if(bits.size()>1500)bits.erase(bits.begin(),bits.begin()+40);bits.push_back(Bit());Bit&b=bits.back();b=Bit();b.kind=kind;b.p=p;b.v=v;b.life=life;b.size=size;b.a=1;b.r=b.g=b.b=1;b.turn=loosely(0,6.28f);return b;}
 // A plume of earth standing on the surface, and a rolling fireball.
@@ -84,12 +84,12 @@ static void shoot(){
  // Spawn at the muzzle after recoil is evaluated. A slow frame previously
  // consumed the entire flash before the first draw.
  static const float plume[]={.098f,.060f,.118f,.150f,.070f};
- float dim=any(.82f,1.14f);flashNow=dim;flashPlace=mz;newFlash=true;
+ float dim=any(.82f,1.14f);flashNow=dim;flashPlace=mz;boreLaunch=d;newFlash=true;
  // Powder still burning outside the barrel: solved gas, alight for two frames,
  // then the smoke it leaves, which drifts and is walked through.
- {float big[]={.056f,.034f,.072f,.110f,.040f};for(int i=0,m=now==3?3:2;i<m;i++){Bit&g_=fireball(mz+d*(.03f+big[now]*1.1f*i)+V3{loosely(-.012f,.012f),loosely(-.012f,.012f),loosely(-.012f,.012f)},d*7.f+V3{vx,0,vz},big[now]*dim*(1-.3f*i)*(1-.35f*aim),.042f,.02f+.05f*i,1.7f);g_.fall=0;g_.turn=loosely(0,6.28f);g_.n=g_.p-mz;g_.length=-1;}}
- {Bit&f=bit(4,mz+d*.018f,{0,0,0},.026f,plume[now]*.62f*dim*(1-.63f*aim));
-  f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
+ {float big[]={.056f,.034f,.072f,.110f,.040f};for(int i=0,m=now==3?3:2;i<m;i++){Bit&g_=fireball(mz+d*(.019f+big[now]*.88f*i)+V3{loosely(-.006f,.006f),loosely(-.006f,.006f),loosely(-.006f,.006f)},d*7.f+V3{vx,0,vz},big[now]*dim*(1-.3f*i)*(1-.35f*aim),.030f,.03f+.08f*i,1.18f);g_.fall=0;g_.turn=loosely(0,6.28f);g_.n=g_.p-mz;g_.length=-1;g_.localBore=true;}}
+ {Bit&f=bit(4,mz+d*.006f,{0,0,0},.026f,plume[now]*.62f*dim*(1-.63f*aim));
+  f.localBore=true;f.glow=1;f.r=side()?15:21;f.g=f.r*.69f;f.b=f.r*.30f;}
  // A fast pressure jet and a slower rolling wisp. The latter hangs in
  // world space rather than tracking the weapon or filling the optic.
  // Negative length tags powder only, never impact dust or weather.
@@ -101,13 +101,13 @@ static void shoot(){
   V3 drift={loosely(-.21f,.21f),loosely(.12f,.38f),loosely(-.21f,.21f)};
   Bit& q_=bit(0,mz+offset,d*(jet?loosely(4.5f,6.9f):loosely(.64f,1.22f))+drift+V3{vx,0,vz}*.25f,
               age,(jet?.033f:.022f)*bore);
-  q_.length=jet?-1.f:-2.f;q_.n=offset;
+  q_.localBore=true;q_.length=jet?-1.f:-2.f;q_.n=offset;
   q_.grow=(jet?.43f:.22f)*bore;q_.drag=jet?7.6f:2.7f;q_.fall=jet?-.42f:-.90f;
   q_.r=.38f;q_.g=.41f;q_.b=.44f;
   q_.a=(jet?.15f:.095f)*loosely(.85f,1.1f)*(1-.55f*aim)*(1-.68f*player.rain)*(1-.29f*heat);
   q_.spin=loosely(-1.6f,1.6f);
  }
- {Case&c=cases[caseAt++%16];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
+ {freshCase=caseAt++%16;Case&c=cases[freshCase];Pose w=root*pose[0];c.p=eyeAt()+toWorld(w.at(g.port));V3 out=w.q.turn({-1,.42f,.28f});c.v=toWorld(out)*any(2.6f,3.8f)+V3{vx,0,vz}+V3{0,any(.3f,.9f),0};c.q=spin({any(-1,1),any(-1,1),any(-1,1)},any(0,3));c.w={any(-26,26),any(-26,26),any(-26,26)};c.life=1.6f;c.pistol=now==1;c.lying=false;}
  // The shove: straight back into the shoulder, muzzle up, a random twist.
  float steady=(now==3?.76f:1.f)*mix(1.42f,.86f,aim)*(mastery>=1?.77f:1.f)*gifts::kick(),side_=any(-1,1);kickAt.hit(V3{side_*.05f,.10f*(side()?1.6f:1),g.push*(now==3?2.35f:2.65f)}*steady);kickTurn.hit({g.flip*(now==3?1.38f:1.62f)*steady,side_*.62f*steady*(side()?1.4f:1),any(-1,1)*1.45f*steady});
  // The head feels it too: a sharp nod and a tilt that are gone in a tenth of a second.
@@ -143,15 +143,42 @@ static bool signalTick(float dt,bool pull){
  if(signalAfter>0){signalAfter-=dt;if(signalAfter<=0){if(!s.loaded&&s.spare>0)s.u=0;else signalAway();}}
  return false;}
 static void butt(){if(strike_)strike_();}
+static V3 boreTip(){return guns[now].muzzle+V3{0,0,.006f};}
+// World particles draw in the final camera, while first-person meshes use
+// the arm lens. Resolve only our own shot, after the camera has settled.
+static void seatFlash(bool exterior){
+ if(!on||now==flame||signal_.held||sinceShot>.035f)return;
+ auto point=[&](V3 v){
+  if(!exterior||!man::placed)return onWeapon(v);
+  const auto& a=man::local;const float* m=a.gunMats;
+  auto row=[&](int i){return m[i]*v.x+m[i+1]*v.y+m[i+2]*v.z+m[i+3];};
+  return a.anchor+man::winch[4].offset+V3{row(0),row(4),row(8)};
+ };
+ V3 start=flashPlace,tip=point(boreTip()),axis=unit(point(boreTip()+V3{0,0,.25f})-tip);
+ if(freshCase>=0){
+  auto& c=cases[freshCase];
+  c.p=point(guns[now].port)+c.v*mn(.022f,1.6f-c.life);
+  freshCase=-1;
+ }
+ for(auto& b:bits)if(b.localBore){
+  if(b.kind==4){flashPlace=b.p=tip;b.n=axis;}
+  else{
+   // Rotate the outgoing jet once. Smoke is free to drift after emission.
+   Q q=man::arc(unit(boreLaunch),axis);
+   b.p=tip+q.turn(b.p-start);
+   b.v=q.turn(b.v);b.localBore=false;
+  }
+ }
+}
 static void fly(float dt){
  if(still)return;
  bool fresh=newFlash;newFlash=false;
- if(fresh)flashPlace=onWeapon(guns[now].muzzle+V3{0,0,.018f});
+ if(fresh)flashPlace=onWeapon(boreTip());
  else flashNow=mx(0,flashNow-dt*(now==flame?3.f:45.f));
 
  for(size_t i=0;i<bits.size();){Bit&b=bits[i];if(fresh&&b.age==0){
    if(b.kind==0&&b.length<0)b.p=flashPlace+b.n;
-   if(b.kind==4){
+   if(b.kind==4&&b.localBore){
     b.p=flashPlace;
     b.n=unit(onWeapon(guns[now].muzzle+V3{0,0,.25f})-flashPlace);
     i++;continue;

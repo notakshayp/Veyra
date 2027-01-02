@@ -35,11 +35,14 @@ void main(){
    p+=across*c.x*radius_+axis*(c.y*(radius_+.5*travel)-.5*travel);
   }else{
    // A short fan of fine atomised droplets. No rising smoke animation.
-   p+=s*(across*c.x*(.73+.24*more.z)+axis*c.y*1.18);
+   p+=s*(across*c.x*(.52+.24*more.z)+axis*c.y*1.08);
   }
   vec3 light_=ambient()*1.02+keyLight()*(.35+.37*sat(lightVec().y))*mix(1.,.14,shelterAt(p));
   if(torchAt.w>.003){vec3 l;light_+=torchOn(p,l)*.52;}
   if(abs(flashAt.w)>.001){vec3 l;light_+=min(flashOn(p,l)*.36,vec3(1.7));}
+  // The spray absorbs most of the incident light. The small beads
+  // retain a specular edge, the fine mist has no emissive lobe.
+  light_/=1.+(k>15.5?1.40:.62)*max(light_.r,max(light_.g,light_.b));
   paint=vec4(tint.rgb*light_,tint.a*min(1.,s/radius_));
   seen=p;kind_=vec4(k,more.x,elong,radius_);gl_Position=project(p);return;
  }
@@ -77,10 +80,13 @@ void main(){
  }else if((k>2.5&&k<3.5)||(k>4.5&&k<5.5)){vec3 n=normalize(way.xyz),a=normalize(cross(abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.),n)),b=cross(n,a);float q=more.x;if(k>4.5&&k<5.5)s=s*1.35+.05;p+=n*.012+(a*cos(q)+b*sin(q))*c.x*s+(b*cos(q)-a*sin(q))*c.y*s;}
  else if(k>3.5&&k<4.5){
   // Project the barrel direction, including recoil, into the flash plane.
-  vec2 d=vec2(dot(lies,side),dot(lies,up));
+  vec3 ray=p-eye;
+  vec3 slope=lies-ray*(dot(lies,front)/max(.05,dot(ray,front)));
+  vec2 d=vec2(dot(slope,side),dot(slope,up));
+  float stretch=min(1.,length(d)*2.5);
   d=length(d)>.005?normalize(d):vec2(0.,1.);
   vec3 axis=side*d.x+up*d.y,crossAxis=up*d.x-side*d.y;
-  p+=axis*c.y*s+crossAxis*c.x*s;
+  p+=axis*c.y*s*(.53+.78*stretch)+crossAxis*c.x*s;
  }
  else if(k<.5&&more.y<0.){
   // Stretch along projected velocity, then let the plume roll and rise.

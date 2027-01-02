@@ -19,19 +19,33 @@ void main(){
  // UV tiles outside the source atlas hold shape coordinates for
  // the new close-only meshes. They have no painted alpha or normal.
  bool strandMesh=herdIs.x>.5&&uv.x>=4.;
- bool dental=herdIs.x<.5&&uv.x>=2.;
+ bool sling=herdIs.x<.5&&uv.x>=8.;
+ bool dental=herdIs.x<.5&&uv.x>=2.&&!sling;
  vec4 a4=texture(skinA,uv,herdIs.x<.5&&herdIs.y<.5?surfaceBias:0.);vec3 crisp_=a4.rgb;if(drawn>.5&&herdIs.x<.5)a4=vec4(texture(skinA,uv,3.2).rgb,a4.a);if(strandMesh)a4=vec4(vec3(.21*uv.y),1.);
+ if(sling)a4=vec4(.21,.18,.16,1.);
  if(dental)a4=vec4(.18,.057,.043,0.);
  if(herdIs.x>.5&&a4.a<.42)discard;if(pass>1.5){color=vec4(0.);return;}
  vec3 g=clamp(gone*.5+.5,0.,1.)*65535.;later=uvec4(uvec3(g+.5),2u);
  int y=int(row_+.5);vec4 about=texelFetch(herd,ivec2(42,y),0); // how this one was dyed: shade of the clothes, paleness, grime, how long dead
- vec4 n4=texture(skinN,uv);if(dental||strandMesh)n4=vec4(.5,.5,.54,1.);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own
+ vec4 n4=texture(skinN,uv);if(dental||strandMesh||sling)n4=vec4(.5,.5,.54,1.);vec3 flat_=cross(dFdx(world),dFdy(world));if(dot(flat_,world-eye)>0.)flat_=-flat_;vec3 face=nrm+flat_*(.02/max(length(flat_),1e-7));face/=max(length(face),1e-3); // a corner where many faces meet may have no direction of its own
  vec3 N=face,base=pow(a4.rgb,vec3(2.2));float enamel=0.,throat=0.,tearFilm=0.,rough=n4.z,gloss_=0.,stain=0.,hole_=0.;
  if(herdIs.y<.5&&drawn<.5){vec3 n;n.xy=(n4.xy*2.-1.)*(herdIs.w>.5?1.13:1.);n.xy*=min(1.,.93/max(length(n.xy),1e-3));n.z=sqrt(max(1.-dot(n.xy,n.xy),.02));vec3 T=tng-N*dot(tng,N);float t2=dot(T,T);if(t2>1e-5){T/=sqrt(t2);vec3 B=cross(N,T)*(flip_<0.?-1.:1.);N=normalize(T*n.x+B*n.y+N*n.z);}}
  vec4 person=texelFetch(herd,ivec2(47,y),0);float over=sewn.y-texelFetch(herd,ivec2(52,y),0).z;
  // Clothes come in other colours; skin only pales. The atlas keeps them apart.
  bool human_=herdIs.w>.5,cloth=herdIs.x<.5&&(human_?a4.a>.5:herdIs.z<2.5?uv.x>.5&&uv.y<.5:sewn.y<1.45&&abs(sewn.x)<.62&&sewn.y>.12);float l=dot(base,vec3(.2126,.7152,.0722));
- if(cloth&&human_){ // their own clothes, months out of doors: colour gone, some of them another colour
+ if(sling){
+  // Fibre and double edge seam. Suppress subpixel weave before it crawls.
+  float u=abs(uv.x-8.5),v=uv.y;
+  float thread=1.-smoothstep(.0009,.0038,fwidth(v));
+  float seam=(1.-smoothstep(.009,.041,abs(u-.36)))*thread;
+  float stitch=smoothstep(.15,.48,abs(fract(v*122.)-.5));
+  float weft=sin(v*1160.+u*12.)*thread;
+  float weather=tissue(sewn*vec3(24.,13.,17.)+about.z*13.);
+  base=mix(vec3(.017,.014,.012),vec3(.095,.071,.047),weather*weather);
+  base*=.75+.17*weft+.33*smoothstep(.36,.47,u);
+  base+=vec3(.113,.084,.049)*seam*stitch;
+  rough=.81;
+ }else if(cloth&&human_){ // their own clothes, months out of doors: colour gone, some of them another colour
   vec4 wear=texelFetch(herd,ivec2(55,y),0);float w=wear.z,h=about.x*7.99,part=smoothstep(-.02,.02,sewn.y-texelFetch(herd,ivec2(52,y),0).x-.03);
   // Two people with the same face should not have dressed from the same drawer:
   // top and trousers are dyed apart, and a third of them keep what they had on.
@@ -294,6 +308,12 @@ void main(){
   float crease=1.-smoothstep(.0006,.0046,abs(foldX));
   float browBand=(1.-smoothstep(.013,.049,abs(socket.y-.043)))*(1.-smoothstep(.030,.069,ax_));
   float line=socket.y+(.045+.098*gaunt)*ax_+.004*(cracks.g-.5)+.006*(about.z-.5);
+  // Preserve the shadow under the brow and at the jaw hinge when a
+  // close flash lights the whole face. Leave the cornea and teeth clear.
+  float trough=(1.-smoothstep(.54,1.19,orbit*35.))*smoothstep(.15,.47,orbit*35.);
+  float lowerCheek=length(vec2((ax_-.052)*38.,(socket.y+.048)*39.));
+  float gauntShadow=.45*trough+(.23+.19*gaunt)*(1.-smoothstep(.15,1.16,lowerCheek));
+  base*=1.-gauntShadow*front_*damage;
   float stress=smoothstep(.28,.68,breakup.r+.18*gaunt)*(.42+.58*gaunt);
   float furrow=stress*browBand*(1.-smoothstep(.0005,.0026,min(abs(line-.044),abs(line-.051-.004*gaunt))))*front_*damage;
   float wear_=front_*damage*(1.-recess)*smoothstep(.30,.68,cracks.r+.21*breakup.g);

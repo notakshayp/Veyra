@@ -261,7 +261,7 @@ horde::clear();dens.clear();
  expect(stable&&goal[Interceptor].z<goal[Flanker].z-1.f&&size(goal[Rusher]-me())<.1f&&size(goal[Drifter]-me())>.5f,
    "five stable temperaments with distinct direct, leading, wide and wandering targets");
  if(human){
-  bool connected=true,rigid=true,portrait=true;int nearTris=0,otherTris=0,globes=0;
+  int slings=0;bool connected=true,rigid=true,portrait=true;int nearTris=0,otherTris=0,globes=0;
   for(int i=0;i<castN;i++){
    const auto& p=people[i];
    for(auto& l:p.lod){
@@ -271,11 +271,17 @@ horde::clear();dens.clear();
     (&l==p.lod?nearTris:otherTris)+=(l.ns+l.nh)/3;
    }
    auto& l=p.lod[0];
-   int upper=0,lower=0,locks=0;
+   int upper=0,lower=0,locks=0,band=0;
    portrait&=p.lipY>.012f&&p.lipY<.039f;
    for(int k=l.base;k<l.base+l.nv;k++){
     const auto& v=vtx[k];
-    if(v.u>=2){
+    if(v.u>=8){
+     auto m=weightsFor(v,p);
+     int sum=0;
+     for(int j=0;j<4;j++){sum+=v.share[j];portrait&=v.bone[j]<bonesN;}
+     portrait&=sum==255&&!(m.jaw||m.lip||m.brow||m.cheek);
+     band++;
+    }else if(v.u>=2){
      auto m=weightsFor(v,p);
      portrait&=v.bone[0]==Head&&v.share[0]==255&&std::isfinite(v.x+v.y+v.z);
      if(v.u<3){lower++;portrait&=m.jaw==255;}
@@ -286,12 +292,14 @@ horde::clear();dens.clear();
      auto w=weightsFor(v,p);rigid&=!(w.jaw||w.lip||w.brow||w.cheek);globes++;
     }
    }
+   if(band>=250)slings++;
    portrait&=upper>0&&lower>0&&locks>0;
    for(int j=1;j<4;j++){
     auto &far=p.lod[j];
     for(int k=far.base;k<far.base+far.nv;k++)portrait&=vtx[k].u<2;
    }
   }
+  expect(slings==8,"eight fitted slings with normalized skin weights");
   expect(portrait,"all 21 close models have rooted locks and independent dental arches only at the nearest level");
   printf("Cast %d, close triangles %d, remaining levels %d, eye vertices %d\n",castN,nearTris,otherTris,globes);
   expect(connected&&nearTris>0,"body and hair indices stay within each LOD after refining skulls");
@@ -377,6 +385,19 @@ horde::clear();dens.clear();
  victim.p.y=feet;victim.s=Swipe;victim.age=3;victim.t=.21f;victim.stun=.22f;
  victim.body=Regular;victim.v={};victim.mind.leap=-1;
  horde::reactToHit(victim,Chest,victim.b[Chest].p,{0,0,-1},1.f);
+ {
+  auto sample=[&](int b,float age){
+   Zed copy=victim;copy.kick={};copy.yaw=0;
+   reactToHit(copy,b,copy.b[Chest].p,{0,0,-1},1);
+   copy.kick.age=age;pose(copy,0,true);return copy;
+  };
+  Zed left=sample(LFore,.11f),right=sample(RFore,.11f),settled=sample(LFore,.46f);
+  Zed low=sample(LCalf,.08f),high=sample(Chest,.08f),rest=sample(RFore,.46f);
+  expect(size(left.b[LHand].p-right.b[LHand].p)>.12f&&size(left.b[RHand].p-right.b[RHand].p)>.12f,
+    "left and right arm impacts break different reaches");
+  expect(size(high.b[Head].p-low.b[Head].p)>.09f&&low.leftKnee,"leg hit buckles below the chest reaction");
+  expect(size(settled.b[LHand].p-rest.b[LHand].p)<.001f,"both arms leave the hit layer cleanly");
+ }
  float startZ=victim.p.z;
  for(int k=0;k<9;k++){horde::crowd(1.f/60);victim.kick.age+=1.f/60;}
  printf("mid-swing pushback %.3f m\n",startZ-victim.p.z);

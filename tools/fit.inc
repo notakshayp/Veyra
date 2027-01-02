@@ -75,6 +75,23 @@
     if(b.kind==13)check(b.length<.5f&&size(b.p-armed::flashPlace)>7.f&&size(b.v)>700.f&&size(b.v)*b.life<=size(b.n-b.p)+.002f,
       "tracer lights downrange and ends by the impact");
    }
+   if(gun!=armed::flame){
+    auto matches=[&](V3 tip){
+     for(auto& b:armed::bits)if(b.localBore&&b.kind==4)
+      return size(b.p-tip)<.001f&&size(b.p-armed::flashPlace)<.001f&&absf(size(b.n)-1)<.001f;
+     return false;
+    };
+    float y=eyeHeight;eyeHeight-=.17f;
+    armed::seatFlash(false);
+    check(matches(armed::onWeapon(armed::boreTip())),"flash follows a displaced camera");
+    eyeHeight=y;
+    armed::seatFlash(true);
+    V3 v=armed::boreTip();const auto*m=gunMats;
+    auto component=[&](int k){return m[k]*v.x+m[k+1]*v.y+m[k+2]*v.z+m[k+3];};
+    check(matches(anchor+winch[4].offset+V3{component(0),component(4),component(8)}),
+      "exterior flash uses the actor barrel");
+    armed::seatFlash(false);
+   }
    ::tick(.04f);if(gun==armed::flame)for(int i=0;i<6;i++)::tick(.040f);
    check(armed::flashNow<=.001f,"muzzle light decays after the shot");
    if(gun==3){

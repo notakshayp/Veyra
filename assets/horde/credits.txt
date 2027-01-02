@@ -30,3 +30,7 @@ appear, and the voices were trimmed and evened out.
 Veyra adds individual dental crowns, rooted hair ribbons, shaped fabric
 and loose threads to the Rocketbox meshes. See tools/portrait for the
 offline conversion. The skeletons and source motion clips are unchanged.
+
+0.60 close models
+Veyra adds skinned canvas slings to eight characters. The face profiles
+now shape the brow, jaw and cheek hollows across all detail levels.

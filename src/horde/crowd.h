@@ -71,7 +71,7 @@ static void reactToHit(Zed& z,int bone,V3 point,V3 dir,float power){
  Q local=armed::man::yawQ(z.yaw).back();
  float side=clamp(local.turn(point-z.b[Chest].p).x/.22f,-1,1);
  if(bone>=LClav&&bone<=RHand)side=bone<RClav?1.f:-1.f;
- if(bone>=LThigh){z.leftKnee=bone<RThigh;z.mind.knee=.5f;}
+ if(bone>=LThigh){side=bone<RThigh?1.f:-1.f;z.leftKnee=bone<RThigh;z.mind.knee=.5f;}
  float mass=z.body==Brute?.52f:z.body==Stout?.76f:1.f;
  float strength=clamp(power,.32f,1.50f)*mass*(k.age<.15f?.62f:1.f);
  k={len(dir.x,dir.z)>.001f?unit({dir.x,0,dir.z}):V3{},0,strength,side,bone};
@@ -528,7 +528,11 @@ static void expression(Zed&z,float dt){
  float open=z.s==Swipe?sm(.04f,.24f,z.t)*sm(.77f,.40f,z.t):0;
  float alert=m.mood==Hunt||!m.on?1.f:.27f;
  float jaw=.018f+.048f*seed+.019f*sinf(z.age*(2.8f+seed)+seed*28.f);
- float effort=mx(howl,open),attack=mx(effort,clamp(z.stun*3));
+ // Let the snarl lead the reaching hand by a step. The strike takes
+ // over as the runner brakes. Leave allies and idle walkers alone.
+ float rush=m.on&&m.sees&&m.friendId<0&&m.mood==Hunt&&z.s==Chase?
+    sm(2.3f,5.1f,z.going)*sm(6.6f,2.1f,z.away)*(1-z.swim)*(1-z.slip.weight):0;
+ float effort=mx(mx(howl,open),rush*(.70f+.30f*seed)),attack=mx(effort,clamp(z.stun*3));
  // A short compression on impact, then the mouth catches up. Use local
  // time and tint so nearby runners never share one expression cycle.
  float side=(z.tint&256)?1.f:-1.f;
@@ -677,7 +681,27 @@ static void pose(Zed&z,float dt,bool remote=false){
   // The last planted step loads one shoulder. Counter-rotate the neck
   // to keep the gaze on the target, then let the ribs lead the hand.
   float closing=sm(7.f,2.f,z.away)*sm(1.6f,4.f,v)*(1-gather)*(1-flight);
-  float plant=closing*sm(.06f,.94f,sinf(beat+own*5.f));
+  // Load the leading shoulder when the opposite thigh drives forward.
+  // The second half-step catches the falling torso. Use the actual thigh
+  // separation so this stays in phase across all recorded gait blends.
+  float plant=closing*sm(-.55f,.86f,lead*counter);
+  float rush=closing*near*z.room*(1-actionWeight)*sm(.055f,.25f,z.kick.age);
+  if(rush>.001f&&z.s==Chase&&z.mind.sees){
+   float stroke=counter*lead;
+   float dip=.12f+.15f*absf(stroke);
+   Q lurch=spin({0,0,1},lead*(.065f+.09f*stroke)*rush)*spin({1,0,0},dip*rush);
+   A.q[Spine]=near_(Q(),lurch,.72f)*A.q[Spine];
+   A.q[Chest]=lurch*A.q[Chest];
+   A.q[Neck]=spin({1,0,0},.21f*rush)*A.q[Neck];
+   A.q[Head]=near_(A.q[Head],gaze*spin({0,0,1},-lead*.13f),rush*.63f);
+   // Throw the off elbow back, then fold it under the ribs on recovery.
+   int u=lead>0?RUp:LUp;
+   V3 line{-lead,0,0};
+   V3 elbow=unit({-lead*(.39f+.18f*own),-.68f,-.43f-.61f*stroke});
+   V3 wrist=unit({lead*.16f,-.23f-.40f*stroke,.83f-.23f*stroke});
+   for(int i=u;i<=u+2;i++)
+    A.q[i]=near_(A.q[i],armed::man::arc(A.q[i].turn(line),i==u?elbow:wrist)*A.q[i],rush*.88f);
+  }
   float coil=lead*closing*(.10f+.09f*own2)+lead*.12f*plant;
   float tuck=near*(arch+.095f*plant+.26f*gather+.11f*flight+.23f*drive-.11f*load_+.15f*hitch);
   Q chest=spin({0,1,0},near*(lead*(.30f*load_-.32f*drive)+coil*(1-drive)))*
@@ -700,9 +724,10 @@ static void pose(Zed&z,float dt,bool remote=false){
  float closing=z.s==Chase&&z.mind.on&&z.mind.sees&&z.mind.mood==Hunt&&
     z.mind.friendId<0&&z.mind.leap<0&&z.slip.weight==0&&z.stun<=0?
     sm(4.6f,1.8f,z.away)*sm(1.4f,3.8f,v)*z.room*(1-z.swim):0.f;
- float grasp=sm(-.76f,.92f,sinf(beat+own*5.f-.52f));
- float guard=mx(z.grab*.52f,closing*(.58f+.31f*grasp));
+ float grasp=sm(-.58f,.78f,lead*counter);
+ float guard=mx(z.grab*.52f,closing*(.59f+.40f*grasp));
  float want=mx(guard,mx(reachIn,mx(gather,flight)));
+ want*=1-.93f*sm(-.021f,.054f,z.kick.age)*sm(.32f,.12f,z.kick.age)*clamp(z.kick.power*1.5f);
  if(want>.01f||z.s==Climb){
   V3 target=targetAt(z.p);target.y=clamp(target.y+1.47f,z.p.y+.75f,z.p.y+2.f);
   V3 aim_=R.back().turn(target-z.p)*(1/z.tall);
@@ -715,7 +740,7 @@ static void pose(Zed&z,float dt,bool remote=false){
    float back=load_*(first?1.f:.26f)+gather;
    float swing=first?.34f:.15f;
    float hook=first?closing*grasp:0;
-   V3 upper=unit(d+V3{side*(.42f+.45f*back-swing*hit),-.30f+.18f*hook+.54f*hit+.17f*flight-.37f*gather,-.99f*back});
+   V3 upper=unit(d+V3{side*(.42f+.45f*back-swing*hit),-.30f+.40f*hook+.54f*hit+.17f*flight-.37f*gather,-.99f*back});
    V3 fore=unit(d+V3{-side*(.14f+swing*hit),.39f+.36f*back-.55f*hit+.14f*flight,.20f});
    float amount=want*(first?1.f:.78f+.22f*hit);
    // In a grapple, flex the elbow and reach around the shoulders.
@@ -743,19 +768,42 @@ static void pose(Zed&z,float dt,bool remote=false){
    A.q[b]=spin({1,0,0},-f)*A.q[b];A.q[b+1]=spin({1,0,0},f)*A.q[b+1];
   }
  }
- // Impact interrupts even a committed reach. The neck follows the ribs.
- if(z.kick.age<.39f){
+ // Transfer the blow from the contact side through the ribs, then
+ // the head. Release the elbow and wrist on separate, later beats.
+ if(z.kick.age<.43f){
   const auto& k=z.kick;V3 d=R.back().turn(k.dir);
-  float impulse=k.power*sm(-.016f,.051f,k.age)*sm(.39f,.077f,k.age);
-  float a=impulse*(k.bone>=LThigh?.46f:1.f);
-  Q jolt=spin({1,0,0},d.z*.32f*a)*spin({0,1,0},-k.side*d.z*.39f*a)*spin({0,0,1},-d.x*.31f*a);
-  A.q[Spine]=near_(Q(),jolt,.64f)*A.q[Spine];
+  float t=k.age,side=k.side;
+  bool low=k.bone>=LThigh,arm=k.bone>=LClav&&k.bone<=RHand;
+  float power=k.power*(low?.56f:arm?.79f:1.f);
+  float shock=sm(-.022f,.045f,t)*sm(.27f,.072f,t);
+  float recover=sm(.105f,.23f,t)*sm(.43f,.24f,t);
+  float rib=power*(shock-.31f*recover);
+  // A low torso strike still carries the spine away from the shot.
+  // The abdomen folds on the return, after the initial recoil.
+  bool gut=k.bone==Hips||k.bone==Spine;
+  float pitch=low?-.33f*rib:gut?power*(.32f*shock-.37f*recover):.42f*rib;
+  Q jolt=spin({1,0,0},d.z*pitch)*spin({0,1,0},-side*d.z*.56f*rib)*
+         spin({0,0,1},(-d.x*.49f+side*(low?-.40f:.14f))*rib);
+  A.q[Spine]=near_(Q(),jolt,.71f)*A.q[Spine];
   A.q[Chest]=jolt*A.q[Chest];
-  Q whip=spin({1,0,0},d.z*.21f*a*sm(.02f,.10f,k.age))*jolt;
-  for(int b=Neck;b<=Head;b++)A.q[b]=whip*A.q[b];
-  for(int b=LClav;b<=RHand;b++){
-   bool struck=k.bone>=LClav&&k.bone<=RHand&&((b<RClav)==(k.bone<RClav));
-   A.q[b]=(struck?spin({0,0,1},-.55f*k.side*a)*jolt:jolt)*A.q[b];
+  float trail=power*(sm(.021f,.096f,t)*sm(.31f,.12f,t)-.33f*recover);
+  Q whip=spin({1,0,0},d.z*(.49f*trail-.15f*rib))*spin({0,1,0},-side*d.z*.34f*trail);
+  A.q[Neck]=near_(jolt,whip,.45f)*A.q[Neck];
+  A.q[Head]=whip*A.q[Head];
+  for(int u:{int(LUp),int(RUp)}){
+   float sign=u==LUp?1.f:-1.f;
+   float same=clamp(side*sign);
+   float release=mn(1.f,k.power*(.63f+same*(arm?.68f:.45f)));
+   A.q[u-1]=jolt*A.q[u-1];
+   V3 lateral{sign,0,0};
+   for(int j=0;j<3;j++){
+    float delay=.024f*j+.027f*(1-same);
+    float weight=release*sm(delay-.022f,delay+.068f,t)*sm(.42f,.132f+delay,t);
+    V3 line=unit({sign*(.16f+same*.46f+.17f*shock),-.94f+.39f*same*shock,
+                  (j==0?-.28f:.71f)+d.z*same*.35f+d.x*sign*.20f});
+    Q q=near_(Q(),jolt,.64f-.24f*j)*A.q[u+j];
+    A.q[u+j]=near_(q,armed::man::arc(q.turn(lateral),line)*q,weight);
+   }
   }
  }
  // Bones, from the hips out.

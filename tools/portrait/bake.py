@@ -226,6 +226,68 @@ def fray(v,tex,head,who,added,faces):
                     faces.extend(((k-2,k,k+1),(k-2,k+1,k-1)))
 
 
+def sling(v,tri,head,who,added,faces):
+    """Fit a worn cross-body sling to the dressed torso in bind space."""
+    if who not in (0,3,6,9,11,13,19,20):
+        return
+    lean = (-1 if who%3==1 else 1)*(.43+.018*(who%4))
+    up = Vector((lean,1.,0.)).normalized()
+    across = Vector((up.y,-up.x,0.))
+    forward = Vector((0,0,1))
+    mid = Vector((0,head[1]-.355,head[2]-.022))
+    # Exclude arms, hair and the inside of the collar.
+    x,y,z=v['p'].T
+    torso=(abs(x)<.265)&(y<head[1]-.045)&(y>.75)
+    shell=tri[torso[tri].all(axis=1)]
+    tree=BVHTree.FromPolygons(v['p'].tolist(),shell.tolist(),all_triangles=True)
+    width=.020+.002*(who%3)
+    rows=53
+    start=len(v)+len(added)
+    last=None
+    travel=0.
+    for j,a in enumerate(np.linspace(-2.56,2.56,rows)):
+        ray=(up*cos(a)+forward*sin(a)).normalized()
+        # Resample the surface along the band. Keep both edges on
+        # the same garment while allowing for convex shoulders.
+        section=[]
+        for edge in (-1.,-.82,0.,.82,1.):
+            origin=mid+across*(edge*width+.005*sin(a*3.+who))
+            point,n,i,_=tree.ray_cast(origin+ray*.58,-ray,.58)
+            assert point is not None,(who,j,edge)
+            if n.dot(ray)<0:
+                n=-n
+            # Barycentric interpolation through the top four influences.
+            t=shell[i]
+            A,B,C=[Vector(v['p'][k]) for k in t]
+            area=(B-A).cross(C-A)
+            ab=(point-A).cross(C-A).dot(area)/area.length_squared
+            ac=(B-A).cross(point-A).dot(area)/area.length_squared
+            weights=np.zeros(21)
+            for k,w in zip(t,(1.-ab-ac,ab,ac)):
+                np.add.at(weights,v['bone'][k],max(w,0.)*v['weight'][k])
+            bones=np.argsort(-weights)[:4]
+            blend=np.rint(weights[bones]*255/weights[bones].sum()).astype(int)
+            blend[0]+=255-blend.sum()
+            assert blend.min()>=0
+            section.append((point,n,bones,blend,edge))
+        centre=section[2][0]
+        if last is not None:
+            travel+=(centre-last).length
+            assert (centre-last).length<.115,(who,j,centre,last)
+        last=centre
+        for point,n,bones,blend,edge in section:
+            bulge=.009-.0045*abs(edge)**4
+            if j==0 or j==rows-1:
+                bulge=-.009
+            p=point+n*bulge
+            normal=(n+across*(edge**5*.52)).normalized()
+            vert=vertex(p,normal,across,(8.5+.48*edge,travel),.93-.21*edge**4)
+            added.append((*vert[:4],tuple(bones),tuple(blend)))
+        if j:
+            for k in range(start+(j-1)*5,start+(j-1)*5+4):
+                faces.extend(((k,k+5,k+1),(k+1,k+5,k+6)))
+
+
 def bake(source, cache, target):
     import hashlib
     assert hashlib.sha256(source.read_bytes()).hexdigest()=='0a6556698dc7be4b8119a91d0bc3b82f111cd0d2e099b709323a2150150385aa'
@@ -251,6 +313,7 @@ def bake(source, cache, target):
                 added, crowns, locks=[],[],[]
                 split=teeth(v,tri,head,rng,added,crowns)
                 # Quantized weights on existing avatars may total 254 or 256.
+                sling(v,tri[:ns//3],head,who,added,crowns)
                 rigid=len(added)
                 fray(v,tex,head,who,added,crowns)
                 ribbon_start=len(added)

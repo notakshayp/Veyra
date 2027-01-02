@@ -383,6 +383,7 @@ auto&p=player;
  struct Outside{State p;float eye;bool on;~Outside(){if(on){player.x=p.x;player.z=p.z;player.yaw=p.yaw;player.pitch=p.pitch;eyeHeight=eye;}}}outside{p,eyeHeight,((armed::man::whole&&!menu)||raid::droneOn)&&!photo&&!showMap&&!worldBusy};
  if(outside.on&&raid::droneOn){auto d=raid::drone;p.x=d[0];eyeHeight=d[1];p.z=d[2];p.yaw=d[3];p.pitch=d[4];}
  else if(outside.on){auto&w=armed::man::watch;float y=p.yaw+w[0],g=feet;p.x+=w[1]*sin(y);p.z-=w[1]*cos(y);eyeHeight=mx(g+w[2],mx(ground(p.x,p.z),waterAt(p.x,p.z))+.3f);p.yaw=y+PI;p.pitch=atan2(g+1.05f-eyeHeight,w[1]);}
+ armed::seatFlash(views::external||outside.on||photo);
  // Between two worlds the last picture of the old one stays, dimmed and soft.
  if(worldBusy){
   glBindFramebuffer(GL_FRAMEBUFFER,screenF);glViewport(0,0,width,height);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);

@@ -113,9 +113,10 @@ void main(){
    float fine_=textureLod(grain,phase+local*.109+rag.rg*.009,0.).a;
    float broken=smoothstep(.39,.79,rag.b*.56+rag.g*.29+fine_*.33);
    float body=(1.-smoothstep(.02,1.,r2+.18*(rag.r-.5)));
-   float a=paint.a*body*(.12+.88*broken)*(1.-smoothstep(.04,.86,dryFilm));
+   float wisps=smoothstep(.40,.75,rag.r*.34+fine_*.48+broken*.27);
+   float a=paint.a*body*(.07+.69*wisps)*(1.-smoothstep(.015,.62,dryFilm));
    a*=smoothstep(-.35,.54,gap_/radius_);
-   color=vec4(paint.rgb*mix(.68,1.45,rag.b)*a,a);return;
+   color=vec4(paint.rgb*mix(.48,.94,rag.b)*a,a);return;
   }
   float elong=kind_.z;
   float y=local.y*(1.+elong);
@@ -224,7 +225,7 @@ void main(){
   if(behind<-.035)discard;
   float seed=fract(kind_.y*.317),ax=local.y,across=abs(local.x);
   float along=smoothstep(-.18,.08,ax)*(1.-smoothstep(.48+.26*seed,1.,ax));
-  float narrow=abs(local.x+(.5-seed)*.16*ax)/max(.06,.18-.10*ax);
+  float narrow=abs(local.x+(.5-seed)*.23*ax)/max(.054,.135+.095*sin(4.2*ax)-.07*ax);
   float jet=along*exp(-narrow*narrow*1.35);
   float vents=exp(-pow(abs(ax-.21*across)/.055,2.))*(1.-smoothstep(.09,.40+.17*seed,across));
   float heart=exp(-r*r*47.);

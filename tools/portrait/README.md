@@ -19,6 +19,8 @@ Metal expands the base mip to RGBA8 for cloth masking. Blender provides the
 surface queries for hair placement. Only level zero is edited. Other levels
 are copied byte for byte. Keep additions in the existing solid and two-sided
 draw ranges. Mesh U coordinates outside the atlas mark lower and upper teeth
-(2 and 3), hair (4) and gums (6 and 7). Keep those ranges in sync with the
+(2 and 3), hair (4), gums (6 and 7) and canvas slings (8). The slings follow
+the four strongest interpolated influences from the underlying clothing.
+Keep those ranges in sync with the
 facial rig, mesh refinement and horde shaders. Run `sh tools/check-mission.sh`
 after changing them. See `assets/horde/credits.txt` for the source license.

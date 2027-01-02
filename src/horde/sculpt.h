@@ -74,6 +74,18 @@ static V3 sculpt(V3 r,Profile a,V3 eye){
  delta.x+=side*.0013f*alar;
  delta.z+=.001f*(alar*(1.5f+.44f*bias)+bag*(1.1f-.6f*bias)+2.1f*chinPad);
  delta.y+=.001f*(.87f*bias*bag-.8f*alar);
+ // A lowered inner brow points into the bridge. Tear troughs and the
+ // hollow under each cheekbone follow that model's own socket spacing.
+ float inner=mound(ax-.015f,.024f)*mound(y-eye.y-.019f,.022f);
+ float gaunt=clamp((a.hollow-3.f)/7.f);
+ float zygoma=mound(ax-.051f,.027f)*mound(y-eye.y+.019f,.020f);
+ float loss=mound(ax-.052f,.030f)*mound(y-eye.y+.048f,.032f);
+ float snarl=mound(ax-.027f,.020f)*mound(y-.027f,.024f)*sm(.061f,.099f,z);
+ float tendon=mound(ax-.059f,.016f)*mound(y-.001f,.040f)*mound(z-.034f,.049f);
+ delta.x+=.001f*side*(2.1f*zygoma-(2.2f+2.1f*gaunt)*loss+1.7f*tendon);
+ delta.y+=.001f*((2.7f+2.2f*bias)*snarl-(3.6f+1.1f*bias)*inner+1.2f*zygoma);
+ delta.z+=.001f*(2.8f*inner+2.1f*zygoma-(2.6f+2.4f*gaunt-bias)*loss-
+                 (1.6f+.54f*bias)*snarl-1.45f*socket);
  return r+delta*face;
 }
 static void sculptCast(){
