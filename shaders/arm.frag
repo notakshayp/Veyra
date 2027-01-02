@@ -120,7 +120,7 @@ void main(){
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(toWorld(N).y+.5));w*=1.-blood;base*=mix(1.,.62,w*(1.-metal));rough=mix(rough,rough*.55+.05,w);}
  vec3 p=eye+toWorld(held),W=toWorld(N),v=toWorld(V),L=lightVec(),Ls=vec3(dot(L,side),dot(L,up),-dot(L,front));
  vec4 roofed=hollowLight(p);float open=smoothstep(.30,.54,roofed.x),occ=cloth==2?1.:sat(sky_*1.02)*packed_;
- vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 dir=keyLight();
  float skyAccess=skyShade(p);
  float vis=dot(N,Ls)>0.?ownShade(held,N)*skyAccess*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(p+W*.03);
  vec3 f0=mix(vec3(.04+.012*blood),base,metal),c=lobe(N,V,Ls,f0,base,rough,metal)*dir*vis;

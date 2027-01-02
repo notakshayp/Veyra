@@ -77,11 +77,18 @@ static void show(Event e){
   // A round leaves a hole in front and a jet behind: fast, narrow and gone in a
   // fifth of a second, then a fine mist that hangs where it was.
   {float reach=(head_?.34f:.25f)*fireRandom(.8f,1.25f);V3 lean=unit(out+V3{fireRandom(-.18f,.18f),fireRandom(-.05f,.25f),fireRandom(-.18f,.18f)});
-   armed::plume_(p+out*.10f,lean,reach,.22f,{.070f,.006f,.005f},.80f);
-   armed::plume_(p-out*.03f,unit(out*-1.f+V3{fireRandom(-.3f,.3f),fireRandom(.0f,.4f),fireRandom(-.3f,.3f)}),reach*.80f,.17f,{.072f,.006f,.005f},.80f);
-   auto& f_=armed::bit(0,p-out*.05f,out*-.8f,.13f,reach*.30f);f_.grow=.9f;f_.drag=5;f_.fall=.6f;f_.r=.100f;f_.g=.009f;f_.b=.007f;f_.a=.72f;}
-  for(int i=0,n=far_<25?head_?4:3:2;i<n;i++){auto& b=armed::bit(0,p+out*fireRandom(.10f,.40f),out*fireRandom(.6f,2.6f)+V3{fireRandom(-.35f,.35f),fireRandom(-.1f,.4f),fireRandom(-.35f,.35f)},fireRandom(.28f,.55f),fireRandom(.035f,.075f));b.grow=.42f;b.drag=5.f;b.fall=.5f;b.r=.075f;b.g=.008f;b.b=.007f;b.a=.42f;b.spin=fireRandom(-1,1);}
-  if(far_<30)for(int i=0,n=head_?9:6;i<n;i++){bool back_=i%3==0;auto& b=armed::bit(1,p+out*(back_?-.05f:.05f),out*(back_?-fireRandom(.8f,2.6f):fireRandom(2.5f,8.f))+V3{fireRandom(-1.3f,1.3f),fireRandom(-.4f,2.2f),fireRandom(-1.3f,1.3f)},fireRandom(.25f,.6f),fireRandom(.0016f,.0040f));b.fall=9.8f;b.drag=.7f;b.length=fireRandom(.02f,.06f);b.r=.062f;b.g=.006f;b.b=.005f;b.a=.95f;}
+   // Use moving droplets for replicated hits too. These visual-only
+   // particles never place local stains or advance the horde random stream.
+   auto sprayJet=[](V3 start,V3 dir,float scale,float life){
+    auto& b=armed::bit(0,start,dir*(scale*9.f),life,scale*.23f);
+    b.fluid=true;b.grow=scale*1.7f;b.drag=5;b.fall=2.1f;
+    b.r=.125f;b.g=.008f;b.b=.005f;b.a=.66f;
+   };
+   sprayJet(p+out*.10f,lean,reach,.22f);
+   sprayJet(p-out*.03f,unit(out*-1.f+V3{fireRandom(-.3f,.3f),fireRandom(.0f,.4f),fireRandom(-.3f,.3f)}),reach*.80f,.17f);
+   sprayJet(p-out*.05f,out*-.42f,reach*.70f,.13f);}
+  for(int i=0,n=far_<25?head_?4:3:2;i<n;i++){auto& b=armed::bit(0,p+out*fireRandom(.10f,.40f),out*fireRandom(.6f,2.6f)+V3{fireRandom(-.35f,.35f),fireRandom(-.1f,.4f),fireRandom(-.35f,.35f)},fireRandom(.28f,.55f),fireRandom(.035f,.075f));b.fluid=true;b.grow=.42f;b.drag=5.f;b.fall=1.8f;b.r=.115f;b.g=.008f;b.b=.007f;b.a=.42f;b.spin=fireRandom(-1,1);}
+  if(far_<30)for(int i=0,n=head_?9:6;i<n;i++){bool back_=i%3==0;auto& b=armed::bit(1,p+out*(back_?-.05f:.05f),out*(back_?-fireRandom(.8f,2.6f):fireRandom(2.5f,8.f))+V3{fireRandom(-1.3f,1.3f),fireRandom(-.4f,2.2f),fireRandom(-1.3f,1.3f)},fireRandom(.25f,.6f),fireRandom(.0016f,.0040f));b.fall=9.8f;b.drag=.7f;b.fluid=true;b.length=fireRandom(.02f,.06f);b.r=.106f;b.g=.006f;b.b=.005f;b.a=.95f;}
   break;}
  case Ignite:
   catchFire(e.body,p,e.extra);streaks(p,V3{0,1,0},5,2.4f,{9,2.4f,.3f},.35f,.7f);cue(foley::Kindle,p,e.rank>1?.62f:.50f);break;

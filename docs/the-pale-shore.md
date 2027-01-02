@@ -1,6 +1,6 @@
 # Veyra · The Pale Shore
 
-## Playing 0.56.0
+## Playing 0.57.0
 
 You are Four. You wake outside a sealed bunker, somewhere on the island, and call for help. Red smoke goes up over the pickup point, roughly a kilometre to a kilometre and a half away. Get there and hold out until the helicopter arrives.
 

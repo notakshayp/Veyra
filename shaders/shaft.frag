@@ -21,7 +21,7 @@ void main(){
  float rank=texelFetch(mistRanks,ivec2(gl_FragCoord.xy)&31,0).r;
  ivec2 b4=ivec2(gl_FragCoord.xy)&3;int m4=b4.x^b4.y;float dither=fract((float((m4&1)<<3|(b4.y&1)<<2|(m4&2)|(b4.y>>1))+.5)/16.+.61803399*mod(frameId,64.));
  const int N=14;
- vec3 L=lightVec(),sunny=solar()+vec3(.05,.08,.14)*(1.-daylight());float c=dot(d,L),g=.62,mie=.0796*(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)+.030;
+ vec3 L=lightVec(),sunny=keyLight();float c=dot(d,L),g=.62,mie=.0796*(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)+.030;
  float through=1.;vec3 sum=vec3(0.);float over=1.;{vec3 m=vec3(hollowAt[h].x+.5*hollowSize[h].x/hollowSize[h].w,0.,hollowAt[h].y-.5*hollowSize[h].y/hollowSize[h].w);m.y=h0(m.xz)+1.;over=landShadow(m)*skyShade(m);} // one hill, one sky
 
  // Across the sun's direction. A pattern laid out here runs along the beam.

@@ -164,7 +164,7 @@ static void writePrefs(){
  if(!savePath||!*savePath)return;std::string to=std::string(savePath)+".prefs",tmp=to+".new";FILE*f=fopen(tmp.c_str(),"wb");if(!f)return;
  fprintf(f,"veyra 1\nguns %.3f\nhorde %.3f\nradio %.3f\nplace %.3f\ntalk %.3f\nsubtitles %d\nstats %d\naim %.3f\ninvert %d\nmic %d\nhard %d\nsize %d\nsky %d\nfriendly %d\n",
   foley::volume[0].load(),foley::volume[1].load(),foley::volume[2].load(),foley::volume[3].load(),talkVolume.load(),subtitleSize,stats,aimSpeed,int(invertLook),talkWanted,rules::wanted.hard,rules::wanted.size,rules::wanted.sky,rules::wanted.friendly);
- fprintf(f,"quality %d\nmetalfx %d\n",player.quality,int(wantSpatial));
+ fprintf(f,"quality %d\nmetalfx %d\ngrade %d\n",player.quality,int(wantSpatial),player.grade);
  for(int i=0;i<bindsN;i++)fprintf(f,"key%d %d\n",i,binds[i].key);
  bool ok=!ferror(f);if(!fclose(f)&&ok)rename(tmp.c_str(),to.c_str());
 }
@@ -176,6 +176,7 @@ static void readPrefs(){
   if(s=="guns")part(foley::volume[0]);else if(s=="horde")part(foley::volume[1]);else if(s=="radio")part(foley::volume[2]);else if(s=="place")part(foley::volume[3]);else if(s=="talk")part(talkVolume);
   else if(s=="subtitles"){if(k>=-1&&k<=2)subtitleSize=k;}else if(s=="stats"){if(k>=0&&k<3)stats=k;}else if(s=="aim")aimSpeed=mn(2,mx(.2f,v));else if(s=="invert")invertLook=k>0;else if(s=="mic")talkWanted=k==1;
   else if(s=="metalfx")wantSpatial=k==1;
+  else if(s=="grade"){if(v==k&&k>=0&&k<looks)player.grade=k;}
   else if(s=="quality"){if(k==v&&k>=0&&k<budgetCount)player.quality=k;}
   else if(s=="hard")pick(rules::wanted.hard,3);else if(s=="size")pick(rules::wanted.size,3);else if(s=="sky")pick(rules::wanted.sky,rules::SkyCount);else if(s=="friendly")pick(rules::wanted.friendly,2);
   else if(s.compare(0,3,"key")==0){int i=atoi(n+3);if(i>=0&&i<bindsN&&((k>='A'&&k<='Z')||k==32))binds[i].key=(unsigned char)k;}}
@@ -221,14 +222,14 @@ static const std::vector<int>& rowsOf(int k){
  if(k==PageSettings){
   static Rows t[5],dev;if(t[0].empty()){
    t[TabGame]={RowGore,RowText,RowShake,RowFlash,RowMotion,RowCredits};
-   t[TabPicture]={RowScreen,RowDetail,RowSpatial,RowComic,RowWorn,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig};
+   t[TabPicture]={RowScreen,RowDetail,RowSpatial,RowComic,RowWorn,RowColour,RowCamLook,RowTune+cam::Fov,RowBlur,RowDenoise,RowStats,RowRig};
    t[TabSound]={RowSound,RowGuns,RowDead,RowBed,RowVoices};
 #ifdef VEYRA_SQUAD
    t[TabSound].push_back(RowTalkVolume);
 #endif
    t[TabVoice]={RowVoice,RowListen,RowFriends};
    t[TabControls]={RowLook,RowAimSpeed,RowInvert};for(int i=RowBind;i<=RowBindEnd;i++)t[TabControls].push_back(i);
-   dev=t[TabGame];dev.insert(dev.end(),{RowHour,RowDay,RowWeather,RowLamp,RowColour,RowBack});
+   dev=t[TabGame];dev.insert(dev.end(),{RowHour,RowDay,RowWeather,RowLamp,RowBack});
    for(auto&r:t){if(&r!=&t[TabVoice])r.push_back(RowResetTab);r.push_back(RowBack);}}
   return tab==TabGame&&developer()?dev:t[tab];}
  if(k==PageMission){static const Rows r={RowHard,RowSize,RowSky,RowFriendly,RowWild,RowBack};return r;}
@@ -482,7 +483,7 @@ static int squadHome(){
 static void resetTab(){
  auto&p=player;
  if(tab==TabGame){horde::goreLevel=3;subtitleSize=1;calmPaper=calmFlash=calmShake=false;raid::lowMotion=raid::lowFlash=raid::lowShake=armed::softShake=false;}
- if(tab==TabPicture){p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=denoise=true;stats=0;writeDials();}
+ if(tab==TabPicture){p.grade=0;p.quality=1;wantSpatial=false;comicWanted=0;cam::wanted=false;cam::wear(cam::defaultLook);for(int n=0;n<3;n++)cam::dial[n]=1;smear=denoise=true;stats=0;writeDials();}
  if(tab==TabSound){p.volume=.5f;for(auto&v:foley::volume)v=1;talkVolume=1;}
  if(tab==TabControls){p.sensitivity=.0037f;aimSpeed=1;invertLook=false;for(auto&b:binds)b.key=b.usual;}
  writeChoices();
@@ -517,7 +518,7 @@ void cycle(int i,int d){
  case RowLamp:lampKnown=true;lampOn=!lampOn;if(!menu&&!photo)announce(lampOn?"Headlight on":"Headlight off");break;
  case RowMap:showMap=true;menu=0;break;
  case RowPhoto:enterPhoto();break;
- case RowColour:p.grade=(p.grade+looks+d)%looks;if(!menu)announce(grades[p.grade]);break;
+ case RowColour:p.grade=(p.grade+looks+d)%looks;writePrefs();if(!menu)announce(grades[p.grade]);break;
  case RowDetail:p.quality=(p.quality+budgetCount+d)%budgetCount;writePrefs();if(!menu)announce(budgets[p.quality]);break;
  case RowStats:stats=(stats+3+d)%3;writePrefs();if(!menu&&!stats)announce("Performance display off");break;
  case RowSound:p.volume=clamp(p.volume+.05f*d);break;

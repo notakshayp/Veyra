@@ -5,7 +5,7 @@ float metres(vec2 p){return .150001/max(1.000015-(2.*textureLod(behind,p,0.).r-1
 // White water: millions of small mirrors. Bright toward the sun from both
 // sides, blue where only the sky finds it, black in the dark.
 vec3 froth(vec3 p,vec3 v,float dense){
- vec4 l=hollowLight(p);vec3 L=lightVec(),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec4 l=hollowLight(p);vec3 L=lightVec(),dir=keyLight();
  float open_=smoothstep(.0005,.01,l.x),lit=open_*landShadow(vec3(p.x,max(p.y,h0(p.xz)+1.),p.z))*skyShade(p);
  if(lit>.01)lit*=shadow(p);
  float to=dot(v,L);float phase=.30+.34*pow(sat(to),5.)*2.2*(1.-.6*dense)+.20*sat(-to);

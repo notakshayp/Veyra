@@ -207,7 +207,12 @@ static void draw(){ // after the world is resolved, before it is developed
    if(z<=.12f||life>.93f)return;
    fadeA=sm(0,.034f,q.age)*sm(.93f,.25f,life)*sm(.12f,.38f,z);
   }
-  V3 w=q.kind==3||q.kind==4||q.kind==12?q.n:q.v;if(q.kind==8){for(float v:{q.p.x,q.p.y,q.p.z,q.size,0.f,0.f,0.f,8.f,mn(1,q.r+life*(1-q.r)),q.turn*3.1f,q.g,q.a,q.turn,0.f,0.f,1.f})fx.push_back(v);return;}for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.kind,q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,q.kind==0||q.kind==12?life:0.f,q.glow})fx.push_back(v);};
+  if(q.fluid){
+   float d=dot(q.p-eyeAt(),toWorld({0,0,-1}));
+   if(d<.078f)return;
+   fadeA*=sm(.078f,.24f,d);
+  }
+  V3 w=q.kind==3||q.kind==4||q.kind==12?q.n:q.v;if(q.kind==8){for(float v:{q.p.x,q.p.y,q.p.z,q.size,0.f,0.f,0.f,8.f,mn(1,q.r+life*(1-q.r)),q.turn*3.1f,q.g,q.a,q.turn,0.f,0.f,1.f})fx.push_back(v);return;}for(float v:{q.p.x,q.p.y,q.p.z,q.size,w.x,w.y,w.z,(float)q.material(),q.r,q.g,q.b,q.a*fadeA,q.turn,q.length,q.kind==0||q.kind==12?life:0.f,q.glow})fx.push_back(v);};
  if(stains)stains(fx);for(auto&q:marks)if(len(q.p.x-p.x,q.p.z-p.z)<60)put(q);{ // clouds from the far side to the near, then everything small and hot
   static std::vector<std::pair<float,const Bit*>> far_;far_.clear();V3 e=eyeAt();for(auto&q:bits)if(q.kind==0||q.kind==8||q.kind==12)far_.push_back({-dot(q.p-e,q.p-e),&q});std::sort(far_.begin(),far_.end());for(auto&q:far_)put(*q.second);}
  for(int pass=0;pass<2;pass++)for(auto&q:bits)if(q.kind!=0&&q.kind!=8&&q.kind!=12&&(q.glow>.5f)==(pass==1))put(q);if(sparks)sparks(fx);

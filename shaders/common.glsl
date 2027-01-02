@@ -79,13 +79,20 @@ float shelterAt(vec3 p){int i=hollowOf(p);return i<0?0.:1.-smoothstep(.01,.30,ho
 float daylight(){return smoothstep(-.115,.165,sun.y);}
 vec3 lightVec(){return sun.y>-.06?sun:-sun;}
 vec3 solar(){return mix(vec3(1.,.38,.16),vec3(1.,.902,.743),smoothstep(.035,.64,sun.y))*smoothstep(-.065,.085,sun.y)*mix(1.64,.066,clouds);}
-vec3 ambient(){return mix(vec3(.026,.045,.086),mix(vec3(.245,.321,.454),vec3(.435,.51,.609),clouds),daylight());}
+// The night key follows the moon. Fade across the horizon so that
+// lightVec can change hemisphere without throwing a second shadow.
+vec3 keyLight(){
+ float moon=smoothstep(.065,.23,-sun.y)*(1.-.79*clouds*clouds);
+ return solar()+vec3(.094,.126,.175)*moon;
+}
+vec3 ambient(){return mix(vec3(.038,.052,.079),mix(vec3(.245,.321,.454),vec3(.435,.51,.609),clouds),daylight());}
 vec3 horizon(vec3 d){
  float day=daylight(),setting=1.-smoothstep(.0,.29,abs(sun.y));
  float r=pow(sat(dot(d,sun)*.5+.5),4.);
  vec3 h=mix(vec3(.38,.54,.765),vec3(.5,.568,.636),clouds);
  h=mix(h,mix(vec3(.614,.423,.39),vec3(1.46,.648,.283),r),setting*(1.-clouds*.75));
- return mix(vec3(.019,.035,.071),h,day);
+ float scatter=1.+.62*pow(sat(-dot(d,sun)),6.)*(1.-clouds);
+ return mix(vec3(.027,.043,.073)*scatter,h,day);
 }
 // A narrow reflector and a much shorter flood. Distances are in metres.
 // Surfaces and particles share this profile, including the reflected pass.
@@ -116,8 +123,8 @@ float lampSees(vec3 p){
 #endif
 }
 float torchBeam(float c,float r){
- float focus=107.*smoothstep(.962,.995,c)*(1.-smoothstep(.47,1.,r));
- float flood=22.*smoothstep(.82,.97,c)*(1.-smoothstep(.21,.57,r));
+ float focus=94.*smoothstep(.953,.997,c)*(1.-smoothstep(.47,1.,r));
+ float flood=24.*smoothstep(.795,.972,c)*(1.-smoothstep(.21,.57,r));
  return focus+flood+5.*smoothstep(.54,.91,c)*(1.-smoothstep(.08,.28,r));
 }
 vec3 torchOn(vec3 p,out vec3 l){
@@ -215,6 +222,8 @@ vec3 air(vec3 c,vec3 d,float dist,float y){
  float clean=dist*thin*(.000060+.000038*daylight()*smoothstep(145.,980.,dist));
  clean+=.049*smoothstep(235.,1850.,dist)*daylight()*(1.-smoothstep(180.,770.,lo));
  clean+=.000145*min(dist,1450.)*smoothstep(34.,340.,dist)*groundFog*daylight();
+ // Thin moonlit air separates near trees from the valley wall.
+ clean+=(1.-daylight())*smoothstep(18.,270.,dist)*(.082+.044*groundFog)*thin;
  float depth=dist*(.00010*clouds*clouds*thin+.00019*rain+layer)+banks(d,dist);
  // Showers hang in curtains. Some hills stand clear while others vanish.
  if(rain>.02&&dist>500.){
@@ -388,7 +397,7 @@ vec3 shade(vec3 a,vec3 N,vec3 p,float occ,float vis,float gloss,float wrap,float
  float open=vis*skyShade(p);
  // Sky light from above, brighter towards the sun, plus sunlight and sky
  // light returned by the ground. Undersides glow instead of going grey.
- vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 dir=keyLight();
  vec3 amb=islandBounce(N,L,dir,open);
  // Under a roof the sky arrives through its openings, and sunlight that
  // has already struck something comes with it.
@@ -449,7 +458,7 @@ vec4 sunk(vec4 raw,uvec4 k,vec3 at){
  vec3 n=unfoldN(vec2(k.x&255u,k.x>>8)/255.),L=lightVec();float sky_=hollowLight(at).x,vis=float(k.y&63u)/63.*smoothstep(.0015,.012,sky_);
  if(vis>.004)vis*=shadow(at+n*.04); // a roof or a wall shades what lies in the water too
 
- vec3 sun_=(solar()+vec3(.05,.08,.14)*(1.-daylight()))*sat(dot(n,L))*vis*skyShade(at),tl,e=torchOn(at,tl);
+ vec3 sun_=(keyLight())*sat(dot(n,L))*vis*skyShade(at),tl,e=torchOn(at,tl);
  return vec4(raw.rgb*((ambient()*(.5+.5*n.y)*min(1.,sky_*1.5+.02)+sun_)*raw.a+e*sat(dot(n,tl))),.5);
 }
 uint bits(float v,float top,float n){return uint(sat(v/top)*n+.5);}

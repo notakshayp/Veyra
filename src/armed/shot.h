@@ -1,7 +1,11 @@
 #pragma once
 // What a round does: where it goes, what it strikes, what it throws about.
 namespace armed{
-struct Bit{V3 p,v;float life,age,size,grow,drag,fall,turn,spin,glow,r,g,b,a,length;int kind;V3 n;};
+struct Bit{V3 p,v;float life,age,size,grow,drag,fall,turn,spin,glow,r,g,b,a,length;int kind;V3 n;
+ // Keep simulation and depth sorting independent of the surface shader.
+ bool fluid=false,leavesMark=false;
+ int material()const{return fluid?(kind==1?15:16):kind;}
+};
 static std::vector<Bit> bits;static std::vector<Bit> marks;static int markAt=0;
 struct Case{V3 p,v;Q q;V3 w;float life;bool pistol,lying;};static Case cases[16];static int caseAt=0;static bool newFlash=false;static float flashNow=0;static V3 flashPlace;
 static RNG dust{0x51f15e};static float loosely(float a,float b){return a+(b-a)*dust.next();} // never the dice that aim

@@ -544,8 +544,13 @@ static void expression(Zed&z,float dt){
  z.curl=mix(z.curl,side*(.18f+.38f*tense+.41f*attack)*close,k);
  z.flare=mix(z.flare,clamp(.24f*tense+.82f*effort+.5f*draw)*close,k);
  z.clench=mix(z.clench,clamp(.20f*tense+.81f*draw+.92f*hit)*close,k);
- z.jaw=mix(z.jaw,((jaw+.026f*tense)*alert+(.183f+.035f*seed)*attack)*(1.f-.54f*hit)*close,k);
- z.snarl=mix(z.snarl,(.17f*alert+.22f*tense+.61f*attack)*close,k);
+ // The lower jaw trails the initial snarl, catches on impact, and
+ // rebounds once. These curves use pose time, never the combat RNG.
+ float release=clamp(z.kick.power*1.6f)*sm(.05f,.145f,z.kick.age)*sm(.36f,.15f,z.kick.age);
+ float drag=sm(.016f,.11f,z.t)*(z.s==Swipe?1.f:0.f);
+ float gape=(jaw+.026f*tense)*alert+(.217f+.054f*seed)*attack*(1.f-.13f*draw*drag);
+ z.jaw=mix(z.jaw,(gape*(1.f-.66f*hit)+.059f*release)*close,k);
+ z.snarl=mix(z.snarl,(.19f*alert+.23f*tense+.58f*attack+.15f*draw)*close,k);
  z.scowl=mix(z.scowl,(.41f+seed*.29f+.28f*effort)*close,k);
 }
 #include "performance.h"

@@ -27,7 +27,8 @@ void main(){
  // Night has its own much dimmer key so the moon never looks like a second sun.
  float forestShade=smoothstep(2.8,5.2,-meanEV)*(1.-approach);
  float targetDay=clamp(.042+(.48+.065*forestShade)*(log2(.154)-meanEV),-.63,1.26);
- float targetNight=clamp(.38+.26*(log2(.012)-meanEV),-.24,.75);
+ // Adapt to the unlit bank without blowing out the nearby torch beam.
+ float targetNight=clamp(.50+.34*(log2(.012)-meanEV),-.26,.96);
  // Under rock the eye opens much further, but never far enough to turn a
  // dark place into a bright one.
  targetDay=mix(targetDay,clamp(.10+.72*(log2(.19)-meanEV),-.4,4.8),approach);

@@ -1,7 +1,7 @@
 in vec2 local;in vec3 world;in vec4 look;out vec4 color;uniform float mark;
 void main(){
  if(mark>1.5){color=vec4(.55,0.,0.,1.);return;} // the test bench looks for these
- vec3 v=world-eye;float dist=length(v);v/=dist;vec3 L=lightVec(),sunny=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 v=world-eye;float dist=length(v);v/=dist;vec3 L=lightVec(),sunny=keyLight();
  shadowTaps=2;shadowNoise=rnd(gl_FragCoord.xy+frameId);vec4 l=hollowLight(world);float under=1.-smoothstep(.30,.54,l.x);
  float lit=smoothstep(.006,.03,l.x)*landShadow(world)*skyShade(world);if(lit>.01)lit*=shadow(world);
  float to=pow(sat(dot(v,L)),6.),r=dot(local,local),a=0.;vec3 c,tl,e=torchOn(world,tl);vec3 amb=ambient()*mix(1.,l.x*1.72,under);

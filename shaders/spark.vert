@@ -17,6 +17,32 @@ void main(){
   paint=vec4(far_?fract(more.y)/.996:floor(more.y)/255.,seed,more.w+(far_?ds:0.),far_?lb:la);
   seen=p;core=b-a;lies=t;dryFilm=time;kind_=vec4(k,s,px,l);gl_Position=project(p);return;
  }
+ if(k>14.5){
+  // Fit the quad to the projected travel during a short exposure. End-on
+  // drops stay round, including those coming straight toward the lens.
+  vec3 v_=way.xyz;
+  vec3 ray_=normalize(p-eye);
+  vec3 lateral=v_-ray_*dot(ray_,v_);
+  float speed_=length(lateral);
+  vec3 axis=speed_>.0001?lateral/speed_:up;
+  vec3 across=normalize(cross(axis,ray_));
+  float px_=max(distance(p,eye)*lens*pixelY,.00001);
+  float radius_=max(s,.86*px_);
+  float travel=min(min(more.y,speed_*.0056),s*6.);
+  float elong=.0;
+  if(k<15.5){
+   elong=travel*.5/radius_;
+   p+=across*c.x*radius_+axis*(c.y*(radius_+.5*travel)-.5*travel);
+  }else{
+   // A short fan of fine atomised droplets. No rising smoke animation.
+   p+=s*(across*c.x*(.73+.24*more.z)+axis*c.y*1.18);
+  }
+  vec3 light_=ambient()*1.02+keyLight()*(.35+.37*sat(lightVec().y))*mix(1.,.14,shelterAt(p));
+  if(torchAt.w>.003){vec3 l;light_+=torchOn(p,l)*.52;}
+  if(abs(flashAt.w)>.001){vec3 l;light_+=min(flashOn(p,l)*.36,vec3(1.7));}
+  paint=vec4(tint.rgb*light_,tint.a*min(1.,s/radius_));
+  seen=p;kind_=vec4(k,more.x,elong,radius_);gl_Position=project(p);return;
+ }
  if(k>13.5){
   vec3 delta=way.xyz;
   p+=delta*(.5+.5*c.y);

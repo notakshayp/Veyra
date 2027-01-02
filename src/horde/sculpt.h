@@ -54,6 +54,15 @@ static V3 sculpt(V3 r,Profile a,V3 eye){
  delta.y+=.001f*(2.8f*bias*arch-(1.8f*bias+.28f*a.brow)*brow-.42f*a.bridge*nose);
  delta.z+=.001f*((1.65f+1.25f*bias)*wing-(1.7f+.7f*bias)*fold+2.2f*bias*brow-
                  (1.9f+.18f*a.hollow)*plane+1.7f*bias*hollow);
+ // Flatter, longer cheek planes take grazing light without producing
+ // a spike where the infraorbital rim meets the hollow. Uneven muscle
+ // loss under the jaw affects both the skin and the attached teeth.
+ float masseter=mound(ax-.046f,.031f)*mound(y-.011f,.045f)*mound(z-.070f,.054f);
+ float lid=mound(ax-eye.x,.023f)*mound(y-eye.y+.014f,.011f);
+ float lip=mound(ax-.026f,.016f)*mound(y-.023f,.017f)*sm(.088f,.114f,z);
+ delta.x+=.001f*side*(1.4f*plane-(1.65f+.78f*bias)*masseter);
+ delta.y+=.001f*(bias*lip*2.5f-1.2f*masseter);
+ delta.z+=.001f*(1.9f*lid-(1.35f+.76f*bias)*lip+1.4f*hollow);
  return r+delta*face;
 }
 static void sculptCast(){

@@ -101,6 +101,37 @@ void bolt(){
  if(max(c.r,max(c.g,c.b))<.004)discard;color=vec4(c,0.);
 }
 void main(){
+ if(kind_.x>14.5){
+  float gap_=ahead(gl_FragCoord.xy/sparkSize)-dot(seen-eye,front);
+  float radius_=kind_.w;
+  if(gap_< -radius_)discard;
+  if(kind_.x>15.5){
+   float r2=dot(local,local);
+   if(r2>=1.||dryFilm>.89)discard;
+   vec2 phase=vec2(kind_.y*.23,kind_.y*.61);
+   vec3 rag=textureLod(grain,phase+local*vec2(.031,.044),0.).rgb;
+   float fine_=textureLod(grain,phase+local*.109+rag.rg*.009,0.).a;
+   float broken=smoothstep(.39,.79,rag.b*.56+rag.g*.29+fine_*.33);
+   float body=(1.-smoothstep(.02,1.,r2+.18*(rag.r-.5)));
+   float a=paint.a*body*(.12+.88*broken)*(1.-smoothstep(.04,.86,dryFilm));
+   a*=smoothstep(-.35,.54,gap_/radius_);
+   color=vec4(paint.rgb*mix(.68,1.45,rag.b)*a,a);return;
+  }
+  float elong=kind_.z;
+  float y=local.y*(1.+elong);
+  vec2 q=vec2(local.x,y-clamp(y,-elong,elong));
+  float taper=mix(.51,1.,smoothstep(-1.,.53,local.y));
+  q.x/=mix(1.,taper,sat(elong));
+  float r2=dot(q,q);
+  if(r2>1.)discard;
+  float depth_=sqrt(max(0.,1.-r2));
+  float a=paint.a*(1.-smoothstep(.40,1.,r2))*smoothstep(-1.,.04,gap_/radius_);
+  a*=mix(1.,.45+.55*smoothstep(-1.,.52,local.y),sat(elong));
+  vec3 fluid=paint.rgb*mix(1.48,.47,depth_);
+  float sheen=pow(sat(.82*depth_-.32*q.x+.46*q.y),19.);
+  fluid+=vec3(.27,.25,.24)*sheen*min(1.,paint.r*6.);
+  color=vec4(fluid*a,a);return;
+ }
  if(kind_.x>13.5){
   if(dot(seen-eye,front)>ahead(gl_FragCoord.xy/sparkSize)+.02)discard;
   float a=(1.-smoothstep(.34,1.,abs(local.x)))*min(1.,kind_.y/max(kind_.z,.0001));
@@ -155,28 +186,38 @@ void main(){
  }
  else if(k>5.5){float w=1.-abs(local.x);a=w*w*(3.-2.*w)*smoothstep(-1.,-.97,local.y)*smoothstep(1.,.2,local.y);if(behind<-.5)a=0.;}
  else if(k>4.5){ // blood soaked into the ground, laid over whatever is really there: stones, sand, grass
-  vec3 n=normalize(lies),at=eye+(seen-eye)*((behind+z)/max(z,.01))-core;float s_=kind_.w,off=dot(at,n);vec2 u=vec2(at.x,at.z)/s_;u-=.35*dot(u,n.xz)*n.xz;r=length(u);if(abs(off)>.10+.10*s_||r>1.)discard;
+  vec3 n=normalize(lies),at=eye+(seen-eye)*((behind+z)/max(z,.01))-core;float s_=kind_.w,off=dot(at,n);// Measure in the slope plane, including nearly vertical faces.
+  vec3 tangent_=normalize(cross(abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.),n));
+  vec2 u=vec2(dot(at,tangent_),dot(at,cross(n,tangent_)))/s_;r=length(u);if(abs(off)>.10+.10*s_||r>1.)discard;
   // A shallow, broken stain. Preserve the terrain grain through it.
   vec2 axis=vec2(cos(kind_.y),sin(kind_.y));
   vec2 q=vec2(dot(axis,u),dot(vec2(-axis.y,axis.x),u));
   q.y*=1.18+.68*fract(kind_.y*.73);
   vec2 seed_=vec2(kind_.y*.38,kind_.y*.72);
   vec3 rag=textureLod(grain,q*.022+seed_,0.).rgb;
-  float pore=textureLod(grain,at.xz*1.23+seed_,0.).r;
+  float pore=textureLod(grain,u*s_*1.23+seed_,0.).r;
   q+=(rag.rg-.5)*.22;
   float radius=length(q),edge=.56+.29*(rag.b-.5)+.17*(pore-.5);
   float soak=1.-smoothstep(edge-.12,edge+.07,radius);
   float wet_=1.-smoothstep(.14,.49,radius+.12*(pore-.5));
-  float drops=smoothstep(.78,.91,pore+.13*rag.g)*(1.-smoothstep(.62,.89,r));
+  // Detached satellites at the leading edge. Their locations follow
+  // the same seed as the pool and survive the drying animation.
+  vec2 cells=q*5.7+seed_;
+  vec2 hash_=textureLod(grain,(floor(cells)+.5)/512.,0.).ra;
+  float bead=length(fract(cells)-.25-.50*hash_);
+  float drops=(1.-smoothstep(.063,.168,bead))*smoothstep(.50,.85,hash_.y)*(1.-smoothstep(.67,.92,r));
   float fresh=1.-dryFilm;
-  a=max(soak*(.58+.24*wet_+.15*pore),.58*drops)*(.57+.43*fresh)*(1.-smoothstep(.021,.058,abs(off)));
+  a=max(soak*(.58+.24*wet_+.15*pore),.58*drops)*(.57+.43*fresh)*(1.-smoothstep(.009,.028+.024*s_,abs(off)));
   c*=mix(.71,1.21,pore)*mix(1.,.76,wet_);
   // A porous brown rim stays after the thin, wet centre loses its sheen.
   float skin_=wet_*fresh*fresh*smoothstep(.26,.69,pore+.17*rag.r);
   vec3 view_=normalize(eye-seen);
   float graze_=1.-sat(dot(view_,n));
   c*=mix(vec3(.69,.51,.38),vec3(.94,.78,.71),fresh);
-  c+=ambient()*skin_*(.022+.19*graze_*graze_*graze_);
+  vec3 bent_=normalize(n+.084*tangent_*(rag.g-.5)+.10*cross(n,tangent_)*(rag.r-.5));
+  vec3 reflected=reflect(-view_,bent_);
+  float glint=pow(sat(dot(reflected,lightVec())),68.);
+  c+=skin_*(ambient()*(.016+.14*graze_*graze_*graze_)+keyLight()*.21*glint*(1.-shelterAt(core)));
 
  }
  else{ // Incandescent gas follows the bore, with short lateral port flares.

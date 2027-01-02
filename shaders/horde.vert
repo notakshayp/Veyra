@@ -35,7 +35,11 @@ vec3 expressionMove(vec3 p,vec3 drive,float headY,vec4 strain,vec3 zones){
  delta+=vec2(curl*(.007+.004*lift)-.005*press,.002*press-.004*hollow-.002*curl);
  delta.x+=.003*wing+.002*bite+.0018*lift*muscle.z-.0058*lid_;
  delta.y+=.0021*abs(lid_)+.0016*wing;
- return vec3(side_*(.003*curl-.0035*hollow-.001*press+.0026*wing+.003*bite),delta);
+ // Carry lower incisors with the chin. Lateral movement follows
+ // the jaw hinge in both history samples, including across UV seams.
+ float drift=.012*angle*strain.y;
+ delta.x+=.003*lift*curl;
+ return vec3(drift+side_*(.003*curl-.0035*hollow-.001*press+.0026*wing+.003*bite),delta);
 }
 void main(){
  int y=int(row.x+.5);vec4 about=texelFetch(herd,ivec2(47,y),0);fit=warp(y,at);

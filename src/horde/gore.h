@@ -7,7 +7,7 @@ namespace horde{
 using armed::Bit;using armed::bit;
 static V3 inside_(const Zed&z,int b,V3 world){return z.b[b].q.back().turn(world-z.b[b].p)*(1/z.tall)+z.J[b];}
 static void stain(Zed&z,int b,V3 world,float r){int k=z.stains<4?z.stains++:int(dice.next()*3.99f);z.stain[k]={inside_(z,b,world),r};}
-static void drop_(V3 p,V3 v,float s){Bit&b=bit(1,p,v,any(.9f,1.9f),s);b.fall=9.8f;b.drag=.35f;b.length=clamp(size(v)*.016f,.012f,.085f);b.r=.115f;b.g=.0045f;b.b=.0035f;b.a=.96f;b.spin=7;} // spin 7 marks what may stain the ground
+static void drop_(V3 p,V3 v,float s){Bit&b=bit(1,p,v,any(.9f,1.9f),s);b.fall=9.8f;b.drag=.35f;b.length=clamp(size(v)*.016f,.012f,.085f);b.r=.115f;b.g=.0045f;b.b=.0035f;b.a=.96f;b.fluid=b.leavesMark=true;}
 // A bounded trail of small stains. Reuse old entries during long fights.
 struct Pool{V3 p,n;float size,most,turn,age=0;};static std::vector<Pool> pools;static size_t dropAt=0;
 static void splat(V3 p,V3 n,float s,float most_=0){
@@ -18,7 +18,7 @@ static void splat(V3 p,V3 n,float s,float most_=0){
  else pools[dropAt++%cap]=q;
 }
 static void soaked(std::vector<float>&fx){if(!goreLevel)return;static std::vector<std::pair<float,int>> near__;near__.clear();for(size_t i=0;i<pools.size();i++){auto&q=pools[i];float d=len(q.p.x-player.x,q.p.z-player.z);if(q.age<90&&d<45&&q.size*340>d)near__.push_back({d/(.35f+q.size),(int)i});}size_t n=near__.size()<220?near__.size():220;std::partial_sort(near__.begin(),near__.begin()+n,near__.end());
- for(size_t i=n;i-->0;){auto&q=pools[near__[i].second];for(float v:{q.p.x,q.p.y,q.p.z,q.size,q.n.x,q.n.y,q.n.z,5.f,mix(.088f,.024f,sm(0,45,q.age)),.0044f,.0030f,.80f*(1-sm(40,90,q.age)),q.turn,0.f,sm(0,60,q.age),0.f})fx.push_back(v);}}
+ for(size_t i=n;i-->0;){auto&q=pools[near__[i].second];for(float v:{q.p.x,q.p.y,q.p.z,q.size,q.n.x,q.n.y,q.n.z,5.f,mix(.126f,.036f,sm(0,45,q.age)),.0065f,.0045f,.93f*(1-sm(40,90,q.age)),q.turn,0.f,sm(0,60,q.age),0.f})fx.push_back(v);}}
 static V3 leaning(V3 p){float e=.15f;return unit({ground(p.x-e,p.z)-ground(p.x+e,p.z),2*e,ground(p.x,p.z-e)-ground(p.x,p.z+e)});}
 static void onGround(V3 p,float s,float most_=0){p.y=floorOf(p.x,p.z,p.y);if(waterAt(p.x,p.z)<=p.y)splat(p,leaning(p),s,most_);}
 static void spray(V3 p,V3 d,float much,int not_){ // out along the shot, some of it back
@@ -30,9 +30,9 @@ static void spray(V3 p,V3 d,float much,int not_){ // out along the shot, some of
    if(goreLevel>=3)for(int i=0,n=int(12*near_*much);i<n;i++)drop_(p,unit(e_-p+V3{any(-.7f,.7f),any(-.5f,.7f),any(-.7f,.7f)})*any(2.2f,6.5f)+V3{0,any(.2f,1.4f),0},any(.0020f,.0062f));}}
  if(waterAt(p.x,p.z)>p.y)much*=.33f;
  V3 x=unit(cross(absf(d.y)<.9f?V3{0,1,0}:V3{1,0,0},d)),y=cross(d,x);int n=int((player.quality==0?14:24)*much);for(int i=0;i<n;i++){float a=any(0,6.28f),w=any(0,1);w=w*w*.75f;bool back_=i%5==4;V3 v=(d*(back_?-.45f:1)+x*(w*(float)cos(a))+y*(w*(float)sin(a)))*(any(1.5f,back_?3.5f:9.5f)*(.7f+.3f*much))+V3{0,any(0,1.8f),0};drop_(p,v,any(.0022f,.0068f)*(.8f+.35f*much));
-  if(i%7==3){Bit&tail=armed::bits.back();tail.length*=2.4f;tail.size*=1.4f;tail.drag=.95f;}
+  if(i%7==3){Bit&tail=armed::bits.back();tail.length*=1.35f;tail.size*=1.20f;tail.drag=.95f;}
  }
- for(int i=0;i<int(3+3*much);i++){Bit&b=bit(0,p+d*any(0,.12f),d*any(.5f,3.2f)*much+V3{any(-.6f,.6f),any(-.2f,.7f),any(-.6f,.6f)},any(.25f,.60f),any(.03f,.07f)*much);b.size*=1.5f;b.grow=any(.5f,1.1f);b.drag=4.4f;b.fall=1.4f;b.r=.062f;b.g=.006f;b.b=.005f;b.a=any(.32f,.54f);b.spin=any(-2,2);}
+ for(int i=0;i<int(3+3*much);i++){Bit&b=bit(0,p+d*any(0,.12f),d*any(.5f,3.2f)*much+V3{any(-.6f,.6f),any(-.2f,.7f),any(-.6f,.6f)},any(.25f,.60f),any(.03f,.07f)*much);b.fluid=true;b.size*=1.20f;b.grow=any(.36f,.83f);b.drag=4.4f;b.fall=2.7f;b.r=.135f;b.g=.009f;b.b=.006f;b.a=any(.37f,.62f);b.spin=any(-2,2);}
  for(int i=0;i<int(3*much);i++){Bit&b=bit(2,p,d*any(1,5)+V3{any(-1.2f,1.2f),any(.3f,2.2f),any(-1.2f,1.2f)},any(.6f,1.1f),any(.003f,.009f));b.fall=9.8f;b.spin=any(-9,9);b.r=.050f;b.g=.007f;b.b=.006f;b.a=1;} // clots: small, nearly black
  for(int k=0;k<most;k++){Zed&z=zed[k];if(z.s==Gone||z.s==Piece||k==not_)continue;V3 to=z.b[Chest].p-p;float l=size(to);if(l>3.6f)continue;int tries=int((l<1.4f?4:2)*mn(1.6f,much)+.5f);for(int i=0;i<tries;i++){V3 way=i&1?unit(unit(to)+V3{any(-.45f,.45f),any(-.45f,.55f),any(-.45f,.45f)}):unit(d+x*any(-.6f,.6f)+y*any(-.6f,.6f));if(dot(way,d)<-.25f&&l>.9f)continue;Hit h;if(through(z,p,way,3.6f,h)&&h.far>.02f)stain(z,h.bone,h.at,any(.08f,.17f)*(1.25f-.24f*h.far)*(.7f+.4f*much));}}} // whoever is within reach of it wears it
 static void sound_(int kind,V3 p,float gain,float rate){float x=p.x-player.x,y=p.z-player.z,c=cos(player.yaw),s=sin(player.yaw);foley::send(kind,gain,rate,c*x+s*y,s*x-c*y);}
@@ -48,7 +48,7 @@ static void burst(Zed&z,V3 d){if(goreLevel<2||lost(z,Head)||dice.next()>(goreLev
  for(int i=0;i<16;i++){Bit&b=bit(2,at_,d*any(.5f,5)+V3{any(-3,3),any(.5f,4.5f),any(-3,3)},any(1,2.2f),any(.010f,.028f));b.fall=9.8f;b.spin=any(-11,11);bool bone_=i%3==0;b.r=bone_?.42f:.13f;b.g=bone_?.33f:.010f;b.b=bone_?.24f:.010f;b.a=1;}}
 static void hurt_(Zed&z,int b,V3 at_,V3 d,float left,bool){
  if(!goreLevel)return;
- stain(z,b,at_,any(.09f,.16f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));int c=b==LHand?LFore:b==RHand?RFore:b;bool limb=c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;if(!limb||goreLevel<2)return;z.worn[c]+=armed::harmNow*left*any(.8f,1.25f);if(z.worn[c]<(c>=LThigh?96.f:76.f)*(goreLevel>=3?1.75f:2.3f)*(z.body==Brute?1.6f:z.body==Stout?1.25f:1.f))return; // three or four rounds in the same place, or one shotgun close by
+ stain(z,b,at_,any(.053f,.112f));spray(at_,d,(b==Head?1.4f:1.f)*(.70f+.25f*left),int(&z-zed));int c=b==LHand?LFore:b==RHand?RFore:b;bool limb=c==LUp||c==LFore||c==RUp||c==RFore||c==LThigh||c==LCalf||c==RThigh||c==RCalf;if(!limb||goreLevel<2)return;z.worn[c]+=armed::harmNow*left*any(.8f,1.25f);if(z.worn[c]<(c>=LThigh?96.f:76.f)*(goreLevel>=3?1.75f:2.3f)*(z.body==Brute?1.6f:z.body==Stout?1.25f:1.f))return; // three or four rounds in the same place, or one shotgun close by
  sever(z,c,d,any(1.5f,4.f)*left);
  if(c>=LThigh&&z.s>=Chase&&z.s<=Swipe&&z.crawl<=0){z.crawl=1;z.crawlFor=0;z.hp=mx(z.hp,70);z.pump=3;z.s=Chase;z.limp=0;}}
 // What enough rounds, or one shotgun close by, do to a trunk: it parts at the
@@ -78,11 +78,11 @@ static void bled(float dt){ // necks and stumps go on for a while; what flew off
   if(z.s>=Chase&&z.s<=Swipe&&(z.crawl>0||z.pump>0)&&size(z.b[Hips].p-z.trail)>(z.crawl>0?.18f:.55f)){z.trail=z.b[Hips].p;onGround(z.trail+V3{any(-.1f,.1f),0,any(-.1f,.1f)},z.crawl>0?any(.12f,.22f):any(.05f,.11f),z.crawl>0?.24f:0);}}
  for(auto&z:zed)if(z.s!=Gone&&z.soaking<z.soak)z.soaking+=(z.soak-z.soaking+.03f)*mn(1,dt*1.5f);
  armed::stained=mx(0,armed::stained-dt/75);cam::blood=mx(0,cam::blood-dt/(9.f+14.f*cam::blood)*(1+2.5f*cam::wet));
- for(auto&q:pools){q.age+=dt;if(q.size<q.most)q.size+=(q.most-q.size+.02f)*dt*.22f;
+ for(auto&q:pools){q.age+=dt;if(q.size<q.most)q.size=mn(q.most,q.size+(q.most-q.size+.02f)*dt*.22f);
   if(q.age<4&&q.n.y>.65f&&q.n.y<.995f&&q.size>.1f){
    float downhill=dt*q.size*.12f;
    q.p.x+=q.n.x*downhill;q.p.z+=q.n.z*downhill;q.p.y=floorOf(q.p.x,q.p.z,q.p.y);
   }
  }
- for(size_t i=0;i<armed::bits.size();){Bit&b=armed::bits[i];if(b.kind==1&&b.spin==7&&b.v.y<0){float g=floorOf(b.p.x,b.p.z,b.p.y);if(b.p.y<g+.01f){if(waterAt(b.p.x,b.p.z)<=g&&any(0,1)<.5f)splat({b.p.x,g,b.p.z},leaning(b.p),b.size*any(2.1f,5.6f));armed::bits[i]=armed::bits.back();armed::bits.pop_back();continue;}}i++;}}
+ for(size_t i=0;i<armed::bits.size();){Bit&b=armed::bits[i];if(b.kind==1&&b.leavesMark&&b.v.y<0){float g=floorOf(b.p.x,b.p.z,b.p.y);if(b.p.y<g+.01f){if(waterAt(b.p.x,b.p.z)<=g&&any(0,1)<.5f)splat({b.p.x,g,b.p.z},leaning(b.p),b.size*any(2.1f,5.6f));armed::bits[i]=armed::bits.back();armed::bits.pop_back();continue;}}i++;}}
 }

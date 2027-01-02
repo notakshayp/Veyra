@@ -106,6 +106,7 @@ static const char* helpOf(int i){
  case RowFlash:return "Soften lightning and muzzle flashes.";
  case RowMotion:return "Calm holds the runes still while you read them.";
  case RowScreen:return "Cmd F works anywhere.";
+ case RowColour:return cam::wanted?"Switch View to Clear to see this grade.":"Cinema softens highlights and keeps detail in deep shadows.";
  case RowDetail:return "Extreme renders up to 4K. Frame rate may drop in combat.";
  case RowComic:return "Realistic, or drawn like an anime.";
  case RowWorn:return "Seen through a camera on your chest, or with clear eyes. N switches in play.";
@@ -252,6 +253,7 @@ static const char* labelOf(int i,bool band){
  switch(i){case RowHost:return "Host game";case RowEnter:case RowGo:return "Join game";case RowCode:return "Code";case RowInvite:return "Copy code";case RowMission:return "Mission";case RowHard:return "Difficulty";case RowSize:return "Horde size";case RowSky:return "Time and weather";case RowFriendly:return "Friendly fire";case RowLeaveRoom:return page==PageLobby?"Leave squad":"Leave the squad";case RowLobby:return "Back to the lobby";case RowTalkVolume:return "Voice chat";case RowAimSpeed:return "Aiming speed";case RowInvert:return "Invert look";case RowResetTab:return "Reset this page";}
  if(i==RowWalk&&rootPage==PageStart)return wayChosen==PaleShore?"Play solo":firstWalk?"Start walking":"Continue";
  if(i==RowMode)return "Play";
+ if(i==RowColour)return "Clear view colour";
  if(i==RowSpatial)return "MetalFX upscaling";
  if(i==RowDenoise)return "Noise reduction";
  if(i==RowBlur)return "Motion blur";

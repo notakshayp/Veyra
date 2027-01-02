@@ -34,7 +34,7 @@ void main(){
  vec3 N=normalize(vec3(-wide.x,1.,-wide.y));if(steep>0.)N=normalize(N+vec3(dir.x,0.,dir.y)*steep*.9);
  if(dot(N,v)>-.02)N=normalize(N-v*(dot(N,v)+.03));
  vec4 light_=hollowLight(world+vec3(0.,.8,0.));float sky=light_.x*1.72,under=1.-smoothstep(.30,.54,light_.x);
- vec3 L=lightVec(),sunny=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 L=lightVec(),sunny=keyLight();
  float vis=smoothstep(.0005,.01,light_.x)*landShadow(vec3(world.x,max(world.y,h0(world.xz)+1.),world.z))*skyShade(world);if(vis>.01)vis*=shadow(world);
  vec3 ambientHere=(ambient()+sunny*sat(L.y)*.16*under)*mix(1.,sky,under);
  // Bed seen through the moving surface.

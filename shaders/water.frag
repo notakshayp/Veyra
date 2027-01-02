@@ -285,14 +285,15 @@ void main(){
   env=mix(env,mix(ambient()*1.05+solar()*.30,env,.45),unseen*clouds*.9);
   env=mix(env,mirror,smoothstep(.0,.06,min(border.x,border.y))*rockAt.w*smoothr(1.25,.45,length(sg))*(1.-.80*unseen));
  }
+ vec3 keyDir=lightVec();
  float sunShade=skyShade(p);
- if(sun.y>-.05&&sun.y<.58)sunShade*=landShadow(vec3(q.x,level+.22,q.y));
- vec3 lamp=solar()*sunShade,tl=vec3(0.),torch=torchAt.w>.003&&dist<lampLimit+.2?torchOn(p,tl):vec3(0.);
+ if(keyDir.y>-.05&&keyDir.y<.58)sunShade*=landShadow(vec3(q.x,level+.22,q.y));
+ vec3 lamp=keyLight()*sunShade,tl=vec3(0.),torch=torchAt.w>.003&&dist<lampLimit+.2?torchOn(p,tl):vec3(0.);
  // Breaking waves lift sand. The shallows turn olive before they turn blue.
  float silt=surfy?smoothr(3.2,.3,S.y)*.7:0.;
  vec3 absorb=fresh?mix(vec3(.31,.109,.095),vec3(.50,.167,.134),smoothstep(.18,2.2,dep)):mix(vec3(.44,.13,.098),vec3(.46,.26,.36),silt);
  vec3 deep=fresh?mix(vec3(.012,.066,.058),vec3(.005,.035,.046),smoothstep(.45,5.,dep)):mix(vec3(.0042,.030,.043),vec3(.030,.052,.043),silt);
- vec3 body=deep*(ambient()*1.08+lamp*(.28+.41*sat(dot(N,sun))));
+ vec3 body=deep*(ambient()*1.08+lamp*(.28+.41*sat(dot(N,keyDir))));
  // One history drives everything white. Where a crest broke, the water is
  // first a boiling mass, then milky with sinking bubbles under a torn
  // sheet of foam, then clear again below the last lace.
@@ -434,18 +435,20 @@ void main(){
  vec3 c=mix(body,env,F);
  // Sun path. The smooth lobe carries the light between glints, and single
  // facets that happen to face the sun flash inside each pixel's patch.
- vec3 H=normalize(sun-d);
- float nh=sat(dot(N,H)),nl=sat(dot(N,sun)),wide=rough+.0035*smoothstep(.02,.6,fp)*(.4+ruffle);
+ vec3 H=normalize(keyDir-d);
+ float nh=sat(dot(N,H)),nl=sat(dot(N,keyDir)),wide=rough+.0035*smoothstep(.02,.6,fp)*(.4+ruffle);
  float D=wide/(3.1416*sq(nh*nh*(wide-1.)+1.));
- float Fh=.02+.98*pow(1.-sat(dot(H,-d)),5.),up2=smoothstep(-.02,.04,sun.y);
+ float Fh=.02+.98*pow(1.-sat(dot(H,-d)),5.),up2=smoothstep(-.02,.04,keyDir.y);
  float spec=min(D*Fh*nl/(4.*max(cosV,.08)),14.);
- if(spec>.004&&dist<2500.){
+ if(spec>.004&&dist<2500.&&sun.y>.0){
   float cell=max(.035,exp2(ceil(log2(fp*.55))));
   vec2 k=floor(q/cell+chop.xy*2.);
   float tick=time*2.6+rnd(k)*17.,k0=floor(tick),pulse=1.-abs(2.*fract(tick)-1.);
   float luck=rnd(k+k0*3.17),odds=sat(spec*.16+.012);
   spec=spec*.55+step(1.-odds,luck)*pulse*min(5.+spec*2.5,22.)*smoothstep(.004,.12,spec);
  }
+ // Keep the reflected moon continuous as ripples move through it.
+ if(sun.y<-.06)spec=spec/(1.+.38*spec);
  c+=lamp*spec*up2*(1.-foam);
  // Foam scatters like fresh snow in shade and light, never brighter.
  if(foam>.001){

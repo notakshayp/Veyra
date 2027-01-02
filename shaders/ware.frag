@@ -53,7 +53,7 @@ void blades(){
  bool tail=kind_>5.5;vec2 p=tail?sewn.zy:sewn.xz;float r=max(.001,length(p)),n=tail?3.:5.,sweep=tail?1.05:.32,step_=6.2831853/n,w=(tail?.13:.30)/r;
  float d=mod(atan(p.y,p.x),step_),cover=0.;for(float k=0.;k<2.;k++){float e=d-k*step_;cover+=max(0.,min(e+w,sweep)-max(e-w,0.))/sweep;}
  cover=min(cover*1.60,.94)*smoothstep(tail?.24:.85,tail?.36:1.05,r);
- vec3 v=world-eye;float dist=length(v);v/=dist;vec3 N=normalize(nrm);if(dot(N,v)>0.)N=-N;vec3 L=lightVec(),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());
+ vec3 v=world-eye;float dist=length(v);v/=dist;vec3 N=normalize(nrm);if(dot(N,v)>0.)N=-N;vec3 L=lightVec(),dir=keyLight();
  vec3 base=mix(vec3(.050,.053,.055),vec3(.26,.19,.07),tail?0.:smoothstep(8.25,8.3,r));
  vec3 lit=base*(ambient()*mix(.55,1.1,.5+.5*N.y)+dir*(.25+.75*sat(dot(N,L)))*landShadow(world)*.8)+ambient()*.060+dir*pow(sat(dot(N,normalize(L-v))),24.)*.10;
  color=vec4(air(lit,v,dist,world.y),cover);
@@ -70,7 +70,7 @@ void hind(){
  // Keep the glazing glossy while sun-bleached paint scatters the same sky.
  float pane=(1.-smoothstep(-3.,-1.8,sewn.z))*smoothstep(.54,.93,sewn.y)*(1.-smoothstep(.035,.15,grey_));
  float metal=a.a*.8,rough=mix(clamp(b.z+.055+.12*soot,.25,1.),.21,pane),occ=b.w;if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
- vec3 L=lightVec(),H=normalize(L+V),dir=solar()+vec3(.05,.08,.14)*(1.-daylight());shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
+ vec3 L=lightVec(),H=normalize(L+V),dir=keyLight();shadowSpread=1.;shadowTaps=3;shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
  float skyAccess=skyShade(world);
  float nl=sat(dot(N,L)),nv=max(dot(N,V),.03),nh=sat(dot(N,H)),q=rough*rough,d=nh*nh*(q*q-1.)+1.,k=(rough+1.)*(rough+1.)*.125,vis=dot(N,L)>0.?landShadow(world)*skyAccess:0.;if(vis>.01&&dist<90.)vis*=shadow(cast_+normalize(nrm)*.03);
  vec3 f0=mix(vec3(.04),base,metal),F=f0+(1.-f0)*pow(1.-sat(dot(V,H)),5.);vec3 direct=(base*(1.-metal)*nl+q*q/(d*d)*F/max(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k),.03)*nl)*dir*vis;
@@ -92,7 +92,7 @@ void main(){
  vec3 v=world-eye;float dist=length(v);v/=dist;vec3 V=-v,face=normalize(cross(dFdx(world),dFdy(world)));if(dot(face,V)<0.)face=-face;
  bool ship=kind_>3.5;vec3 N=ship?normalize(nrm):face;if(dot(N,V)<0.)N=ship?normalize(N-V*dot(N,V)*1.02):-N;
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));shadowTaps=3;
- vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight());float nl=dot(N,L),vis=nl>-.5?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);
+ vec3 dir=keyLight();float nl=dot(N,L),vis=nl>-.5?landShadow(world)*skyShade(world)*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012);
  float weather=lump(sewn*3.1)*.68+lump(sewn*14.3)*.32,fine=lump(sewn*vec3(66.,196.,24.));
  vec3 wood=mix(vec3(.047,.023,.014),vec3(.19,.103,.053),fine*.65+weather*.35),fabric=mix(vec3(.22,.042,.012),vec3(.46,.165,.032),weather),stone=mix(vec3(.053,.064,.07),vec3(.25,.25,.24),weather*weather+.13*fine);
  vec3 paint=shade_<.25?wood:shade_<.45?vec3(.033,.041,.038):shade_<.63?fabric:shade_<.82?stone:vec3(.55,.48,.32);vec3 own=vec3(0.);float gloss=0.;

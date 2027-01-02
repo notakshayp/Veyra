@@ -50,6 +50,11 @@ auto expect=[&](bool ok,const char*what){bad+=!ok;printf("%s %s\n",ok?"PASS":"FA
  expect(extremeScale(2560,1536)==1&&extremeScale(3840,2160)==1&&extremeScale(7680,4320)==.5f,"Extreme uses backing pixels up to the 4K pixel budget");
  expect(canUpscale(1,2560,false)&&!canUpscale(1,1440,false)&&!canUpscale(1,2560,true)&&!canUpscale(extremeQuality,2560,false),"MetalFX bypasses native sizes, photo mode and Extreme");
  expect(spatialWidth(0)<spatialWidth(1)&&spatialWidth(1)<spatialWidth(2),"MetalFX increases input resolution from Light through Fine");
+ int tabWas=tab,gradeWas=player.grade;bool cameraWas=cam::wanted;
+ tab=TabPicture;auto& options=rowsOf(PageSettings);
+ player.grade=5;cycle(RowColour,1);
+ expect(std::count(options.begin(),options.end(),RowColour)==1&&player.grade==6&&cam::wanted==cameraWas,"Cinema available in Picture independently of body camera");
+ player.grade=gradeWas;tab=tabWas;
  bool spatialWas=wantSpatial;wantSpatial=true;cycle(RowSpatial,1);
  expect(wantSpatial,"Extreme retains the previous MetalFX choice");
  wantSpatial=spatialWas;player.quality=savedQuality;savePath=path;
@@ -265,6 +270,19 @@ horde::clear();dens.clear();
   for(auto z:{&calm,&wounded,&mirror,&distant})expression(*z,1.f/60);
   expect(wounded.squint>calm.squint+.4f&&wounded.clench>calm.clench+.5f&&
     mirror.curl*calm.curl<0&&distant.squint==0&&distant.curl==0,"impact squeeze, asymmetric curl and far expression cutoff");
+  Zed release=wounded;release.kick.age=.145f;release.fresh=true;
+  expression(release,1.f/60);
+  expect(release.jaw>wounded.jaw+.03f,"jaw releases after the impact compression");
+  {
+   armed::Bit smoke{},mist{},spark{},remote{};
+   spark.kind=remote.kind=1;mist.fluid=remote.fluid=true;
+   expect(smoke.material()==0&&spark.material()==1&&mist.material()==16&&
+     remote.material()==15&&!remote.leavesMark,"blood has distinct shading and no replicated ground events");
+   auto saveDust=armed::dust;auto old=std::move(armed::bits);armed::bits.clear();
+   drop_(me(),V3{0,-1,0},.004f);
+   expect(armed::bits.size()==1&&armed::bits[0].material()==15&&armed::bits[0].leavesMark,"local droplets retain ground collision");
+   armed::bits=std::move(old);armed::dust=saveDust;
+  }
   float leastJacobian=1e6f,mostOffset=0;int n=0;bool geometry=true;
   for(int i=0;i<castN;i++){
    const auto& p=people[i];auto a=profile(i);

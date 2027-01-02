@@ -34,7 +34,7 @@ void main(){
  if(rain>.02||wet>.05){float w=sat(max(rain*1.4,wet*.6))*(.35+.65*sat(N.y+.5));base*=mix(1.,.62,w*(1.-metal));rough=mix(rough,rough*.55+.05,w);}
  vec3 L=lightVec();vec4 roofed=hollowLight(world);float open=smoothstep(.30,.54,roofed.x);shadowSpread=mix(3.,1.,open);
  shadowNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*frameId,vec2(.06711056,.00583715))));
- vec3 dir=solar()+vec3(.05,.08,.14)*(1.-daylight()),face=normalize(nrm);
+ vec3 dir=keyLight(),face=normalize(nrm);
  float skyAccess=skyShade(world);
  float vis=dot(N,L)>0.?landShadow(world)*skyAccess*smoothstep(.0015,.012,roofed.x):0.;if(vis>.01)vis*=shadow(cast_+face*.022+L*.012)*mix(.35,1.,occ);
  vec3 f0=mix(vec3(.04),base,metal),direct=lobe(N,V,L,f0,base,rough,metal)*dir*vis;

@@ -239,6 +239,11 @@ void main(){
    }}
  }
  // Light scatters in the film base and comes back red round a bright edge.
+ if(film&&!chest){
+  // Diffusion follows only bright boundaries, using the existing mips.
+  float shoulder=luminance(max(g2-c,0.))+.42*luminance(max(g4-c,0.));
+  c+=vec3(.056,.024,.013)*min(shoulder,1.35)*smoothstep(.28,1.5,luminance(g2));
+ }
  if(fuji)c+=vec3(1.,.36,.12)*luminance(max(g4-1.4,0.))*.045;
  vec4 meterEV=texelFetch(exposureTex,ivec2(0),0);
  float stops=meterEV.r+compensation+(chest?balance.w:0.);
@@ -290,9 +295,12 @@ void main(){
   c+=vec3(-.008,.006,.013)*shadows+vec3(.012,.009,-.014)*highlights;
   c+=.037*(l-.44);
  }else if(film){
-  c=mix(gray,c,.928);
-  c+=vec3(.008,.025,.033)*shadows+vec3(.024,.008,-.024)*highlights;
-  c+=.071*(l-.44)*(1.-shadows*.64);
+  // Print response. Preserve skin and midtone separation, ease the
+  // brightest colours toward paper white and hold detail in the toe.
+  c=mix(gray,c,.972-.20*highlights-.078*shadows);
+  c+=vec3(.005,.014,.023)*shadows+vec3(.023,.009,-.014)*highlights;
+  c+=.105*(l-.42)*(1.-shadows*.87)*(1.-.87*highlights);
+  c+=.012*shadows*shadows-.026*highlights*highlights;
  }else if(fuji){
   // Reversal film as a good camera imitates it: a firm middle with a soft toe
   // and shoulder, foliage pulled to olive, skies to a quiet cyan, reds deep.
@@ -342,7 +350,8 @@ void main(){
  // thick, far too close to be sharp, and it slides and thins as it goes.
  if(max(rake[0].z,max(rake[1].z,rake[2].z))>.002){
  vec2 edgeDistance=abs(ray)*2.;
- float border=1.10*(pow(max(edgeDistance.x,edgeDistance.y*.94),1.6)-.97);
+ // Keep overlapping damage film peripheral.
+ float border=1.24*(pow(max(edgeDistance.x,edgeDistance.y*.94),1.6)-1.018);
  for(int i=0;i<3;i++){vec4 r=rake[i];if(r.z<=.002)continue;
   float seed=floor(r.w),deep=fract(r.w),age=1.-r.z,sx=r.x>.5?1.:-1.;if(deep<.01)deep=1.;vec2 a_=uv*vec2(aspect,1.)+vec2(0.,.045*age);
   // Each noise field lies in [0,1]. Even their combined maximum
@@ -353,12 +362,12 @@ void main(){
   float big=soak(w*3.1+seed),mid=soak(w*7.3+seed*1.7),bead=soak(w*17.+seed*2.3);
   pool+=.72*(big-.50)+.44*(mid-.5)+.20*(bead-.5);
   float film=smoothstep(-.30,.12,pool)*keep,body=smoothstep(.0,.13,pool)*keep,thick=smoothstep(.05,.45,pool);
-  c=mix(c,c*vec3(.86,.36,.32),film*.42);
+  c=mix(c,c*vec3(.86,.36,.32),film*.27);
   vec3 gore=mix(vec3(.225,.011,.008),vec3(.050,.0025,.0025),thick)+vec3(.10,.045,.04)*smoothstep(.0,.05,pool)*(1.-smoothstep(.05,.14,pool))*.6;
-  c=mix(c,gore,body*mix(.45,.86,thick));
+  c=mix(c,gore,body*mix(.31,.72,thick));
  }
  }
- {float blow=0.;for(int i=0;i<3;i++)blow=max(blow,smoothstep(.86,1.,rake[i].z)*(.6+.4*fract(rake[i].w)));c=mix(c,vec3(dot(c,vec3(.36,.52,.12)))*vec3(1.05,.13,.10)+vec3(.05,0.,0.),blow*.36);}
+ {float blow=0.;for(int i=0;i<3;i++)blow=max(blow,smoothstep(.86,1.,rake[i].z)*(.6+.4*fract(rake[i].w)));c=mix(c,vec3(dot(c,vec3(.36,.52,.12)))*vec3(1.05,.13,.10)+vec3(.05,0.,0.),blow*.21);}
  if(dream.x>.001){ // colour drains, and what is left gathers as red at the rim
   float e=length(ray*vec2(1.15,1.05)),g_=luminance(c),beat=.5+.5*sin(dream.w*2.1);vec3 cold=vec3(g_)*vec3(.60,.62,.70);
   vec3 seen=mix(cold,vec3(g_*.85+.03,g_*.12,g_*.10),smoothstep(.36,.86,e)*(.62+.16*beat))*mix(1.05,.34,smoothstep(.12,.86,e));

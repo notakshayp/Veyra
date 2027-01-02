@@ -1,7 +1,7 @@
 #pragma once
 #include <unordered_map>
 namespace horde {
-// Refine only long, rigid edges across the cranium at the closest LOD.
+// Refine long, rigid edges across the cranium and cheeks at the closest LOD.
 // The sagitta depends on position alone, so duplicated UV seams agree.
 // Split both incident triangles, including those along the hairline.
 static void roundSkulls(){
@@ -21,12 +21,19 @@ static void roundSkulls(){
     V3 u{a.x,a.y,a.z},v{b.x,b.y,b.z},c=(u+v)*.5f;
     float h=c.y-p.J[Head].y-p.eye.y;
     float len2=dot(u-v,u-v);
-    if(h<.004f||len2<.025f*.025f||len2>.0064f)return 0;
+    // Split long cheek, nose and mandibular edges before sculpting.
+    // Avoid teeth and eyeballs. The edge test is shared by UV twins.
+    V3 local=c-p.J[Head];
+    bool face=local.z>.042f&&absf(local.x)<.090f&&h>-.132f&&h<.042f;
+    float spacing=face?.0135f:.025f;
+    if((!face&&h<.004f)||len2<spacing*spacing||len2>.0064f)return 0;
     auto key=(static_cast<unsigned long long>(i)<<32)|j;
     auto &found=edges[key];if(found)return found;
     V3 r=c-p.J[Head]-V3{0,p.eye.y,.016f};
     V3 radial=r*(1.f/mx(.04f,size(r)));
     float dr=dot(u-v,radial);
+    // No radial inflation over the dental arch. Let the continuous
+    // sculpt determine the new cheek, socket and nasolabial planes.
     c=c+radial*(mn(.0035f,(len2-dr*dr)*1.28f)*sm(.004f,.040f,h));
     Vert m=a;m.x=c.x;m.y=c.y;m.z=c.z;m.u=.5f*(a.u+b.u);m.v=.5f*(a.v+b.v);
     for(int k=0;k<3;k++){m.n[k]=(a.n[k]+b.n[k])/2;m.t[k]=(a.t[k]+b.t[k])/2;}
