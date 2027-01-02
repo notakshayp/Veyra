@@ -5,6 +5,7 @@
 // His own space: x left, y up, z ahead. All places are kept from an anchor near him.
 namespace armed{namespace man{
 enum{Hip,Waist,Spine1,Spine2,Neck1,Neck2,Head,ArmL,ArmR=28,LegL=49,LegR=55,Pouch=61,Bones=69};
+static float cableHold(){return raid::harnessGrip*(1-mx(aim,shouldered))*(1-sm(.02f,.58f,lift.x));}
 enum{Clav,Up1,Up2,Fore1,Fore2,Hand,Finger};enum{Thigh1,Thigh2,Calf1,Calf2,Foot_,Toe_};
 struct Piece{int mat,group,nv,ni,first,base;};struct Grip{V3 palm,his;int k[16];Q c[16];};
 struct Feat{V3 v[13];Q q[6];}; // middle of the hips, then knee, ankle, toe and shoulder, elbow, wrist, left first; turns of hips, spine, chest, head, feet
@@ -163,6 +164,18 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
   hq=slerp(smooth,hq,cl);
  }
  wrist=palm-hq.turn(h.his*handSize);if(cl>0)wrist=lerp(wrist,gun.at(clasp.wrist),cl);if(bone_==bone){V3 c0=bone_[Spine2].p;wrist=lerp(c0+wrists[s].go(wrist-c0,dtNow,.07f,12,fresh_),wrist,cl);}
+   // Release the fore-end to catch the line. The harness bears the load
+   // while the support arm temporarily returns for a shot or a reload.
+   float catch_=!s&&bone_==near__&&raid::riding?cableHold():0;
+   Q cable;
+   if(catch_>0){
+    // A vertical power grip. Turn the palm inward before the fingers close.
+    if(!clasps[1].ready)fit(1);
+    cable=spin({0,1,0},-player.yaw)*spin({1,0,0},player.pitch)*spin({0,1,0},PI-.28f);
+    hq=slerp(hq,cable*clasps[1].hand,catch_);
+    V3 target=V3{player.x-anchor.x,eyeHeight,player.z-anchor.z}+toWorld({-.128f,.008f,-.401f});
+    wrist=lerp(wrist,target,catch_);
+   }
    V3 c=bone_[Spine2].at(bind[b+Clav]-bind[Spine2]);Q cq=slerp(Q(),arc(chest.turn(bind[b+Up1]-bind[b+Clav]),wrist-c),.20f)*chest;V3 sh=c+cq.turn(bind[b+Up1]-bind[b+Clav]);
    // The support shoulder protracts as the stock comes into the pocket.
    if(!s&&cl>0&&!side())sh=sh+chest.turn({-.019f,.002f,.049f+aim*.016f})*cl;
@@ -190,6 +203,11 @@ for(int s=0;s<2;s++){int b=s?ArmR:ArmL;auto&h=grip[s];Pose kw=W*pose[first+h.k[0
    Q sw=arc(cq.turn(bind[b+Fore1]-bind[b+Up1]),A.mid-sh)*cq,hf=arc(hq.turn(bind[b+Hand]-bind[b+Fore1]),A.end-A.mid)*hq;
    bone_[b+Clav]={c,cq};bone_[b+Up1]={sh,slerp(sw,A.upper,.35f)};bone_[b+Up2]={lerp(sh,A.mid,size(bind[b+Up2]-bind[b+Up1])/size(bind[b+Fore1]-bind[b+Up1])),slerp(sw,A.upper,.80f)};bone_[b+Fore1]={A.mid,slerp(A.lower,hf,.12f)};bone_[b+Fore2]={lerp(A.mid,A.end,size(bind[b+Fore2]-bind[b+Fore1])/size(bind[b+Hand]-bind[b+Fore1])),slerp(A.lower,hf,.60f)};bone_[b+Hand]={A.end,hq};
    for(int f=0;f<5;f++)for(int j=0;j<3;j++){int q=b+Finger+f*3+j,o=j?q-1:b+Hand;bone_[q].p=bone_[o].at((bind[q]-bind[o])*handSize);bone_[q].q=(W*pose[first+h.k[1+f*3+j]]).q*h.c[1+f*3+j];if(cl>0)bone_[q].q=slerp(bone_[q].q,gun.q*clasp.finger[f*3+j],cl);
+    if(catch_>0){
+     Q curl=clasps[1].finger[f*3+j];
+     if(f)curl=spin({0,1,0},-.18f*(j+1))*curl;
+     bone_[q].q=slerp(bone_[q].q,cable*curl,sm(.05f,.97f,catch_));
+    }
     if(s&&now==3&&f==0&&j<2&&claspIs>0){
      // The thumb crosses the narrow backstrap below the wider receiver.
      const V3 around[]={{.005f,.002f,-.035f},{.025f,.004f,.003f}};

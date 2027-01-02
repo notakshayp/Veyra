@@ -102,7 +102,7 @@ static void draw(int pass){
  for(auto& c:squadmates)if(c.visible&&c.actor.placed)drawActor(c.actor,c.weapon,pass,true,&winch[&c-squadmates]);
 #endif
  for(auto& c:corpses)if(c.here&&size(c.at-V3{player.x,c.at.y,player.z})<120){drawActor(c.body,-1,pass,true);drawActor(c.part,-1,pass,true);}
- if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||views::external||photo||raid::droneOn,&winch[4]);
+ if(on&&placed&&(photo||wanted()))drawActor(local,now,pass,pass>0||whole||views::external||photo||(raid::droneOn&&!raid::riding),&winch[4]);
 }
 // His shadow is drawn anew every frame while he moves and it lies in view; the
 // rest of the time every second frame will do, as for everything else.
@@ -170,7 +170,7 @@ static void uniforms(U id){
 #endif
  glUniform4f(glGetUniformLocation(id,"stormEye"),storm.x,storm.y,storm.z,storm.w);bool shot_=on&&flashNow>.02f&&glowW<700; /* under the landing light a muzzle flash adds nothing */bool fire_=!shot_&&fireW>.06f,bolt_=!shot_&&!fire_&&stormNow.x>.02f&&len(stormNow.y-player.x,stormNow.w-player.z)<90&&glowW<=0,sky_=!shot_&&!fire_&&!bolt_&&flareW>.02f;V3 f=shot_?flashPlace:fire_?firePlace:bolt_?V3{stormNow.y,stormNow.z+9,stormNow.w}:sky_?flarePlace:glowPlace;glUniform4f(glGetUniformLocation(id,"stormNow"),stormNow.x,stormNow.y,stormNow.z,stormNow.w);glUniform4f(glGetUniformLocation(id,"flashAt"),f.x,f.y,f.z,shot_?flashNow*(now==3?8.4f:side()?4.6f:now==flame?5.f+12.f*sm(17.6f,19.4f,player.hour):6.5f):fire_?-((fireCold?200:100)+fireW*1.6f):bolt_?-stormNow.x*26:sky_?-(300+100*flareHue+mn(99.f,flareW*92)):-glowW);}
 static bool curtain=false,layered_=false; // curtain: nobody's hands belong in this picture
-static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!views::external&&!raid::droneOn&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
+static bool shown(){return on&&loaded&&!photo&&!photoHold&&!man::whole&&!views::external&&(!raid::droneOn||raid::riding)&&!curtain;}static bool layered(){return shown()||(layered_&&loaded);}
 static void pieces(){
  auto one=[&](int mat,int first,int n,int bone){glUniform4f(glGetUniformLocation(armP,"armLens"),armZoom()*width/height,armZoom(),passId==2?1:0,bone);glUniform1i(glGetUniformLocation(armP,"cloth"),mat==6?1:mat==7?2:0);
   if(passId!=2&&mat!=7)for(int j=0;j<2;j++){glActiveTexture(GL_TEXTURE0+unitA+j);glBindTexture(GL_TEXTURE_2D,skin[mat][j]);}glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,(void*)(size_t(first)*4));};

@@ -195,10 +195,14 @@ static void fire(V3 o,V3 d,int gun){
  U no=++input.soldier.fire;input.shots[no%3]={o,d,no,gun,armed::rounds[gun]};
 }
 static void remoteShot(Person& p,const Round& shot){
- if(!raid::raidLives()||shot.gun<0||shot.gun>=armed::gunsN||!armed::there(shot.gun)||!point(shot.origin)||
-    armed::size(shot.origin-p.latest.at)>3.8f||!(absf(armed::size(shot.dir)-1)<.02f))return;
+ int idx=int(&p-players);
+ bool lifted=raid::cine&&!raid::gone_&&(raid::aboard&(1<<idx));
+ auto at=p.latest.at;
+ if(lifted)at=at+armed::man::winch[idx].offset;
+ if((!raid::raidLives()&&!lifted)||shot.gun<0||shot.gun>=armed::gunsN||!armed::there(shot.gun)||!point(shot.origin)||
+    armed::size(shot.origin-at)>3.8f||!(absf(armed::size(shot.dir)-1)<.02f))return;
  auto& gun=armed::guns[shot.gun];double now=seconds();
- int idx=int(&p-players);auto& build=gifts::party[idx];
+ auto& build=gifts::party[idx];
  if(build.hp<=0||!p.equipped(shot.gun)||shot.left<0||shot.left>gun.mag||now+.065<p.nextFire)return;
  auto& remaining=p.ammo[shot.gun];auto& when=p.lastShot[shot.gun];
  // A fresh magazine needs time. Count accepted shots on the host and

@@ -74,7 +74,7 @@ Press **F** within 22 metres of a site to signal the stand. Walking past it in s
 
 ### The way out
 
-Reach the red smoke and hold for 165 seconds. The helicopter appears in the last 32 seconds. When everyone still alive is within 30 metres of the smoke, the crew winches you aboard. If someone strays, the pilot waits up to 28 seconds and leaves with whoever is there. The score appears over the flight out.
+Reach the red smoke and hold for 165 seconds. The helicopter appears in the last 32 seconds. When everyone still alive is within 30 metres of the smoke, the crew winches you aboard. If someone strays, the pilot waits up to 28 seconds and leaves with whoever is there. Watch the cable drop, listen for the latch, then look down as the winch lifts you. You can still look around, aim and fire during the lift. The camera stays with you through departure.
 
 ### Dying
 

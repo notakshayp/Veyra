@@ -411,11 +411,21 @@ static void tick(float dt){
   if(before>.093f&&pickup<=.093f)kickAt.hit({0,-.16f,.10f});
  }
  if(grabT>=0)D=reachFor(D,G,dt);
+ // Sling the weapon by its rear grip. Fire and aim bring the muzzle back on axis.
+ if(raid::riding){
+  float down=raid::harnessGrip*(1-mx(a,shouldered))*(1-sm(.02f,.64f,lift.x));
+  float sway=raid_soft()?0.f:down*sinf(elapsed*3.6f);
+  D.p=D.p+V3{.047f*down+.014f*sway,-.009f*down,-.028f*down};
+  D.q=angles(-.29f*down,.08f*down,-.43f*down+.11f*sway)*D.q;
+ }
  root=shake*D*G.back();
  punch=mx(0,punch-dt*9);aimZoom=mix(1.f,g.zoom,a)*(1-(now==3?.011f:.003f)*punch*punch);
 }
 static V3 toWorld(V3 v){auto&p=player;float a=cos(p.yaw),b=sin(p.yaw),e=cos(p.pitch),f=sin(p.pitch);V3 fr{b*e,f,-a*e},sd{a,0,b},u{-b*f,e,a*f};return sd*v.x+u*v.y-fr*v.z;}
-static V3 eyeAt(){return{player.x,eyeHeight,player.z};}
+static V3 eyeAt(){
+ if(raid::riding&&raid::droneOn)return {raid::drone[0],raid::drone[1],raid::drone[2]};
+ return {player.x,eyeHeight,player.z};
+}
 // Tangent of half the vertical view angle for each rig at rest and on
 // sight. Only the view model uses this lens. Muzzle, brass, sight and
 // hand projections share it, including on the way up from the rack.

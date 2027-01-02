@@ -2,6 +2,7 @@
 // Screen centre is the camera ray used by shoot(). Use the world lens for
 // angular dispersion, independent of the lens used to draw the hands.
 static bool combatCue(){
+ if(raid::riding&&raid::cine)return !menu&&!showMap&&!photo;
  if(raid::on&&raid::visionOpen())return !menu&&!photo&&!showMap&&!islandAsked&&!worldBusy;
  if(raid::on&&raid::flareSays>0)return true;
  return raid::raidLives()&&(raid::phase==raid::Camp||raid::phase==raid::Crossing||raid::phase==raid::Heart)
@@ -23,7 +24,7 @@ static void drawStrip(){
 // A camera export carries a small device stamp. Keep each character on
 // its own cell so the digits stay still as the time rolls over.
 static void recorderStamp(){
- if(!worn()||cam::overlay==cam::Off||raid::droneOn||raid::loose.on)return;
+ if(!worn()||cam::overlay==cam::Off||(raid::droneOn&&!raid::riding)||raid::loose.on)return;
  if(!raid::recordStart){
   time_t now=time(nullptr);
   raid::recordStart=now-now%86400+time_t(player.hour*3600+.5)-time_t(raid::recordSeconds);
@@ -66,7 +67,7 @@ static void recorderStamp(){
 }
 static void drawCombat(){
  veilA=1;shiftX=shiftY=0;
- recorderStamp();
+ recorderStamp();if(raid::cine)return;
 #ifdef COUNTING
  if(!strcmp(trial::off,"icon")){box(-20,-20,ux+40,uy+40,0,{0,0,0,1});float s_=uy*.98f;auto&m=put(13,(ux-s_)*.5f,(uy-s_)*.5f,s_,s_,{1.f,.16f,.07f,1});m.p=float(gifts::Count+gifts::BloodGod+1);m.q=1;m.r=7.3f;m.a=.8f;return;}
  if(!strcmp(trial::off,"runes")){for(int o=0;o<gifts::Count+gifts::Fusions;o++){int c=o%11,r=o/11;drawMark(o,1,o>=gifts::Count?4:int(gifts::cards[o].gate),ux*(.055f+.089f*c),uy*(.075f+.163f*r),uy*.088f,1,1,0);}return;}

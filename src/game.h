@@ -698,7 +698,14 @@ void keyEvent(int k,bool down){
  if(k=='R'){saveGame();announce("Place saved");}
 }
 void look(float dx,float dy){
- if(menu||showMap||photoHold||islandAsked||raid::loose.on||raid::waking()||raid::cine)return;
+ if(menu||showMap||photoHold||islandAsked||raid::loose.on||raid::waking())return;
+ if(raid::cine){
+  if(raid::riding&&!raid::gone_){
+   float k=player.sensitivity*mix(1.f,aimZoom*aimSpeed,armed::aim);
+   raid::ride.pan+=dx*k;raid::ride.tilt=clamp(raid::ride.tilt+(invertLook?dy:-dy)*k,-1.3f,1.55f);
+  }
+  return;
+ }
  if(raid::on&&raid::visionOpen()){raid::visionLook(dx);return;}
  float slow=photo?lensNow()/.568f:keys['Z']?.5f:mix(1.f,aimZoom*.86f*aimSpeed,armed::aim)*horde::cling();if(invertLook)dy=-dy;
  float turn_=dx*player.sensitivity*slow,tip_=-dy*player.sensitivity*slow;if(!photo)armed::turnHands(turn_,tip_);

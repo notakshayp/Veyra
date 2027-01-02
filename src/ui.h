@@ -805,6 +805,18 @@ void drawUI(){
   snprintf(report,sizeof report,"%d fps",int(frameRate+.5f));
   type(32,worn()?68:36,report,13,cream,t);
  }
+ if(raid::on&&raid::cine&&raid::phase==raid::Breaking&&!menu&&!photo){
+  float t=raid::clock_-raid::cutAt-6.25f;
+  if(t>0){
+   // Leave the bottom of the recording clear for the final radio line.
+   float x=ux*.5f,y=uy*.40f;
+   veilA=sm(0,.42f,t)*(1-sm(2.78f,3.34f,t));shiftX=shiftY=0;
+   box(0,0,ux,uy,0,{0,0,0,.47f});
+   auto& mark=put(13,x-105,y-105,210,210,{1.f,.16f,.07f,1});
+   mark.p=float(gifts::Count+gifts::BloodGod+1);mark.q=sm(0,.72f,t);mark.r=fmodf(elapsed,600);mark.a=.5f;
+   veilA*=sm(.58f,1.18f,t);type(x,y+158,"Veyra",86,cream,letters(.5f));veilA=1;
+  }
+ }
  if(raid::on&&subtitleSize>=0&&!photo&&!menu&&!showMap)drawCaptions();
  if(!raid::on&&statE.v>0)drawStats();
  if(barE.v>0)drawPhotoBar();

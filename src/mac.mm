@@ -457,11 +457,11 @@ static CAMetalDisplayLink* glassLink;
  surfaceMaps([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"soil"]fileSystemRepresentation]);
  armed::load([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed"]fileSystemRepresentation]);
  foley::gunfire([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"armed/shots.bin"]fileSystemRepresentation]);
- {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];horde::load(h);foley::voices(h+"/voices.bin");}
+ {std::string h=[[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"horde"]fileSystemRepresentation];raid::shipFolder=h;horde::load(h);foley::voices(h+"/voices.bin");}
 #ifndef FIGHT_TEST
  raid::prepareSpeech(dataFolder);
 #else
- raid::shipFolder=[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"].fileSystemRepresentation;raid::loadStudio([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"]);
+ raid::loadStudio([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"horde"]);
 #endif
  loadField([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);
  loadBoots([[[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"field"]fileSystemRepresentation]);

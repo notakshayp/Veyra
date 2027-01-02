@@ -44,12 +44,12 @@ static U seed=paleKey;
 // Where the boat puts you off: the old beach, as it always was. Only the few
 // steps where the guns lie are kept free of big stones and trunks.
 constexpr float coveX=-355.f,coveZ=1815.f,coveR=4.2f; // the green headland over the sea, where the walks always began
-#define VEYRA_VERSION "0.69.0"
+#define VEYRA_VERSION "0.70.0"
 static bool denoise=true;
 // What stands between the eye and the picture: a camera worn on the chest, and
 // whatever has landed on its glass.
 static float lensNow();
-namespace raid{static bool droneOn=false;static float drone[5]={},droneLens=.5f;} // a camera in the air: x, y, z, yaw and pitch, and its own lens
+namespace raid{static bool droneOn=false,riding=false;static float harnessGrip=0;static float drone[5]={},droneLens=.5f;} // a camera in the air: x, y, z, yaw and pitch, and its own lens
 namespace cam{
 // Everything about it can be set by the player: the lens, the picture, and how
 // it hangs on the body. A look is one row of these numbers.
